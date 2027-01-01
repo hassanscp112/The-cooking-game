@@ -39,7 +39,10 @@ def heap(seed):
         last = np.concatenate([k[:, :3] + d * (k[:, 3] * .86)[:, None], r[:, None]], 1)
         more.append(last)
     b = np.concatenate(more)
-    b[:, 0] = np.clip((b[:, 0] - .5) * .80, -.5 + b[:, 3] * .9, .5 - b[:, 3] * .9) * w + w / 2
+    lo, hi = (b[:, 0] - b[:, 3] * 1.05).min(), (b[:, 0] + b[:, 3] * 1.05).max()
+    k = .96 / (hi - lo) * 1.0
+    b[:, 0] = (b[:, 0] - (lo + hi) / 2) * min(k, .84) * w + w / 2
+    b[:, 3] *= min(k / .84, 1.)
     b[:, 1:] *= h
     b[:, 1] = h - 14 - b[:, 1]
     b[:, 3] = np.maximum(b[:, 3], 1.2)

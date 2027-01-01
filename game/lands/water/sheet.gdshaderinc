@@ -203,9 +203,10 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	float least = max(7.0, dot_ * 2.0);
 	float fresh = 0.0;
 	float old = 0.0;
+	float storm = 1.0 + 0.24 * smoothstep(11.0, 23.0, wind);      // in a gale the crests are blown over before they would fall by themselves
 	for (int i = 0; i < 5; i++) {
 		float ago = i == 0 ? 0.0 : (i == 1 ? 0.7 : (i == 2 ? 1.7 : (i == 3 ? 3.4 : 6.0)));
-		float s = squeezed(p, ago, least) / breaks_at;
+		float s = squeezed(p, ago, least) / breaks_at * storm;
 		fresh = max(fresh, smoothstep(0.92, 1.18, s) * exp(-ago * 1.5));
 		old = max(old, smoothstep(0.86, 1.16, s) * exp(-ago * 0.30));
 	}
@@ -216,7 +217,15 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	float bend = (textureLod(drifting, p * 0.0041, 0.0).r - 0.5) * 26.0;
 	float rows = textureLod(foam_map, vec2(along * 0.0040 - clock * 0.004, (across + bend) * 0.021), max(log2(dot_ * 0.021 * 256.0), 0.0)).b;
 	rows = rows * 0.65 + 0.35 * textureLod(foam_map, vec2(along * 0.013 + 0.3, (across + bend * 0.6) * 0.074), max(log2(dot_ * 0.074 * 256.0), 0.0)).b;
-	float c = fresh * 0.42 + old * 0.46;
+	float spills = 0.0;                                          // white water that runs down the face in front of a falling crest
+	if (dot_ < 1.2) {
+		for (int i = 1; i < 3; i++) {
+			float s = squeezed(p - wind_to * float(i) * (0.6 + tense * 9.0), 0.0, max(least, 11.0)) / breaks_at * storm;
+			spills = max(spills, smoothstep(0.90, 1.22, s) * (1.0 - 0.3 * float(i)));
+		}
+	}
+	fresh = max(fresh, spills * 0.9);
+	float c = fresh * 0.50 + old * 0.44;
 	c = mix(gale * 0.12, c, seen);
 	c = max(c, gale * smoothstep(0.66 - 0.16 * gale, 1.0, rows) * 0.50);
 	fresh = max(fresh, churned * churned * 0.5);

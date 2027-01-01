@@ -8,7 +8,7 @@ stencil_mode read, compare_equal, 1;
 uniform sampler2D stuff : filter_nearest_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 tint = vec3(1.0);
-uniform vec3 swallows = vec3(0.42, 0.105, 0.090);             // how much of red, green and blue goes lost in a metre
+uniform vec3 swallows = vec3(0.34, 0.120, 0.085);             // how much of red, green and blue goes lost in a metre
 uniform float hides = 0.085;                                  // and how much the water's own colour lies over it
 uniform float clock = 0.0;
 uniform float level = 0.0;                                    // the water stands there about so high (the middle of it)

@@ -207,7 +207,10 @@ func _floats() -> void:
 	sea.hulls.append(boat)
 	var wet_part := _mesh_of("skiff", "hull_below")            # the same boat once more, for what one sees of it through the water
 	boat.add_child(wet_part)
-	_under("hull_below", "res://assets/scans/wood.png", Vector3(0.75, 0.80, 0.70))
+	_under("hull_below", "res://assets/scans/wood.png", Vector3(0.80, 0.62, 0.66))
+	boat.add_child(_mesh_of("skiff", "mirrored"))            # and once more, upside down in calm water
+	_lamp.add_child(_mesh_of("lantern", "mirrored"))
+	_under("mirrored", "res://assets/scans/wood.png", Vector3.ONE)
 	_log = Floater.new(sea, 5.4, 0.6)
 	_log.name = "log"
 	_log.sinks = 0.10
@@ -259,7 +262,7 @@ func _shoals() -> void:
 		t.append_array([k, k + 1, k + 2, k, k + 2, k + 3] if s > 0.0 else [k, k + 2, k + 1, k, k + 3, k + 2])
 	for i in 7:                                              # the light it leaves behind at night, lying flat
 		for s: float in [-1.0, 1.0]:
-			v.append(Vector3(-0.30 - i * 0.22, 0.0, s * 0.045 * (1.0 + i * 0.25)))
+			v.append(Vector3(-0.30 - i * 0.15, 0.0, s * 0.045 * (1.0 + i * 0.25)))
 			nn.append(Vector3.UP)
 			uv2.append(Vector2(0.02 + i / 6.2, 0.0))
 	var k := v.size() - 14
@@ -284,7 +287,7 @@ func _shoals() -> void:
 	g.seed = 21
 	for i in FISH:
 		_fish.set_instance_custom_data(i, Color(g.randf(), g.randf(), g.randf(), 0))
-		_school.append([Vector3(boat.still.x + g.randf_range(-9, 9), -1.6, boat.still.y + g.randf_range(-9, 9)), g.randf() * TAU, g.randf(), g.randf()])
+		_school.append([Vector3(1e4, 0, 0), 0.0, g.randf(), g.randf()])
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = _fish
 	n.material_override = _under("fish", "res://assets/scans/ash.png", Vector3(1.5, 1.9, 1.9))
@@ -304,10 +307,11 @@ func _swim(dt: float) -> void:
 		var s := i % SHOALS
 		var p: Vector2 = Vector2(f[0].x, f[0].z)
 		var ring: float = lerpf(7.0 + 5.0 * s, 2.6 + 1.1 * s, lit) * (1.0 + 0.5 * fast)
-		var turn: float = (c * (0.16 + 0.05 * s) * (1.0 if s != 1 else -1.0)) + s * 2.1 - (f[2] - 0.5) * 1.5
-		var goal: Vector2 = home + Vector2.from_angle(turn) * (ring + (f[3] - 0.5) * 2.6) + Vector2(sin(c * 0.31 + s), cos(c * 0.27 + s * 2.0)) * 1.5
+		var turn: float = (c * 0.17) + s * 2.1 - (f[2] - 0.5) * 1.5
+		var goal: Vector2 = home + Vector2.from_angle(turn) * (ring + (f[3] - 0.5) * 2.0) + Vector2(sin(c * 0.11), cos(c * 0.09)) * 1.2
 		if p.distance_to(home) > 60.0:                       # out of sight: it is another fish by now
-			p = home + Vector2.from_angle(f[2] * TAU) * 30.0
+			p = goal
+			f[1] = turn + PI * 0.5
 		var way: Vector2 = (goal - p).limit_length(2.5)
 		if whale != Vector2.INF and p.distance_to(whale) < 9.0:
 			way = (p - whale).normalized() * 5.0
@@ -574,6 +578,8 @@ func _process(dt: float) -> void:
 		m.set_shader_parameter("clock", sea.waves.clock)
 		m.set_shader_parameter("level", level)
 		m.set_shader_parameter("glimmer", _night)
+	land.mat("mirrored").set_shader_parameter("calm", smoothstep(8.5, 2.0, float(sea.waves.now.wind)))
+	land.mat("mirrored").set_shader_parameter("lamp", Vector3(1.25, 0.82, 0.38) * lit)
 	land.mat("fish").set_shader_parameter("moves", 0.8)
 	land.mat("whale_below").set_shader_parameter("moves", 1.0)
 	land.mat("whale_below").set_shader_parameter("level", sea.waves.height(Vector2(_deep.position.x, _deep.position.z), 0.0, 14.0))

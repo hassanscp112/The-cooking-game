@@ -17,6 +17,7 @@ const LOOK := {
 		overcast = {shader = "res://lands/ocean/overcast.gdshader"},
 		boat = {shader = "res://lands/water/afloat.gdshader"},
 		hull_below = {shader = "res://lands/water/below.gdshader"},
+		mirrored = {shader = "res://lands/water/mirrored.gdshader"},
 		whale_below = {shader = "res://lands/water/below.gdshader"},
 		fish = {shader = "res://lands/water/below.gdshader"},
 		whale = {shader = "res://lands/water/afloat.gdshader"},

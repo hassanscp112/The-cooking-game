@@ -6,7 +6,7 @@ stencil_mode write, 1;                                         // what lies unde
 #include "sheet.gdshaderinc"
 uniform float half_ = 48.0;                                    // so many cells from the middle of a ring to its edge
 uniform float finest = 0.5;                                   // how wide the smallest are
-uniform float curls = 0.55;                                   // how far a crest runs ahead before it falls
+uniform float curls = 0.60;                                   // how far a crest runs ahead before it falls
 varying vec3 at;
 varying vec2 still;                                           // which bit of water this is
 
@@ -15,7 +15,7 @@ vec3 falling(vec2 p, float least, float d) {
 	vec3 c = carried(p, least);
 	float near = smoothstep(150.0, 60.0, d);
 	if (near > 0.0 && c.y > 0.0) {
-		float over = smoothstep(0.80, 1.30, squeezed(p, 0.0, max(least, 7.0)) / breaks_at) * near;
+		float over = smoothstep(0.50, 1.50, squeezed(p, 0.0, max(least, 11.0)) / breaks_at * (1.0 + 0.24 * smoothstep(11.0, 23.0, wind))) * near;
 		c.xz += wind_to * over * min(c.y, 5.0) * curls;
 		c.y -= over * over * min(c.y, 5.0) * curls * 0.25;
 	}
