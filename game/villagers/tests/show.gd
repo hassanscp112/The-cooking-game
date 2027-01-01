@@ -7,6 +7,8 @@ extends Node
 ## wait SECS       roll, cut    what is between them is drawn for a film (--write-movie); they print the frame they come at     
 ## village         those who live in the real village, and the day goes on        who KIND     from now on this one is meant
 ## on ANGLE HIGH FAR [FOV]     the camera goes along with it, ANGLE degrees round from its front        soft     it does that softly
+## puts KIND X Z DEGREES     somebody more, at this place of the world, and from now on this one is meant        goes X Z     walks there
+## holds WIDE HIGH FRONT LEAN     its hands are so far apart, so high and so far in front (metres), with a stick in each or a crate between them; how far it bends
 ## stays           the camera stays where it is now and only turns after it        off DEGREES SECS    the camera looks away so far        ago SECS      the clock of the day goes on so much
 ## cost NAME       draws and triangles from here, and how many of them are the people        says TEXT       prints a Godot expression about the one who is meant
 
@@ -102,6 +104,27 @@ func _do(c: String) -> void:
 			for v in Villager.everybody:
 				if v.kind == w[1]:
 					keeper = v
+		"puts":
+			var v := Neighbour.new(9)
+			v.dress(Figure.build(w[1]), w[1])
+			v.kitchen = main.kitchen
+			main.kitchen.add_child(v)
+			v.lives_at(Vector3(float(w[2]), 0, float(w[3])), deg_to_rad(float(w[4])))
+			v.stand_at(v.home, v.home_yaw)
+			keeper = v
+		"holds":
+			var at := Vector3(float(w[1]) * 0.5, float(w[2]), -float(w[3]))
+			var crate := float(w[3]) > 0.2
+			keeper.lean = Vector3(float(w[4]), 0, 0)
+			for s in 2:
+				var k: float = Puppet.SIGN[s]
+				keeper.hands[s].go(func() -> Transform3D: return keeper.grip(s, at * Vector3(k, 1, 1) + Vector3(0, 0.03, 0.06), Vector3(-k * 0.2, -0.35, -1), Vector3(-k, 0 if crate else -0.3, 0)), 0.3)
+				if not crate:
+					box(keeper, at * Vector3(k, 1, 1) + Vector3(0, -0.02, 0.55), Vector3(0.018, 0.018, 0.85))
+			if crate:
+				box(keeper, at * Vector3(0, 1, 1) + Vector3(0, 0, -0.06), Vector3(at.x - 0.03, 0.14, 0.17))
+		"goes":
+			keeper.walk(keeper.way_to(Vector3(float(w[1]), 0, float(w[2]))), keeper.yaw)
 		"on":
 			_soft = INF
 			_stays = false
