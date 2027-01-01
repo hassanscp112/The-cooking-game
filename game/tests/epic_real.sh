@@ -2,7 +2,7 @@
 # Three players over Epic's real service, each a guest of its own. Needs internet and the keys (tools/online/get.sh).
 #   tests/epic_real.sh together   they come with the code, a dough is pressed, the lumps are compared; a wrong code is refused. Half a minute
 #   tests/epic_real.sh sleep      a friend stands still for 11 s like a sleeping phone and comes back by themselves. Two minutes
-#   tests/epic_real.sh early      a friend with an empty shader cache types the code the moment the menu is there: everything is drawn, needs xvfb.
+#   tests/epic_real.sh early      a friend on a phone with an empty shader cache types the code the moment the menu is there: everything is drawn, needs xvfb.
 #                                 Two and a half minutes without a graphics card, so only when asked for by name
 cd "$(dirname "$0")/.."
 export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
@@ -47,7 +47,7 @@ early)
 	export LONG=${EARLY:-600}
 	play "start; untilcode; net code; until 2; meet in 2; go 3.87 0.15; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; meet put 2; wait 2; sum; net e; meet end 2" a &
 	code
-	own b xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 640x360 res://tests/epic_early.tscn -- "$T" "early; join $c; until 2; painted; meet in 2; meet put 2; wait 2; sum; net e; meet end 2" &
+	PHONE=1 own b xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 640x360 res://tests/epic_early.tscn -- "$T" "early; join $c; until 2; painted; meet in 2; meet put 2; wait 2; sum; net e; meet end 2" &
 	wait
 	grep -h "^STEP" "$T/b"
 	need b "^EARLY [1-9]"; need a "presses [1-9]"; need b "presses [1-9]"; need b "STEP in the kitchen .*this cart 0"; need b "NET e .*online true .*cooks 2"; need a "NET e hosting true .*cooks 2.*far1"
