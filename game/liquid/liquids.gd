@@ -105,6 +105,11 @@ func counter_pieces() -> Dictionary:
 	return out
 
 
+## a splash on it would hang in the air
+func station_lifted(station: String) -> void:
+	drops.wiped(func(p: Vector3) -> bool: return p.y > 0.2 and Moves.at(kitchen)._on_it(station, p))
+
+
 func counter_piece_at(piece: String, to: Transform3D) -> void:
 	embers.stands(["pot", "pot_2"].find(piece), to)
 

@@ -17,6 +17,9 @@ const FIRST := 39900                         # the numbers of the hauls, in the 
 ##   holds          so high are the hands, metres over the ground
 ##   room           what it takes up with all that belongs to it, from its zero: x, z and how far that way. Only for one that isn't bought yet:
 ##                  of one that is there every edge is known. tests/stations_move.gd compares the two
+##   apart          each hand so far from the middle, if it is too narrow for Haul.APART
+##   fire           so near to the middle of the cooks' fire it may stand, if that is nearer than for the others
+## What stands on a table as a piece of its own (on_cart.gd: a pot's fire, the knives' rest) goes along with the table.
 const ALL := {
 	mortar = {table = "back_left", holds = 0.78, room = [-0.74, -0.36, 2.15, 0.88]},
 	block = {table = "block", holds = 0.72, room = [-0.32, -0.34, 0.64, 0.68]},
@@ -33,6 +36,9 @@ const ALL := {
 	low = {ground = "low_table", spot = "low", holds = 0.56, room = [-0.64, -0.25, 1.28, 0.50]},
 	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68, room = [-0.66, -0.26, 1.32, 0.52]},
 	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50, room = [-0.82, -0.60, 1.64, 1.20]},
+	cutting = {table = "cutting", holds = 0.90, room = [-0.90, -0.36, 1.80, 0.72]},
+	stoves = {table = "stoves", holds = 0.90, room = [-1.05, -0.36, 2.10, 0.72]},
+	tray = {table = "tray_stand", holds = 0.66, apart = 0.17, fire = 0.86, room = [-0.30, -0.23, 0.60, 0.46]},
 }
 const LAND := Rect2(-10.6, -14.8, 17.4, 22.6)  # the kitchen's ground, x and z: level everywhere. No station leaves it
 const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping", "trough"]      # these stay where they are, and their places stay free also when nobody is there
@@ -56,6 +62,7 @@ class Lifted:
 	var now: Transform3D                     # and where it is
 	var nodes := {}                          # Node3D -> Transform3D
 	var tables := []                         # [Table, middle, turn]
+	var pieces := {}                         # name in OnCart.ALL -> Transform3D
 	var shelved := {}                        # Item -> Transform3D: what lies in its crates, hangs on its pegs
 	var homes := {}                          # Item -> Transform3D: whatever belongs there, wherever it is
 	var laid := {}                           # number -> Transform3D: the same in Kitchen._laid, also of what has been eaten
@@ -194,6 +201,8 @@ func lift(station: String) -> Lifted:
 	u.base = stands(station)
 	u.now = u.base
 	var inv := u.base.affine_inverse()
+	for p in kitchen.who("station_lifted"):
+		p.station_lifted(station)
 	for it in kitchen.items:
 		if it is Haul or it is Trug and it.hooked:           # a basket hangs on the cart, also over a station that stands close to it
 			continue
@@ -207,9 +216,7 @@ func lift(station: String) -> Lifted:
 		if _on_it(station, p[2].origin):
 			u.laid[p[1]] = inv * p[2]
 	u.edge = _edge(station, inv)
-	u.hull = Geometry2D.convex_hull(u.edge)
-	if u.hull.size() > 1 and u.hull[0].is_equal_approx(u.hull[-1]):
-		u.hull.remove_at(u.hull.size() - 1)
+	u.hull = _round(u.edge)
 	var s: Dictionary = ALL[station]
 	var all: Array = [kitchen.get_node(s.node)] if s.has("node") else []
 	for t in kitchen.tables:
@@ -220,6 +227,11 @@ func lift(station: String) -> Lifted:
 				all.append(t)
 	for p in kitchen.who("station_takes"):
 		all.append_array(p.station_takes(station))
+	if ALL[station].has("table"):
+		for piece in cart.on_table(ALL[station].table):
+			u.pieces[piece] = inv * cart.line(piece).at
+		for p in kitchen.who("counter_takes"):               # a butter pot
+			all.append_array(p.counter_takes().filter(func(n: Node3D) -> bool: return _on_it(station, n.global_position)))
 	for n: Variant in all:
 		if is_instance_valid(n) and not u.nodes.has(n):
 			u.nodes[n] = inv * n.global_transform
@@ -230,6 +242,18 @@ func lift(station: String) -> Lifted:
 	u.goals = _goals(station)
 	up[station] = u
 	return u
+
+
+## its outline, seen from it, also while nobody has it in their hands
+func hull_of(station: String) -> PackedVector2Array:
+	return up[station].hull if up.has(station) else _round(_edge(station, stands(station).affine_inverse()))
+
+
+static func _round(edge: PackedVector2Array) -> PackedVector2Array:
+	var hull := Geometry2D.convex_hull(edge)
+	if hull.size() > 1 and hull[0].is_equal_approx(hull[-1]):
+		hull.remove_at(hull.size() - 1)
+	return hull
 
 
 func _on_it(station: String, p: Vector3) -> bool:
@@ -260,6 +284,8 @@ func pose(station: String, to: Transform3D) -> void:
 		if is_instance_valid(n):
 			n.global_transform = to * u.nodes[n]
 			n.reset_physics_interpolation()
+	for piece: String in u.pieces:
+		cart.stands(piece, to * u.pieces[piece])
 	var turn := to.basis.get_euler().y
 	for t: Array in u.tables:
 		var q: Vector3 = to * Vector3(t[1].x, 0, t[1].y)
@@ -301,6 +327,8 @@ func put(station: String, to: Transform3D, stood := {}) -> void:
 	for b in u.blocks:
 		_block_goes(b, by)
 	up.erase(station)
+	if ALL[station].has("table"):
+		cart.table_goes(station, u, by)
 	for p in kitchen.who("station_moved"):
 		p.station_moved(station, by)
 	var h := haul(station)
@@ -444,12 +472,12 @@ func pack() -> Dictionary:
 
 
 func unpack(w: Dictionary) -> void:
-	cart.unpack(w.get("cart", {}))
 	var to := {}
 	for s: String in ALL:
 		var l: Variant = w.get(s)
 		to[s] = flat(Vector2(l[0], l[1]), deg_to_rad(l[2])) if l is Array and l.size() == 3 and LAND.grow(0.5).has_point(Vector2(l[0], l[1])) else first(s)
 	all_go(to)
+	cart.unpack(w.get("cart", {}))                           # after the tables they stand on
 
 
 ## for the saved game, see evening/evening.gd
@@ -597,7 +625,11 @@ func in_something(station: String, to: Transform3D) -> String:
 	var mid := Vector2(to.origin.x, to.origin.z)
 	var tables := near_tables(mid, station)
 	var blocks := near_blocks(mid)
-	var free := _free().filter(func(f: Vector3) -> bool: return mid.distance_to(Vector2(f.x, f.y)) < 3.2)
+	var fire := Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+	var free := []
+	for f: Vector3 in _free():
+		if mid.distance_to(Vector2(f.x, f.y)) < 3.2:
+			free.append(Vector3(f.x, f.y, ALL[station].fire) if ALL[station].has("fire") and fire.distance_to(Vector2(f.x, f.y)) < 0.01 else f)
 	if to.origin.distance_to(u.base.origin) < 0.01:          # it stood here before
 		return ""
 	var tight := 0.18 if to.origin.distance_to(first(station).origin) < 0.01 else 0.05      # the oven leans on a tree in the beginning

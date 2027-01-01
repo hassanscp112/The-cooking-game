@@ -141,6 +141,11 @@ static func _lie_on_ground(at: Vector3) -> ArrayMesh:
 	return s.commit()
 
 
+## the splashes for which `where` is true are gone
+func wiped(where: Callable) -> void:
+	_spots = _spots.filter(func(s: Array) -> bool: return not where.call(s[0]))
+
+
 func dry() -> void:
 	_spots.clear()
 	_drops.clear()
