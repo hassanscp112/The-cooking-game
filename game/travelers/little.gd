@@ -8,6 +8,7 @@ const APART := 0.47                        # beside its parent on the road, metr
 const FAST := 3.4                          # keeps up with anybody
 const UP := 0.36                           # so high it hangs at the counter,
 const OVER := 0.50                         # and so high when it has to lie on it to reach something
+const LIES := 0.56                         # a bit higher still to pay: its coins go over its slip, not through it
 const NEAR := 0.44                         # which begins so far from where it hangs
 const SEAT := 0.31                         # its back is so far behind its feet when it sits
 
@@ -196,7 +197,7 @@ func _up_to(place: Vector3, run: int) -> bool:
 	if not await rest(0.32, run): return false
 	shift = Vector3.ZERO
 	var far := maxf(0.0, BEFORE - NEARER - place.z - NEAR)
-	climb = OVER if far > 0.0 else UP                                # and up, by its arms
+	climb = LIES if state == "paying" else OVER if far > 0.0 else UP # and up, by its arms
 	if not _holding:
 		hands[1].go(_edge.bind(1), 0.26)
 		if both:

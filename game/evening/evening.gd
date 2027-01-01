@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## Travelers (Guests) ask, on the host:       meant_for(n, bowl)   judge(n, bowl) -> {face, eats, coins, line}
 ## and on every device, when the hand opens:  slip_place(n)  paper_of(n)  lay_slip(n)      coins_place(n)  coins_in(n)  lay_coins(n)
-## If nobody calls lay_slip or lay_coins, the slip lies there when they sit, and the coins when the bowl is back.
+## If nobody calls lay_slip or lay_coins, the slip lies there when they sit, and the coins when the bowl is back: right before its own slip.
 ## How many children somebody may bring:        may_bring()   (theirs are slips like all others, see kids.gd)
 ## Something big on somebody's back:           bundle(id) -> Node3D   bundle_place(id)   lay_bundle(id), see gifts.gd
 
@@ -311,6 +311,10 @@ func _free_spot() -> int:
 			var p := it.global_position
 			if p.y > 0.9 and absf(p.x - SPOTS[i]) < 0.10 + it.wide() and absf(p.z - SLIP_Z) < 0.07 + it.wide():
 				cost += 10.0
+		for id: int in purse.heaps:                          # somebody has paid there and nobody has taken it yet: those would lie before the wrong slip
+			var p: Vector3 = purse.heaps[id][0]
+			if absf(p.x - SPOTS[i]) < 0.08 and p.z > SERVE_Z:
+				cost += 5.0
 		if cost < least:
 			least = cost
 			best = i
@@ -568,20 +572,22 @@ func _had_some(n: int, extra: int) -> void:
 		papers._write(n)
 
 
-## beside the empty bowl, on whichever side nothing stands
+const COINS := [-0.100, -0.155, -0.210, -0.265]                    # so far before the slip: right at its foot, and a step nearer when coins lie there already or something stands in the way
+
+## At the foot of its own slip (Hassan: "pay in front of their card"): one sees whose they are, who hasn't paid yet, and no bowl hides them from a cook
 func coins_place(n: int) -> Vector3:
-	var x: float = _seen.get(n, {}).get("back", SPOTS[slips.get(n, {}).get("spot", 0)])
-	var best := Vector3(x, Kitchen.TOP, SERVE_Z)
+	var at := Vector3(SPOTS[slips.get(n, {}).get("spot", 0)], Kitchen.TOP, SLIP_Z)
+	var best := at
 	var least := INF
-	for o: Vector2 in [Vector2(0.17, 0.02), Vector2(-0.17, 0.02), Vector2(0.15, -0.04), Vector2(-0.15, -0.04), Vector2(0.27, 0.0), Vector2(-0.27, 0.0)]:
-		var p := Vector3(clampf(x + o.x, 0.22 - Kitchen.TABLE.x, Kitchen.TABLE.x - 0.22), Kitchen.TOP, SERVE_Z + o.y)
-		var cost := o.length()
+	for i in COINS.size():
+		var p := at + Vector3(0, 0, COINS[i])
+		var cost := i * 0.1
 		for it in kitchen.items:
 			var q := it.global_position
-			if q.y > 0.9 and it.holders.is_empty() and Vector2(q.x - p.x, q.z - p.z).length() < 0.055 + it.wide():
+			if q.y > 0.9 and it.holders.is_empty() and Vector2(q.x - p.x, q.z - p.z).length() < 0.045 + it.wide():
 				cost += 1.0
 		for id: int in purse.heaps:
-			cost += 1.0 if p.distance_to(purse.heaps[id][0]) < 0.11 else 0.0
+			cost += 1.0 if p.distance_to(purse.heaps[id][0]) < 0.05 else 0.0
 		if cost < least:
 			least = cost
 			best = p
