@@ -510,7 +510,7 @@ func _in_its_place_again() -> void:
 		_nothing_in_another(id)
 	_lies_well("two want the free place", [0, 1, 2, 8, 9, 10, 7, 6001, 6002, 6003, 11, 39860] + ENDLESS.slice(3))
 	check("the pot stands on its coals", l.embers.under(k.thing(1)) > 0.5, [k.thing(1).global_position, m.cart.line("pot")])
-	var salt := k.thing(39712)
+	var salt := (k.get_node("Pantry") as Pantry).sack("salt")
 	check("the salt still belongs on its tray", salt.home.origin.distance_to(m.cart.line("tray").at.origin) < 0.2, [salt.home.origin, m.cart.line("tray").at.origin])
 	await _same_for_all("two want the free place")
 
