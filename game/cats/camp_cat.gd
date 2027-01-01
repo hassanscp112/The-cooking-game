@@ -4,7 +4,8 @@ extends CatSoul
 ## It is never in the way: nobody bumps into it, it jumps aside, and it sits where no cook has to stand.
 ##
 ## What it is up to (`plan`): "warm" by the fire, "guest" beside a traveler, "log" up on one, "cook" at somebody's legs, "water" watching it,
-## "roam" having a look round, "nap" in its own corner, "hunt" something nobody else sees, "mother" back to her, "beg", "eat", "aside", "play"
+## "roam" having a look round, "nap" in its own corner, "hunt" something nobody else sees, "mother" back to her, "beg", "eat", "aside", "play",
+## "dish" at their dish on the ground (catdish/), "bone" with a bone out of it
 
 const EASY := 1.25               # how it walks when it has time, see Kitten.hurry
 const BRISK := 1.65
@@ -30,6 +31,10 @@ var _owes := 0.0                 # seconds not thought about yet
 var _frame := 0
 var _eased := 1                  # it feels something in every such frame only: far away nobody notices
 var _tilt := 0.0
+var _bites_left := 0             # so hungry it is still, at the dish
+var _due := 0.0                  # until the next bite
+var _nothing := 0.0              # so long it has found nothing in there
+var _bone: Node3D                # what it carries
 
 
 func _init(what: Dictionary) -> void:
@@ -91,10 +96,18 @@ func _decide(dt: float) -> void:
 	full = maxf(0.0, full - dt)
 	stays -= dt
 	_look_again -= dt
+	if plan == "dish" and not kit.walking() and kit.pose == "eat":
+		_eats_on(dt)
 	if kit._hop or _trodden() or _look_again > 0.0:
 		return
 	_look_again = 0.22
 	if kit.walking():
+		if plan == "dish":                                   # its last steps lead right up to the dish, where the net ends
+			if all.dish() == null or not all.dish().has(self) or kit.path.size() > 2 and not ways.open(kit.path.slice(0, -2), kit.at()):
+				if not _goes_dish():
+					plan = ""
+					_walk(kit.at(), "sit", kit.way, EASY)
+			return
 		if kit.path and not aloft and not ways.open(kit.path, kit.at()):      # something was put down in its way
 			_walk(kit.path[-1], kit.wanted, kit.facing, kit.hurry)
 		return
@@ -149,6 +162,12 @@ func _trodden() -> bool:
 # ------------------------------------------------------------ something to eat
 
 func _food() -> bool:
+	if plan == "dish":
+		if all.dish() and all.dish().has(self) and _bites_left > 0:
+			return true
+		plan = ""
+	if plan == "bone":
+		return true
 	if plan == "eat":
 		plan = ""
 		var it := kitchen.thing(_crumb)
@@ -161,6 +180,9 @@ func _food() -> bool:
 	if full > 0.0 or kit.pose == "sleep" and _luck.randf() < 0.9:
 		_scent = 0.0
 		return false
+	var d := all.dish()
+	if d and d.fresh > who.slow * 0.7 and _goes_dish():
+		return true
 	var it := all.crumb_for(self)                            # somebody has dropped something
 	if it:
 		_crumb = it.id
@@ -181,6 +203,76 @@ func _food() -> bool:
 	if _scent > who.slow and all.count("beg") < 2:
 		return _beg(c)
 	return false
+
+
+## There is something in their dish: to a free place at it
+func _goes_dish() -> bool:
+	var s: Array = all.dish().seat(self)
+	if s.is_empty():
+		return false
+	var mid := Vector2(all.dish().global_position.x, all.dish().global_position.z)
+	if not _go_to(s[1], "eat", RUNS if s[1].distance_to(kit.at()) > 1.2 else BRISK, "dish", _towards(s[0], mid), s[0]):
+		return false
+	_bites_left = _luck.randi_range(9, 14) if who.body == "kitten" else _luck.randi_range(16, 26)
+	_due = _luck.randf_range(0.3, 0.7)
+	_nothing = 0.0
+	return true
+
+
+func _eats_on(dt: float) -> void:
+	_due -= dt
+	var d := all.dish()
+	if _due > 0.0:
+		return
+	_due = _luck.randf_range(0.55, 0.95)
+	if d == null or not d.has(self):
+		_bites_left = 0
+	elif (_bites_left == 6 or d.bare_bones()) and d.bone(who.body == "kitten") and _carries_off(d.bone(who.body == "kitten")):
+		return
+	elif d.bite(self):
+		_bites_left -= 1
+		_nothing = 0.0
+	else:
+		_nothing += 0.6
+		if _nothing > 1.5:
+			_bites_left = 0
+	if _bites_left <= 0:
+		_has_eaten(d)
+
+
+## Full. It says thank you to whoever put it there, or looks for a place close by where it can lie and look at them
+func _has_eaten(d: CatDish) -> void:
+	plan = ""
+	full = _luck.randf_range(40.0, 90.0)
+	_tell(_say_full, [d.giver if d and kitchen.cooks.has(d.giver) else fond])
+	var c: Cook = kitchen.cooks.get(fond)
+	if c and _gap(c) < 4.0 and all.stands(c) > 0.8 and all.count("cook") == 0 and _goes_cook():
+		return
+	var mid := kit.at()
+	var p := _place(mid, 0.5, 2.0, func(q: Vector2) -> float: return absf(q.distance_to(mid) - 0.9))
+	if not _rests(p, _towards(p, c.place if c else mid), "roam", 20.0, 60.0):
+		_something_else()
+
+
+## With a bone in its mouth it goes where it has peace, and gnaws at it until nothing is left
+func _carries_off(it: Item) -> bool:
+	var p := _place(kit.at(), 1.1, 3.0, func(q: Vector2) -> float: return _luck.randf())
+	if p == Vector2.INF:
+		return false
+	var look := _turned(p, _luck.randf() * TAU, NAN)
+	if is_nan(look) or not _go_to(p, "loaf", BRISK, "bone", look):
+		return false
+	_tell(_say_takes, [it.id])
+	stays = 30.0
+	_then = func() -> void:
+		_tell(_say_gnaws, [6.5])
+		_busy = 7.0
+		_then = func() -> void:
+			plan = ""
+			full = _luck.randf_range(25.0, 50.0)
+			stays = _luck.randf_range(15.0, 40.0)
+			_wait("loaf")
+	return true
 
 
 func _who_has_food() -> Cook:
@@ -435,7 +527,7 @@ static func _towards(from: Vector2, to: Vector2) -> float:
 
 
 ## on its way with a new plan. False: there is no way
-func _go_to(to: Vector2, then: String, speed: float, what: String, look: float) -> bool:
+func _go_to(to: Vector2, then: String, speed: float, what: String, look: float, last := Vector2.INF) -> bool:
 	if aloft:                                                # first down from the log
 		var down := _place(kit.at(), 0.36, 0.75, func(p: Vector2) -> float: return p.distance_to(to) * 0.3, 0.2)
 		if down == Vector2.INF or ways.way(down, to).is_empty():
@@ -443,20 +535,23 @@ func _go_to(to: Vector2, then: String, speed: float, what: String, look: float) 
 		plan = what
 		_tell(_say_jump, [down, 0.10, "idle", _towards(kit.at(), down), kit.position, false])
 		_wait("idle")
-		_on = _walk.bind(to, then, look, speed)
+		_on = _walk.bind(to, then, look, speed, last)
 		return true
-	if not _walk(to, then, look, speed):
+	if not _walk(to, then, look, speed, last):
 		return false
 	plan = what
 	return true
 
 
-func _walk(to: Vector2, then: String, look: float, speed: float) -> bool:
+## `last`: and from there one step further, to where the net of ways doesn't reach
+func _walk(to: Vector2, then: String, look: float, speed: float, last := Vector2.INF) -> bool:
 	var p := ways.way(kit.at(), to)
 	if p.is_empty():
 		if kit.walking():
 			_tell(_say_go, [PackedVector2Array(), "sit", kit.way, 1.0, kit.position])
 		return false
+	if last != Vector2.INF:
+		p.append(last)
 	_tell(_say_go, [p, then, look, speed * who.quick, kit.position])
 	_wait(then)
 	return true
@@ -492,6 +587,79 @@ func _say_rubs(who_: int) -> void:
 	feel("happy", 4.0)
 	_purr = maxf(_purr, 5.0)
 	_look([c.get_instance_id(), "head"], 5.0)
+
+
+## One bite out of the dish: of this thing so much is gone now, 0 to 1. 0: of what lies loose in there
+@rpc("authority", "reliable")
+func _say_bites(id: int, share: float) -> void:
+	_chew = 0.55
+	var it := kitchen.thing(id) if id else null
+	feel("snubs" if it and _awful(it) and who.body != "peg" else "eats", 0.9)
+	if it == null:
+		return
+	if share >= 0.999:
+		_gone_in(it)
+	elif Ware.can(it):
+		Ware.bite_off(it, share)
+	elif it.skin:                                            # from all sides
+		if not it.has_meta("bitten"):
+			it.set_meta("bitten", it.skin.basis)
+		it.skin.basis = (it.get_meta("bitten") as Basis).scaled_local(Vector3.ONE * (1.0 - 0.55 * share))
+
+
+@rpc("authority", "reliable")
+func _say_laps() -> void:
+	feel("eats", 0.9)
+	for i in 2:                                              # a cat's tongue is quick
+		create_tween().tween_callback(func() -> void: _hear("lap", kit.mouth(), 0.5, _luck.randf_range(0.92, 1.08))).set_delay(0.27 * i)
+
+
+@rpc("authority", "reliable")
+func _say_full(by: int) -> void:
+	fond = by
+	feel("happy", 5.0)
+	_purr = maxf(_purr, 10.0)
+	var c: Cook = kitchen.cooks.get(by)
+	if c:
+		_look([c.get_instance_id(), "head"], 5.0)
+		if _luck.randf() < 0.5:
+			_hear("trill", kit.mouth(), 0.5, 1.1)
+
+
+## the bone goes with it, across its mouth
+@rpc("authority", "reliable")
+func _say_takes(id: int) -> void:
+	var it := kitchen.thing(id)
+	_lets_go()
+	if it == null or it.skin == null:
+		return
+	_bone = it.skin
+	it.remove_child(_bone)
+	_bone.material_overlay = null
+	kitchen.remove_item(id)
+	kit.face.add_child(_bone)
+	var box: AABB = _bone.get_aabb() if _bone is MeshInstance3D else AABB()
+	var long: Vector3 = [Vector3.RIGHT, Vector3.UP, Vector3.BACK][box.get_longest_axis_index()]
+	var k := 1.0 / kit.size
+	var b := Basis(Quaternion(long, Vector3.RIGHT)).scaled(Vector3.ONE * k)
+	_bone.transform = Transform3D(b, Vector3(0, -0.022, 0.012) - b * box.get_center())
+	feel("happy", 2.0)
+
+
+@rpc("authority", "reliable")
+func _say_gnaws(secs: float) -> void:
+	_chew = secs
+	feel("eats", secs)
+	if is_instance_valid(_bone):
+		var t := _bone.create_tween()
+		t.tween_property(_bone, "scale", _bone.scale * 0.45, secs)
+		t.tween_callback(_lets_go)
+
+
+func _lets_go() -> void:
+	if is_instance_valid(_bone):
+		_bone.queue_free()
+	_bone = null
 
 
 @rpc("authority", "reliable")

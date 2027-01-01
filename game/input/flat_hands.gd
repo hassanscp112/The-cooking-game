@@ -821,7 +821,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
 		job = "stir"
-	elif held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85:
+	elif held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85 or v is CatBowl and CatDish.scraps(held):      # a whole fish lies across the cats' dish
 		job = "drop"
 	if job == "":
 		return false

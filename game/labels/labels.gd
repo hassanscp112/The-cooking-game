@@ -42,6 +42,7 @@ const STATIONS := {
 	kebab = {skin = "Manqal/Manqal", how = WOOD, on = Vector3(-0.975, 0.19, 0.0), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
 	fish = {skin = "Table_low/Eating_Table", how = BURNT, on = Vector3(0.10, 0.62, 0.05), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
 	cut = {skin = "Animals/Animal_Bench/Bench", how = BURNT, on = Vector3(0.0, 0.74, 0.0), out = Vector3(0, 1, 0), up = Vector3(0, 0, -1), wide = 1.4},
+	cats = {skin = "CatDish/Slice", how = BURNT, on = Vector3(0.0, 0.078, -0.338), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
 	meat = {skin = "Animals/Animal_Cart/Cart", how = BURNT, on = Vector3(0.05, 0.28, 0.57), out = Vector3(0, 0, 1)},
 }
 

@@ -133,6 +133,10 @@ PART = {
             'seeds': ('trickle/556974', [(.55, .97), (2.62, 3.04), (3.62, 4.04), (5.12, 5.54)], -25, dict(low=250, start=.006)),      # grain, close
             'bone': ('antlers_sticks/277585', [(.040, .19), (.713, .86), (1.422, 1.57), (1.611, 1.75)], -26, dict(low=250, high=7000, start=.001)),
         }),
+    'catdish': dict(
+        HITS={                                                   # drops in a small bowl, cut short: a tongue in the soup
+            'lap': ('splash_drip/536188', 4, .13, -34, dict(gap=.05, low=260, high=5200, long=True)),
+        }),
     'burger': dict(
         HITS={
             'smash': ('food_squish/151184', 3, .45, -23, dict(gap=.04, long=True, low=80)),
