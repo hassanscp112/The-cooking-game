@@ -218,7 +218,7 @@ def counter(b, r):
     sell('lamb_shank', -3.38, 7, (.150, 0), .05, .04, rows=(4, 1))
     board(b, r, -2.85, top, (.235, .225), -.05, 'warm', ferns=11)
     sell('chicken', -2.85, 6, (.115, .088), .04, -.05, rows=(3, 2), out=.10)
-    dish(b, (-2.33, top, ZC), .205, 'honey', 3)
+    dish(b, (-2.33, top, ZC), .205, 'brown', 3)
     sell('chicken_fillet', -2.33, 6, (.105, 0), .02, .08, rows=(3, 1))
     # today's cut: a round block under its own lamp
     b.lathe([(.215, 0), (.232, .02), (.228, .064), (.21, .076), (.001, .074)], 16, (-1.75, top, ZC), 'warm', .02, squash=(1.40, 1.))
