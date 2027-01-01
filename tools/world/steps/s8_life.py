@@ -17,7 +17,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from world import *
 from steps.s8_climate import feel, LAPSE
 from steps.s8_realms import realms
-from steps.s8_kinds import kinds
+from steps.s8_kinds import kinds, KINDS
+from steps.s8_ways import ways, thirst
+from steps.s8_book import teachers, page
 
 ln = math.log
 # ---- knobs ----
@@ -94,7 +96,7 @@ def grounds(w):
         dry = X['pet'] / np.maximum(X['rain'], 1); ro = np.zeros((H, W)); ro[on] = X['rain'] * ((1 + dry ** 2.6) ** (1 / 2.6) - dry)                                # Fu 1981: what the air does not take
         q = quick_flow(z.astype('f8'), land == 0, ro, w.area())
     X['stream'] = np.log1p(around(maximum_filter, np.where(land == 0, 0, q), 5)[on]) - 2 * np.log(rough(3) + 3)                                                    # much water, little slope
-    X['snow'] = np.where(T < 1, P, 0).sum(0); X['melt'] = MELT * 30.44 * (SWAY / math.sqrt(2 * math.pi) * np.exp(-T ** 2 / 2 / SWAY ** 2) + T / 2 * erfc(-T / math.sqrt(2) / SWAY)).sum(0)
+    X['flow'] = np.where(land == 0, 0, q)[on]; X['snow'] = np.where(T < 1, P, 0).sum(0); X['melt'] = MELT * 30.44 * (SWAY / math.sqrt(2 * math.pi) * np.exp(-T ** 2 / 2 / SWAY ** 2) + T / 2 * erfc(-T / math.sqrt(2) / SWAY)).sum(0)
     X['ice'] = (w.get('glacier')[on] > 20) if w.has('glacier') else X['snow'] > X['melt']
     return X, row, col
 
@@ -149,16 +151,35 @@ def quiet(S, ids, row, col, ice):
     return out
 
 
+def book(w, b, k, r, share, lonely):
+    """Who lives where: everything of life.json but the ways"""
+    area = np.broadcast_to(w.area()[:, None], (H, W)); land = (w.get('land') > 0) & (b > 0) & (r > 0); sums = lambda a, n: np.bincount(r[land].astype(int) * n + a[land], area[land], minlength=(int(r.max()) + 1) * n).reshape(-1, n)
+    B, K = sums(b, 16), sums(k, 64); areas = {i: {j: float(B[i, j]) for j in range(1, 16) if B[i, j] > 0} for i in range(1, len(B)) if B[i].sum() > 0}; family = teachers(areas, {i: float(K[i, 1]) for i in areas})
+    realms_ = {i: dict(like=family[i], km2=int(B[i].sum()), lands={BIOMES[j]: int(v) for j, v in sorted(areas[i].items(), key=lambda x: -x[1])}, shares_with={int(j + 1): round(float(x), 2) for j, x in enumerate(share[i - 1]) if j + 1 != i and x > .02} if i <= len(share) else {}) for i in areas}
+    life = {i: {BIOMES[j]: page(family[i], j) for j, v in areas[i].items() if v > 3000 and page(family[i], j)} for i in areas if family[i] != 'nobody'}
+    for s in lonely:                                                                       # islands far out: some of their kinds live nowhere else
+        i = int((90 - s['lat']) * H / 180), int((s['lon'] + 180) * W / 360) % W; j = int(b[i]) or int(around(maximum_filter, b[max(i[0] - 3, 0):i[0] + 4], 7)[min(i[0], 3), i[1]])
+        if s['own'] > .1 and j and j != 15: s.update(biome=BIOMES[j], only_here=page('lonely islands', j))
+    lands = {n: dict(name=KINDS[n][0], built=bool(KINDS[n][1]), like=KINDS[n][2], km2=int(K[:, n].sum()), realms=[i for i in areas if K[i, n] > 5000]) for n in KINDS if K[:, n].sum() > 0}
+    about = 'realms: lands that share their life; like: the real part of the Earth whose kinds live there. life: [realm][biome]. Food: when nature gives it, in the seasons of that land (south of the equator half a year later). own: share of an island\'s kinds that live nowhere else. lands: our own kinds of land; built false means nature puts them in this world and nobody has made them yet. herds: path has the place (latitude, longitude) in the middle of each month from January. birds: path from summer to winter.'
+    return dict(about=about, realms=realms_, life=life, islands=lonely, lands=lands), family
+
+
 def run(w):
+    """Puts biome, kind and realm, tells life. Gives back what it worked with, for tests"""
+    if not (w.get('land') == 1).any():                                                     # a world of water
+        for n in ('biome', 'kind', 'realm'): w.put(n, np.zeros((H, W), 'u1'))
+        w.tell('life', dict(realms={}, life={}, islands=[], lands={}, herds=[], birds=[], gates=[], salmon=[])); return None
     X, row, col = grounds(w); S = suits(X); ids = [n[0] for n in NICHES]
-    b = quiet(S, ids, row, col, X['ice'])
-    lake = w.get('land') == 2
+    b = quiet(S, ids, row, col, X['ice']); lake = w.get('land') == 2
     if lake.any(): b[lake] = around(maximum_filter, b, 3)[lake]                            # lakes belong to the land around them (score and pictures leave them out)
     w.put('biome', b)
-    full = lambda v: (lambda a: (a.__setitem__((row, col), v), a)[1])(np.zeros((H, W), 'f4'))
+    full = lambda v, f=0.: (lambda a: (a.__setitem__((row, col), v), a)[1])(np.full((H, W), f, 'f4'))
     k = kinds(w, X, row, col, b, suit); k[lake] = around(maximum_filter, k, 3)[lake]; w.put('kind', k)
     r, share, lonely = realms(w, full(X['cold']), full(X['moist']), w.get('land') == 1); w.put('realm', r)
-    return X, b, k, r, share, lonely, row, col
+    life, family = book(w, b, k, r, share, lonely); T = np.asarray(w.get('temp'), 'f4')
+    go, sky = ways(w, T, np.asarray(w.get('rain'), 'f4'), thirst(T, full(X['pet'])), b, full(X['stream'], -9), full(X['flow']), r, family); life.update(go); w.tell('life', life)
+    return dict(X=X, row=row, col=col, biome=b, kind=k, realm=r, share=share, life=life, sky=sky)
 
 
 if __name__ == '__main__':
