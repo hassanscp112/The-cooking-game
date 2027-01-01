@@ -13,6 +13,11 @@ func motion() -> String:
 	return "" if _bowl else "up"
 
 
+## the meat turns under it, that is enough
+func alone(_t: float) -> Vector2:
+	return Vector2.ZERO
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_bowl = null
 	if not held is SauceTool or hit.is_empty():

@@ -13,6 +13,7 @@ uniform float middling = 0.12;           // how bright the first tile is, about:
 uniform bool soot = true;                // the third tile is soot, with sparks crawling in it. If not it is wood, which has no shine
 uniform vec3 fire_at = vec3(0.0, 0.3, 0.0);
 uniform vec3 fire_light = vec3(0.0);
+uniform float share = 1.0;               // how strong the fire at fire_at is beside the cooks' one: the travelers' pot hangs over another, see tripod/camp_tripod.gd
 uniform vec3 hearth_at = vec3(0.0);      // a second fire of its own, close to it: the big pot stands on one
 uniform vec3 hearth_light = vec3(0.0);
 uniform float polish = 0.0;              // copper: a dull mirror, bent by every dent of the hammer
@@ -48,7 +49,7 @@ void fragment() {
 	float d2 = dot(to, to);
 	float nl = clamp((dot(normalize(face), to) / sqrt(d2 + 0.01) + 0.60) / 1.60, 0.0, 1.0);
 	float reach = clamp(1.0 - d2 / 140.0, 0.0, 1.0);
-	vec3 glow = fire_light * (nl * nl * COLOR.a * reach * reach / (0.24 + d2 * 1.0));
+	vec3 glow = fire_light * share * (nl * nl * COLOR.a * reach * reach / (0.24 + d2 * 1.0));
 	to = hearth_at - at;
 	d2 = dot(to, to);
 	nl = clamp((dot(normalize(face), to) / sqrt(d2 + 0.01) + 0.25) / 1.25, 0.0, 1.0);
@@ -62,7 +63,7 @@ void fragment() {
 		n = normalize(n - (side * dent.x + cross(n, side) * dent.y) * 3.0);
 		vec3 r = reflect(normalize(at - CAMERA_POSITION_WORLD), n);
 		vec3 seen = mix(sky_down * 0.5, sky_up, smoothstep(-0.25, 0.75, r.y) * smoothstep(-0.2, 0.35, r.y));
-		seen += fire_light * 0.22 * pow(max(dot(r, normalize(fire_at - at)), 0.0), 9.0);
+		seen += fire_light * share * 0.22 * pow(max(dot(r, normalize(fire_at - at)), 0.0), 9.0);
 		seen += hearth_light * 0.5 * pow(max(dot(r, normalize(hearth_at - at)), 0.0), 6.0);
 		vec3 own = col / max(max(col.r, max(col.g, col.b)), 0.02);
 		EMISSION += own * own * seen * polish * COLOR.r * (1.0 - rusty) * (1.0 - third);

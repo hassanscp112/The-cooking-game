@@ -7,9 +7,10 @@ extends RefCounted
 
 const JUICE := 0.18              # so much of a chopped onion runs out of it
 const GREEN := ["parsley", "mint", "spinach", "dill"]
+const RED := ["beef", "brisket", "venison", "camel"]            # darker than lamb
 const PALE := ["onion", "garlic", "onion_water"]
 ## what a knife may turn into this: what it is called on the table, and in here
-const CHOPS := {lamb = "lamb", meat = "beef", tail_fat = "tail_fat", onion = "onion", garlic = "garlic", parsley = "parsley", mint = "mint", spinach = "spinach", dill = "dill", chili = "chili", pepper = "pepper"}
+const CHOPS := {lamb = "lamb", meat = "beef", brisket = "brisket", venison = "venison", camel = "camel", tail_fat = "tail_fat", onion = "onion", garlic = "garlic", parsley = "parsley", mint = "mint", spinach = "spinach", dill = "dill", chili = "chili", pepper = "pepper"}
 
 var parts := {}
 var mixed := 1.0
@@ -90,7 +91,7 @@ func shares(kinds: Array) -> float:
 
 ## the colour of a Mound: r tail fat, g pale, b green, a beef
 func colour() -> Color:
-	return Color(share("tail_fat"), shares(PALE), shares(GREEN), share("beef"))
+	return Color(share("tail_fat"), shares(PALE), shares(GREEN), shares(RED))
 
 
 ## how much juice is in it that one could squeeze out, 0..1
@@ -103,7 +104,7 @@ func volume() -> float:
 
 
 func fat() -> float:
-	return share("tail_fat") + 0.14 * share("lamb") + 0.10 * share("beef")
+	return share("tail_fat") + 0.14 * share("lamb") + 0.10 * shares(RED)
 
 
 ## 0 falls to pieces .. 1 holds on to the iron. Kneading binds it; wet onions and too little or too much fat don't
@@ -130,7 +131,7 @@ func paint(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("fatty", clampf(fat(), 0.0, 0.95))
 	m.set_shader_parameter("onion", clampf(share("onion") + share("garlic"), 0.0, 1.0))
 	m.set_shader_parameter("herbs", clampf(shares(GREEN), 0.0, 1.0))
-	m.set_shader_parameter("beef", clampf(share("beef") / maxf(share("beef") + share("lamb"), 0.01), 0.0, 1.0))
+	m.set_shader_parameter("beef", clampf(shares(RED) / maxf(shares(RED) + share("lamb"), 0.01), 0.0, 1.0))
 	m.set_shader_parameter("mixed", mixed)
 	m.set_shader_parameter("worked", worked)
 	m.set_shader_parameter("grain", lerpf(0.172, 0.112, fine))

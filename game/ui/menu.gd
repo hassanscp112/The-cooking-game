@@ -11,6 +11,7 @@ var view: PixelView
 var _pressed := ""
 var _keys := false               # somebody uses keys: the pointer has to move again before it counts
 var _busy := false
+var _new := true                 # other words have come up
 
 
 func words() -> Array[String]:
@@ -24,7 +25,7 @@ func words() -> Array[String]:
 func _which_cart() -> void:
 	_keys = _keys and title.over != ""
 	var list: Array[String] = ["GO ON", "NEW CART", "BACK"]
-	if Saved.old():
+	if Saved.old_ones():
 		list.insert(2, "OLD CARTS")
 	title.turn_over(list)
 	hud.cart(Saved.about())
@@ -32,6 +33,9 @@ func _which_cart() -> void:
 
 ## a new one: out on the road with an open cart and a fire one builds, or the cooking cart at the roadside for ever
 func _which_way() -> void:
+	if Phone.here():                                         # only the endless one is for phones
+		_what_cart()
+		return
 	_keys = _keys and title.over != ""
 	title.turn_over(["JOURNEY", "ENDLESS", "BACK"] as Array[String])
 	hud.cart({})
@@ -50,9 +54,9 @@ func _what_cart(journey := false) -> void:
 
 ## one step back from the words that swim there now
 func _words_before() -> void:
-	if "FULL CART" in title.words:
+	if "FULL CART" in title.words and not Phone.here():
 		_which_way()
-	elif "ENDLESS" in title.words and Saved.there():
+	elif ("ENDLESS" in title.words or "FULL CART" in title.words) and Saved.for_here():
 		_which_cart()
 	else:
 		_first_words()
@@ -68,6 +72,7 @@ func take(file: String) -> void:
 	if not _busy and title.on and Saved.take_back(file):
 		_busy = true
 		hud.cart({})
+		title.sit_anew()
 		start.emit()
 
 
@@ -102,6 +107,12 @@ func _pointer(on: bool) -> void:
 func _process(_dt: float) -> void:
 	if title.on:
 		title.still = hud.board.open() or title.flying()
+		if title.turning() or title.flying():
+			_new = true
+		elif _new and not hud.board.open():
+			_new = false
+			if PadInput.on and title.over == "":             # a controller has no pointer: it is always on a word
+				_step(0)
 		if hud.board.called and not hud.board.open() and not _busy and not title.flying() and not title.turning():      # a friend asks
 			hud.board.show_page("called", title.cam)
 
@@ -162,7 +173,7 @@ func choose(w: String) -> void:
 		return
 	title.dunk(w)
 	match w:
-		"COOK" when Saved.there():
+		"COOK" when Saved.for_here():
 			_which_cart()
 		"BACK":
 			_words_before()

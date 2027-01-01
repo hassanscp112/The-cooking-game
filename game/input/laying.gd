@@ -32,6 +32,8 @@ func press(dt: float) -> void:
 	if not f.turning:
 		_press = 0.0
 		return
+	if _press == 0.0:                                        # a stick may have left a part of a step
+		_rest = 0.0
 	if _press == 0.0 or _press > AGAIN.x:
 		f.turn += NOTCH
 		_press = maxf(_press - AGAIN.y, 0.001) if _press > AGAIN.x else 0.001

@@ -215,10 +215,6 @@ func _put_away() -> void:
 	for n in [f.camp._flames, f.camp._coals, f.camp._sparks]:
 		_hid.append([n, "burns"])
 	_hid.append([f.camp._smoke, "glows"])
-	if here:
-		for n in here.get_children():
-			if String(n.name).begins_with("Camp_"):
-				_hid.append([n, "burns"])
 	var t := _tripod()
 	_hid.append([t, "stands"])
 	for c: CollisionShape3D in t.find_children("*", "CollisionShape3D", true, false):

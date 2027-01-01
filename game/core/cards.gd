@@ -3,10 +3,12 @@ class_name Cards
 ##
 ## model     piece of the model file
 ## solid     its simple solid shapes (see ShapeMath)
+## felt      the same for the fingers alone, out to its skin, where `solid` is slimmer than it looks: or they close into it
 ## grips     where a hand can hold it:
 ##             {bar = from, to = the end at the thumb, r, back = which way the back of a right hand faces, diag = how slanted it lies in the palm}
 ##             {rim = radius, y}      held by its side, thumb over the rim
-##             {ball = centre, r}     held from above
+##             {ball = centre, r}     held from above. lean: how far the hand leans over there, 0.45 for what is round, about 0.1 for a flat top.
+##                                    long = axis: along that it isn't round, so there the hand lies level
 ##             {edge = half size, y}  a flat thing, held by its nearest edge
 ## carry     how it is turned in the hand while you carry it, degrees
 ## lay       how it is turned when it lies down, degrees

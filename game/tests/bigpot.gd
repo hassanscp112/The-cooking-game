@@ -111,7 +111,7 @@ func _a_straight_pull() -> void:
 	still()
 	await at_pot()
 	f.grip = true
-	await wait(0.5)
+	await wait(0.28)                                          # longer, and it goes round by itself
 	var from := ladle.p
 	for i in 45:
 		f.drag += Vector2(-0.006, 0)

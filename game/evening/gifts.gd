@@ -81,7 +81,7 @@ func next_one() -> String:
 
 ## a sack with nothing in it that isn't here already, or on its way: another one brought it, or a shop had it
 func _known(g: Dictionary) -> bool:
-	if g.has("parts") or not g.has("foods"):
+	if not g.get("parts", []).is_empty() or not g.has("foods"):
 		return false
 	var here := []
 	for id: String in owned + slots.map(func(s: Dictionary) -> String: return s.get("id", "")):
@@ -808,8 +808,6 @@ func begin(c: Dictionary, laid: bool, journey := false) -> void:
 		var titles := kitchen_titles()
 		kitchen.only_parts(titles)
 		kits.begin(owned, journey, true)
-		if c.is_empty() and not everything and not journey:
-			kits.plain_water()
 		var pantry := kitchen.get_node_or_null("Pantry") as Pantry
 		if pantry and everything:
 			pantry.only(Pantry.lines().keys())

@@ -189,8 +189,8 @@ static var _solid := {}          # squares of the land: [from, to or null, so fa
 
 static func _survey() -> void:
 	var c := Clearing.camp()
-	for f: Vector3 in [Clearing.FIRE, Clearing.CAMP]:
-		_file(Vector2(f.x, f.z), null, c.ring + LOW)
+	_file(Vector2(Clearing.FIRE.x, Clearing.FIRE.z), null, c.ring + LOW)
+	_file(Vector2(Clearing.CAMP.x, Clearing.CAMP.z), null, Tripod.FOOT + LOW)      # the travelers' tripod always stands
 	for t: Array in c.circles:
 		_file(Vector2(t[0], t[1]), null, float(t[2]) + (LOW if t.size() > 3 and t[3] - Clearing.high(Vector2(t[0], t[1])) < 1.3 else TALL))
 	for b: Dictionary in c.bars:

@@ -28,6 +28,10 @@ func motion() -> String:
 	return "side"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0.25, 0)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if _slicing:
 		return _d if is_instance_valid(_d) else null
