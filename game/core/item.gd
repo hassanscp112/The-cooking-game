@@ -95,7 +95,7 @@ func deep() -> float:
 
 
 func shapes() -> Array:
-	return card.solid
+	return card.felt if card.has("felt") else card.solid
 
 
 ## what a late friend must know about it besides its place
