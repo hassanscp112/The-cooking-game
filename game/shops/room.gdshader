@@ -19,6 +19,8 @@ uniform float plain = 0.0;                 // 1: the grey version, before anythi
 // what hangs on strings (bunches, braids, baskets) and leaves on their way down are part of the same piece: UV2.x carries on top the number of the string
 uniform vec4 strings[64];                  // where it is tied, and how long it is. 0 long: a leaf that falls from there
 uniform vec2 swings[64];                   // how far its lower end is out of plumb now, in metres (shops.gd)
+// what is for sale: UV2.y says (place + 1) * 64 + the how many-th piece it is there, and behind the point how much light it has left while all others lie on it. 63: what holds them (tools/shops/stock.py)
+uniform vec2 shelves[64];                  // how many are left at this place, and how many it holds when it is full (shops.gd)
 varying vec3 at;
 varying flat vec3 wears;
 varying vec3 light;
@@ -60,12 +62,26 @@ void vertex() {
 			VERTEX = tied.xyz + vec3(rock * 0.22 + fell * cos(float(string)) * 0.35, mix(-0.0, 0.02 - tied.y, fell), cos(t * 13.0) * 0.12 * flies + fell * sin(float(string)) * 0.35) + l;
 		}
 	}
+	float ember = UV2.y * UV2.y * 4.0;
+	float covered = 1.0;
+	if (UV2.y > 63.5) {
+		float whose = floor(UV2.y);
+		float piece = mod(whose, 64.0);
+		vec2 shelf = shelves[int(whose / 64.0) - 1];
+		float over = piece > 62.5 ? shelf.y : shelf.y - 1.0 - piece;      // so many lie on it when the place is full
+		covered = mix((UV2.y - whose) / 0.98, 1.0, clamp((shelf.y - shelf.x) / max(over, 1.0), 0.0, 1.0));
+		ember = 0.0;
+		if (piece < 62.5 && piece > shelf.x - 0.5) {
+			VERTEX = vec3(0.0);                // somebody has it
+		}
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	bend = NORMAL.y > 0.9998 ? vec3(0.0) : normalize(mat3(MODEL_MATRIX) * NORMAL);
 	wears = vec3(mod(w, 64.0), mod(floor(w / 64.0), 64.0), floor(w / 4096.0));
 	vec2 l = COLOR.rg * COLOR.rg * 4.0;
 	vec3 day = day_in(sky_up, sky_down, sun_light);
-	light = lamp_light * (l.x * lamps) + day * (l.y * open) + ember_light * (UV2.y * UV2.y * 4.0 * embers) + vec3(0.15, 0.135, 0.12);
+	light = lamp_light * (l.x * lamps) + day * (l.y * open) + ember_light * (ember * embers) + vec3(0.15, 0.135, 0.12);
+	light *= covered;
 	light *= rest(light);
 }
 
