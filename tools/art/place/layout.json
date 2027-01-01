@@ -75,6 +75,7 @@
  "stations_note": "Places kept for the stations round the cart, the same as game/core/places.gd: middle, half its size, turned like rotation.y in degrees. The ground there is level, no root, stone, fern or standing water comes nearer than 0.9 m.",
  "stations": [
   {"name": "pantry", "at": [-5.1, -1.7], "half": [0.72, 0.36], "turn": -90},
+  {"name": "meats", "at": [-5.2, 1.56], "half": [0.9, 0.43], "turn": -76},
   {"name": "rice", "at": [-5.1, -4.95], "half": [0.72, 0.36], "turn": -90},
   {"name": "stoves", "at": [-5.0, -8.45], "half": [1.05, 0.36], "turn": -106},
   {"name": "cutting", "at": [5.1, -2.4], "half": [0.9, 0.36], "turn": 90},

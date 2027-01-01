@@ -94,6 +94,10 @@ func _every_ware() -> void:
 	await wait(0.2)
 	await start_again()
 	g.crowd.on = false
+	check("two pieces of meat that somebody forgot don't lie on each other on a new cart with one board", _with_one_board())
+	for id: String in ["second_board", "coals"]:             # the knives' table and a pot, which a new cart gets later
+		y().owned.append(id)
+		y().give(Worth.gift(id), PackedInt32Array())
 	var sum := 0
 	for id: String in Worth.WARES:
 		var w: Dictionary = Worth.WARES[id]
@@ -112,7 +116,7 @@ func _every_ware() -> void:
 		if n.begins_with("Ware") or card.get("called", Names.said(id)) != n:
 			odd.append([id, n, card.get("called")])
 	check("the word under the dot is what it is, not what the game calls it", odd.is_empty(), odd)
-	check("travelers bring none of it", y().next_one() == "cushions", y().next_one())
+	check("travelers bring none of it", y().next_one() == "beef", y().next_one())
 	var both := []
 	for one: Dictionary in Worth.gifts():
 		if not one.has("shop") and not one.has("gone") and not one.has("parts"):
@@ -144,7 +148,7 @@ func _full_shelves() -> void:
 	check("the keeper saw somebody come in", ear.heard.has("came_in"), ear.heard)
 	check("the purse lies on the counter", s._pouch.visible and s._pouch.collision_layer == 1)
 	var free := Worth.WARES.keys().filter(func(id: String) -> bool: return Worth.WARES[id].has("start"))
-	check("what every cart has from the first morning costs nothing", free.size() == 3 and free.all(func(id: String) -> bool: return id in Pantry.MORNING and Worth.WARES[id].price == 0 and m.has(id)), free)
+	check("what every cart has from the first morning costs nothing", free.size() == 2 and free.all(func(id: String) -> bool: return id in Pantry.MORNING and Worth.WARES[id].price == 0 and m.has(id)), free)
 	check("and its slate says so", s._slates["onion"][2] == "have" and s._slates["garlic"][2] == "2", [s._slates["onion"][2], s._slates["garlic"][2]])
 
 
@@ -400,6 +404,9 @@ func _not_enough() -> void:
 func _borrowed() -> void:
 	if trug():
 		k.get_node("Gather").act("lay", [trug().id, Transform3D(Basis(), Vector3(AT.x + 6.0, Clearing.high(AT + Vector2(6, 9)), AT.y + 9.0)), false])
+	for t: Trug in m.lent():                                 # the shop that stood here before had its door at the same place, and its basket somewhere else beside it
+		if t.global_position.distance_to(s._basket.origin) > 0.4:
+			m.takes_back(t)
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	check("one stands by the door", await until(func() -> bool: return m.lent().size() == 1, 3.0), m.lent())
 	var t: Trug = m.lent()[0]
@@ -581,6 +588,14 @@ func _todays_cut() -> void:
 
 
 ## each on its own board, and there it stays. A leg may turn onto its flat side
+func _with_one_board() -> bool:
+	var one := k.make("cut_hen", 64990, m.cut_home("cut_hen"))
+	var other := m.cut_home("cut_lamb_leg")
+	var good := one.global_position.distance_to(other.origin) > 0.3 and on_a_table(other.origin) and on_a_table(one.global_position)
+	k.remove_item(64990)
+	return good
+
+
 func _lie_still(kinds: Array) -> bool:
 	var were := {}
 	for i: Item in k.items:

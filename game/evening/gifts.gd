@@ -15,6 +15,7 @@ const BY_ROAD := 2                                           # so many wait ther
 const BOUGHT := [Vector2(4.15, 7.95), Vector2(4.85, 7.75), Vector2(5.55, 7.95), Vector2(6.25, 7.75), Vector2(6.95, 7.95), Vector2(4.75, 8.65), Vector2(5.55, 8.75)]      # and here, beside them, what came from the shops
 const APART := 0.62                                          # each so far from the middle of their place
 const LATE := 1.5                                            # seconds; if by then nobody has it on its back, it stands there by itself
+const BY_TRUNK := Vector3(0.95, 0.0, 0.75)                   # the saws are unpacked beside the trunk they wait on
 const THERE := 0.55                                          # so near to its place it is set up
 const REACH := 0.17                                          # the jar's mouth over the bowl
 const POUR := [16.0, 90.0]                                   # coins a second: first, and after a while
@@ -25,6 +26,7 @@ var everything := true                                       # a cart to try thi
 var owned: Array[String] = []
 var slots := [{}, {}, {}, {}, {}, {}, {}, {}, {}]            # {id, paid, how: comes, waits, loose; by: whose note it is}. The first two for travelers, the rest for what was bought in the village
 var back := 0                                                # coins that lay on something nobody brings any more: they belong in the jar
+var kits := Kits.new()
 var _shown := [{}, {}, {}, {}, {}, {}, {}, {}, {}]                                       # what one sees of it: {node, rope, post, img, tex, bowl, body, block}
 var _flag: Node3D
 var _wave := 0.0
@@ -79,7 +81,7 @@ func next_one() -> String:
 
 ## a sack with nothing in it that isn't here already, or on its way: another one brought it, or a shop had it
 func _known(g: Dictionary) -> bool:
-	if g.has("parts") or not g.has("foods"):
+	if not g.get("parts", []).is_empty() or not g.has("foods"):
 		return false
 	var here := []
 	for id: String in owned + slots.map(func(s: Dictionary) -> String: return s.get("id", "")):
@@ -122,13 +124,17 @@ func place(id: String) -> Transform3D:
 	var table := func(s: String) -> Transform3D:
 		var t := Places.line(s)
 		return on.call(t[0].x, Table.HIGH, t[0].y, t[1]) if kitchen.tables.any(func(q: Table) -> bool: return q.spot == s) else ground.call(t[0], t[1])
+	var counter := func(what: String) -> Transform3D:        # the table under it may come with this very gift, see Kits.ON
+		var c := Places.on_counter(what)
+		var t := Places.table_of(what)
+		return c if t == "" or kitchen.tables.any(func(q: Table) -> bool: return q.spot == t) else ground.call(Vector2(c.origin.x, c.origin.z))
 	match at:
 		"tea":
 			return on.call(Places.spot("tea").x + 0.12, Kitchen.TOP, 0.0, PI / 2)
 		"manqal":
 			return Places.at("manqal")
 		"pan":
-			return Places.on_counter("pan")
+			return counter.call("pan")
 		"bowls":
 			return Places.on_counter("bowl_2")
 		"lanterns", "cloth":
@@ -149,6 +155,22 @@ func place(id: String) -> Transform3D:
 			return ground.call(Places.by_fire("fish_2"))
 		"roast":
 			return ground.call(Places.by_fire("roast"))
+		"rest":
+			return ToolRest.stand
+		"jug":                                               # on a journey it stands elsewhere on the open cart
+			return (kitchen.get_node("Journey") as Journey).place_of(3, Places.on_counter("jug"))
+		"tray_stand", "cutting", "stoves":
+			return table.call(at)
+		"baskets":
+			var h := (kitchen.get_node("Gather") as Gather).hung(1).origin
+			return ground.call(Vector2(h.x, h.z))
+		"barrow":
+			return ground.call(Vector2(Woods.PARKED[0], Woods.PARKED[1]))
+		"trunk":
+			var t := (kitchen.get_node("Woods") as Woods).trunks[0].global_transform * BY_TRUNK
+			return ground.call(Vector2(t.x, t.z))
+		"pond":
+			return ground.call(Fishing.beside(0.95, 2.20))
 		"logs":
 			var b: Dictionary = Clearing.camp().bars[1]
 			return ground.call(Vector2(b.a[0] + b.b[0], b.a[2] + b.b[2]) * 0.5 + Vector2(0.62, -0.42), 0.98)
@@ -157,7 +179,7 @@ func place(id: String) -> Transform3D:
 		var s := Places.at(g.station)
 		return on.call(s.origin.x, g.stands.y if g.get("stands") is Vector3 else s.origin.y, s.origin.z)
 	if g.has("counter"):                                     # a place of COUNTER there
-		return Places.on_counter(g.counter)
+		return counter.call(g.counter)
 	if g.get("stands") is Vector3:
 		return on.call(g.stands.x, g.stands.y, g.stands.z)
 	return on.call(-1.9, Clearing.high(Vector2(-1.9, -1.35)), -1.35)
@@ -566,6 +588,7 @@ func _untie(i: int) -> void:
 func _loosen(i: int) -> void:
 	if slots[i].is_empty() or not _shown[i].has("node"):
 		return
+	lay(slots[i].id)                                         # here it is still on its way, and somebody else has already paid it and cut the rope
 	slots[i].how = "loose"
 	var v: Dictionary = _shown[i]
 	var at: Transform3D = v.node.global_transform
@@ -680,6 +703,8 @@ func _set_up(i: int, at: Transform3D, ids: PackedInt32Array) -> void:
 		return
 	var id: String = slots[i].id
 	var g := Worth.gift(id)
+	if kitchen.thing(FIRST + i):
+		kitchen.thing(FIRST + i).collision_layer = 0         # it is there until the end of this frame, and what was in it needs the place
 	kitchen.remove_item(FIRST + i)
 	_take_away(i)
 	if id not in owned:
@@ -688,7 +713,10 @@ func _set_up(i: int, at: Transform3D, ids: PackedInt32Array) -> void:
 	if i < BY_ROAD and g.has("brought"):                     # an older cart: a traveler had it with everything
 		_as_brought(g)
 		g = g.merged({foods = g.get("foods", []) + g.brought}, true)
+	var had := kits.there()
 	give(g, ids)
+	if kitchen.host():
+		kits.finds_room.call_deferred(had)                   # when the friends have heard of it
 	came.emit(id)
 
 
@@ -702,10 +730,12 @@ func _as_brought(g: Dictionary) -> void:
 func give(g: Dictionary, ids: PackedInt32Array) -> void:
 	if g.has("gone"):
 		return
+	kits.table_for(g.get("id", ""))                          # first the table, then what stands on it
 	for p: String in g.get("parts", []):
 		kitchen.bring_part(p)
 	if g.has("foods") and kitchen.host() and kitchen.has_node("Pantry"):
 		(kitchen.get_node("Pantry") as Pantry).bring(g.foods)
+	kits.give(g.get("id", ""))
 	var things: Array = g.get("things", [])
 	for k in mini(things.size(), ids.size()):
 		if kitchen.thing(ids[k]) == null:
@@ -761,7 +791,7 @@ func _fly_flag() -> void:
 # ------------------------------------------------------------ beginning, saving, friends
 
 ## on the host, when the real game begins: `c` is what keep() gave last time, or {}; `laid`: the table is as it was, bundles and all
-func begin(c: Dictionary, laid: bool) -> void:
+func begin(c: Dictionary, laid: bool, journey := false) -> void:
 	if not laid:
 		clear()
 		everything = c.get("everything", Saved.everything)
@@ -769,12 +799,17 @@ func begin(c: Dictionary, laid: bool) -> void:
 		if not c.has("shops"):                               # from before there were shops: it keeps all it has
 			for id: String in owned.duplicate():
 				_as_brought(Worth.gift(id))
+		if everything or not c.is_empty() and not c.has("kits"):
+			_has_kits()
 		if everything:                                       # and a full cart has all they sell, its bowls too
 			for g: Dictionary in Worth.gifts():
 				if g.has("shop") and not big(g) and g.id not in owned and not c.get("slots", []).any(func(s: Array) -> bool: return s and s[0] == g.id):
 					owned.append(g.id)
 		var titles := kitchen_titles()
 		kitchen.only_parts(titles)
+		kits.begin(owned, journey, true)
+		if c.is_empty() and not everything and not journey:
+			kits.plain_water()
 		var pantry := kitchen.get_node_or_null("Pantry") as Pantry
 		if pantry and everything:
 			pantry.only(Pantry.lines().keys())
@@ -789,6 +824,26 @@ func begin(c: Dictionary, laid: bool) -> void:
 			give(Worth.gift(id).merged({parts = [], foods = []}, true) if everything else Worth.gift(id), _numbers(id))
 		_put_back(c.get("slots", []))
 		_tell_all()
+
+
+## from before a new cart began with so little, or a full one: all of the first kitchen is there, and the foods it began with
+func _has_kits() -> void:
+	for id: String in Kits.ids() + [Worth.BOUGHT + "mushroom"]:
+		if id not in owned:
+			owned.append(id)
+
+
+## somebody came to help: nobody has to wait for a knife
+func _a_knife() -> void:
+	if kitchen.host() and evening.on:
+		for number: int in kits.knives():
+			_all(_lay, [number])
+
+
+@rpc("authority", "reliable")
+func _lay(number: int) -> void:
+	if number in Kits.KNIVES:
+		kits.lay(number)
 
 
 func _tell_all() -> void:
@@ -817,7 +872,7 @@ func kitchen_titles() -> Array:
 
 ## `coming`: with those that are still on somebody's back; when the cart begins again without its travelers they stand by the road
 func keep(coming := false) -> Dictionary:
-	return {everything = everything, shops = true, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" and not coming else s.how, s.by] if s else [])}
+	return {everything = everything, shops = true, kits = true, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" and not coming else s.how, s.by] if s else [])}
 
 
 func _put_back(list: Array) -> void:
@@ -852,7 +907,12 @@ func clear() -> void:
 
 
 func pack() -> Dictionary:
-	return keep(true)
+	return keep(true).merged({road = Journey.on})
+
+
+## before all pieces of the kitchen hear where they stand, see Kitchen.become()
+func unpack_first(w: Dictionary) -> void:
+	kits.shows(Kits.ids() if w.everything else w.owned, w.get("road", false))
 
 
 ## the bundles one carries are things on the table: they are there already
@@ -862,5 +922,8 @@ func unpack(w: Dictionary) -> void:
 	_asked = 0
 	everything = w.everything
 	owned.assign(w.owned)
+	if not w.has("kits"):
+		_has_kits()
+	kits.begin(Kits.ids() if everything else owned, Journey.on, false)
 	_put_back(w.slots)
 	_tell_all()

@@ -22,7 +22,7 @@ const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep 
 const APART := 0.284                         # from one small crate to the next, five on a step
 const TOP_STEP := Vector2(0.290, 0.350)      # the highest step is deeper, and four big crates stand on it: from one to the next
 const TAIL := Vector3(-0.920, 0.501, 0.0)    # the middle of the wagon's low back, how high it is over the ground. 0.36 x 0.66
-const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      # what a new cart begins with
+const MORNING := ["carrot", "onion", "salt", "spoon"]      # what a new cart begins with. All else comes one by one, see evening/kits.gd
 
 ## The four big crates: kind, its place on the highest step (column 0 to 3), and where the real ones lie on the heap: x, y, z, turned by x, y, z degrees.
 ## More of them come out of the part.gd of any other folder, see plugs.gd:

@@ -30,6 +30,8 @@ const GIFTS := {
 	cushions = "Cushions", lanterns = "Lanterns", cloths = "Cart cloth", mittens = "Mittens", tannour = "Clay bread oven", saj = "Bread iron", rice = "Rice and wide pot",
 	masgouf = "Fish grill", roast = "Roasting spit", oven = "Pizza oven", bigpot = "Big copper pot", shawarma = "Shawarma spit", ramen = "Noodle bowls", burger = "Burger iron",
 	sheep = "Meat cart",
+	bread = "Bread", blades = "Kitchen knives", tray = "Carrying tray", jug = "Jug and two bowls", coals = "Pot with coals", baskets = "Gathering baskets", cream = "Jug of cream",
+	second_board = "Table with a board", second_pot = "Table with a pot", rods = "Fishing rods", saws = "Saws", barrow = "Wheelbarrow", catdish = "Cats' dish",
 }
 
 

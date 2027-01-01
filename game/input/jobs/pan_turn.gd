@@ -4,10 +4,12 @@ extends HandJob
 ## Press on a piece and hold still: up it comes, with all that lies on the blade. Then point where it should go and press again.
 
 const MOUSE := 0.50              # metres for a movement as high as the picture
+const SLIPS := 0.09              # a click whose mouse slips so far is a click all the same
 const HOLDS := 0.34              # held still so long: it is to be lifted
 const SLIDES := 0.13             # seconds until the blade is under it
 const TURNS := 0.34
 const MOST := 12                 # pieces on the blade
+const NEAR := 0.035              # a click so far beside a piece still means it
 const WIDE := 0.032              # wider than this it goes over alone, smaller ones go by the bladeful
 
 enum { DOWN, PUSH, FLIP, LIFT, LAY }
@@ -29,6 +31,10 @@ var _over := false
 var _did := false
 var _spot := Vector3.ZERO
 var _side := 1.0
+var _one := false                # it is over one wide piece: a patty, an egg, a slice
+var _on := Vector3.ZERO          # where it lay when the button went down
+var _which := -1                 # its number
+var _wide := 0.0                 # and so wide it is
 
 
 func _frying() -> Frying:
@@ -36,11 +42,20 @@ func _frying() -> Frying:
 
 
 func title() -> String:
-	return "lay" if f.hand().held and not f.hand().held.cargo.is_empty() else "turn"
+	return "lay" if _laden() else "flip once" if _clicks() else "turn"
 
 
 func motion() -> String:
-	return "" if f.hand().held and not f.hand().held.cargo.is_empty() else "fro"
+	return "" if _laden() or f.working() and _state == LIFT else "click" if _clicks() else "fro"
+
+
+func _laden() -> bool:
+	return f.hand().held != null and not f.hand().held.cargo.is_empty()
+
+
+## a click would turn over one wide piece here
+func _clicks() -> bool:
+	return _one and not (f.working() and _state in [PUSH, LIFT])
 
 
 func pace() -> float:
@@ -87,6 +102,18 @@ func _aim(v: Item, p: Vector3) -> void:
 				p = b.at.origin
 	var l := v.global_transform.affine_inverse() * p
 	_want = Vector3(l.x, 0, l.z).limit_length(_room())
+	var first := _first((_frying().pans[v.id] as Tumble).around(v.drawn() * _want, NEAR))
+	_one = first != null and first.flat >= WIDE and not first.wet      # a raw egg is stirred, not turned
+	_wide = first.flat if first else 0.0
+	_which = first.id if first else -1
+
+
+## Where the blade waits: over small ones, but before a wide piece, at its near edge. So one sees it, and sees what a click will do
+func _waits() -> Vector3:
+	if not _one:
+		return _want
+	var back := _pan.global_basis.inverse() * _back()
+	return (_want + Vector3(back.x, 0, back.z).normalized() * (_wide + 0.038)).limit_length(_room())
 
 
 ## this far from the middle the blade goes
@@ -123,8 +150,8 @@ func _back() -> Vector3:
 func hover(_dt: float) -> Variant:
 	if not f.hand().held.cargo.is_empty():
 		return _over_place(0.05, 0.0)
-	_at = _want
-	return _pose(_at, 0.045, 0.0)
+	_at = _waits()
+	return _pose(_at, 0.022 if _one else 0.045, 0.0)
 
 
 func begin(on: Item, at: Vector3) -> void:
@@ -140,7 +167,8 @@ func begin(on: Item, at: Vector3) -> void:
 		_state = LAY
 		return
 	_aim(on, at)
-	_at = _want
+	_on = _want
+	_at = _waits()
 	_state = DOWN
 
 
@@ -167,19 +195,21 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_want = _want.limit_length(_room())
 	match _state:
 		DOWN:
-			_at = _at.lerp(_want, 1.0 - exp(-dt * 18.0))
-			if _moved > 0.03:
+			_at = _at.lerp(_waits(), 1.0 - exp(-dt * 18.0))
+			if _moved > (SLIPS if _one and _t < 0.22 else 0.03):
 				_state = PUSH
+				_t = 0.0 if _one else 1.0
+				_at = _on if _one else _at
 			elif _over:
 				_go_under(FLIP)
 			elif _t > HOLDS:
 				_go_under(LIFT)
 			# until it is clear what is meant it waits a finger above the food
-			return _pose(_at, lerpf(0.045, 0.020 if _bits(0.03).size() else 0.0, minf(1.0, _t / 0.10)), 0.0)
+			return _pose(_at, 0.022 if _one else lerpf(0.045, 0.020 if _bits(0.03).size() else 0.0, minf(1.0, _t / 0.10)), 0.0)
 		PUSH:
-			var step := (_want - _at) * (1.0 - exp(-dt * 22.0))
-			_at += step.limit_length(1.1 * dt)
-			return _pose(_at, 0.0, 0.0)
+			if _t > 0.10:                                      # first onto the wide piece it waited before, and off with that
+				_at += ((_want - _at) * (1.0 - exp(-dt * 22.0))).limit_length(1.1 * dt)
+			return _pose(_at, 0.030 * (1.0 - smoothstep(0.05, 0.10, _t)), 0.0)
 		FLIP:
 			return _flip()
 		LIFT:
@@ -192,21 +222,25 @@ func _bits(far: float) -> Array[Tumble.Bit]:
 	return t.around(_pan.drawn() * _at, far)
 
 
+## the one that is meant, of these, the nearest first
+func _first(some: Array[Tumble.Bit]) -> Tumble.Bit:
+	if some.is_empty() or some[0].flat >= WIDE:
+		return some[0] if some else null
+	for b in some:                                             # a crumb on an egg: you mean the egg
+		if b.flat >= WIDE and _apart(_frying().pans[_pan.id], b, some[0]) < b.flat * 0.85 and b.at.origin.y < some[0].at.origin.y:
+			return b
+	return some[0]
+
+
 ## a piece, and the small ones that lie on the blade with it
 func _go_under(what: int) -> void:
 	var t: Tumble = _frying().pans[_pan.id]
-	var some := _bits(0.035)
-	if some.is_empty():
+	var first := t.find(_which) if _one else _first(_bits(NEAR))      # the one you looked at, also when the mouse slipped
+	if first == null:
 		_state = PUSH
 		return
 	_state = what
 	_t = 0.0
-	var first := some[0]
-	if first.flat < WIDE:                                      # a crumb on an egg: you mean the egg
-		for b in some:
-			if b.flat >= WIDE and _apart(t, b, first) < b.flat * 0.85 and b.at.origin.y < first.at.origin.y:
-				first = b
-				break
 	var l := t.now.affine_inverse() * first.at.origin
 	_high = maxf(0.0, l.y - first.tall - t.ground(Vector2(l.x, l.z).length()).x - 0.002) if first.under else 0.0      # it lies on another one: between the two
 	_want = Vector3(l.x, 0, l.z).limit_length(_room())
@@ -242,6 +276,7 @@ func _flip() -> Transform3D:
 	var s := (_t - SLIDES) / TURNS
 	if not _did and s > 0.10:
 		_did = true
+		f.done[title()] = true
 		_frying().turn(_pan, _under, _pose(_at, 0.0, 0.0).basis.z * _side)
 		Sfx.buzz(12)
 	_roll = _side * 2.3 * smoothstep(0.0, 0.42, s) * (1.0 - smoothstep(0.55, 1.0, s))

@@ -117,7 +117,7 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 			secs = minf(secs, AT_ONCE)
 		var most := o.mass * Liquids.JUICE
 		var juice := Broths.juice(o.kind)
-		var ml := minf(1.0 - had, dt / secs * strong) * most
+		var ml := minf(1.0 - had, dt / secs * strong * Nature.lets_out(o, done)) * most
 		_tell(home, o.id, juice, ml)
 		if Broths.line(juice).white > 0.0:
 			_giving[home] = true
