@@ -157,27 +157,45 @@ static func yaw_to(d: Vector3) -> float:
 
 ## walks through these points and turns to `facing` at the end (INF: stays the way it came)
 func walk(points: Array, facing := INF) -> void:
+	var list := corners(points)
+	take_way(rounded(list) if list.size() > 1 else null, facing)
+
+
+## from here through these points, without those it stands on already
+func corners(points: Array) -> Array:
 	var list := [spot]
 	for p: Vector3 in points:
 		if Vector2(p.x - list[-1].x, p.z - list[-1].z).length() > 0.12:
 			list.append(Vector3(p.x, 0, p.z))
-	_facing_after = facing
-	if list.size() < 2:
-		_way = null
-		want_yaw = facing if facing != INF else yaw
-		_done.call_deferred()
-		return
-	_way = Curve3D.new()
-	_way.bake_interval = 0.08
+	return list
+
+
+## with its corners rounded off, `soft` of the usual
+func rounded(list: Array, soft := 1.0) -> Curve3D:
+	var out := Curve3D.new()
+	out.bake_interval = 0.08
 	for i in list.size():
 		var before: Vector3 = list[maxi(i - 1, 0)]
 		var after: Vector3 = list[mini(i + 1, list.size() - 1)]
 		var d := (after - before) * 0.5
-		var a := d.limit_length((list[i] - before).length()) * 0.36
-		var b := d.limit_length((after - list[i]).length()) * 0.36
-		_way.add_point(list[i], -a, b)
+		var a := d.limit_length((list[i] - before).length()) * 0.36 * soft
+		var b := d.limit_length((after - list[i]).length()) * 0.36 * soft
+		out.add_point(list[i], -a, b)
+	return out
+
+
+## along this line, as rounded() makes it. null: it is there already
+func take_way(way: Curve3D, facing: float) -> void:
+	_facing_after = facing
+	var on := _way != null and speed > 0.1                       # goes on walking, only another way
+	_way = way
+	if way == null:
+		want_yaw = facing if facing != INF else yaw
+		_done.call_deferred()
+		return
+	if not on:
+		_phase = STANCE
 	_gone = 0.0
-	_phase = STANCE
 
 
 var _facing_after := INF
@@ -218,6 +236,11 @@ func _home(s: int, a: float) -> Vector3:
 	return spot + r * Puppet.SIGN[s] * wide * (1.0 + 0.45 * sitting) - dir(a) * 0.01
 
 
+## how fast it goes by itself when it has so far to go
+func top_speed(left: float) -> float:
+	return pace * lerpf(1.0, hurry, smoothstep(1.5, 5.0, left))
+
+
 ## how fast it may go right now, however fast it wants to
 func _at_most(fast: float) -> float:
 	return fast
@@ -226,11 +249,8 @@ func _at_most(fast: float) -> float:
 func _travel(dt: float) -> void:
 	if _way:
 		var left := left_to_go()
-		var top_speed := pace * lerpf(1.0, hurry, smoothstep(1.5, 5.0, left))
-		if led.is_valid():
-			top_speed = led.call()
-		top_speed = _at_most(top_speed)
-		var want := minf(top_speed, sqrt(maxf(0.0, 2.0 * 1.6 * left)) + 0.05)
+		var top := _at_most(led.call() if led.is_valid() else top_speed(left))
+		var want := minf(top, sqrt(maxf(0.0, 2.0 * 1.6 * left)) + 0.05)
 		speed = move_toward(speed, want, dt * (3.2 if want > speed else 4.0) * (2.0 if led.is_valid() else 1.0))
 		# somebody who starts off in another direction turns first
 		var off := absf(angle_difference(yaw, _heading(_gone + 0.25)))
@@ -248,8 +268,8 @@ func _travel(dt: float) -> void:
 	else:
 		speed = move_toward(speed, 0.0, dt * 4.0)
 	var d := angle_difference(yaw, want_yaw)
-	var top := 3.6 if _way else 3.2
-	_turn_speed = move_toward(_turn_speed, clampf(d * 5.5, -top, top), dt * 16.0)
+	var quick := 3.6 if _way else 3.2
+	_turn_speed = move_toward(_turn_speed, clampf(d * 5.5, -quick, quick), dt * 16.0)
 	yaw += _turn_speed * dt
 	_high = lerpf(_high, _ground(spot), 1.0 - exp(-7.0 * dt)) if dt > 0.0 else _ground(spot)
 

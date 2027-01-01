@@ -84,7 +84,7 @@ static func beside(points: Array, from: Vector3, s: int) -> Array:
 
 
 func _goes_along(points: Array) -> void:
-	walk(beside(points, big.spot, hand))
+	walk_along(beside(points, big.spot, hand))
 	led = _keeps_up
 	_free = false
 	hands[1 - hand].go(_in_its_hand, 0.35)

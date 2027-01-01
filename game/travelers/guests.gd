@@ -26,6 +26,7 @@ static var PUT_Z: float:
 
 const FAMILY := 0.28                                     # so many of the grown-ups bring a child along, if there is room for one
 const TWO := 0.35                                        # and so many of those bring two, when there are cooks enough
+const ELBOWS := 0.62                                     # a child and a stranger on one log
 const SPLASH := 0.08                                     # a vessel less full than this isn't served: something ran in there while its neighbour was filled
 enum {GOES, STAYS_ON, RESTS}                             # what somebody does after its meal: see _done
 
@@ -38,6 +39,7 @@ var next_kids: Variant = null                            # and with whom: a list
 var coming := false                                      # travelers come by themselves
 var early := {}                                          # who sat here in the menu already (ui/title.gd) and stays when the cooking starts: numbers
 var crowd := Crowd.new(self)                             # and when: with orders on, Evening asks it
+var berth := Berth.new(self)                             # nobody goes through anybody
 var _next := 1
 var _wait := 6.0
 var _fire_wait := 20.0
@@ -88,7 +90,12 @@ func call_one(gift := "") -> int:
 		return -1
 	var n := counted()
 	var kind := next_kind if next_kind else _somebody(gift != "")
-	var small := _children(kind, seat) if gift == "" and _owners(seat).is_empty() else []
+	var small: Array = []
+	if gift == "" and _owners(seat).is_empty():
+		var beside := range(seats.size()).filter(func(i: int) -> bool: return _all_free(i) and [1.0, -1.0].any(_free_beside.bind(i)))      # where a child fits beside it
+		small = _children(kind, beside[0] if beside else seat)
+		if small:
+			seat = beside[0]
 	_next += small.size()
 	if small:
 		_all(_family, [n, seat, kind, small])
@@ -107,7 +114,7 @@ func _children(kind: String, seat: int) -> Array:
 		kinds = [own if own else Figure.kids().pick_random()]
 		if _may_bring() > 1 and randf() < TWO:
 			kinds.append(kinds[0] if kind == "nest" else Figure.kids().filter(func(k: String) -> bool: return k != kinds[0]).pick_random())
-	var sides := [1.0, -1.0].filter(func(along: float) -> bool: return _free_beside(seat, along))
+	var sides := [1.0, -1.0].filter(_free_beside.bind(seat))
 	sides.shuffle()
 	var out := []
 	for i in mini(kinds.size(), sides.size()):
@@ -124,8 +131,12 @@ func _may_bring() -> int:
 	return clampi(room, 0, e.may_bring() if e else 2)
 
 
-func _free_beside(seat: int, along: float) -> bool:
+## no seat of anybody else is so near, or the child would sit half on their knees
+func _free_beside(along: float, seat: int) -> bool:
 	var s := Paths.small_seat(seats[seat], along)
+	for i in seats.size():
+		if i != seat and (seats[i].at as Vector3).distance_to(s.at) < ELBOWS:
+			return false
 	return Paths.fits_on(s) and not _cook_on(s.on) and not who.values().any(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"] and (t.seat_spot.on as Vector3).distance_to(s.on) < 0.42)
 
 
@@ -151,6 +162,10 @@ func free_seat() -> int:
 	return soon
 
 
+func _all_free(seat: int) -> bool:
+	return _owners(seat).is_empty() and not _cook_on(seats[seat].at - Paths.dir_of(seats[seat]) * Body.BEHIND)
+
+
 ## those a seat belongs to. The way out is long, and who only brings its bowl back doesn't need it any more
 func _owners(seat: int) -> Array:
 	return who.values().filter(func(t: Traveler) -> bool: return t.seat_no == seat and not t.goes and t.state not in ["leaving", "away"])
@@ -170,6 +185,7 @@ func _process(dt: float) -> void:
 	_keep_bowls()
 	_mind_gates(dt)
 	Paths.avoid(kitchen.blocks, kitchen.tables)
+	berth.tick(dt)
 	if not _boss():
 		return
 	if coming:
@@ -518,6 +534,7 @@ func _new(n: int, seat: int, kind: String, parent: Traveler = null) -> Traveler:
 	t.add_to_group("passes")
 	add_child(t)
 	t.ground = Paths.height
+	t.berth = berth
 	if not Figure.KINDS.has(kind):                           # a friend with another version of the game
 		kind = Figure.travelers()[0]
 	t.dress(figure.call(kind), kind)
@@ -558,7 +575,7 @@ func _fetch(n: int, id: int) -> void:
 	var it := kitchen.thing(id)
 	if who.has(n) and it:
 		_meals[n] = {bowl = id}
-		who[n].fetch(it, Traveler.before(it.global_position))
+		who[n].fetch(it, it.global_position)
 
 
 @rpc("authority", "reliable")
@@ -764,6 +781,8 @@ func _free_place(n: int) -> float:
 		for m: int in _meals:
 			if m != n and _meals[m].has("back") and absf(_meals[m].back - x) < 0.6:
 				far += 3.0
+		if not berth.is_free(t, x):                              # somebody stands there: it would have to wait
+			far += 0.3
 		if far < least:
 			least = far
 			best = x
@@ -821,7 +840,7 @@ func _done(n: int, x: float, all_eaten: bool, stays: int) -> void:
 		for o in b.cargo.duplicate():
 			kitchen.remove_item(o.id)
 	var place := Vector3(x, Traveler.COUNTER + 0.002 + (Ware.below(b) if b else 0.0), PUT_Z)
-	t.bring_back(Traveler.before(place), place)
+	t.bring_back(place)
 	while is_instance_valid(t) and (t._holding or t.state == "giving"):      # a child lets go first and then climbs down
 		await get_tree().process_frame
 	if not is_instance_valid(t) or t.state != "gave":        # somebody took it out of its hands

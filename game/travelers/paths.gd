@@ -4,7 +4,7 @@ class_name Paths
 
 const CELL := 0.2
 const FROM := Vector2(-6.0, 0.6)                 # the piece of the camp that has to be searched; the road is simply followed
-const TO := Vector2(6.0, 12.4)
+const TO := Vector2(6.0, 15.4)
 const ROOM := 0.27                               # from its middle to anything
 const FIRE := 1.32                               # nobody comes nearer to the middle of their fire: the legs over it stand in here
 const CLOSE := 0.46                              # so far from its parent a child sits,
