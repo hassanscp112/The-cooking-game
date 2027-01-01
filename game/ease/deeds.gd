@@ -10,7 +10,7 @@ const SAYS := {
 	# the pot and what goes into it
 	"pour": "Pour into %s", "stir": "Stir %s", "stir big": "Stir %s", "dip": "Fill %s", "dip out": "Fill from %s", "drop": "Drop into %s", "add": "Add %s", "cover": "Put on %s",
 	"tip": "Tip into %s", "strew": "Sprinkle on %s", "sprinkle": "Sprinkle on %s", "scoop": "Scoop from %s", "empty": "Pour away", "raise": "Pour into %s", "draw": "Pour over %s",
-	"taste": "Taste", "crack": "Crack into %s", "boil": "Boil in %s", "lower": "Lower into %s", "fill": "Fill %s", "lift": "Lift %s", "lay": "Lay on %s",
+	"taste": "Taste", "crack": "Crack into %s", "boil": "Boil in %s", "lower": "Lower into %s", "fill": "Fill %s", "lift": "Lift %s", "lay": "Lay on %s", "plate": "Put %s on the plate",
 	# with a blade
 	"cut": "Cut %s", "cleave": "Chop %s", "chop": "Chop %s", "slice": "Slice %s", "carve": "Carve %s", "shave": "Shave %s", "away": "Sweep up", "sweep": "Sweep up", "bone": "Take out the bone",
 	"open": "Open %s", "score": "Score %s", "smash": "Crush %s", "peel": "Peel %s", "crush": "Crush", "split": "Split %s", "saw": "Saw %s",

@@ -68,7 +68,7 @@ func _init(v: Item, c: Crumbs) -> void:
 	var w := Hollow.of(v)
 	reach = w.brim.x
 	_brim = w.brim.y
-	N = 39 if v.kind == "flat_plate" else 27
+	N = 39 if v.kind in Mortars.FLAT else 27
 	cell = 2.0 * reach / (N - 1)
 	for i in 34:
 		_floor.append(w.floor_at(reach * minf(i, 32) / 32.0))
