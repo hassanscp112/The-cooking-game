@@ -22,7 +22,13 @@ const NEAR_HOME := 3.6           # left no further than this from its place, it 
 const SLOW := 2.4                # at this speed one jumps off. Faster, and it stops first
 const TELL := 0.10               # seconds between two pieces of news
 const ROUND := [0.04, 0.09, 0.16, 0.25, 0.36, 0.50]      # so much sharper or wider it tries to get round something, one through metres
-const SADDLE := Vector3(0, 1.455, 0.10)          # where one sits, in the skeleton at rest
+const SADDLE := Vector3(0, 1.425, 0.10)          # where one sits, in the skeleton at rest,
+const BLANKET := 1.385                           # and so high without a saddle
+const LEATHER := "res://assets/horse/saddle."    # tools/horse/saddle.py makes it
+const STAND := Vector3(0.305, 0.697, -0.060)     # where a foot stands in the stirrup,
+const HOOK := Vector3(0.428, 1.381, 0.188)       # and where a hook of the kind in gather/gather.gd would be for its basket to hang on the bent ash
+const POMMEL := Vector3(0.055, 1.485, -0.185)    # there the reins lie when nobody has them,
+const WITHERS := Vector3(0.060, 1.462, -0.215)   # and there without a saddle
 
 var horse: Horse
 var rider := 0                   # who sits on it
@@ -45,11 +51,37 @@ var _was_yaw := 0.0
 var _seat_y := Soft.new(0.0, 2.2, 1.0)
 var _rode := 0.0
 var _free := INF
+var saddled := false             # it wears its saddle: a traveler brings it, see evening/worth.gd
+var _leather: Array[MeshInstance3D] = []
+var _reins := Cords.new()
+var _held := 0.0                 # 1: the rider has the reins, 0: they lie on its back
+var _pulls := [0.0, 0.0]         # how far each hand is at the belly, right and left
+var _v_then := 0.0
+var _bob := 0.0
+var _swing := [Soft.new(Vector2.ZERO, 1.25, 0.22), Soft.new(Vector2.ZERO, 1.35, 0.22)]      # how the two baskets swing on their hooks: outwards, to the front
+var _hook_was := [Vector3.INF, Vector3.INF]
+var _hook_v := [Vector3.ZERO, Vector3.ZERO]
 
 
 func _ready() -> void:
 	process_priority = -9                                    # after the cart, before cooks and hands: these sit on it and hold on to it
 	eyes.wide = SHOULDERS - Coachman.LOW
+	_reins.visible = false
+	add_child(_reins)
+	var late := Late.new()
+	late.what = _after
+	add_child(late)
+
+
+## what hangs on the horse and on the rider's hands, when both have moved
+class Late extends Node:
+	var what: Callable
+
+	func _init() -> void:
+		process_priority = 99
+
+	func _process(dt: float) -> void:
+		what.call(minf(dt, 0.05))
 
 
 func _travel() -> Travel:
@@ -84,8 +116,36 @@ func _undress() -> void:
 	if is_instance_valid(horse) and horse.stepped.is_connected(_hoof):
 		horse.stepped.disconnect(_hoof)
 	_unblock()
+	_wears(false)
+	_reins.visible = false
 	horse = null
 	out = false
+
+
+## the saddle is on, and its two hooks are there for a basket each
+func _wears(yes: bool) -> void:
+	saddled = yes
+	if yes and _leather.is_empty() and ResourceLoader.exists(LEATHER + "glb"):
+		_leather = Horse.also(horse.bones.bones, LEATHER + "glb", LEATHER + "png")
+	for m in _leather:
+		if is_instance_valid(m):
+			m.visible = yes
+	if not yes:
+		_leather = _leather.filter(func(m: MeshInstance3D) -> bool: return is_instance_valid(m))
+	var g := kitchen.get_node_or_null("Gather") as Gather
+	for i in Gather.SADDLE.size() if g else 0:
+		var h := g.hooks[Gather.FIXED + i]
+		h.collision_layer = 1 if yes else 0
+		if not yes:
+			h.position = Vector3(0, -30, 0)
+	var t := _travel()
+	if t and t.harness:
+		t.harness.saddled = yes
+
+
+func _has_saddle() -> bool:
+	var e := kitchen.get_node_or_null("Evening")
+	return e != null and "saddle" in e.gifts.owned
 
 
 func _exit_tree() -> void:
@@ -153,6 +213,7 @@ func _seat(c: Cook) -> void:
 	c.rides = self
 	c.gets_out = Callable()
 	c.steers = true
+	c.lap = rein_place
 	_under(c)
 
 
@@ -166,7 +227,7 @@ func _under(c: Cook) -> void:
 
 ## where one sits, in the world. The way up goes round over its back, from the side where one stood
 func seat() -> Transform3D:
-	var to := Transform3D(Basis(Vector3.UP, horse.yaw), horse.global_transform * Vector3(SADDLE.x, SADDLE.y, SADDLE.z) + Vector3.UP * (_seat_y.now as float))
+	var to := Transform3D(Basis(Vector3.UP, horse.yaw), horse.global_transform * Vector3(SADDLE.x, SADDLE.y if saddled else BLANKET, SADDLE.z) + Vector3.UP * (_seat_y.now as float))
 	if _up.is_empty() or _up.t >= UP:
 		return to
 	var e := smoothstep(0.0, 1.0, _up.t / UP)
@@ -288,7 +349,11 @@ func _down_from_it() -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
-	if not _look_up() or not out:
+	if not _look_up():
+		return
+	if saddled != _has_saddle():
+		_wears(not saddled)
+	if not out:
 		return
 	_look_after(dt)
 	if out:
@@ -296,6 +361,7 @@ func _process(dt: float) -> void:
 		if _going_home and not horse.walking():
 			_home()
 	if out:
+		_pulls_reins(dt)
 		_bobs(dt)
 		_turns_along()
 		_stand_in_the_way()
@@ -342,8 +408,9 @@ func _look_after(dt: float) -> void:
 ## the back goes up and down under you. The look does that only a little, and softly
 func _bobs(dt: float) -> void:
 	var b := horse.bones
-	var on := b.carried("body", SADDLE).lerp(b.carried("front", SADDLE), 0.5)
-	_seat_y.follow(clampf((on.y - SADDLE.y) * 0.45, -0.06, 0.06), dt)
+	var back := b.carried("body", SADDLE).lerp(b.carried("front", SADDLE), 0.5)
+	_bob = clampf(back.y - SADDLE.y, -0.12, 0.12)
+	_seat_y.follow(clampf(_bob * 0.45, -0.06, 0.06), dt)
 
 
 ## whoever sits on it turns with it
@@ -546,6 +613,151 @@ func _someone_ahead() -> float:
 		if far > 0.5 and far < 2.6 + maxf(v, 0.0) * 0.9 and absf((q - p).cross(d)) < 0.72:
 			least = minf(least, far)
 	return least
+
+
+# ------------------------------------------------------------ what hangs on it
+
+## a place on it as it moves now; `soft`: so much it goes with the chest and not with the trunk
+func on(p: Vector3, soft := 0.38) -> Vector3:
+	return horse.global_transform * horse.bones.carried("body", p).lerp(horse.bones.carried("front", p), soft)
+
+
+func _turned(soft := 0.38) -> Basis:
+	var b := horse.bones
+	return horse.global_basis * Basis(b.turn[b.at.body].get_rotation_quaternion().slerp(b.turn[b.at.front].get_rotation_quaternion(), soft))
+
+
+## and one on its collar, like in travel/harness.gd
+func _collar(p: Vector3) -> Vector3:
+	return horse.global_transform * horse.bones.carried("neck_a", p).lerp(horse.bones.carried("front", p), 0.28)
+
+
+## the basket on its hook at this side, null: there is none. `i`: 0 right, 1 left
+func basket(i: int) -> Trug:
+	var g := kitchen.get_node("Gather") as Gather
+	return g.on_hook(g.hooks[Gather.FIXED + i])
+
+
+## the hook of a basket for whoever points at this side of its loins, -1: none is free there
+func hook_near(p: Vector3) -> int:
+	if horse == null or not saddled:
+		return -1
+	var at := horse.global_transform.affine_inverse() * p
+	var i := Gather.FIXED + (0 if at.x > 0.0 else 1)
+	return i if at.z > 0.22 and at.z < 1.1 and (kitchen.get_node("Gather") as Gather).free_hook(i) else -1
+
+
+func _after(dt: float) -> void:
+	if horse == null or horse.bones == null or not is_instance_valid(horse):
+		return
+	if saddled:
+		_baskets(dt)
+	_draw_reins(dt)
+
+
+## They hang on the bent ash and swing: out as it goes round a bend, to the front as it stops, and a little with every step
+func _baskets(dt: float) -> void:
+	var g := kitchen.get_node_or_null("Gather") as Gather
+	if g == null:
+		return
+	for i in 2:
+		var side := 1.0 if i == 0 else -1.0
+		var h := g.hooks[Gather.FIXED + i]
+		var b := _turned()
+		h.global_transform = Transform3D(b, on(HOOK * Vector3(side, 1, 1)))
+		var p := h.global_position
+		if _hook_was[i] == Vector3.INF or dt <= 0.0 or p.distance_to(_hook_was[i]) > 1.0:
+			_hook_was[i] = p
+			_hook_v[i] = Vector3.ZERO
+			_swing[i].jump(Vector2.ZERO)
+		var v_: Vector3 = (p - _hook_was[i]) / maxf(dt, 0.001)
+		var a: Vector3 = (b.inverse() * (v_ - _hook_v[i]) / maxf(dt, 0.001)).limit_length(12.0)
+		_hook_was[i] = p
+		_hook_v[i] = v_
+		var t := g.on_hook(h)
+		if t == null:
+			_swing[i].jump(Vector2.ZERO)
+			continue
+		var heavy := 1.0 + minf(t.things.size() * 0.03, 0.8)
+		var s: Vector2 = _swing[i].follow(Vector2(clampf(-a.x * side * 0.05 + absf(a.y) * 0.006, 0.0, 0.34), clampf(a.z * 0.035, -0.22, 0.22)) / heavy, dt)
+		if s.x < 0.0:                                          # inwards there is the horse
+			_swing[i].now = Vector2(0.0, s.y)
+			_swing[i].speed = Vector2(absf(_swing[i].speed.x) * 0.3, _swing[i].speed.y)
+			s.x = 0.0
+		if t._t < 9.0:                                         # a hand is just hanging it up
+			continue
+		var at := g.hung(Gather.FIXED + i)
+		var up_ := Vector3(0, Trug.HANDLE, 0)
+		var tilt := b * Basis(Vector3.BACK, side * s.x) * Basis(Vector3.RIGHT, s.y)
+		t.global_transform = Transform3D(tilt, at * up_ - tilt * up_)
+
+
+## Two reins, from under its hood through the rings on its collar: to the hands, each to the one at its own side. Or they lie on its back
+func _draw_reins(dt: float) -> void:
+	var t := _travel()
+	var eye := get_viewport().get_camera_3d()
+	_reins.visible = eye != null and eye.global_position.distance_to(horse.position) < 34.0 and (t == null or not t.harnessed() and not t.reins and t._calls == 0)
+	if not _reins.visible:
+		return
+	var c: Cook = kitchen.cooks.get(rider)
+	_held = move_toward(_held, 1.0 if c and _up.get("t", 0.0) > UP * 0.9 else 0.0, dt / 0.35)
+	var lines: Array = []
+	var ends: Array[Vector3] = []
+	for side: float in [-1.0, 1.0]:
+		var m := Vector3(side, 1, 1)
+		var lies := on((POMMEL if saddled else WITHERS) * m, 0.5)
+		var end := lies
+		if c and _held > 0.0:
+			var h := c.hands[0 if side > 0.0 else 1]
+			if h.held == null:
+				end = lies.lerp(h.shown * Vector3(0, -0.026, -0.060), smoothstep(0.0, 1.0, _held))      # through its fist
+		ends.append(end)
+		var bit := _collar(Harness.UNDER * m)
+		var hame := _collar(Harness.HAME * m)
+		var line := PackedVector3Array()
+		for k in 4:
+			line.append(bit.lerp(hame, k / 4.0) + horse.global_basis.x * side * 0.02 * sin(PI * k / 4.0))
+		line.append_array(Cords.bow(hame, end, hame.distance_to(end) * lerpf(1.06, 1.01, _held), 8, _on_its_back))
+		lines.append(line)
+	lines.append(Cords.bow(ends[0], ends[1], ends[0].distance_to(ends[1]) + lerpf(0.10, 0.34, _held), 12, _on_its_back))
+	_reins.show_ropes(horse.position, lines, Harness.THIN)
+
+
+## how high its back is at this place in the world, for a rope that lies on it
+func _on_its_back(p: Vector3) -> float:
+	var q := _turned(0.5)
+	var at := q.inverse() * (p - on(Vector3.ZERO, 0.5))
+	var high := Harness.over(at, saddled)
+	return (on(Vector3(at.x, high, at.z), 0.5)).y if high > -10.0 else -INF
+
+
+## Where the rider has the reins, in the world. The hand of the side it turns to comes back, and both do when it stops. `side`: 1 right
+func rein_place(side: float) -> Transform3D:
+	var pull: float = _pulls[0 if side > 0.0 else 1]
+	var turned_ := Basis(Vector3.UP, side * 0.30) * Basis(Vector3.RIGHT, -0.10) * Basis(Vector3.BACK, -side * 1.05)
+	return seat() * Transform3D(turned_, Vector3(side * (0.115 + 0.05 * pull), 0.325 + 0.05 * pull, -0.40 + 0.14 * pull))
+
+
+## where a foot stands, in the world. `side`: 1 right
+func stirrup(side: float) -> Transform3D:
+	return Transform3D(_turned(0.4), on(STAND * Vector3(side, 1, 1), 0.4))
+
+
+## how far its back is above where it is when it stands, metres
+func back_moves() -> float:
+	return _bob
+
+
+func sat() -> bool:
+	return _up.get("t", 0.0) >= UP
+
+
+func _pulls_reins(dt: float) -> void:
+	var slows := clampf((_v_then - absf(v)) / maxf(dt, 0.001) / BRAKE, 0.0, 1.0)
+	_v_then = absf(v)
+	for n in 2:
+		var to := clampf(maxf(slows * 0.9, turning * (-1.0 if n == 0 else 1.0) * 0.55), 0.0, 1.0)
+		_pulls[n] = lerpf(_pulls[n], to, 1.0 - exp(-7.0 * dt))
 
 
 # ------------------------------------------------------------ for everybody else

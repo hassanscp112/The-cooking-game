@@ -160,6 +160,9 @@ func place(id: String) -> Transform3D:
 		"baskets":
 			var h := (kitchen.get_node("Gather") as Gather).hung(1).origin
 			return ground.call(Vector2(h.x, h.z))
+		"saddle":                                            # beside our horse's place, on the side of the cart
+			var h := Places.at("horse") * Vector3(1.35, 0, 0.1)
+			return ground.call(Vector2(h.x, h.z))
 		"barrow":
 			return ground.call(Vector2(Woods.PARKED[0], Woods.PARKED[1]))
 		"trunk":

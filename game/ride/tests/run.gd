@@ -271,3 +271,145 @@ func village() -> void:
 	await walk([Vector2(103.0, 50.0)], true)
 	check("on foot one goes where one wants", c.place.distance_to(Vector2(103.0, 50.0)) < 1.0, c.place)
 	check("and it waits", horse.position.distance_to(there) < 0.05 and r.out and r.rider == 0)
+
+
+# ------------------------------------------------------------ the saddle and its two baskets
+
+func g_() -> Gather:
+	return k.get_node("Gather")
+
+
+## somebody has brought the saddle
+func gift() -> void:
+	check("without the gift there is no saddle", not r.saddled and r.hook_near(horse.global_transform * Vector3(0.3, 1.1, 0.5)) < 0 and k.thing(39514) == null)
+	var e: Evening = k.get_node("Evening")
+	e.gifts.owned.append("saddle")
+	e.gifts.give(Worth.gift("saddle"), PackedInt32Array())
+	await frames(4)
+	check("it wears the saddle", r.saddled and r._leather.size() == 1 and r._leather[0].is_visible_in_tree())
+	check("a basket hangs at each side", r.basket(0) != null and r.basket(1) != null and r.basket(0) != r.basket(1))
+	await secs(1.0)
+	for i in 2:
+		var b := r.basket(i)
+		if b:
+			var at := horse.global_transform.affine_inverse() * b.global_position
+			check("where the bent ash is", at.distance_to(Vector3(0.428 * (1 - 2 * i), 1.030, 0.42)) < 0.05, at)
+
+
+## take one off, fill it, hang it back at its loins, and ride with it
+func baskets() -> void:
+	var b := r.basket(1)
+	await beside(-1.0, 0.55, 1.0)
+	await see(b.global_position + Vector3.UP * 0.08)
+	check("the basket says take", f.job == "take", how())
+	await click(b.global_position + Vector3.UP * 0.08)
+	await secs(0.6)
+	check("it is on your arm", b.worn == c.peer and not b.hooked, [b.worn, b.hooked])
+	for n in 12:
+		b.add(["carrot", "onion", "tomato"][n % 3])
+	var loins := func() -> Vector3: return horse.global_transform * horse.bones.carried("body", Vector3(-0.27, 1.25, 0.55))
+	await see(loins.call())
+	check("its loins say put", f.job == "put", [how(), f._hit.get("collider"), horse.global_transform.affine_inverse() * (f._hit.get("position", Vector3.ZERO) as Vector3)])
+	await click(loins.call())
+	await secs(0.8)
+	check("it hangs there again, with everything in it", b.hooked and b.hook == Gather.FIXED + 1 and b.things.size() == 12, [b.hooked, b.hook, b.things.size()])
+	await beside()
+	await see(saddle())
+	check("and its back says ride", f.job == "ride", how())
+
+
+var _far_ := [0.0, 0.0]
+
+
+func _hangs() -> void:
+	for i in 2:
+		var b := r.basket(i)
+		if b:
+			var rim := horse.global_transform.affine_inverse() * (b.global_transform * Vector3(0, Trug.HANDLE, 0))
+			_far_[0] = maxf(_far_[0], (rim - horse.global_transform.affine_inverse() * r.on(Vector3(0.428 * (1 - 2 * i), 1.402, 0.42))).length())
+			_far_[1] = maxf(_far_[1], b.global_basis.y.angle_to(Vector3.UP))
+
+
+## pictures from outside, as a friend sees it:   OUT=dir ... -- up shots journey
+func shots() -> void:
+	var dir := OS.get_environment("OUT")
+	_dressed()
+	_outside()
+	await secs(0.3)
+	for p: Array in [["left", Vector3(-3.0, 1.7, 0.4), Vector3(0, 1.45, 0)], ["right", Vector3(2.6, 1.9, -0.8), Vector3(0, 1.45, 0)], ["front", Vector3(-1.6, 1.9, -2.6), Vector3(0, 1.5, 0)], ["back", Vector3(0.0, 2.2, 3.4), Vector3(0, 1.4, 0)], ["foot", Vector3(-1.5, 0.9, -0.7), Vector3(-0.2, 1.0, 0)], ["lap", Vector3(-1.1, 2.3, -0.9), Vector3(0, 1.65, -0.05)]]:
+		await _pic("%s/%s.png" % [dir, p[0]], horse.global_transform * (p[1] as Vector3), horse.global_transform * (p[2] as Vector3))
+
+
+var _seen := false
+
+
+func _dressed() -> void:
+	if c.runner == null:
+		c._dress_up()
+	_seen = true
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	if _seen and c and c.runner:
+		c.runner.follow(dt)
+
+
+func _pic(file: String, from: Vector3, to: Vector3) -> void:
+	cam.look_at_from_position(from, to)
+	RenderingServer.render_loop_enabled = true
+	await frames(3)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(file)
+	RenderingServer.render_loop_enabled = false
+	var back := horse.global_transform.affine_inverse()
+	print("   the rider %s, drawn %s, the horse drawn %s" % [back * c.runner.global_position, back * c.runner.get_global_transform_interpolated().origin, back * horse.get_global_transform_interpolated().origin])
+
+
+## and with your own eyes
+func own() -> void:
+	RenderingServer.render_loop_enabled = true
+	await frames(3)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/own%d.png" % [OS.get_environment("OUT"), _owns])
+	_owns += 1
+	RenderingServer.render_loop_enabled = false
+
+
+var _owns := 0
+
+
+func look_down() -> void:
+	c.pitch = -0.75
+	await secs(0.5)
+	await own()
+	c.pitch = -0.2
+	c.yaw = horse.yaw + 1.9
+	c.pitch = -0.7
+	await secs(1.0)
+	await own()
+	c.yaw = horse.yaw
+	c.pitch = -0.2
+
+
+## one of the forest's baskets is on your arm
+func arm() -> void:
+	g_().act("wear", [39510])
+	var b := k.thing(39510) as Trug
+	for n in 9:
+		b.add(["carrot", "onion", "tomato"][n % 3])
+	await secs(0.6)
+
+
+## the same from outside while it trots, a few steps of it
+func trots() -> void:
+	_dressed()
+	_outside()
+	f.walk = Vector2(0, -1)
+	f.sprint = OS.has_environment("FAST")
+	await secs(1.6)
+	for i in 6:
+		await frames(4 if not f.sprint else 3)
+		await _pic("%s/trot%d.png" % [OS.get_environment("OUT"), i], horse.global_transform * Vector3(-3.1, 1.6, 0.2), horse.global_transform * Vector3(0, 1.3, 0))
+	f.walk = Vector2.ZERO
+	f.sprint = false

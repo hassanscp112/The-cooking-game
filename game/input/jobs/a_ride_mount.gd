@@ -24,6 +24,9 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	var r := _ride()
 	if r == null or hit.collider.horse != r.horse or not r.is_free():
 		return false
+	var g := f.cook.kitchen.get_node_or_null("Gather") as Gather
+	if g and g.trug_of(f.cook.peer) and r.hook_near(hit.position) >= 0:      # the basket on your arm wants to hang there: gather_lay.gd
+		return false
 	var at := r.horse.global_transform.affine_inverse() * (hit.position as Vector3)
 	return at.z > BACK.x and at.z < BACK.y and Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() < Ride.REACH
 
@@ -46,7 +49,7 @@ func _holds(side: float) -> Transform3D:
 	var h := f.cook
 	if r == null or not _up():
 		return h.rest_place(0 if side > 0.0 else 1)
-	var at := r.horse.global_transform * r.horse.bones.carried("front", Vector3(side * 0.07, Ride.SADDLE.y + 0.10, -0.30))
+	var at := r.horse.global_transform * r.horse.bones.carried("front", Vector3(side * 0.07, Ride.SADDLE.y + 0.10, -0.27))
 	return Transform3D(Basis(Vector3.UP, r.horse.yaw + side * 0.35) * Basis(Vector3.RIGHT, -0.5), at)
 
 

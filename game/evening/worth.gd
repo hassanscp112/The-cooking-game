@@ -59,6 +59,7 @@ const GIFTS := [
 	{id = "blades", price = 10, look = "Crate", at = "rest", say = "A cleaver and two knives. They make people so polite."},
 	{id = "tray", price = 8, look = "Crate", parts = ["Trays"], at = "tray_stand", say = "A tray. Soup doesn't stay on my hood."},
 	{id = "jug", price = 6, look = "Kettle", journey = true, at = "jug", say = "A jug and two bowls. The jug is the thirsty one."},
+	{id = "saddle", price = 12, look = "Crate", journey = true, at = "saddle", say = "A saddle with two baskets. I carried it the wrong way round."},
 	{id = "coals", price = 25, look = "Rice", counter = "pot", say = "A pot for your cart, and coals. They are still awake."},
 	{id = "sack_1", shop = true, price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
 	{id = "tea", shop = true, price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},

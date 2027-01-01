@@ -84,6 +84,7 @@ var _tail_lag := Soft.new(0.0, 0.9, 0.35)
 
 func _init(number := 1) -> void:
 	_luck.seed = number * 104729
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # it moves in every picture, like body.gd: or it is drawn a step behind whoever sits on it
 
 
 ## `hide`: parts it doesn't wear: Collar, Blanket, Packs

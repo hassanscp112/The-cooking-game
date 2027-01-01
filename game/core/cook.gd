@@ -151,7 +151,7 @@ func table_yaw() -> float:
 
 ## where an idle hand waits: ready in front of you, or hanging down
 func rest_place(n: int, ready := 0.0) -> Transform3D:
-	if n == 1 and burden != null:
+	if n == 1 and burden != null and rides == null:          # on a horse the hand has a rein, and the basket hangs on the arm all the same
 		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
