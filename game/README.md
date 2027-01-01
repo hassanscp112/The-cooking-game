@@ -244,6 +244,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/pad_menu.tscn   # start, settings, a friend's number, the book, with a controller
     godot --headless --fixed-fps 60 res://tests/pad_ride.tscn -- packs journey       # the road with a controller: packs, rides, sits
     godot --headless --fixed-fps 60 res://tests/pad_dish.tscn [-- journey]           # one soup from the crate until a traveler has eaten it, with a controller alone
+    godot --headless --fixed-fps 60 res://grill/tests/pad.tscn   # the charcoal grill and the irons in the embers, with a controller alone; the horse without the cart: res://ride/tests/pad.tscn -- rides_ journey
     tests/pad_two.sh                                         # a friend with a controller at somebody else's cart
     OUT=/tmp/pad xvfb-run -a godot res://tests/pad_shots.tscn                      # pictures of all its hints and pages
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger

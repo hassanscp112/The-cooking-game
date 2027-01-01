@@ -602,7 +602,10 @@ func _draw_backs() -> void:
 		_aim.draw_string(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
 		return
 	var p := Vector2(roundf(size.x * 0.5 - w * 0.5) + 16.0, roundf(size.y * 0.5) + 108.0)
-	_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
+	if PadInput.on:
+		PadMarks.draw(_aim, "away", Vector2(p.x - 26.0, p.y - 8.0))
+	else:
+		_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
 	_aim.draw_string_outline(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
 	_aim.draw_string(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
 
@@ -1094,6 +1097,11 @@ func _draw_drive(at: Vector2, t: float, key: String) -> void:
 	var down := smoothstep(0.12, 0.22, t) * (1.0 - smoothstep(0.70, 0.82, t))
 	if PadInput.on:
 		PadMarks.stick(_aim, at, 1, Vector2(0, (-1.0 if key == "W" else 1.0) * down), true)
+		if key == "W":
+			PadMarks.draw(_aim, "run", at + Vector2(-236, 0))
+			_say_at("Gallop", at + Vector2(-192, 9))
+			PadMarks.draw(_aim, "jump", at + Vector2(116, 0))
+			_say_at("Get off", at + Vector2(146, 9))
 		return
 	if touch:
 		_ring(at, 44.0, 0.9)
@@ -1108,6 +1116,11 @@ func _draw_drive(at: Vector2, t: float, key: String) -> void:
 		_aim.draw_rect(r, CHALK.lerp(CARROT, on))
 		_aim.draw_rect(r.grow(-3.0), Color(INK, 1.0).lerp(CARROT, on * 0.55))
 		_aim.draw_string(FONT, r.position + Vector2(0, 28), k[0], HORIZONTAL_ALIGNMENT_CENTER, k[2], 26, CHALK)
+
+
+func _say_at(word: String, at: Vector2) -> void:
+	_aim.draw_string_outline(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
+	_aim.draw_string(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
 
 
 ## a chalk picture with a dark line round it, to stand on anything
