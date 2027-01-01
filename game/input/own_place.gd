@@ -8,6 +8,7 @@ extends RefCounted
 const SLACK := 0.03              # metres round the thing itself that still count
 const LEAST := 0.065             # a spoon's place is at least so wide to each side of its middle
 const STICKS := 0.03             # and so much more once it is meant: the head moves while one presses
+const FAR_ROUND := 1.4           # radians
 const TIE := 0.012               # when in doubt, its own place
 
 var f: FlatHands
@@ -78,6 +79,21 @@ func look() -> void:
 	f.over = null
 	f.job = "put"
 	f._spot = (to as Transform3D).origin
+
+
+## A jug that came from where its handle looked the other way: the hand would have to go all the way round with it. So it is put back as it is held,
+## if there is room for that
+func as_held(it: Item) -> Transform3D:
+	var at: Transform3D = to
+	if not it.is_vessel() or it.card.has("two") or at.basis.y.y < 0.95:
+		return at
+	var z := it.global_basis.z
+	var was := at.basis.z
+	var by := wrapf(atan2(z.x, z.z) - atan2(was.x, was.z), -PI, PI)
+	if absf(by) < FAR_ROUND or Vector2(z.x, z.z).length() < 0.5:
+		return at
+	var turned := Transform3D(Basis(Vector3.UP, by) * at.basis, at.origin)
+	return turned if _touching(it, turned).keys().all(func(o: Node3D) -> bool: return not o is Item) else at
 
 
 func _places(it: Item) -> Array:

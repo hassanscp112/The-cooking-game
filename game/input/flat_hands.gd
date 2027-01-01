@@ -2704,7 +2704,7 @@ func _find_place(anywhere := false) -> void:
 	_place_for = _spot
 	var it := hand().held
 	if empty.to != null and _spot == empty.to.origin:
-		_place = empty.to
+		_place = empty.as_held(it)
 		_place_ok = true
 		return
 	if it is FireLoad:                                        # upright on the ground, whatever is left of it
