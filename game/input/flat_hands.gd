@@ -1014,7 +1014,7 @@ func _flying() -> void:
 		_with_it = []
 	var some := cook.kitchen.items if cook.kitchen.cooks.size() > 1 else cook.kitchen.moving_ones()      # what a friend threw isn't moved by the physics here
 	for it in some:
-		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or _threw_t < (0.45 if _threw_up else 3.0) and (it == _threw or it in _with_it):
+		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or it.homes_by > Time.get_ticks_msec() or _threw_t < (0.45 if _threw_up else 3.0) and (it == _threw or it in _with_it):
 			continue                                         # what you threw away and bounces back from the cart doesn't end in your hand again
 		var v := it.pace()
 		if Vector2(v.x, v.z).length() < 1.8 or it.card.has("dips") and cook.kitchen.vessel_at(it.global_position, it):      # a ladle that got a knock stays in its pot
@@ -2398,7 +2398,7 @@ func _into(v: Item) -> Vector3:
 # ---------------------------------------------------------------- a free place on the table
 
 ## simple outlines of the held thing: enough to find room for it
-func _outline(it: Item) -> Array:
+static func _outline(it: Item) -> Array:
 	var out := []
 	for s: Dictionary in it.card.solid:
 		if s.has("wall"):

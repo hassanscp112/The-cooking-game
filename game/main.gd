@@ -73,7 +73,7 @@ func _ready() -> void:
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
 	hud.turn_back.connect(turn_back)
-	hud.tidy.connect(kitchen.tidy)
+	hud.tidy.connect(kitchen.straighten)
 	hud.pressed_button.connect(_button)
 	Net.joined.connect(_joined)
 	Net.failed.connect(_failed)
