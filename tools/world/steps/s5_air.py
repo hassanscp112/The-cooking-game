@@ -1,0 +1,130 @@
+"""Water in the air (part of s5_water): how the wind carries it, where it falls. Any grid of n x 2n cells on the globe.
+
+    X     water above 1 m2 if the ground lay at the height of the sea (mm)
+    phi X what is really there: the ground stands in the way of the lowest and dampest air. phi = exp(-height / 2000 m)
+    over the sides of a cell only that share gets across which lies higher than the pass between the two cells
+
+A month is long against the 9 days a drop stays up, so every month is in balance: what the wind brings in + what evaporates = what the wind takes out + rain.
+Rain has two reasons. Damp air rains by itself, the faster the damper (exponential in water / water the column could hold: Bretherton 2004), and storms help it.
+And air that is pushed up a slope has to drop what no longer fits (Smith 2004 without the waves), also when only the storms push it, from all sides."""
+import numpy as np
+from math import erf
+from numba import njit, prange
+from scipy.ndimage import gaussian_filter1d, distance_transform_edt
+from world import *
+
+RAD, TURN, G, RD = 6.371e6, 7.292e-5, 9.81, 287.0
+DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], 'f4')
+
+
+def vapour(t): return 6.112 * np.exp(17.62 * t / (243.12 + t))                                        # hPa, air full of water at t C
+
+
+def full(t, h):
+    """mm of water that the whole column above ground of heat t (C) and height h (m) can hold. In great cold the air above is warmer than the ground."""
+    return vapour(t) * np.exp(-h / 8000) * (2.02 + .022 * np.maximum(-t - 4, 0) ** 1.5)
+
+
+def shrink(a, n):
+    k = a.shape[-2] // n; return a if k == 1 else np.asarray(a, 'f4').reshape(a.shape[:-2] + (n, k, 2 * n, k)).mean((-3, -1))
+
+
+def grow(a, n):
+    """Smooth, onto a finer grid."""
+    from scipy.ndimage import map_coordinates
+    k = n // a.shape[-2]; a = np.asarray(a, 'f4')
+    if k == 1: return a
+    Y, X = np.meshgrid(np.clip((np.arange(n) + .5) / k - .5, 0, a.shape[-2] - 1), (np.arange(2 * n) + .5) / k - .5 + 2, indexing='ij')
+    return np.stack([map_coordinates(np.pad(b, ((0, 0), (2, 2)), mode='wrap'), [Y, X], order=1) for b in a.reshape(-1, *a.shape[-2:])]).reshape(a.shape[:-2] + (n, 2 * n))
+
+
+@njit(parallel=True, fastmath=True, cache=True)
+def _uplift(pass_, pe, ps, u, v, gust, phi, dxf, dx, area, dy):
+    """Share of a cell's water that slopes lift out of it, 1/s: mean of the wind against the slope, with gusts from all sides, times what doesn't fit over the pass."""
+    M, H_, W_ = u.shape; up = np.zeros(u.shape, np.float32)
+    for row in prange(H_):
+        j = np.int64(row)
+        for m in range(M):
+            for i in range(W_):
+                for side in range(4):
+                    if side == 0: jj = j; i2 = i + 1 if i < W_ - 1 else 0; p = pe[j, i]; wide = dy; q = .5 * (u[m, j, i] + u[m, jj, i2])
+                    elif side == 1: jj = j; i2 = i - 1 if i > 0 else W_ - 1; p = pe[j, i2]; wide = dy; q = -.5 * (u[m, j, i] + u[m, jj, i2])
+                    elif side == 2:
+                        if j == 0: continue
+                        jj = j - 1; i2 = i; p = ps[jj, i]; wide = dxf[j]; q = .5 * (v[m, j, i] + v[m, jj, i2])
+                    else:
+                        if j == H_ - 1: continue
+                        jj = j + 1; i2 = i; p = ps[j, i]; wide = dxf[j + 1]; q = -.5 * (v[m, j, i] + v[m, jj, i2])
+                    if p < pass_[j, i]:
+                        g = .5 * (gust[m, j, i] + gust[m, jj, i2]); z = q / g
+                        up[m, j, i] += max(g * (.39894228 * np.exp(-.5 * z * z) + z * .5 * (1 + erf(z * .70710678))), 0.) * wide * (pass_[j, i] - p) / area[j] / phi[j, i]
+    return up
+
+
+@njit(parallel=True, fastmath=True, cache=True)
+def _carry(X, cap, phi, pe, ps, u, v, K, e0, e1, a, r0, damper, up, lift_damp, dxf, dx, area, dy, sweeps, good):
+    """Sweeps in four directions until nothing changes. What leaves a cell enters the next one: no drop gets lost on the way.
+    Returns the rain from slopes and fronts, mm a second."""
+    M, H_, W_ = X.shape; S = np.zeros(X.shape, np.float32); count = np.zeros(M); wd = 1 - lift_damp
+    for m in prange(M):
+        for it in range(sweeps):
+            big = 0.; all_ = 1e-9
+            js = range(H_) if it % 2 == 0 else range(H_ - 1, -1, -1); back = (it // 2) % 2 == 1
+            for j in js:
+                A = area[j]; kx = .5 * dy / dx[j]
+                for ii in range(W_):
+                    i = W_ - 1 - ii if back else ii
+                    ie = i + 1 if i < W_ - 1 else 0; iw = i - 1 if i > 0 else W_ - 1; f = phi[j, i]; U = u[m, j, i]; V = v[m, j, i]; k0 = K[m, j, i]
+                    q = .5 * (U + u[m, j, ie]) * dy; k = (k0 + K[m, j, ie]) * kx; p = pe[j, i]; o = (max(q, 0.) + k) * p; s = (max(-q, 0.) + k) * p * X[m, j, ie]
+                    q = -.5 * (U + u[m, j, iw]) * dy; k = (k0 + K[m, j, iw]) * kx; p = pe[j, iw]; o += (max(q, 0.) + k) * p; s += (max(-q, 0.) + k) * p * X[m, j, iw]
+                    if j > 0: q = .5 * (V + v[m, j - 1, i]) * dxf[j]; k = .5 * (k0 + K[m, j - 1, i]) * dxf[j] / dy; p = ps[j - 1, i]; o += (max(q, 0.) + k) * p; s += (max(-q, 0.) + k) * p * X[m, j - 1, i]
+                    if j < H_ - 1: q = -.5 * (V + v[m, j + 1, i]) * dxf[j + 1]; k = .5 * (k0 + K[m, j + 1, i]) * dxf[j + 1] / dy; p = ps[j, i]; o += (max(q, 0.) + k) * p; s += (max(-q, 0.) + k) * p * X[m, j + 1, i]
+                    o = o / A / f + e1[m, j, i]; s = s / A + e0[m, j, i]; c = cap[m, j, i]; x = X[m, j, i] * f; old = x; h = up[m, j, i]; dr = damper[m, j, i] - lift_damp; l = 0.
+                    for _ in range(2):
+                        z = np.exp(min(a * (x / c - r0[m, j, i]), 30.)) / 86400; y = (x / c + dr) / wd
+                        l = h * min(max(y, 0.), 1.2); dl = l + (h * x / c / wd if 0 < y < 1.2 else 0.)
+                        x = max(x - (o * x + x * z + l * x - s) / (o + z * (1 + a * x / c) + dl), .2 * x)
+                    X[m, j, i] = x / f; S[m, j, i] = l * x; big += abs(x - old) * A; all_ += x * A
+            if big < good * all_: break
+        count[m] = it + 1
+    return S, count
+
+
+class Air:
+    def __init__(s, w, n, knobs):
+        s.n, s.k, s.days = n, knobs, DAYS; s.lat = np.radians(lats(n)); s.dy = np.pi * RAD / n; s.dx = np.pi * RAD / n * np.cos(s.lat)
+        s.dxf = np.pi * RAD / n * np.abs(np.cos(np.pi / 2 - np.arange(n + 1) * np.pi / n)); s.area = s.dx * s.dy; s.f = (2 * TURN * np.sin(s.lat))[:, None]
+        h = np.maximum(w.get('height'), 0) * (w.get('land') > 0); s.h = shrink(h, n); s.phi, s.pe, s.ps = s.passes(h)
+
+    def passes(s, h):
+        """phi in the cells, over their east sides, over their south sides. The height of a pass: the highest ground between two middles, row by row, then the mean of the rows."""
+        k = H // s.n; n = s.n; low = s.k['damp_height']; phi = shrink(np.exp(-h / low), n); low = s.k['pass_height']; s.pass_ = shrink(np.exp(-h / low), n)
+        e = np.exp(-np.roll(h, -(k // 2), 1).reshape(n, k, 2 * n, k).max(3) / low).mean(1) if k > 1 else np.exp(-np.maximum(h, np.roll(h, -1, 1)) / low)
+        d = np.concatenate([h[max(k // 2, 1):], np.repeat(h[-1:], max(k // 2, 1), 0)])
+        o = np.exp(-d.reshape(n, k, 2 * n, k).max(1) / low).mean(2) if k > 1 else np.exp(-np.maximum(h, d) / low)
+        return phi, np.minimum(e, 1), np.minimum(o, 1)
+
+    def smooth(s, a, km):
+        c = np.maximum(np.cos(s.lat), .02)[:, None]; d = km * 1e3 / 2.355
+        g = gaussian_filter1d(a * c, d / s.dy, axis=-2, mode='nearest') / gaussian_filter1d(np.broadcast_to(c, a.shape[-2:]).copy(), d / s.dy, axis=0, mode='nearest')
+        F = np.fft.rfft(g, axis=-1); k = np.arange(F.shape[-1]) / (RAD * c); return np.fft.irfft(F * np.exp(-.5 * (k * d) ** 2), 2 * s.n, axis=-1)
+
+    def slope(s, a):
+        b = np.pad(a, [(0, 0)] * (a.ndim - 2) + [(1, 1), (0, 0)], mode='edge'); return (np.roll(a, -1, -1) - np.roll(a, 1, -1)) / (2 * s.dx[:, None]), (b[..., :-2, :] - b[..., 2:, :]) / (2 * s.dy)
+
+    def above(s, air, wide):
+        """Heat the free air would have at the sea's height: it knows nothing of a small cold sea below it."""
+        a = s.k['aloft']; return np.maximum((1 - a) * air + a * wide, wide - s.k['cold_skin'])
+
+    def carry(s, X, air, u, v, storms, e0, e1, sweeps=300, good=1e-4):
+        """X of the year before (or a guess), heat of the air at the sea's height (C), wind that carries, storms (hPa), evaporation e0 - e1 * water (mm a second).
+        Gives back X, rain by month, the share of it that slopes and fronts made, dampness 0 to 1, number of sweeps."""
+        k = s.k; c = lambda a: np.broadcast_to(np.asarray(a, 'f4'), (len(s.days), s.n, 2 * s.n)).copy()
+        wide = s.smooth(air, k['wide']); t = s.above(air, wide); cap = c(full(t - .006 * s.h, s.h)); st = np.minimum(storms, 9); gust = k['gust0'] + k['gust1'] * storms
+        gx, gy = s.slope(s.smooth(t, 400)); front = k['front'] * .5 * np.maximum(storms - k['front_from'], 0) * 2 * np.hypot(gx, gy) / .004 / k['damp_height']           # warm air climbs over cold air as over a hill: 4 C a km
+        K = c((k['mix0'] + k['mix1'] * 4 * (storms / 4) ** k['mix_p']) * 1e5); r0 = c(k['rain_damp'] - k['rain_storm'] * st - k['local'] * np.clip(air - wide, -5, 5) / 5)
+        fl = [np.asarray(a, 'f4') for a in (s.phi, s.pass_, s.pe, s.ps)]; u, v = c(u), c(v)
+        up = k['lift'] * _uplift(fl[1], fl[2], fl[3], u, v, c(gust), fl[0], s.dxf, s.dx, s.area, s.dy) + c(front)
+        X = c(X); S, count = _carry(X, cap, fl[0], fl[2], fl[3], u, v, K, c(e0), c(e1), k['rain_steep'], r0, c(k['lift_storm'] * st), up, k['lift_damp'], s.dxf, s.dx, s.area, s.dy, sweeps, good)
+        x = X * s.phi; r = x / cap; d = s.days[:, None, None]
+        rise = S * 86400 * d; return X, x * np.exp(np.minimum(k['rain_steep'] * (r - r0), 30)) * d + rise, rise, r, count
