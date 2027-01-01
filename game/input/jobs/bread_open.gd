@@ -46,6 +46,10 @@ func motion() -> String:
 	return "side"
 
 
+func alone(t: float) -> Vector2:
+	return side_to_side(t, 0.45, 0.8)
+
+
 static func opens(l: Loaf) -> bool:
 	return l.entire() and l.ops.is_empty() and l.holders.is_empty() and l.inside == null and l.carrier == null and not l.shelved and l.build.long < LONGEST and l.global_basis.y.y > 0.9
 

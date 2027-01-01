@@ -670,6 +670,7 @@ func _draw_aim() -> void:
 		return
 	var way := Vector2.ZERO
 	var dots := []
+	var pressed := true
 	var tips := []               # broad arrow heads, in steps. Never dots to the left and right of a line: that would be a cross
 	match _way:
 		"down":
@@ -698,6 +699,13 @@ func _draw_aim() -> void:
 				for i in 2:
 					dots.append(Vector2(s * (74 + i * 13), 0))
 				tips.append([Vector2(s * 124, 0), Vector2(s, 0)])
+		"click":                                            # down and up again, and it was heard
+			pressed = t > 0.30 and t < 0.48
+			way = Vector2(0, 6.0 if pressed else 0.0)
+			var open := smoothstep(0.30, 0.55, t)
+			if open > 0.0 and t < 0.75:
+				for i in 7:
+					dots.append(Vector2.from_angle(PI + PI * (i + 0.5) / 7.0) * lerpf(44.0, 66.0, open))
 		"hold":                                             # stay on it: dots go round until it comes up
 			for i in 14:
 				if t * 1.35 > i / 14.0:
@@ -726,7 +734,7 @@ func _draw_aim() -> void:
 	if PadInput.on:
 		_draw_thumb(at, way, t)
 		return
-	_inked_on(_aim, "finger" if touch else "mouse", at + way, 4.0)
+	_inked_on(_aim, "finger" if touch else "mouse" if pressed else "bare", at + way, 4.0)
 	if _way == "wheel" and not touch:
 		_aim.draw_rect(Rect2((at + dots[0]).round() - Vector2(4, 7), Vector2(8, 14)), CARROT)
 
@@ -735,8 +743,8 @@ func _draw_aim() -> void:
 func _draw_thumb(at: Vector2, way: Vector2, t: float) -> void:
 	if _way == "wheel":                                      # the left and the right arrow
 		PadMarks.arrows(_aim, at, Vector2.LEFT if t < 0.5 else Vector2.RIGHT)
-	elif _way == "hold":
-		PadMarks.draw(_aim, "right", at, true)
+	elif _way in ["hold", "click"]:
+		PadMarks.draw(_aim, "right", at + (Vector2.ZERO if _way == "hold" else way), _way == "hold" or t > 0.30 and t < 0.48)
 		return
 	else:
 		PadMarks.stick(_aim, at, 0, way / 38.0, true)

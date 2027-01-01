@@ -838,7 +838,7 @@ func _page_settings() -> void:
 ## what makes it easier for one and would bother another
 func _page_comfort() -> void:
 	var phone := OS.has_feature("mobile") or Hud.by_touch()
-	var all := [["flame", "Burning sign", "smell"], ["flip", "Upside-down look", "flip"]]
+	var all := [["finger" if phone else "mitten", "Helping hands", "helps"], ["flame", "Burning sign", "smell"], ["flip", "Upside-down look", "flip"]]
 	if phone:
 		all.append(["mitten", "Left-handed", "left"])
 	else:
