@@ -24,8 +24,13 @@ const SAYS := {
 }
 
 
-## `title`: what FlatHands.job says. `named`: what it is done to, see Names
-static func line(title: String, named: String) -> String:
+## `title`: what FlatHands.job says. `named`: what it is done to, see Names. `state`: a word more about that, see Names.inside()
+static func line(title: String, named: String, state := "") -> String:
+	var t := _line(title, named)
+	return "%s, %s" % [t, state] if t and state else t
+
+
+static func _line(title: String, named: String) -> String:
 	var says: String = SAYS.get(title, title.left(1).to_upper() + title.substr(1))
 	if says == "":
 		return named

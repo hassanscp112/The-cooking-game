@@ -4,7 +4,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_lay, _turn, _brush, _brush_limb, _on_a_board]
+	return [_lay, _turn, _brush, _brush_limb, _on_a_board, _words]
 
 
 func grill() -> Grill:
@@ -187,3 +187,35 @@ func _on_a_board() -> void:
 	check("and the steak rides on it", o.global_position.distance_to(board.global_position) < 0.14, o.global_position - board.global_position)
 	k.release(f.hand())
 	k.vanish(o)
+
+
+## how done it is inside is a word under the dot, on the grate and on a whole animal by the fire
+func _words() -> void:
+	var hud := main.hud as Hud
+	var m := Morsels.at(k)
+	var o := steak("meat", 0.024)
+	await lies(o, mid())
+	await at_grill(o.global_position)
+	await wait(0.6)
+	print("  raw: '", hud._word, "'")
+	check("raw meat that no fire has seen needs no word", not hud._word.contains(","), hud._word)
+	for a: Array in [[0.10, 0.20, 0.0, "raw inside"], [0.30, 0.30, 0.0, "rare"], [0.65, 0.4, 0.0, "pink inside"], [1.0, 0.5, 0.0, "done"], [1.7, 0.8, 0.1, "dry"], [1.0, 1.0, 0.6, "burnt"]]:
+		m.tell(o, {done = a[0], brown = a[1], black = a[2], how = "grill", heat = 60.0})
+		await wait(0.4)
+		check("the word for %s" % a[3], hud._word.ends_with(", " + str(a[3])), hud._word)
+	k.vanish(o, false)
+	var whole: Animal = null
+	for it in k.items:
+		if it is Animal and it.kind == "sheep":
+			whole = it
+	if whole == null:
+		whole = k.make("sheep", k.new_id(), Transform3D(Basis(), Vector3(0, 1.0, 5.0))) as Animal
+	await wait(0.5)
+	check("a whole lamb as it came: no word", Names.inside(whole) == "", Names.inside(whole))
+	for l in whole.here():
+		m.tell(l, {done = 0.9, brown = 0.5, black = 0.0, how = "spit", heat = 60.0})
+	check("all done: done", Names.inside(whole) == "done", Names.inside(whole))
+	var leg := whole.here()[2]
+	m.tell(leg, {done = 0.3, brown = 0.5, black = 0.0, how = "spit", heat = 60.0})
+	check("one leg still raw: the whole lamb says so", Names.inside(whole) == "raw inside" and Names.inside(leg) == "raw inside", [leg.kind, Names.inside(whole), Names.inside(leg)])
+	check("bread and carrots have no such word", not Steaks.has_inside("carrot") and not Steaks.has_inside("bread") and Steaks.has_inside("carp_open") and Steaks.has_inside("lamb_rack"), "")

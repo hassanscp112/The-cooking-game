@@ -46,6 +46,24 @@ static func of(it: Item) -> String:
 	return own if own is String else said(it.kind)
 
 
+## how far meat and fish are inside, as soon as a fire has seen them: "raw inside", "pink inside", "done" ... Else nobody can know before the first cut.
+## Of a whole animal that hasn't been taken apart: the part that needs longest
+static func inside(it: Item) -> String:
+	var m := Morsels.at(it.kitchen) if it and it.kitchen else null
+	if m == null:
+		return ""
+	if it is Animal:
+		var least: Limb = null
+		for l in (it as Animal).here():
+			if least == null or m.of(l).done < m.of(least).done:
+				least = l
+		return inside(least) if least else ""
+	if it is not Food or not Steaks.has_inside(it.kind):
+		return ""
+	var o := m.of(it)
+	return Steaks.word(it.kind, o.done, o.brown, o.black) if o.done >= 0.04 or o.brown >= 0.05 else ""
+
+
 static func said(kind: String) -> String:
 	if OTHER.has(kind):
 		return OTHER[kind]

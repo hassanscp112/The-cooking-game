@@ -41,6 +41,11 @@ static func is_meat(kind: String) -> bool:
 	return Larder.SAME.get(kind, kind) in Judge.GROUPS.meat and Larder.SAME.get(kind, kind) != "tail_fat"
 
 
+## is there anything to ask about in the middle of it? Meat and fish, not what was dried or minced so fine that it is done at once
+static func has_inside(kind: String) -> bool:
+	return (is_meat(kind) or Larder.SAME.get(kind, kind) in Judge.GROUPS.fish) and kind not in ["pastirma", "slices", "shavings"]
+
+
 static func name_it(out: Dictionary, bites: Array) -> void:
 	if out.how not in FIRES:
 		return
