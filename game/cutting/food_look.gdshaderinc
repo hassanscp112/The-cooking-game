@@ -355,6 +355,10 @@ void fragment() {
 		done *= mix(vec3(1.0), vec3(0.92, 0.74, 0.50), step(-0.5, UV.x) * step(0.85, fibres) * step(fibres, 0.95));      // the skin round a leg of chicken is golden, its meat is pale
 	}
 	float much = cooked;
+	if (seared && browns > 0.0) {                            // raw meat and fish lose their raw colour where they touch the iron, long before they are done inside
+		vec3 q = normalize(way) * sides;
+		much = max(much, browns * smoothstep(0.010, 0.075, dot(q * q, mix(brown_from, brown_to, step(vec3(0.0), q)))));
+	}
 #ifdef CRUST
 	float glazed;
 	float raw = dot(c, vec3(0.3, 0.5, 0.2));                        // how it was painted: fat pale, meat dark, and all its specks
@@ -438,7 +442,7 @@ void fragment() {
 		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
 #endif
 		c = browned(c, b, grain);
-		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
+		c += vec3(0.150, 0.120, 0.100) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.22, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
 #ifndef IN_PAN
 		tight *= smoothstep(0.08, 0.36, b);

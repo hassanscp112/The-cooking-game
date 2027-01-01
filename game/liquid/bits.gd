@@ -1030,7 +1030,8 @@ func at_hand(vessel: Item, a: Vector3, n: Vector3, wall: float, far: float) -> I
 		return null
 	var way := (top.high - a.y) / n.y
 	var p := a + n * way
-	if way > wall + 0.012 or top.spot(p).length() > 1.1:
+	var spot := top.spot(p)
+	if way > wall + 0.012 or spot.length() > (1.1 if spot.dot(Vector2(n.x, n.z)) > 0.0 else 0.96):      # on this side that would be in front of the pot: who points at its outside means the pot
 		return null
 	var best: Item = null
 	for b: Bit in _in.get(vessel.id, []):

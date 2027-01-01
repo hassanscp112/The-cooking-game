@@ -1,7 +1,7 @@
 class_name OnStation
 ## For the tests: any food on any cooking station, and time that goes by there without waiting for it. See tests/behaves.gd and tests/cook_play.gd
 
-const ALL := ["pan", "pot", "dry", "skewer", "embers", "oven"]
+const ALL := ["pan", "pot", "dry", "skewer", "embers", "oven", "plate"]
 
 var k: Kitchen
 var tree: SceneTree
@@ -57,11 +57,16 @@ func pieces(kind: String, how: String, most := 5) -> Array[Item]:
 	return out
 
 
+## the iron of that station: the pan, or the plate that is there for burgers
+func iron(station: String) -> Item:
+	return (k.get_node("Burger") as Burgers).plate if station == "plate" else InPan.pan(k)
+
+
 ## Lays them there. `heat`: of a pan. Gives back those that station takes, the others are gone
 func put(station: String, some: Array[Item], heat := 0.6, oil := 10.0) -> Array[Item]:
 	match station:
-		"pan":
-			var pan := InPan.pan(k)
+		"pan", "plate":
+			var pan := iron(station)
 			fry.irons[pan.id].heat = heat
 			if oil > 0.0:
 				soups.fill(pan, {oil = oil}, 20.0)
@@ -119,16 +124,17 @@ func _drop(o: Item, at: Vector3) -> void:
 
 ## one second goes by for what lies there
 func second(station: String, some: Array[Item]) -> void:
-	for i in 8 if station == "pan" else 4:
-		step(station, some, 0.125 if station == "pan" else 0.25)
-	if station == "pan":
+	var fries := station in ["pan", "plate"]
+	for i in 8 if fries else 4:
+		step(station, some, 0.125 if fries else 0.25)
+	if fries:
 		fry._report()
 		await wait(0.05)                                         # what comes out of the food has to get into the pan, and lies down there
 
 
 func step(station: String, some: Array[Item], h: float) -> void:
 	match station:
-		"pan":
+		"pan", "plate":
 			for id: int in fry.irons:
 				var iron: Skillet = fry.irons[id]
 				iron.warm(iron.fire, h)
@@ -169,8 +175,8 @@ func turn() -> void:
 ## nothing lies there any more
 func clean(station: String) -> void:
 	match station:
-		"pan":
-			var i: Skillet = fry.irons[InPan.pan(k).id]
+		"pan", "plate":
+			var i: Skillet = fry.irons[iron(station).id]
 			for b in i.t.bits.duplicate():
 				if k.thing(b.id):
 					k.vanish(k.thing(b.id), false)
@@ -195,8 +201,8 @@ func clean(station: String) -> void:
 ## where to look at it
 func eye(station: String, some: Array[Item]) -> Vector3:
 	match station:
-		"pan":
-			return InPan.pan(k).global_position
+		"pan", "plate":
+			return iron(station).global_position
 		"pot", "dry":
 			return pot().global_position + Vector3.UP * 0.05
 		"oven":
