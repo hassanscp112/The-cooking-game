@@ -1,14 +1,13 @@
 class_name SidePot
 extends Node3D
-## The pot over the campfire is there for everybody: whatever the cooks have made in it, each traveler takes a cup of it besides its own order,
+## The pot over the travelers' own fire (tripod/camp_tripod.gd) is there for everybody: whatever is in it, each traveler takes a cup of it besides its own order,
 ## without anybody serving it. Is it good, it lays some coins more on the counter; is it not, it pays nothing for it and tips it into the
 ## fire, and the steam over the pot draws what was wrong. Its own order is never paid less because of that.
 ##
 ## The host watches the pot, says who goes, tastes for them and takes out what they drink. How they do it is travelers/cup.gd.
 ## Nobody touches it while a cook is still at it, while something in it is raw, or when there is only water in it.
 
-const PLACES := [234.0, 112.0]                               # where one stands to dip, degrees round the fire: beside the poles, so that the cooks see its face,
-const BEHIND := 186.0                                        # and there when fish roast in the second place
+const PLACES := [234.0, 112.0]                               # where one stands to dip, degrees round the fire: beside the poles, so that the cooks see its face
 const ASKS := 0.4                                            # seconds
 const CLOSE := 0.42                                          # what a cook holds so near to the pot is meant for it
 const LASTS := 3.4                                           # the pictures in the steam
@@ -67,16 +66,14 @@ func _process(dt: float) -> void:
 		return
 	var i := at.find(0)
 	at[i] = n
-	stands[i] = PLACES[i] if i == 0 or not kitchen.has_node("Seafood") else BEHIND
+	stands[i] = PLACES[i]
 	_on_way[n] = true
 	evening._all(_goes, [n, stands[i]])
 
 
-## the one that hangs over the fire. A cart without it has no side dish
+## the one between the logs. Never the cooks' own behind the counter: only they go there (Hassan, 2026-12-27)
 func the_pot() -> Item:
-	if Clearing.FIRE.z < 0.0:                                # it hangs behind the counter: only the cooks go there (Hassan, 2026-12-27)
-		return null
-	var there := kitchen.get_node_or_null("Tripod")
+	var there := kitchen.get_node_or_null("CampPot")
 	return there.pot if there and is_instance_valid(there.pot) else null
 
 
@@ -152,7 +149,7 @@ func _goes(n: int, degrees: float) -> void:
 ## it says so on every device, and only the host does something about it
 func on_helps(what: String, child: int, n: int) -> void:
 	if what == "pours":
-		var in_ := Clearing.FIRE + Vector3(0, 0.35, 0)
+		var in_ := Clearing.CAMP + Vector3(0, 0.35, 0)
 		Sfx.play("hiss", in_, 0.7)
 		var soups := kitchen.get_node_or_null("Liquids") as Liquids
 		if soups:

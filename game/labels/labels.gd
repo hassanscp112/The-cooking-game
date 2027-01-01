@@ -16,7 +16,7 @@ const FRESH := {deep = Color(0.64, 0.46, 0.27, 0.90), bare = Color(0.0, 0.0, 0.0
 const BURNT := {deep = Color(0.022, 0.014, 0.010, 0.95), bare = Color(0.12, 0.062, 0.032, 0.80), lip = 0.25, off = 0.20}
 const FLOURED := {deep = Color(0.80, 0.76, 0.68, 0.90), bare = Color(0.07, 0.04, 0.022, 0.75), lip = 0.0, off = 0.20}      # flour has settled in the cuts
 const CLAY := {deep = Color(0.085, 0.040, 0.026, 0.88), bare = Color(0.40, 0.24, 0.16, 0.0), lip = 1.0, off = 0.20}
-const CHISEL := {deep = Color(0.050, 0.045, 0.042, 0.92), bare = Color(0.0, 0.0, 0.0, 0.0), lip = 1.4, off = 0.20}
+const CHISEL := {deep = Color(0.80, 0.75, 0.64, 0.88), bare = Color(0.10, 0.09, 0.08, 0.30), lip = -0.35, off = 0.20}      # sooty stone outside, pale where the chisel went: dark in dark could not be read here either
 const COPPER := {deep = Color(0.030, 0.014, 0.010, 0.94), bare = Color(0.40, 0.24, 0.16, 0.0), lip = 1.2, off = 0.20}
 const GLAZE := {deep = Color(0.80, 0.70, 0.52, 0.92), bare = Color(0.0, 0.0, 0.0, 0.0), lip = -0.35, off = 0.20}      # scratched through the glaze, down to the pale clay
 const SACKING := {deep = Color(0.075, 0.045, 0.040, 0.80), bare = Color(0.0, 0.0, 0.0, 0.0), lip = 0.0, off = 0.20}      # painted on
@@ -31,13 +31,14 @@ const STATIONS := {
 	dough = {skin = "Table_end_left/Body", how = FLOURED, on = Vector3(0.10, 0.715, -0.27), out = Vector3(0, -0.3, -1)},
 	dolma = {skin = "Table_back_right/Body", how = CLAY, on = Vector3(1.02, 0.44, -0.03), out = Vector3(1, 0, -0.05), round = 0.262},
 	pantry = {skin = "Table_end_right/Body", how = BURNT, on = Vector3(0.34, 0.72, -0.36), out = Vector3(0, 0, -1)},
-	chop = {skin = "Table_cutting/Body", how = FRESH, on = Vector3(0.0, 0.850, -0.33), out = Vector3(0, -0.45, -1)},
+	butcher = {skin = "Table_meats/Body", how = BURNT, on = Vector3(0.0, 0.690, -0.43), out = Vector3(0, 0, -1)},
+	chop = {skin = "Table_cutting/Body", how = BURNT, on = Vector3(0.0, 0.850, -0.33), out = Vector3(0, -0.45, -1)},
 	pans = {skin = "Table_stoves/Body", how = CHISEL, on = Vector3(-0.02, 0.775, -0.37), out = Vector3(0, 0, -1)},
-	water_trough = {skin = "Stations/WaterTrough/Body", cell = "water", how = FRESH, on = Vector3(0.0, 0.36, 0.27), out = Vector3(0, -0.3, 1), wide = 1.7},
+	water_trough = {skin = "Stations/WaterTrough/Body", cell = "trough", how = BURNT, on = Vector3(0.0, 0.345, 0.27), out = Vector3(0, -0.3, 1)},
 	bread = {skin = "Tannour/Jar", how = CLAY, on = Vector3(0, 0.52, 0), out = Vector3(-0.3, 0, 0.95), round = 0.365},
-	pizza = {skin = "Oven/*/Dome", how = CLAY, on = Vector3(0.0, 0.12, 0.02), out = Vector3(-0.75, 0, 0.66), round = 0.53},
-	shawarma = {skin = "Tower/Stump_1", how = WOOD, on = Vector3(0, 0.27, 0), out = Vector3(-0.93, 0, 0.37), round = 0.225},
-	roast = {skin = "Spit/Label", how = CHISEL, on = Vector3(0, 0.215, 0), out = Vector3(0, 0, 1)},
+	pizza = {skin = "Oven/*/Dome", how = CLAY, on = Vector3(0.0, 0.12, 0.02), out = Vector3(0.80, 0, 0.60), round = 0.53},
+	shawarma = {skin = "Tower/Stump_1", how = WOOD, on = Vector3(0, 0.265, 0), out = Vector3(-0.62, 0, 0.785), round = 0.225, wide = 1.14},
+	roast = {skin = "Spit/Label", how = CHISEL, on = Vector3(0, 0.215, 0), out = Vector3(0, 0, -1)},
 	soup = {skin = "39801", how = COPPER, on = Vector3(0, 0.445, 0), out = Vector3(-0.37, 0, 0.93), round = 0.50},
 	kebab = {skin = "Manqal/Manqal", how = WOOD, on = Vector3(-0.975, 0.19, 0.0), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
 	fish = {skin = "Table_low/Eating_Table", how = BURNT, on = Vector3(0.10, 0.62, 0.05), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
@@ -61,7 +62,7 @@ const THINGS := {
 	rice_sack = ["rice", SACK, 129], small_rice_sack = ["rice", SMALL, 113], lentil_sack = ["lentils", SMALL, -30], pea_sack = ["peas", SMALL, 43], chickpea_sack = ["chickpeas", SMALL, 43], flour_sack = ["flour", SMALL, 62],
 }
 ## the two on the cart are of one kind and differ in what is in them. And the oil in the pantry stands another way round than the one at the mortar
-const NUMBERS := {2: ["cream", JUG, 0], 3: ["water", JUG, 0], 39719: ["oil", CRUET, -35]}
+const NUMBERS := {2: ["cream", JUG, 55], 3: ["water", JUG, 57], 39719: ["oil", CRUET, -35]}
 
 static var _cells := {}                      # name -> [x, y, w, h on the sheet, width, height in metres]
 
@@ -135,7 +136,7 @@ static func _slab(spit: Turner) -> void:
 				[a, -0.036, 0.8], [a, 0.0, 0.8], [b, -0.036, 0.8], [b, -0.036, 0.8], [a, 0.0, 0.8], [b, 0.0, 0.8]]:
 			put_.call(q[0], q[1], q[2])
 	t.generate_normals()
-	var m := spit.still(Spit.FILE, "Block", spit, Transform3D(Basis(Vector3.UP, 0.14) * Basis(Vector3.RIGHT, 0.17), Vector3(-0.22, 0.0, -0.405)), Spit.STONE)
+	var m := spit.still(Spit.FILE, "Block", spit, Transform3D(Basis(Vector3.UP, PI + 0.14) * Basis(Vector3.RIGHT, 0.17), Vector3(-0.34, 0.0, 0.405)), Spit.STONE)
 	m.mesh = t.commit()
 	m.name = "Label"
 

@@ -54,6 +54,10 @@ func motion() -> String:
 	return "fro"
 
 
+func alone(t: float) -> Vector2:
+	return away_and_back(t - 0.35, 0.55) if t > 0.35 else Vector2.ZERO      # first both hands sink in
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Basin or not hit.collider.holders.is_empty() or _butcher() == null:
 		return null

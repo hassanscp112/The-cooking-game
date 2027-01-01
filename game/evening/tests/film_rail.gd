@@ -36,6 +36,8 @@ func story() -> void:
 		e.lay_slip(m)
 	await wait(1.0)
 	print("slips ", e.slips.size())
+	while e.papers._busy or e.papers._queue:                 # the drawings take their time beside the game
+		await get_tree().process_frame
 	e.papers.hidden = true
 	await see("ten", Vector2(0.0, -1.05), Vector3(0.0, 1.0, 0.70), 0.6)
 	await see("ten_left", Vector2(0.6, -0.7), Vector3(0.45, 1.0, 0.70), 0.6)

@@ -175,18 +175,17 @@ def front(p, r, h, w, d):
             q = up3(xl - wide / 2 + .06 + (wide / 2 - .1) * g.random(), y0 + .02 + .25 * g.random(), z + .02)
             e = q + up3(.10 * g.normal(), -.08 - .20 * g.random(), .12 + .16 * g.random())
             quad(p['straw'], [q - [.02, 0, 0], q + [.02, 0, 0], e + [.008, 0, 0], e - [.008, 0, 0]], [[0, 0], [.02, 0], [.02, .2], [0, .2]], ONE, up3(0, 0, 1))
-        pumpkin(p, up3(xl - .28, y0 + .0, z + .12), .15, 4)
+        pot(p, up3(xl - .28, y0 + .0, z + .12), .10, .17, None, 4)
     climber_on(p, plants.ROSE, up3(-3.45, 5.35, z), (1, 0, 0), (0, 0, 1), 1.7, 1.55, 33), climber_on(p, plants.ROSE, up3(-4.35, 4.75, z), (1, 0, 0), (0, 0, 1), 1.0, 1.0, 34)
     climber_on(p, plants.IVY, up3(3.62, 5.15, z), (1, 0, 0), (0, 0, 1), 1.5, 1.35, 35)
     if not PLAIN[0]:
         beam(p['pale'], up3(.98, 4.42, z + .19), up3(2.62, 4.42, z + .19), .30, .05)
         for x in (1.14, 2.46):
             beam(p['wood'], up3(x, 4.40, z + .28), up3(x, 4.16, z + .02), .07)
-        for k, (x, q) in enumerate(((1.20, .13), (1.52, .16), (1.87, .12), (2.16, .145), (2.45, .11))):
-            craft.heap(p, up3(x, 4.44 + q * .55, z + .19), .001, 'pumpkin', 1, q, 40 + k)
-        post(p['pale'], up3(-2.62, 5.62, z + .16), up3(-.92, 5.66, z + .16), .028, 8, 5)
-        for k in range(5):
-            bunch(p, up3(-2.42 + .33 * k, 5.62, z + .16), ('onion', 'garlic')[k % 2], .34 + .10 * (k * 3 % 4) / 3, 50 + k)
+        # no food where no hand gets at it: whoever sees it here wants to buy it. Flowers in pots
+        for k, (x, q, h_) in enumerate(((1.22, .095, .17), (1.62, .11, .20), (2.06, .09, .16), (2.42, .105, .19))):
+            pot(p, up3(x, 4.44, z + .19), q, h_, None, 40 + k)
+            clump(p['@'], (plants.DAISY, plants.LAVENDER)[k % 2], up3(x, 4.44 + h_ * .78, z + .19), .36, .34, .3 * (k - 1), 2, 40 + k, .55)
     # under the peak hangs a carrot out of wood, as long as a man: one sees from the bridge what is sold here
     top_ = float(r.under(-.02, d + 1.55))
     m = up3(-.02, top_ - .62, d + 1.55)
@@ -212,7 +211,7 @@ def market(p, w, d, ledge):
     for k, (x, b) in enumerate(((-4.86, plants.LAVENDER), (-4.34, plants.DAISY))):
         clump(p['@'], b, up3(x, .64, d + .40 + .04 * (k % 2)), .40, .36, .3, 2, k, .55)
     p.stops.append([up3(-4.9, .0, d + .42), up3(-4.1, .0, d + .42), .24])
-    for x, out, r in ((6.55, 2.35, .47), (7.22, 1.86, .27), (6.02, 3.12, .22), (7.14, 2.86, .19)):      # the big pumpkins, PUMPKINS in porch_grocery.py
+    for x, out, r in ((6.55, 2.35, .47), (7.22, 1.86, .27), (6.02, 3.12, .22)):      # empty crates and baskets, EMPTY in porch_grocery.py
         p.stops.append([up3(x, 0, d + out), r + .04, None])
     # the board of the hatch, wide enough to lean on
     beam(p['pale'], up3(4.36, .905, d + .24), up3(1.24, .905, d + .24), .56, .09)
@@ -358,10 +357,10 @@ def yard(p):
         post(p['pale'], up3(q[0], y - .2, q[1]), up3(q[0] + .05 * g.normal(), y + 1.75 + .3 * g.random(), q[1] + .05 * g.normal()), .020, 70 + k, 4)
         for j in range(3):
             clump(p['@'], plants.WEED, up3(q[0], y + .02 + .52 * j, q[1]), .42, .66, 1.1 * j + k, 2, k * 5 + j, .6)
-    # work left lying: a basket half full, a watering can's bucket, the heap of last year's leaves
+    # work left lying: an empty basket, a watering can's bucket, the heap of last year's leaves
     q = out((-1.15, -6.5))[0]
     y = things.high(*q)
-    basket(p, up3(q[0], y, q[1]), .27, .22, 'turnip', 21, 7, .085)
+    basket(p, up3(q[0], y, q[1]), .27, .22, None, 21)
     q = out((-3.35, -6.9))[0]
     bucket(p, up3(q[0], things.high(*q), q[1]), .16, .28, 9)
     p.stops += [[up3(q[0], 0, q[1]), .18, .35]]

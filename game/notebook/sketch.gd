@@ -34,6 +34,12 @@ const FOODS := {
 	thyme = ["sprig", Color(0.42, 0.46, 0.30), Color(0.56, 0.58, 0.42)], wild_garlic = ["leaf", Color(0.38, 0.55, 0.22), Color(0.56, 0.70, 0.36)],
 	sorrel = ["leaf", Color(0.44, 0.52, 0.20), Color(0.64, 0.42, 0.24)],
 	beef = ["lump", Color(0.48, 0.27, 0.17), Color(0.66, 0.42, 0.28)], lamb = ["lump", Color(0.54, 0.30, 0.20), Color(0.74, 0.50, 0.34)],
+	brisket = ["lump", Color(0.44, 0.24, 0.15), Color(0.70, 0.50, 0.34)], short_ribs = ["rib", Color(0.46, 0.25, 0.16), Color(0.93, 0.88, 0.76)],
+	beef_shank = ["lump", Color(0.50, 0.28, 0.18), Color(0.86, 0.76, 0.58)], lamb_shank = ["rib", Color(0.54, 0.30, 0.19), Color(0.93, 0.88, 0.76)],
+	liver = ["lump", Color(0.36, 0.20, 0.15), Color(0.54, 0.34, 0.26)], turkey = ["rib", Color(0.76, 0.50, 0.25), Color(0.93, 0.88, 0.76)],
+	quail = ["rib", Color(0.72, 0.46, 0.22), Color(0.93, 0.88, 0.76)], venison = ["lump", Color(0.38, 0.19, 0.14), Color(0.58, 0.34, 0.25)],
+	camel = ["lump", Color(0.50, 0.28, 0.18), Color(0.72, 0.50, 0.34)], sausage = ["coin", Color(0.58, 0.32, 0.20), Color(0.76, 0.52, 0.36)],
+	pastirma = ["coin", Color(0.46, 0.14, 0.09), Color(0.68, 0.34, 0.16)],
 	lamb_ribs = ["rib", Color(0.52, 0.28, 0.18), Color(0.93, 0.88, 0.76)], tail_fat = ["lump", Color(0.90, 0.82, 0.62), Color(0.96, 0.91, 0.78)],
 	chicken = ["rib", Color(0.80, 0.56, 0.28), Color(0.93, 0.88, 0.76)], bone = ["bone", Color(0.91, 0.86, 0.73), Color(0.97, 0.94, 0.86)],
 	carp = ["fish", Color(0.62, 0.55, 0.38), Color(0.82, 0.74, 0.54)], shrimp = ["bow", Color(0.90, 0.54, 0.36), Color(0.97, 0.76, 0.60)],
@@ -82,7 +88,7 @@ static func forget() -> void:
 
 
 static func _which(d: Dictionary) -> String:
-	return "%s %s" % [Meal.key(d), (d.get("colour", CLAY) as Color).to_html(false)]
+	return "%s %s %d" % [Meal.key(d), (d.get("colour", CLAY) as Color).to_html(false), d.get("patties", 1)]
 
 
 static func of(d: Dictionary) -> ImageTexture:
@@ -787,7 +793,7 @@ static func _fish(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) ->
 static func _roast(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -> void:
 	var m := Vector2(37, 37)
 	_dish(p, m, Vector2(33, 15), WOOD.lightened(0.2))
-	if "chicken" in foods:
+	if "chicken" in foods or "turkey" in foods or "quail" in foods:
 		var a := p.round_(m + Vector2(-3, -8), Vector2(20, 13), c)
 		p.round_(m + Vector2(-9, -14), Vector2(9, 4), c.lightened(0.28), -0.4, false, a)
 		p.roll(m + Vector2(22, -12), m + Vector2(28, -17), 1.4, Color(0.93, 0.88, 0.76))
@@ -803,7 +809,7 @@ static func _roast(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -
 			p.bow(m + Vector2(-13 + i * 9.0, -7), Vector2(2.4, 9.0), -1.2, 1.2)
 	var rest := PackedStringArray()
 	for k in foods:
-		if k not in ["chicken", "lamb", "beef", "lamb_ribs"]:
+		if k not in Judge.GROUPS.meat:
 			rest.append(k)
 	_streaks(p, foods, p.area[int(m.y - 8) * p.w + int(m.x)], m + Vector2(0, -8), Vector2(18, 9))
 	for i in mini(rest.size() * 2, 6):
@@ -854,6 +860,8 @@ static func _pile(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) ->
 		var x: int = LOW.get(look_of(a)[0], 3)
 		var y: int = LOW.get(look_of(b)[0], 3)
 		return x < y or x == y and a < b)
+	if d.get("patties", 1) > 1 and "patty" in layers:       # one above the other, and what melts between them
+		layers.insert(mini(2, layers.size()), "patty")
 	_dish(p, Vector2(m, 49), Vector2(31, 6.5), WOOD.lightened(0.15))
 	var y := 48.0
 	if buns:

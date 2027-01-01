@@ -31,7 +31,7 @@ func _only_soup() -> void:
 	check("nothing is there yet but soup", not y.everything and e.can().makes == ["soup"] and not k.has_node("Mortars") and not k.has_node("Tea"), [e.can().makes, k.parts.map(func(p: Node) -> String: return p.name)])
 	check("a few foods for soup", "carrot" in e.can().foods and "oil" not in e.can().foods and "honey" not in e.can().foods, e.can().foods)
 	check("first some meat", y.next_one() == "beef", y.next_one())
-	check("nobody brings what the village sells", Worth.gifts().filter(func(o: Dictionary) -> bool: return o.has("shop")).size() == 14)
+	check("nobody brings what the village sells", Worth.gifts().filter(func(o: Dictionary) -> bool: return o.has("shop")).size() == 15)
 	check("two places are empty", y.room() == 0)
 
 
@@ -357,7 +357,7 @@ func _cozy() -> void:
 ## every way of cooking that is in the game: it can come into a running game, go, and come again, and leaves nothing behind
 func _real_ones() -> void:
 	for one: Dictionary in Worth.gifts():
-		if not one.has("parts") or not Gifts.there(one) or one.id == "mortar":
+		if one.get("parts", []).is_empty() or not Gifts.there(one) or one.id == "mortar":
 			continue
 		for p: String in one.parts:
 			k.drop_part(p)

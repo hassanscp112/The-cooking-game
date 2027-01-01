@@ -5,6 +5,9 @@ extends Node3D
 
 const DEEP := 0.45               # half of the counter
 const HIGH := 0.92
+const ROWS := ["tomato", "garlic", "oil", "honey", "lentils", "parsley", "lemon"]      # of these every piece lies there, as in a real shop. Of the others only the top one
+
+var about := {}                  # as in the json of a real shop
 
 
 ## a shop at this place, whoever buys looks along `yaw`
@@ -42,8 +45,7 @@ static func build(k: Kitchen, shop: String, at: Vector3, yaw: float) -> StandInS
 	n.call("tray", Vector3(0.28, 0.024, 0), Basis(), plank)
 	n.call("bowl", Vector3(-0.36, 0.013, 0), Basis(), plank)
 	var ids := Worth.for_sale(shop)
-	if shop == "grocery":
-		ids.append("onion")                                  # and one of those every cart has anyway
+	r.about.stock = {}
 	for i in ids.size():
 		var side := -1.0 if i % 2 else 1.0
 		var z := -0.9 + 0.42 * (i / 2 % 5)
@@ -54,13 +56,16 @@ static func build(k: Kitchen, shop: String, at: Vector3, yaw: float) -> StandInS
 		else:
 			r._board(Vector3(x, y - 0.02, z), Vector3(0.13, 0.02, 0.21))
 		var tag: bool = Worth.WARES[ids[i]].has("gift")
-		n.call(("tag_" if tag else "ware_") + ids[i], Vector3(x, y + (0.06 if tag else 0.0), z), Basis(Vector3.UP, -side * PI / 2))
+		if ids[i] in ROWS:
+			r.about.stock[ids[i]] = rows(ids[i], Vector3(x, y, z), Basis(Vector3.UP, -side * PI / 2))
+		else:
+			n.call(("tag_" if tag else "ware_") + ids[i], Vector3(x, y + (0.06 if tag else 0.0), z), Basis(Vector3.UP, -side * PI / 2))
 		if tag and not ids[i].begins_with("bowls"):
 			n.call("rope_" + ids[i], Vector3(x, 2.3, z))
 		n.call("price_" + ids[i], Vector3(x - side * 0.15, y - 0.05, z), Basis(Vector3.UP, -side * PI / 2))
 	if shop == "grocery":                                    # honey stands in a second place too, behind whoever is at the counter, and a painted row beside it
 		r._board(Vector3(1.1, 1.18, 2.4), Vector3(0.6, 0.02, 0.15))
-		n.call("ware_honey_2", Vector3(0.9, 1.20, 2.4))
+		r.about.stock["honey_2"] = rows("honey", Vector3(0.9, 1.20, 2.4), Basis())
 		n.call("price_honey_2", Vector3(0.9, 1.14, 2.24), Basis(Vector3.UP, PI))
 		n.call("also_honey_1", Vector3(1.4, 1.25, 2.4))
 	if shop == "butcher":
@@ -68,6 +73,21 @@ static func build(k: Kitchen, shop: String, at: Vector3, yaw: float) -> StandInS
 		n.call("ware_cut", Vector3(-1.45, 0.80, 0.45), Basis(Vector3.UP, PI / 2))
 		n.call("price_cut", Vector3(-1.26, 0.75, 0.45), Basis(Vector3.UP, PI / 2))
 	return r
+
+
+## four lots of it in three rows, and what doesn't fit lies on top: twelve numbers for each, as tools/shops writes them
+static func rows(id: String, mid: Vector3, b: Basis) -> Array:
+	var box: AABB = Gather.model("ware_" + id).mesh.get_aabb()
+	var out := []
+	var wide := maxi(1, int(0.40 / (box.size.x + 0.004)))
+	var deep := maxi(1, int(0.32 / (box.size.z + 0.004)))
+	for i in Worth.pieces(id) * 4:
+		var p := Vector3((i % wide - (wide - 1) * 0.5) * (box.size.x + 0.004), (i / (wide * deep)) * box.size.y * 0.9 - box.position.y, (i / wide % deep - (deep - 1) * 0.5) * (box.size.z + 0.004))
+		p.x -= box.get_center().x
+		p.z -= box.get_center().z
+		var o := mid + b * p
+		out.append([b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, o.x, o.y, o.z])
+	return out
 
 
 func _board(mid: Vector3, half: Vector3) -> void:

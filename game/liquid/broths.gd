@@ -28,10 +28,10 @@ const ALL := {
 	garlic = {colour = Color(0.92, 0.82, 0.46), deep = Color(0.72, 0.48, 0.18), cloud = 0.40, fat = 0.1, thick = 0.10, white = 0.2},
 }
 ## whose juice makes the same broth as another one's
-const LIKE := {marinated_chicken = "chicken", marinated_beef = "meat", sujuk = "meat", tail_fat = "lamb", chanterelle = "mushroom", penny_bun = "mushroom", oyster_mushroom = "mushroom", truffle = "mushroom",
+const LIKE := {marinated_chicken = "chicken", marinated_beef = "meat", sujuk = "meat", sausage = "meat", pastirma = "meat", beef_shank = "meat", liver = "meat", tail_fat = "lamb", chanterelle = "mushroom", penny_bun = "mushroom", oyster_mushroom = "mushroom", truffle = "mushroom",
 	scallion = "onion", wild_garlic = "garlic"}
 ## what the soup calls the juice of a food that goes by another name in the kitchen
-const JUICE := {beef = "meat", patty = "meat", lamb_ribs = "lamb", dough = "flour"}
+const JUICE := {beef = "meat", patty = "meat", lamb_ribs = "lamb", lamb_shank = "lamb", brisket = "meat", short_ribs = "meat", venison = "meat", camel = "meat", turkey = "chicken", quail = "chicken", dough = "flour"}
 const PLAIN := {colour = Color(0.91, 0.75, 0.24), deep = Color(0.60, 0.34, 0.09), cloud = 0.55, fat = 1.0, thick = 0.22, white = 0.0}      # nobody knows any more what it was made of
 
 const NONE := ["water", "broth", "glaze", "burnt", "mush", "old_green", "beet", "egg_white", "egg_yolk"]

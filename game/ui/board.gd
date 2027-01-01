@@ -272,7 +272,7 @@ func _in_the_way() -> float:
 	var f := get_viewport().gui_get_focus_owner()
 	if not (f is LineEdit and _sheet.is_ancestor_of(f)):
 		return 0.0
-	var high: float = keyboard.call() * size.y / maxf(get_window().size.y, 1.0)
+	var high: float = maxf(keyboard.call() * size.y / maxf(get_window().size.y, 1.0), PadKeys.high(size.y))
 	return maxf(0.0, f.get_global_rect().end.y + _lift + 18.0 - (size.y - high)) if high > 0.0 else 0.0
 
 
@@ -318,6 +318,23 @@ func _write() -> void:
 			first = l
 	if first and not Hud.by_touch() and book == null:
 		first.grab_focus()
+	_first = first
+
+
+var _first: Control
+
+
+## somebody takes a controller while nothing is pointed at
+func point_first() -> void:
+	var c := book.line() if book else _first
+	if is_instance_valid(c):
+		c.grab_focus()
+
+
+## other buttons now: on some pages there are pictures of them
+func other_device() -> void:
+	if page in ["controls", "settings", "comfort", "pause"] and not _pressing():
+		_rewrite()
 
 
 ## the same page once more, because something on it is different. What was pointed at still is
@@ -413,7 +430,7 @@ func _field(at: Rect2, text: String, empty: String, long: int) -> LineEdit:
 	f.add_theme_font_override("font", Chalk.FONT)
 	f.add_theme_font_size_override("font_size", 32)
 	f.add_theme_color_override("font_color", Marks.CHALK)
-	f.add_theme_color_override("font_placeholder_color", Color(Marks.CHALK, 0.45))
+	f.add_theme_color_override("font_placeholder_color", Color(Marks.CHALK, 0.72))
 	f.add_theme_color_override("caret_color", Marks.CHALK)
 	f.add_theme_color_override("selection_color", Color(Marks.CHALK, 0.25))
 	f.add_theme_constant_override("caret_width", 3)
@@ -422,10 +439,10 @@ func _field(at: Rect2, text: String, empty: String, long: int) -> LineEdit:
 	f.draw.connect(func() -> void: Marks.line(f, Vector2(0, f.size.y - 4), Vector2(f.size.x, f.size.y - 4), Color(Marks.CHALK, 0.9 if f.has_focus() else 0.5), 3.0, 9))
 	f.focus_entered.connect(func() -> void:
 		f.queue_redraw()
-		if not Hud.by_touch():                               # one can type at once
+		if not Hud.by_touch() and not PadInput.on:           # one can type at once
 			f.edit.call_deferred())
 	f.focus_exited.connect(f.queue_redraw)
-	f.mouse_entered.connect(func() -> void: if not Hud.by_touch(): f.grab_focus())
+	f.mouse_entered.connect(func() -> void: if not Hud.by_touch() and not PadInput.on: f.grab_focus())
 	_sheet.add_child(f)
 	_lines.append(f)
 	return f
@@ -463,8 +480,8 @@ func _page_join() -> void:
 	_note = Label.new()
 	_note.material = Chalk.mat()
 	_note.add_theme_font_override("font", Chalk.FONT)
-	_note.add_theme_font_size_override("font_size", 23)
-	_note.add_theme_color_override("font_color", Color(0.92, 0.66, 0.44))
+	_note.add_theme_font_size_override("font_size", 28)
+	_note.add_theme_color_override("font_color", Color(0.98, 0.74, 0.50))
 	_note.position = Vector2(PAD.x + 48, low + 60)
 	_note.size = Vector2(_big.x - PAD.x * 2 - 48, 40)
 	_note.text = _said
@@ -495,11 +512,11 @@ func _rows(y: float) -> void:
 	if _found.is_empty():
 		_dots = _line(y, Chalk.new("words", "", "Looking"))
 		_dots.position.x += 48
-		_dots.modulate.a = 0.75
+		_dots.modulate.a = 0.9
 		var w := _line(y + 44, Chalk.new("words", "", "on Wi-Fi and Steam" if Net.pals.can() else "on this Wi-Fi"))
 		w.position.x += 48
-		w.letters = 24
-		w.modulate.a = 0.55
+		w.letters = 28
+		w.modulate.a = 0.85
 		return
 	var all := _found.keys().filter(func(k: String) -> bool: return int(_found[k].cooks) < Net.MOST)
 	for k: String in all + _found.keys().filter(func(k: String) -> bool: return k not in all):      # first where there is room
@@ -538,7 +555,7 @@ func note(t: String) -> void:
 # -------- the carts one had before
 
 func _page_carts() -> void:
-	var all := Saved.old().slice(0, 6)
+	var all := Saved.old_ones().slice(0, 6)
 	_big = Vector2(460, PAD.y * 2 + 74 + all.size() * 58)
 	var y := _head("Old carts")
 	for c: Dictionary in all:
@@ -559,7 +576,7 @@ func _page_carts() -> void:
 func _page_pause() -> void:
 	_offers = _offered()
 	var more := 54.0 * _offers.count("+")
-	_big = Vector2(520, 522 + more)
+	_big = Vector2(520, 576 + more)
 	var y := PAD.y - 4
 	var who := Control.new()
 	who.material = Chalk.mat()
@@ -590,9 +607,10 @@ func _page_pause() -> void:
 	_press(y + 54, "broom", "Tidy the table", func() -> void:
 		put_away()
 		tidy.emit())
-	_press(y + 108, "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
-	_press(y + 162, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
-	var out := _press(y + 216, "leave", "Leave", Callable())
+	_press(y + 108, "pad" if PadInput.on else "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
+	_switch(y + 162, "book", "Tutorial", "guide")
+	_press(y + 216, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
+	var out := _press(y + 270, "leave", "Leave", Callable())
 	out.pressed.connect(func() -> void:
 		if out.text == "Leave" and _all_go(out):
 			return
@@ -622,9 +640,9 @@ func _draw_company(on: Control) -> void:
 		Marks.draw(on, "hood" if here else "free", Vector2(x, 28), 5.0, Cook.COLORS[i].lightened(0.25) if here else Marks.CHALK, 1.0 if here else 0.25)
 		if here:
 			var t: String = there[i]
-			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > on.size.x / 4.0 - 8.0:
+			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x > on.size.x / 4.0 - 6.0:
 				t = t.substr(0, t.length() - 1)
-			on.draw_string(Chalk.FONT, Vector2(x - 60, 74), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(Marks.CHALK, 0.9))
+			on.draw_string(Chalk.FONT, Vector2(x - 60, 76), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 26, Marks.CHALK)
 	if there.size() >= 4 or not (Net.hosting or Net.code):                      # friends who are in can read the code out too
 		return
 	var big := 40 if Net.code else 30                                           # through the internet; without it the short one, for the same Wi-Fi
@@ -634,10 +652,10 @@ func _draw_company(on: Control) -> void:
 	if n == "":
 		return
 	var word := "Friends type  "
-	var a := Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var a := Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 	var b := Chalk.FONT.get_string_size(n if n[0] != "." else ". . . .", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	var x := (on.size.x - a - b) * 0.5
-	on.draw_string(Chalk.FONT, Vector2(x, 122), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(Marks.CHALK, 0.7))
+	on.draw_string(Chalk.FONT, Vector2(x, 122), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Marks.CHALK)
 	on.draw_string(Chalk.FONT, Vector2(x + a, 122), n, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(0.95, 0.78, 0.45))
 
 
@@ -704,7 +722,7 @@ func _page_invite() -> void:
 	if _pals.is_empty():
 		var w := _line(y, Chalk.new("words", "", "Nobody is online"))
 		w.position.x += 48
-		w.modulate.a = 0.75
+		w.modulate.a = 0.9
 	for p: Dictionary in _pals.slice(_pals_from, _pals_from + ROWS):
 		var l := _press(y, "hood", _short(p.name, 280.0), Callable(), 56)
 		l.name = "Pal%d" % _pals.find(p)
@@ -785,7 +803,7 @@ func _page_settings() -> void:
 	var rows: Array[Callable] = [
 		func(y: float) -> void: _slide(y, "ear", "Sound", "sound", 0, 10),
 		func(y: float) -> void: _slide(y, "tree", "Forest", "forest", 0, 10),
-		func(y: float) -> void: _slide(y, "turn", "Look speed", "look", 1, 10),
+		func(y: float) -> void: _slide(y, "turn", "Look speed", "thumb" if PadInput.on else "look", 1, 10),
 		func(y: float) -> void: _slide(y, "eye", "View", "view", 50, 90, 2, func(v: float) -> String: return str(int(v))),
 		func(y: float) -> void: _slide(y, "flame", "Brightness", "bright", 0, 10),
 		func(y: float) -> void:
@@ -821,11 +839,14 @@ func _page_settings() -> void:
 ## what makes it easier for one and would bother another
 func _page_comfort() -> void:
 	var phone := OS.has_feature("mobile") or Hud.by_touch()
-	var all := [["flame", "Burning sign", "smell"], ["flip", "Upside-down look", "flip"]]
+	var all := [["finger" if phone else "mitten", "Helping hands", "helps"], ["flame", "Burning sign", "smell"], ["flip", "Upside-down look", "flip"]]
 	if phone:
 		all.append(["mitten", "Left-handed", "left"])
+		all.append(["bell" if Marks.PICTURES.has("bell") else "button", "Phone shakes", "shakes"])
 	else:
 		all = [["word", "Names", "names"]] + all + [["mouse", "Hand works on", "works_on"], ["hush", "Quiet when away", "hush"]]
+	if PadInput.on:
+		all = all.filter(func(a: Array) -> bool: return a[2] != "left") + [["pad", "Rumble", "rumble"]]
 	_big = Vector2(620, PAD.y * 2 + 66 + all.size() * 54.0)
 	var y := _head("Comfort")
 	for a: Array in all:
@@ -844,7 +865,10 @@ func _page_controls() -> void:
 	var touch := Hud.by_touch()
 	_big = Vector2(620, 700)
 	var y := _head("Controls")
-	var all := [["tap", "Take,\nput down"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["hold", "Cut, stir,\npour, move\na station"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"], ["home", "Put away"], ["slips", "All orders"]] if touch \
+	if PadInput.on:
+		_pad_controls(y)
+		return
+	var all := [["drag", "Look"], ["tap", "Take, put,\ngo there"], ["stick", "Walk,\nfar: run"], ["palm", "Hand for\nthe dot"], ["hold", "Cut, stir,\npour, move\na station"], ["arrow", "Jump"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["home", "Put away"], ["slips", "All orders"]] if touch \
 			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"]]
 	for i in all.size():
 		var c := Control.new()
@@ -854,6 +878,34 @@ func _page_controls() -> void:
 		c.size = Vector2(270, 110)
 		c.draw.connect(_draw_control.bind(c, all[i][0], all[i][1], touch))
 		_sheet.add_child(c)
+
+
+func _pad_controls(y: float) -> void:
+	var all := [["right", "Right hand:\ntake, put,\ncut, stir"], ["left", "Left hand"], ["look", "Look, and\nmove your\nhand"], ["walk", "Walk,\npress: run"],
+		["throw", "Throw"], ["turn", "Turn what\nyou hold"], ["away", "Put away"], ["swap", "Change\nhands"], ["jump", "Jump"], ["orders", "All orders"]]
+	for i in all.size():
+		var c := Control.new()
+		c.material = Chalk.mat()
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		c.position = Vector2(PAD.x + (i % 2) * 280, y + 6 + (i / 2) * 116)
+		c.size = Vector2(270, 110)
+		c.draw.connect(func() -> void:
+			var m := Vector2(50, 46)
+			match all[i][0]:
+				"look":
+					PadMarks.stick(c, m, 0, Vector2.ZERO, false, true)
+				"walk":
+					PadMarks.stick(c, m, 1, Vector2.ZERO, false, true)
+				_:
+					PadMarks.draw(c, all[i][0], m, false, true)
+			_say_beside(c, all[i][1]))
+		_sheet.add_child(c)
+
+
+func _say_beside(on: Control, word: String) -> void:
+	var said := word.split("\n")
+	for i in said.size():
+		on.draw_string(Chalk.FONT, Vector2(114, 56 + (i - (said.size() - 1) * 0.5) * 30.0), said[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Marks.CHALK)
 
 
 func _draw_control(on: Control, what: String, word: String, touch: bool) -> void:
@@ -903,19 +955,20 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 		"drag":
 			Marks.draw(on, "finger", m + Vector2(0, 8), 5.0, c)
 			Marks.draw(on, "turn", m + Vector2(0, -32), 5.0, Color(0.90, 0.50, 0.20))
-		"stick", "push":
+		"stick":
 			on.draw_arc(m, 36, 0, TAU, 28, Color(c, 0.8), 3.0)
-			on.draw_circle(m + (Vector2(0, -20) if what == "stick" else Vector2(0, -44)), 13, c if what == "stick" else Color(0.90, 0.50, 0.20))
+			on.draw_circle(m + Vector2(0, -20), 13, c)
+		"palm":
+			on.draw_arc(m, 36, 0, TAU, 32, Color(0.90, 0.50, 0.20), 3.5)
+			Marks.draw(on, "mitten", m, 4.0, c)
 		"arrow":
 			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
 			on.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -15), m + Vector2(15, 9), m + Vector2(-15, 9)]), c)
-	var said := word.split("\n")
-	for i in said.size():
-		on.draw_string(Chalk.FONT, Vector2(114, 56 + (i - (said.size() - 1) * 0.5) * 30.0), said[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, c)
+	_say_beside(on, word)
 
 
 func _key(on: Control, at: Vector2, t: String, wide: float) -> void:
 	var r := Rect2(at - Vector2(wide * 0.5, 15), Vector2(wide, 30))
 	for l in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y), r.end]]:
 		Marks.line(on, l[0], l[1], Color(Marks.CHALK, 0.75), 3.0, 5)
-	on.draw_string(Chalk.FONT, at + Vector2(-wide * 0.5, 8), t, HORIZONTAL_ALIGNMENT_CENTER, wide, 22, Marks.CHALK)
+	on.draw_string(Chalk.FONT, at + Vector2(-wide * 0.5, 8), t, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Marks.CHALK)

@@ -50,6 +50,11 @@ const LOVED := ["I didn't ask for that. I should have.", "Not what I said. Bette
 const AGAIN := ["That is the one.", "Just like last time.", "I knew the way back here.", "Yes. I would know it in the dark."]
 const RICHER := ["There is something new in it. Leave it in.", "Better than last time. How?", "You changed it. Good."]
 const HOT := ["Hot! Hot. Good.", "It bit me. I like it."]
+## somebody has ordered one meal and no other, see orders.gd
+const EXACT := ["Exactly that.", "Every single thing I wrote.", "You can read my hand. Nobody can.", "This is the one I walked for.", "Word for word.", "I wouldn't change a crumb."]
+const AND_MORE := ["That is it. And %s. Why not.", "All there. The %s came along, I see.", "There is %s in it, too. I like surprises."]
+const NEARLY := ["Nearly. Where is the %s?", "So close. I miss the %s.", "Good. But I see no %s."]
+const TOO_MUCH := ["Good. But I never wrote %s.", "Nearly. Who asked for %s?"]
 const CUT := ["Where did you get this meat?", "Somebody went to the village for me.", "This meat. I will dream of it.", "The butcher likes you."]      # today's cut is in it
 const FIRES := ["coals", "pan", "fireside", "spit", "oven", "stick"]
 const LOUD := ["sour", "spicy", "bitter", "sweet", "fatty", "smoky"]
@@ -58,7 +63,8 @@ const LOOKS := {raw = "disgusted", burnt = "burnt", salt = "salty", hard = "hard
 
 ## foods that count as the same for a wish, by their names in cooking/larder.gd
 const GROUPS := {
-	meat = ["beef", "marinated_beef", "patty", "lamb", "lamb_ribs", "chicken", "marinated_chicken", "sujuk", "tail_fat"],      # a bone alone is no meat, but see "none" in wishes.gd
+	meat = ["beef", "marinated_beef", "patty", "lamb", "lamb_ribs", "chicken", "marinated_chicken", "sujuk", "tail_fat",
+		"brisket", "short_ribs", "beef_shank", "lamb_shank", "liver", "turkey", "quail", "venison", "camel", "sausage", "pastirma"],      # a bone alone is no meat, but see "none" in wishes.gd
 	root = ["carrot", "onion", "beetroot", "potato", "garlic"],
 	green = ["spinach", "parsley", "mint", "dill", "sorrel", "wild_garlic", "peas", "vine_leaf", "basil", "scallion"],
 	grain = ["rice", "lentils", "chickpeas", "bulgur", "bread", "flatbread", "dough", "noodles", "flour", "corn"],
@@ -78,13 +84,17 @@ const GROUPS := {
 }
 
 
-## {asked, good, face, eats, coins, line, why}. eats: spits, half, all or bounce
+## {asked, good, face, eats, coins, line, why}. eats: spits, half, all or bounce. Somebody with an order (orders.gd) also says which of its foods were `right`
 static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 	var out := {asked = false, good = false, face = "unsure", eats = "half", coins = 0, line = "", why = ""}
 	if dish.is_empty():
 		return out
 	var kid := Kids.is_one(who)
 	var bad: Dictionary = Kids.BAD if kid else BAD
+	var order: Dictionary = {} if kid else wish.get("want", {}).get("order", {})
+	var is_it := Orders.compare(dish, order) if order else {}
+	if order:
+		out.right = is_it.right
 	if dish.get("bad", ""):
 		out.why = dish.bad
 		out.eats = "spits"
@@ -93,9 +103,12 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 		return out
 	var miss := misses(dish, wish.get("want", {}))
 	var likes: Dictionary = {loves = Kids.LOVES} if kid else TASTES.get(who, {})
-	var loved: bool = miss != "" and likes.has("loves") and misses(dish, likes.loves) == ""
+	var off := Orders.off(is_it) if order else 0
+	var loved: bool = miss != "" and order.is_empty() and likes.has("loves") and misses(dish, likes.loves) == ""
 	var wrong := fault(dish, wish.get("want", {}))
-	var minded: bool = wrong == "" and likes.has("minds") and misses(dish, likes.minds) == ""
+	if order and off < 2 and wrong == "muddy":               # those who ordered it wanted all of that in it
+		wrong = ""
+	var minded: bool = wrong == "" and order.is_empty() and likes.has("minds") and misses(dish, likes.minds) == ""
 	if kid and wrong in Kids.FINE:
 		wrong = ""
 	var no_kid := Kids.minds(who, dish) if kid and wrong in ["", "spicy", "bitter"] else {}      # also when they asked for it: "the same as the big one" may bite
@@ -115,17 +128,24 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 			out.line = _pick(Kids.LOVED if loved else Kids.YES if like.is_empty() else Kids.SAME, dish)
 		else:
 			out.line = _pick(LOVED if loved else YES if like.is_empty() else RICHER if Meal.richer(dish, like) else AGAIN, dish)
+		if order:
+			out.exact = off == 0
+			out.coins += 0 if off else Worth.ORDER_LONG if order.of.size() >= 4 else Worth.ORDER
+			out.line = _pick(AND_MORE, dish) % Orders.word(is_it.extra[0]) if off else _pick(EXACT, dish)
 		if dish.get("heat", 50.0) > Worth.HOT:
 			out.face = "hot"
 			out.line = _pick(Kids.HOT if kid else HOT, dish)
 	elif out.asked or out.good:
-		out.coins = ceili(full * 0.5)
+		out.coins = ceili(full * (Worth.NEARLY if order and off == 2 and out.good else 0.5))
 		out.eats = "all"
 		out.face = "pleased"
+	elif order and off == 2:
+		out.coins = ceili(full * Worth.NEARLY * 0.5)
+		out.eats = "all"
 	if out.good and dish.get("cut", 0.0) >= Worth.CUT_SHARE:
 		out.coins += ceili(Worth.CUT_PAYS * 0.5) if kid else Worth.CUT_PAYS
 		out.cut = true
-		if out.asked and not kid and out.face == "delighted" and wish.get("want", {}).get("like", {}).is_empty():
+		if out.asked and not kid and order.is_empty() and out.face == "delighted" and wish.get("want", {}).get("like", {}).is_empty():
 			out.line = _pick(CUT, dish)
 	if wrong:                                                # what is wrong with it says more than what they wanted
 		out.why = wrong
@@ -133,15 +153,19 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 		out.line = likes.say if minded and likes.has("say") else _pick(no_kid.get("say", bad[wrong]), dish)
 	elif not out.asked:
 		out.why = miss
-		out.line = wish.no if wish.has("no") else _said(miss, dish, wish.get("want", {}), kid)
+		out.line = _nearly(is_it, dish) if order and off == 2 else wish.no if wish.has("no") else _said(miss, dish, wish.get("want", {}), kid)
 	return out
+
+
+static func _nearly(is_it: Dictionary, d: Dictionary) -> String:
+	return _pick(NEARLY, d) % Orders.word(is_it.missing[0]) if is_it.missing else _pick(TOO_MUCH, d) % Orders.word(is_it.extra[0])
 
 
 ## What is wrong with it, whoever eats it: the one thing to change next time. Empty: it is delicious.
 ## A taste that `want` asks for can't be too strong
 static func fault(d: Dictionary, want := {}) -> String:
 	var t: Dictionary = d.get("taste", {})
-	if d.has("kinds") and Meal.foods(d).is_empty():
+	if d.has("kinds") and Meal.foods(d).is_empty() and not (d.get("what", "") == "tea" and d.get("seen", {}).keys().any(func(k: String) -> bool: return k not in Meal.NOT_FOOD)):      # of dried limes alone one can make tea
 		return "water"
 	if d.get("grams", 999.0) < Worth.FEW and d.get("what", "") not in ["tea", "bread"]:
 		return "little"
@@ -163,7 +187,7 @@ static func fault(d: Dictionary, want := {}) -> String:
 	if d.get("over", 0.0) > Worth.MUSH:                      # too long in water, or too long over a fire
 		return "dry" if d.get("how", "pot") in FIRES else "mush"
 	var word: String = d.get("word", "good")                 # one taste shouts everything else down
-	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word:
+	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word and not (want.has("order") and Orders.brings(want.order, word)):
 		return word
 	return ""
 
@@ -219,6 +243,10 @@ static func misses(d: Dictionary, want: Dictionary) -> String:
 			"cool":
 				if d.has("cool") and not d.cool:
 					return k
+			"order":                                         # one meal and no other
+				var m := Orders.misses(d, w)
+				if m:
+					return m
 			"like":                                          # a dish somebody remembers: that one, but nobody measures it
 				var m := Meal.near(d, w)
 				if m:
@@ -265,11 +293,11 @@ static func _said(miss: String, d: Dictionary, want: Dictionary, kid := false) -
 		return line
 	match what:
 		"has", "none":
-			return line % miss.get_slice(":", 1).replace("_", " ")
+			return line % Orders.word(miss.get_slice(":", 1))
 		"colour":
 			var c: Variant = _find(want, "colour")
 			return line % (c[0] if c is Array else c)
-	return line % Wishes.word(_find(want, "what")[0])
+	return line % Wishes.word(want.order.what[0] if want.has("order") else _find(want, "what")[0])
 
 
 ## a wish may keep it inside "any"

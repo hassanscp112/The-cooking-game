@@ -201,10 +201,13 @@ func _soup() -> void:
 	fill(ladle, {water = 90.0})
 	await press_at(Vector3(0.7, 0.95, 0.1))
 	var least := 1.0
+	var most := 0.0
 	for i in 54:
 		await get_tree().process_frame
-		least = minf(least, ladle.global_basis.y.y)
-	check("the ladle stays level on its way there", least > 0.90, least)
+		if Vector2(ladle.global_position.x - b.global_position.x, ladle.global_position.z - b.global_position.z).length() > 0.13:      # once it is there it begins to pour by itself
+			least = minf(least, ladle.global_basis.y.y)
+			most = maxf(most, 66.0 - ml(ladle))
+	check("the ladle stays level on its way there and loses nothing", least > 0.97 and most < 1.0, [least, most])
 	check("keep pressing: into the bowl", k.flat.job == "pour" and k.flat.working(), k.flat.job)
 	await drag(Vector2(0, 0.5), 0.6)
 	await wait(1.2)

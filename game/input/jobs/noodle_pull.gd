@@ -53,6 +53,10 @@ func motion() -> String:
 	return "out"
 
 
+func alone(t: float) -> Vector2:
+	return side_to_side(t, 0.26, 2.8)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if hit.is_empty() or hit.collider is Item or (hit.normal as Vector3).y < 0.6:
 		return null

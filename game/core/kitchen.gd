@@ -69,7 +69,7 @@ func linked() -> bool:
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start, for the checks; only the host is asked, before the things go home
 ##   shades()                who in it throws a shade on the ground: Vector4(x, y, z of the feet, how tall), see day/day.gd
-const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
+const PARTS := {"Tripod": "res://tripod/tripod.gd", "CampPot": "res://tripod/camp_tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
 var parts: Array[Node] = []
 var shades := Shades.new()
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
@@ -1250,7 +1250,7 @@ func become(w: Dictionary) -> void:
 	for n in w.items:
 		there[n[0]] = true
 	for it in items.duplicate():
-		if not there.has(it.id) and not it.card.has("hangs") and not it is Hung:    # the pot on its chain belongs to the place, also when a journey took it off
+		if not there.has(it.id) and not it.card.has("hangs") and not it is Hung and not it.has_meta("stays"):    # the pot on its chain belongs to the place, also when a journey took it off
 			remove_item(it.id)
 	for n in w.items:
 		var it := thing(n[0])

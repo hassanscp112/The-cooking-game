@@ -7,7 +7,7 @@ signal pressed
 signal set_to(value: float)
 
 const FONT := preload("res://assets/ui/chalk.ttf")
-const DIM := 0.74
+const DIM := 0.90                # what isn't pointed at: the stroke says that, no word is ever grey
 static var _mat: ShaderMaterial
 
 var picture := ""
@@ -47,7 +47,9 @@ func _init(kind_ := "press", picture_ := "", text_ := "") -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
 	else:
 		focus_mode = FOCUS_ALL
-		mouse_entered.connect(func() -> void: grab_focus())
+		mouse_entered.connect(func() -> void:
+			if not PadInput.on:                              # the pointer only lies there
+				grab_focus())
 	focus_entered.connect(_light.bind(true))
 	focus_exited.connect(_light.bind(false))
 
@@ -145,7 +147,7 @@ func _draw() -> void:
 				Marks.line(self, Vector2(t.x - 8, mid), Vector2(at, mid), Color(Marks.CHALK, 0.95 * fade), 4.0, 3)
 			_coin(Vector2(at, mid), fade)
 			if words.is_valid():
-				_right(words.call(value), size.x - 2.0, 24, fade * 0.85)
+				_right(words.call(value), size.x - 2.0, 28, fade)
 		"switch":
 			var box := Rect2(size.x - 100.0, mid - 15.0, 62.0, 30.0)
 			for l in [[box.position, Vector2(box.end.x, box.position.y)], [Vector2(box.position.x, box.end.y), box.end], [box.position, Vector2(box.position.x, box.end.y)], [Vector2(box.end.x, box.position.y), box.end]]:
@@ -156,7 +158,7 @@ func _draw() -> void:
 				Marks.draw(self, "coin", Vector2(box.position.x + 17.0, mid), 2.5, Color(Marks.CHALK, 0.30), fade)
 		_:
 			if hint:
-				_right(hint, size.x - 6.0, 26, fade * 0.9)
+				_right(hint, size.x - 6.0, 28, fade)
 
 
 func _right(t: String, x: float, big: int, fade: float) -> void:

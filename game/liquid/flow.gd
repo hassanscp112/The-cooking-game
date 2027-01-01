@@ -40,6 +40,7 @@ var _side := 1.0
 var _wait := 0.0
 var _pace := STEP
 var _drops := []
+var _boils := 0.0
 var _start := 2                  # both pictures begin with one colour
 var _rng := RandomNumberGenerator.new()
 var _said := Color.TRANSPARENT
@@ -236,8 +237,10 @@ func frame(dt: float) -> void:
 			eddies[i] = e
 			stirred += absf(e.z) * 0.02
 	wild = stirred + wells[WELLS - 1].z * 0.05
+	_boils = 0.0
 	for h in wells:
-		stirred += h.z * 0.05
+		_boils += h.z * 0.05
+	stirred += _boils
 	busy = minf(stirred, 1.5)
 	shown = shown.lerp(goal, minf(1.0, _blend() * dt / STEP))
 	if not fine:
@@ -256,7 +259,12 @@ func frame(dt: float) -> void:
 
 ## mixing takes its time: nothing much by itself, a good stir does it in some seconds
 func _blend() -> float:
-	return 0.0008 + 0.0045 * minf(busy, 1.2) + 0.012 * clear
+	return 0.0008 + 0.0045 * minf(busy, 1.2) + 0.012 * clear + 0.020 * _boils      # boiling mixes as well
+
+
+## the same by the second
+func mixing() -> float:
+	return _blend() / STEP
 
 
 func _step() -> void:

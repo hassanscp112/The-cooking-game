@@ -85,6 +85,7 @@ func _basics() -> void:
 func _meal() -> void:
 	var tray := k.get_node("Trays").near(Places.on_counter("tray_2").origin) as Item
 	var big := thing("cauldron")
+	OnTable.big_soup(k)
 	var carrot: Item = k.of("carrot").filter(func(o: Item) -> bool: return o.global_position.x > 4.0)[0]
 	var at := Places.stand("cutting")
 	c.place = Vector2(0, -1.0)

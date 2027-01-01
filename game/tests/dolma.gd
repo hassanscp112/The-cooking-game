@@ -619,6 +619,7 @@ func _serving() -> void:
 	check("a click brings a portion", on != null and on.what.size() == 5 and on.what.size() + t.what.size() == 34, [on.what.size() if on else 0, t.what.size()])
 	var dish := Dish.of(k, plate)
 	check("whoever eats it says dolma", dish.what == "dolma" if "what" in dish else dish != null, dish)
+	check("onions, leaves, peppers: somebody has ordered one kind of them and sees its own", ["dolma_onions", "dolma_leaves"].any(func(id: String) -> bool: return Orders.compare(dish, Orders.order(id)).missing.is_empty()), [Orders.compare(dish, Orders.order("dolma_onions")), dish.get("seen")])
 	d.eaten_from(plate, 0.5)
 	await wait(0.2)
 	check("half eaten: half of them are gone", d.packs[plate.id].what.size() in [2, 3], d.packs[plate.id].what.size())

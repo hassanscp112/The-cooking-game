@@ -547,6 +547,8 @@ func _swim(v: Item, mine: Array, dt: float, boil: float) -> void:
 		b.p = p
 		if not asleep:
 			if (i + beat) % every == 0:
+				if b.thing and b.thing is Food:                  # soft rings of onion slide out of each other, sooner where somebody stirs
+					(b.thing as Food).unring((0.010 + 0.25 * stirred + 0.05 * boil) * dt * every)
 				_look(b, mine, f, wide, boil, t, (i + beat) / every % 4 == 0 or b.close.is_empty())
 			var was := Vector3(p.x * wide, b.y, p.y * wide)
 			# where the soup takes it: the heavier, the later

@@ -211,6 +211,8 @@ func _forget(id: int) -> void:
 func _stock(it: Item) -> void:
 	var l := _lot_of(it)
 	l.clear()
+	if Stock.empty.has(it.id):                               # bought, and nobody has filled it yet
+		return
 	var what: Dictionary = it.card.grains
 	var r := l.heap.rim.x
 	if it.card.get("layered", false):                        # a filling nobody has mixed yet: everything lies beside the other
@@ -743,6 +745,8 @@ var _bedded := {}                # vessel ids whose water knows there is rice in
 
 
 func _refill(it: Item, l: Lot, dt: float) -> void:
+	if Stock.runs_out(it):
+		return
 	_still[it.id] = 0.0 if _fresh[it.id] < 0.1 or it.holders else float(_still.get(it.id, 0.0)) + dt
 	if _still[it.id] < 3.0:
 		return

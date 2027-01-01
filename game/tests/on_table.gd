@@ -68,7 +68,7 @@ static func loose(k: Kitchen) -> void:
 ## `along`: so much further along the edge, away from the bowl beside the pan
 static func ladle(k: Kitchen, along := 0.0) -> void:
 	for it in k.items:
-		if it.kind == "ladle":
+		if it.kind == "ladle" and it.id != CampTripod.LADLE:
 			if it.inside:
 				it.inside.cargo.erase(it)
 				it.inside = null
@@ -78,6 +78,7 @@ static func ladle(k: Kitchen, along := 0.0) -> void:
 
 
 static func soup(k: Kitchen) -> void:
+	big_soup(k)
 	var l: Liquids = k.get_node("Liquids")
 	for it in k.items:
 		if it.kind == "pot":
@@ -85,6 +86,16 @@ static func soup(k: Kitchen) -> void:
 			if l.flows.has(it.id):
 				l.flows[it.id].begin(l.brews[it.id].colour())
 			l._changed = true
+
+
+## The cooks' cauldron is empty when a game begins; for the checks it holds the soup that hangs over the travelers' fire
+static func big_soup(k: Kitchen) -> void:
+	var l: Liquids = k.get_node("Liquids")
+	var big := k.thing(Tripod.POT)
+	l.brews[big.id] = Brew.new((Liquids.START.cauldron_2[0] as Dictionary).duplicate(), Liquids.START.cauldron_2[1])
+	if l.flows.has(big.id):
+		l.flows[big.id].begin(l.brews[big.id].colour())
+	l._changed = true
 
 
 ## Every table and station as it stood until 0.16: middle, degrees, and where one stood to work at it

@@ -59,7 +59,6 @@ func sets_out(w: Dictionary) -> void:
 	_dress()
 	_lay(true)
 	pantry().set_out(_stands)
-	_plain_water()
 	_kept = true
 	unpack(w)
 	_kept = false
@@ -76,16 +75,6 @@ static func with_both_carts() -> Dictionary:
 	var fire_ := {burns = true, poles = 1.0}
 	var kitchen_ := {stage = KitchenComes.DONE, high = 1.0, stowed = [1.0, 1.0], back = KitchenComes.old_long()}
 	return {gifts = {everything = false, owned = ["kitchen"], shops = true}, parts = {Journey = {on = true, fire = fire_, roof = DONE, pulled = 1.0, kitchen = kitchen_}}}
-
-
-## Nobody has cooked yet, and the pot stands beside a fire that has to be built first: there is cold water in it and no soup
-func _plain_water() -> void:
-	var liquids := kitchen.get_node_or_null("Liquids") as Liquids
-	for pot: Item in kitchen.of("cauldron"):
-		if liquids and liquids.brews.has(pot.id):
-			liquids.brews[pot.id] = Brew.new({water = 9000.0}, 14.0)
-			if liquids.flows.has(pot.id):
-				liquids.flows[pot.id].begin(liquids.brews[pot.id].colour())
 
 
 func over() -> void:
@@ -297,7 +286,7 @@ var _hung: Array[Transform3D] = []           # where the hooks for the baskets a
 
 func _hooks() -> Array:
 	var g := kitchen.get_node_or_null("Gather")
-	return g.hooks if g else []
+	return g.hooks.slice(0, Gather.FIXED) if g else []       # those of the camp, not the saddle's
 
 
 ## Where the counter ends towards the travelers: there the rail with their slips is. INF: the food cart is the counter
@@ -445,7 +434,7 @@ func _ladle() -> void:
 	if it == null:
 		return
 	var there := fire.up or fire.packed                      # it hangs over the fire, or travels with its ladle in it
-	var leans := not there and it.holders.is_empty() and (it.inside is Hung or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
+	var leans := not there and it.holders.is_empty() and (it.inside is Hung and it.inside.id == Tripod.POT or it.global_position.distance_to(fire.global_position) < 1.6 or it.global_position.y < -5.0)
 	it.home = _in_pot(it) if there else Transform3D(Basis(Vector3.UP, 0.38) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.50 - OpenCart.HALF.x, OpenCart.TOP + 0.052, 0.0))
 	if leans:                                                # the pot goes away with the cart, its ladle lies down on it
 		if it.inside is Hung:
@@ -559,7 +548,7 @@ func _hint(dt: float) -> void:
 	if step == 4 and (_camped or fire.packed or kitchen_cart and kitchen_cart.stage == KitchenComes.DONE):      # they take it down themselves, to travel on
 		return
 	if step < 9:
-		kitchen.say(["The camp is cold. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step])
+		kitchen.say(["The kitchen has no fire yet. Bring the stones to the ring.", "Now the wood and the dry leaves.", "Now the wood and the dry leaves.", "Now it only needs a spark.", "The poles are still on the ground."][step])
 
 
 ## what is still to be done until the camp stands, and until the new kitchen is open: the row at the top, see ui/steps.gd.
@@ -945,11 +934,11 @@ func dry() -> Array:
 func next_gift(g: Gifts) -> String:
 	if roof == NONE and JourneyRain.known(Day.number, Day.hour):
 		return "roof" if g.slot_of("roof") < 0 else ""
-	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null:
+	if roof == DONE and kitchen_cart.stage == KitchenComes.NONE and "kitchen" not in g.owned and g.slot_of("kitchen") < 0 and (kitchen.get_node("Stable") as Stable).visit == null and not (kitchen.get_node("Trader") as Rounds).near_camp():
 		return "kitchen"
 	if g.slots.slice(0, Gifts.BY_ROAD).any(func(s: Dictionary) -> bool: return not s.is_empty()):
 		return ""
-	for id: String in ["beef", "blades", "catdish", "jug", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:
+	for id: String in ["beef", "blades", "catdish", "jug", "saddle", "cushions", "tray", "baskets", "sack_8", "rods", "saws", "barrow", "mittens"]:
 		if id not in g.owned and g.slot_of(id) < 0 and not Worth.gift(id).is_empty() and Gifts.there(Worth.gift(id)):
 			return id
 	return ""

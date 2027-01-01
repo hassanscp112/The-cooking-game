@@ -118,8 +118,8 @@ def store(glb, name, mat, v, u, c, w=None, far=(), edge=None, itself=None, few=N
     t0, *all_ = thin.used(t, v, n, u, c, w)
     glb.add(name, all_[0], all_[1], all_[2], t0, mat, colours=all_[3], uv2=all_[4])
     hold = None if edge is None else edge(v)
-    if weak is not None:                                            # NAME_Weak: what a weak phone draws from close by instead. How much of its own size a thing may be off, see thin.fairly
-        less = thin.fairly(v, u, c, t[thin.lengths(v, t) >= .15], .05, weak)      # nails, pegs and crumbs are not there at all
+    if weak is not None:                                            # NAME_Weak: what a weak phone draws from close by instead. How much of its own size a thing may be off, see thin.weakly
+        less = thin.weakly(v, u, c, t, .05, weak)
         if len(less) < .86 * len(t):
             many.append('weak %d' % len(less))
             less, *all_ = thin.used(less, v, n, u, c, w)

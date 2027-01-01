@@ -24,6 +24,7 @@ var _ran := Vector3.ZERO
 var _back := 0.185
 var _wide := 0.205
 var _thigh := 0.150
+var lets := 0.12                        # so far the cloth gets in one step. On a galloping horse that has to be more, or it is dragged along like a board
 var fresh := true                       # it was put somewhere else, the cloth has to fall anew
 
 
@@ -165,7 +166,7 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 	for i in _now.size():
 		var v := (_now[i] - _old[i]) * keep
 		_old[i] = _now[i]
-		_now[i] += v.limit_length(0.12) + fall
+		_now[i] += v.limit_length(lets) + fall
 	var wind := clampf(_ran.length() / 6.0 - 0.25, 0.0, 1.0)              # fast enough, and it flaps
 	if wind > 0.0:
 		for i in _now.size():

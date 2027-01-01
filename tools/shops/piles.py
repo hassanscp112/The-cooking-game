@@ -1,5 +1,5 @@
 """Lets the foods fall into their baskets, crates and bowls (Blender's rigid bodies), so that every heap lies the way such a heap lies.
-python piles.py grocery      reads the piles of room_grocery.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
+python piles.py grocery      (or porch: what stands before it) reads the piles of room_grocery.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
 Only what has changed is let go again. pip install bpy"""
 import hashlib
 import json
@@ -12,6 +12,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
 import foods
+import stock
+import porch_grocery
 import rooms
 from hand import place, unit
 
@@ -85,6 +87,16 @@ def fall(p, tri, r):
     X, Z = np.array([math.cos(t), 0, -math.sin(t)]), np.array([math.sin(t), 0, math.cos(t)])
     step = max(size.mean(), .035)
     for k in range(p['many']):
+        if p.get('rows'):                                      # laid out by hand: its thickness apart, so that nothing bursts
+            nx, nz = p['rows']
+            i, lay, mx = k, 0, nx
+            while i >= mx * nz:
+                i, lay, mx = i - mx * nz, lay + 1, max(mx - 1, 1)
+            e = lambda j, n, full, h: 0. if full < 2 else (j - (n - 1) / 2) * 2 * h / (full - 1)
+            pos = X * e(i % mx, mx, nx, half[0]) + Z * e(i // mx, nz, nz, half[1]) + np.array([0, p['up'] + size[1] * (.5 + 1.08 * lay), 0])
+            y = t + r.uniform(-.13, .13) + (math.pi if (i % mx + i // mx + lay) % 2 else 0)
+            things.append((pos, np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])))
+            continue
         a = k * 2.399963
         d = math.sqrt(((k * .618) % 1)) * .92
         pos = (X * half[0] * math.cos(a) * d + Z * half[1] * math.sin(a) * d) + np.array([0, p['up'] + step * (.35 + k * .42), 0])
@@ -104,13 +116,15 @@ def fall(p, tri, r):
             if size.min() < size.max() * .5 or p['kind'] == 'pumpkin':                      # flat things start flat
                 y = r.uniform(0, math.tau)
                 m = np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])
+        things.append((pos, m))
+    for k, (pos, m) in enumerate(things):
         o = body('t%d' % k, (v - c) * BIG, f, 'ACTIVE', 'CONVEX_HULL')
         o.rotation_mode = 'QUATERNION'
         g = quat(m)
         o.location, o.rotation_quaternion = tuple(pos * BIG), (g[3], g[0], g[1], g[2])
         o.rigid_body.mass = 1.
         o.rigid_body.linear_damping, o.rigid_body.angular_damping = .12, .45
-        things.append(o)
+        things[k] = o
     for n in range(1, 171):
         sc.frame_set(n)
     out = []
@@ -120,7 +134,7 @@ def fall(p, tri, r):
         R = m[:3, :3]
         pos = m[:3, 3] / BIG
         flat = np.array([pos @ X, pos @ Z])
-        lost = pos[1] < -.12 or np.any(np.abs(flat) > half + .11)
+        lost = pos[1] < -.12 or np.any(np.abs(flat) > half + p.get('out', .11))
         if not lost:
             out.append([*(pos + at - R @ c), *quat(R)])
     # the one that lies on top comes last
@@ -132,7 +146,7 @@ def fall(p, tri, r):
 
 if __name__ == '__main__':
     name = sys.argv[1]
-    b = rooms.ALL[name](with_heaps=False)
+    b = porch_grocery.goods(with_heaps=False) if name == 'porch' else rooms.ALL[name](with_heaps=False)
     NEAR = getattr(b, 'near', False)
     tri = np.concatenate(b.p)
     file = os.path.join(HERE, 'heaps_%s.json' % name)
@@ -149,4 +163,10 @@ if __name__ == '__main__':
         q = standing(p, r) if p['lies'] == 'stand' else fall(p, tri, r)
         print('%-10s %d of %d stayed' % (p['kind'], len(q), p['many']), flush=True)
         out.append(dict(key=key, kind=p['kind'], ware=p['ware'], at=[[round(float(x), 4) for x in a] for a in q]))
+    if getattr(b, 'stocked', False):                           # the one that is taken first comes last
+        for h in out:
+            h['at'] = stock.order(h['kind'], h['at'])
+            if len(h['at']) > 1:
+                h['at'] = h['at'][:len(h['at']) // stock.LOTS.get(h['kind'], 1) * stock.LOTS.get(h['kind'], 1)]
+                print('%-10s %d' % (h['ware'] if isinstance(h['ware'], str) else h['kind'], len(h['at'])), end='  ')
     json.dump(out, open(file, 'w'), separators=(',', ':'))

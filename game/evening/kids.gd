@@ -82,6 +82,10 @@ static func is_one(kind: String) -> bool:
 ## A wish for a child. `can` as in Wishes.pick, and also big: the slip of whoever it came with, or {}, and parent: that one's number.
 ## What comes back: {id, say, want, draws?, no?}
 static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dictionary:
+	if can.get("learns", false):                             # the big one wants something easy then, see Wishes.EASY
+		if copies(can.get("big", {})):
+			return {id = "kid same", say = ALL.same.say, want = {same = can.parent}, no = ALL.same.no}
+		return {id = "kid dunno", say = ALL.dunno.say, want = ALL.dunno.want}
 	var from := []
 	var heavy := []
 	for id: String in ALL:
@@ -125,6 +129,9 @@ static func _harmless(want: Dictionary) -> bool:
 					return false
 			"any":
 				if not want[k].all(func(one: Dictionary) -> bool: return _harmless(one)):
+					return false
+			"order":                                         # an exact meal, as long as nothing in it bites
+				if "tea" in want[k].what or want[k].of.any(func(f: String) -> bool: return f in Judge.GROUPS.hot or f in ["sujuk", "shaved", "red_shaved", "white_shaved"]):
 					return false
 			"like":
 				if want[k].get("word", "") in ["spicy", "bitter", "sour"] or want[k].get("biggest", 0.0) >= Worth.BIG_PIECE[0] or want[k].get("what", "") == "tea":

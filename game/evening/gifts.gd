@@ -81,7 +81,7 @@ func next_one() -> String:
 
 ## a sack with nothing in it that isn't here already, or on its way: another one brought it, or a shop had it
 func _known(g: Dictionary) -> bool:
-	if g.has("parts") or not g.has("foods"):
+	if not g.get("parts", []).is_empty() or not g.has("foods"):
 		return false
 	var here := []
 	for id: String in owned + slots.map(func(s: Dictionary) -> String: return s.get("id", "")):
@@ -163,6 +163,9 @@ func place(id: String) -> Transform3D:
 			return table.call(at)
 		"baskets":
 			var h := (kitchen.get_node("Gather") as Gather).hung(1).origin
+			return ground.call(Vector2(h.x, h.z))
+		"saddle":                                            # beside our horse's place, on the side of the cart
+			var h := Places.at("horse") * Vector3(1.35, 0, 0.1)
 			return ground.call(Vector2(h.x, h.z))
 		"barrow":
 			return ground.call(Vector2(Woods.PARKED[0], Woods.PARKED[1]))
@@ -734,7 +737,7 @@ func give(g: Dictionary, ids: PackedInt32Array) -> void:
 	for p: String in g.get("parts", []):
 		kitchen.bring_part(p)
 	if g.has("foods") and kitchen.host() and kitchen.has_node("Pantry"):
-		(kitchen.get_node("Pantry") as Pantry).bring(g.foods)
+		(kitchen.get_node("Pantry") as Pantry).bring(g.foods, str(g.get("id", "")).begins_with(Worth.BOUGHT))      # what one buys comes home in the basket
 	kits.give(g.get("id", ""))
 	var things: Array = g.get("things", [])
 	for k in mini(things.size(), ids.size()):
@@ -808,8 +811,6 @@ func begin(c: Dictionary, laid: bool, journey := false) -> void:
 		var titles := kitchen_titles()
 		kitchen.only_parts(titles)
 		kits.begin(owned, journey, true)
-		if c.is_empty() and not everything and not journey:
-			kits.plain_water()
 		var pantry := kitchen.get_node_or_null("Pantry") as Pantry
 		if pantry and everything:
 			pantry.only(Pantry.lines().keys())

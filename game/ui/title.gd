@@ -1,16 +1,19 @@
 class_name Title
 extends Node3D
-## The start of the game: you lean over the big pot at the camp fire, and the words you can choose swim in the soup, rolled out of dough.
+## The start of the game: you lean over the travelers' pot at the camp fire, and the words you can choose swim in the soup, rolled out of dough.
 ## It is the real soup: the pointer stirs it, the letters drift with it and swim home. Two travelers watch what you point at.
+## All one sees here is what stands there in every game: the pot (tripod/camp_tripod.gd), the fire, the logs. Whoever sits there stays and is the first guest,
+## see Guests.stay(). So nothing may be put up for this picture alone: it would be gone when the cooking starts (Hassan, 2027-01-01).
 ## Menu (menu.gd) says where the pointer is and asks which word lies there.
 
-const EYE := Vector3(0.0, 1.30, 0.44)     # from the middle of the cooks' fire, where the big pot hangs: a cook's place, with the counter behind you
-const LOOK := Vector3(0.0, 0.93, -0.14)
+const EYE := Vector3(0.0, 1.30, -0.44)    # from the middle of the travelers' fire: you come from the cart, and it is behind you
+const LOOK := Vector3(0.0, 0.93, 0.14)
 const FOV := 74.0
 const SEATS := {1: ["lantern", "sleeper", "door"], 4: ["nest", "wanderer"]}      # who may sit where, so that both can be seen
-const BESIDE := {1: Vector2(-1.605, -1.786), 4: Vector2(1.228, -1.938)}         # and where it sits then, from the fire: only here two logs lie at the tripod, copies of those at the road
-const MOODS := {"COOK": ["delighted", "delighted"], "GO ON": ["delighted", "delighted"], "NEW CART": ["unsure", "delighted"], "OLD CARTS": ["unsure", "waiting"], "JOURNEY": ["delighted", "delighted"], "ENDLESS": ["waiting", "delighted"], "EMPTY CART": ["unsure", "waiting"], "FULL CART": ["delighted", "delighted"], "BACK": ["waiting", "unsure"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
+const MOODS := {"COOK": ["delighted", "delighted"], "TEACH ME": ["delighted", "pleased"], "I CAN COOK": ["unsure", "delighted"], "GO ON": ["delighted", "delighted"], "NEW CART": ["unsure", "delighted"], "OLD CARTS": ["unsure", "waiting"], "JOURNEY": ["delighted", "delighted"], "ENDLESS": ["waiting", "delighted"], "EMPTY CART": ["unsure", "waiting"], "FULL CART": ["delighted", "delighted"], "BACK": ["waiting", "unsure"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
+const ONLY_HERE := 900000                # numbers of travelers nobody else sees
 const FLY := 1.25                        # seconds from the pot to the cook's eyes
+const SMILES := 4.0                      # so long their last look at you stays on their faces after that
 const STEP := 0.72                       # how much of the letters' own width they stand apart
 
 class Letter:
@@ -51,7 +54,6 @@ var _from := Transform3D()
 var _to: Camera3D
 var _there := Callable()
 var _watch: Array[Traveler] = []
-var _logs: Array[Node3D] = []            # what they sit on
 var _sat := []                           # everybody who sits there: [seat, kind]
 var _mood_t := 0.0
 var _said := ""
@@ -66,10 +68,7 @@ func _soup() -> Liquids:
 
 
 func _pot() -> Item:
-	for it in kitchen.items:
-		if it.kind == "cauldron":
-			return it
-	return null
+	return kitchen.thing(CampTripod.BIG)
 
 
 # ------------------------------------------------------------ opening and closing
@@ -103,14 +102,17 @@ func close() -> void:
 		l.node.queue_free()
 	_letters.clear()
 	for t in _watch:
-		if is_instance_valid(t):
-			t.face.say("")
+		if is_instance_valid(t) and t.state == "waiting":    # in a saved game it may be eating already
 			t.see(null)
 			t.wait_here()
+			t.get_tree().create_timer(SMILES).timeout.connect(_plain.bind(t, t.face.shown))
 	_watch.clear()
-	for l in _logs:
-		l.queue_free()
-	_logs.clear()
+
+
+## the last face they made at the words stays a little, and then they wait as everybody does
+static func _plain(t: Variant, was: String) -> void:
+	if is_instance_valid(t) and t.state == "waiting" and t.face.shown == was:
+		t.face.say("")
 
 
 ## a thinner soup with only some pieces, in the colour of what is really in the pot, so that the letters have room
@@ -141,125 +143,84 @@ func _unfill() -> void:
 	_kept = null
 
 
-## who sat where when one stopped cooking: seat -> kind
-func _from_before() -> Dictionary:
-	var out := {}
+## who was there when one stopped cooking, as Guests.pack() tells it: parents before their children
+func _from_before() -> Array:
 	var w := Saved.read()
-	if w.get("game", "") == Saved.game():
-		for g: Array in w.get("whole", {}).get("parts", {}).get("Guests", {}).get("who", []):
-			if g[5] and g[2] not in ["free", "leaving", "away"]:
-				out[g[1]] = g[9]
-	return out
+	return w.get("whole", {}).get("parts", {}).get("Guests", {}).get("who", []) if w.get("game", "") == Saved.game() else []
 
 
-## Somebody is always there already: whoever sat there when one stopped, or two who are only passing
+## Somebody is always there already: whoever sat there when one stopped, and two who wait for the first soup. They stay when the cooking starts,
+## with these numbers, see Guests.unpack()
 func _seat() -> void:
 	var g: Guests = kitchen.get_node_or_null("Guests")
 	_watch.clear()
 	_sat.clear()
-	for l in _logs:
-		l.queue_free()
-	_logs.clear()
 	if g == null:
 		return
-	var before := _from_before()
-	for s: int in SEATS.keys() + before.keys().filter(func(b: int) -> bool: return b not in SEATS and b >= 0 and b < g.seats.size()):
-		var there: Traveler = null
-		for t: Traveler in g.who.values():
-			if t.seat_no == s:
-				there = t
-		if there and there.sitting < 0.9:
+	g.early.clear()
+	for l: Array in _from_before():
+		g.counted(l[0])
+		if g.who.has(l[0]) or not l[5] or l[2] in ["free", "leaving", "away"]:
 			continue
-		if there == null:
-			var n := g._next
-			g._next += 1
-			var kinds: Array = SEATS.get(s, []).filter(func(k: String) -> bool: return k not in before.values() and not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
-			there = g._new(n, s, before[s] if before.has(s) else kinds.pick_random() if kinds else SEATS[s][0])
-			if s in BESIDE:
-				_draws_up(there, s)
-			there.skip_to(there.seat_spot.at, there.seat_spot.face, true, "waiting")
-			there.state = "waiting"
-		if there.state != "waiting":
+		if l[17] and g.who.has(l[17][0]):
+			_sits(g, g._new_child(l[0], l[17][0], l[9], l[17][1], l[17][2]))
+		elif not l[17] and l[1] >= 0 and l[1] < g.seats.size() and _on(g, l[1]) == null:
+			_sits(g, g._new(l[0], l[1], l[9]))
+	for s: int in SEATS:
+		if _on(g, s) == null:
+			var kinds: Array = SEATS[s].filter(func(k: String) -> bool: return not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+			_sits(g, g._new(g.counted(), s, kinds.pick_random() if kinds else SEATS[s][0]))
+	for t: Traveler in g.who.values():
+		if t.state != "waiting" or t.sitting < 0.9:
 			continue
-		_sat.append([s, there.kind])
-		if s not in SEATS:
-			there.wait_here()
+		g.early[t.number] = true
+		if t.seat_no not in SEATS:
+			t.wait_here()
 			continue
-		there.new_run()                                      # from now on we say where it looks
-		there.lean = Vector3.ZERO
-		there.tilt = Vector3.ZERO
-		there.hands_free(0.5)
-		there.face.say("waiting")
-		_watch.append(there)
+		_sat.append([t.seat_no, t.kind])
+		t.new_run()                                          # from now on we say where it looks
+		t.lean = Vector3.ZERO
+		t.tilt = Vector3.ZERO
+		t.hands_free(0.5)
+		t.face.say("waiting")
+		_watch.append(t)
 	_said = ""
 
 
-## Its seat, with the log under it, is at the tripod: turned round, because here one looks the other way
-func _draws_up(t: Traveler, s: int) -> void:
-	var at := Vector3(Clearing.camp().seats[s].at[0], 0, Clearing.camp().seats[s].at[2])
-	var to := Vector3(Clearing.FIRE.x + BESIDE[s].x, 0, Clearing.FIRE.z + BESIDE[s].y)
-	to.y = Clearing.high(Vector2(to.x, to.z)) - Clearing.high(Vector2(at.x, at.z))
-	var by := Transform3D(Basis(), to) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * Transform3D(Basis(), -at)
-	var bar: Dictionary = t.seat_spot.log
-	var o := MeshInstance3D.new()
-	o.mesh = _log(bar)
-	o.transform = by
-	add_child(o)
-	_logs.append(o)
-	var a := by * Vector3(bar.a[0], bar.a[1], bar.a[2])
-	var b := by * Vector3(bar.b[0], bar.b[1], bar.b[2])
-	t.log_under = {a = [a.x, a.y, a.z], b = [b.x, b.y, b.z], r = bar.r}
-	for what: String in ["at", "stand"]:
-		var p: Vector3 = by * (t.seat_spot[what] as Vector3)
-		t.seat_spot[what] = Vector3(p.x, (t.seat_spot[what] as Vector3).y, p.z)
-	t.seat_spot.face = wrapf(t.seat_spot.face + PI, -PI, PI)
+func _on(g: Guests, seat: int) -> Traveler:
+	for t: Traveler in g.who.values():
+		if t.seat_no == seat:
+			return t
+	return null
 
 
-## one of the logs, cut out of the camp, which is all in one piece
-func _log(bar: Dictionary) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	var a := Vector3(bar.a[0], bar.a[1], bar.a[2])
-	var b := Vector3(bar.b[0], bar.b[1], bar.b[2])
-	var way := (b - a).normalized()
-	for n: Node in get_tree().root.find_children("Logs*", "MeshInstance3D", true, false):
-		var m := n as MeshInstance3D
-		if "_L" in String(m.name) or m.mesh == null:
-			continue
-		for i in m.mesh.get_surface_count():
-			var all := m.mesh.surface_get_arrays(i)
-			var p: PackedVector3Array = all[Mesh.ARRAY_VERTEX]
-			var there: Array[bool] = []
-			for q in p:
-				q = m.global_transform * q
-				var along := (q - a).dot(way)
-				there.append(along > -0.12 and along < a.distance_to(b) + 0.12 and q.distance_to(a + way * along) < float(bar.r) * 1.35)
-			var keep := PackedInt32Array()
-			var ids: PackedInt32Array = all[Mesh.ARRAY_INDEX]
-			for k in range(0, ids.size(), 3):
-				if there[ids[k]] and there[ids[k + 1]] and there[ids[k + 2]]:
-					keep.append_array([ids[k], ids[k + 1], ids[k + 2]])
-			if keep:
-				all[Mesh.ARRAY_INDEX] = keep
-				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
-				out.surface_set_material(out.get_surface_count() - 1, m.material_override if m.material_override else m.get_active_material(i))
-	return out
+func _sits(_g: Guests, t: Traveler) -> void:
+	t.skip_to(t.seat_spot.at, t.seat_spot.face, true, "waiting")
+	t.state = "waiting"
 
 
-## One cooks: the evening lays its own table, with its own travelers. Whoever is not one of them gets up, nods and goes down the road
+## another cart was taken out of the old ones: other travelers sit at that one. The slate is still before one's eyes
+func sit_anew() -> void:
+	var g: Guests = kitchen.get_node_or_null("Guests")
+	if not on or not guests or g == null:
+		return
+	for n: int in g.early.keys():
+		if g.who.has(n):
+			g._on_gone(n)
+	g.early.clear()
+	_seat()
+
+
+## At a friend's cart sit other travelers. Whoever sat here at a place that is free there gets up, nods and goes down the road
 func _see_off() -> void:
 	var g: Guests = kitchen.get_node_or_null("Guests")
-	if _sat.is_empty() or g == null or g.coming:
+	if _sat.is_empty() or g == null or kitchen.host():
 		return
 	for s: Array in _sat:
-		if g.who.values().any(func(t: Traveler) -> bool: return t.seat_no == s[0]):
-			continue
-		var n := g._next
-		g._next += 1
-		var t := g._new(n, s[0], s[1])
-		if s[0] in BESIDE:
-			_draws_up(t, s[0])
-		t.skip_to(t.seat_spot.at, t.seat_spot.face, true, "delighted")
-		t.leave(Paths.way_out())
+		if _on(g, s[0]) == null:
+			var t := g._new(ONLY_HERE + int(s[0]), s[0], s[1])
+			t.skip_to(t.seat_spot.at, t.seat_spot.face, true, "delighted")
+			t.leave(Paths.way_out())
 	_sat.clear()
 
 
@@ -286,6 +247,8 @@ func turning() -> bool:
 func _lines() -> Dictionary:
 	if "ENDLESS" in words:
 		return {"JOURNEY": [Vector2(-0.004, 0.112), 0.084, 0.0], "ENDLESS": [Vector2(-0.004, -0.034), 0.080, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
+	if "TEACH ME" in words:
+		return {"TEACH ME": [Vector2(-0.004, 0.104), 0.082, 0.0], "I CAN COOK": [Vector2(-0.004, -0.030), 0.064, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
 	if "FULL CART" in words:
 		return {"EMPTY CART": [Vector2(-0.004, 0.096), 0.064, 0.0], "FULL CART": [Vector2(-0.004, -0.026), 0.074, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
 	if "OLD CARTS" in words:
@@ -369,9 +332,9 @@ func _on_soup(at: Vector2) -> Vector2:
 	return _page(hit, top)
 
 
-## from the ground plan to the page the words are written on, and back: x to your right, y away from you. You look away from the counter
+## from the ground plan to the page the words are written on, and back: x to your right, y away from you. You look from the counter to the road
 static func _over(p: Vector2) -> Vector2:
-	return Vector2(p.x, -p.y)
+	return Vector2(-p.x, p.y)
 
 
 func _page(p: Vector3, top: Surface) -> Vector2:
@@ -454,15 +417,15 @@ func _process(dt: float) -> void:
 	if _flying > 0.0:
 		_see_off()
 	_react(dt)
-	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.8, 2.6)
+	Sfx.hold("fire", "fire", Clearing.CAMP + Vector3(0, 0.3, 0), 0.8, 2.6)
 	Sfx.hold("wind", "wind", cam.global_position + Vector3(0, 1.5, 0), 0.8)
 
 
 func _place_camera(dt: float) -> void:
 	_aside = _aside.lerp(_aside_to, 1.0 - exp(-3.0 * dt))
 	var e := 1.0 - pow(1.0 - _in, 3.0)                       # it comes down to the pot
-	var eye := Clearing.FIRE + EYE + Vector3(_aside.x * 0.035 + sin(_t * 0.31) * 0.012, -_aside.y * 0.018 + sin(_t * 0.43) * 0.008, 0.0) + Vector3(0.0, 0.16, 0.20) * (1.0 - e)
-	var at := Clearing.FIRE + LOOK + Vector3(_aside.x * 0.050, -_aside.y * 0.020, 0.0)
+	var eye := Clearing.CAMP + EYE + Vector3(-_aside.x * 0.035 + sin(_t * 0.31) * 0.012, -_aside.y * 0.018 + sin(_t * 0.43) * 0.008, 0.0) + Vector3(0.0, 0.16, -0.20) * (1.0 - e)
+	var at := Clearing.CAMP + LOOK + Vector3(-_aside.x * 0.050, -_aside.y * 0.020, 0.0)
 	var here := Transform3D(Basis(), eye).looking_at(at)
 	if _flying > 0.0:
 		_flying = maxf(_flying - dt, 0.0)
@@ -539,9 +502,8 @@ func _swim(dt: float) -> void:
 		var flat := Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP)      # the page: x to your right, y away from you, z up
 		var b := Basis(Vector3.RIGHT, -tip) * Basis(Vector3.UP, l.turn) * flat
 		b = Basis(Vector3.RIGHT, 0.05 * sin(_t * 1.3 + l.seed_ * 2.0)) * Basis(Vector3.BACK, 0.05 * sin(_t * 1.1 + l.seed_)) * b
-		b = Basis(Vector3.UP, PI) * b
 		var wide_ := l.tall * STEP
-		l.node.global_transform = Transform3D(b * Basis.from_scale(Vector3(wide_, l.tall, l.tall)), Vector3(top.global_position.x + l.p.x, y + tip * l.tall * 0.2, top.global_position.z - l.p.y))
+		l.node.global_transform = Transform3D(b * Basis.from_scale(Vector3(wide_, l.tall, l.tall)), Vector3(top.global_position.x - l.p.x, y + tip * l.tall * 0.2, top.global_position.z + l.p.y))
 	for i in _mats.size():
 		var lit: float = _mats[i].get_shader_parameter("lit") if _mats[i].get_shader_parameter("lit") != null else 0.0
 		_mats[i].set_shader_parameter("lit", move_toward(lit, 1.0 if words[i] == over and not still else 0.0, dt * 6.0))
@@ -566,7 +528,7 @@ func _make_room(w: float) -> void:
 func _react(dt: float) -> void:
 	_mood_t += dt
 	for i in range(_watch.size() - 1, -1, -1):
-		if not is_instance_valid(_watch[i]):
+		if not is_instance_valid(_watch[i]) or _watch[i].state != "waiting":
 			_watch.remove_at(i)
 	var say := over if not still else ""
 	if say != _said:
@@ -574,16 +536,16 @@ func _react(dt: float) -> void:
 		_mood_t = 0.0
 		for i in _watch.size():
 			_watch[i].face.say(MOODS[say][i % 2] if MOODS.has(say) else "waiting")
-			_watch[i].shrug = Vector2(0.05, 0.05) if say in ["COOK", "GO ON", "NEW CART", "FULL CART", "JOURNEY"] else Vector2.ZERO
+			_watch[i].shrug = Vector2(0.05, 0.05) if say in ["COOK", "GO ON", "NEW CART", "FULL CART", "JOURNEY", "TEACH ME"] else Vector2.ZERO
 	for i in _watch.size():
 		var t := _watch[i]
 		var other := _watch[1 - i] if _watch.size() == 2 else null
 		match _said:
-			"COOK", "GO ON", "FULL CART", "JOURNEY":                                 # food!
+			"COOK", "GO ON", "FULL CART", "JOURNEY", "TEACH ME":                                 # food!
 				t.see(cam.global_position)
 				t.lean = Vector3(0.06, 0, 0.10 * sin(_mood_t * 9.0 + i * 1.5))
 				t.tilt = Vector3(0.05, 0, -0.20 * sin(_mood_t * 9.0 + i * 1.5))
-			"JOIN", "NEW CART", "EMPTY CART", "ENDLESS":                              # we know each other
+			"JOIN", "NEW CART", "EMPTY CART", "ENDLESS", "I CAN COOK":                              # we know each other
 				t.see(other.global_position + Vector3(0, 0.95, 0) if other else cam.global_position)
 				t.lean = Vector3(0.05, 0, 0)
 				t.tilt = Vector3(0.02, 0, 0.10 * sin(_mood_t * 3.0))
@@ -602,7 +564,7 @@ func _react(dt: float) -> void:
 				if _pointer != Vector2.INF and _pointer.length() < 0.6:
 					t.see(_in_world(_pointer))
 				elif turn < 0.45:
-					t.see(Clearing.FIRE + Vector3(0, 0.9, 0))
+					t.see(Clearing.CAMP + Vector3(0, 0.9, 0))
 				elif turn < 0.7:
 					t.see(cam.global_position)
 				else:
@@ -612,5 +574,5 @@ func _react(dt: float) -> void:
 
 func _in_world(p: Vector2) -> Vector3:
 	if p == Vector2.INF:
-		return Clearing.FIRE + Vector3(0, 0.9, 0)
-	return Clearing.FIRE + Vector3(p.x, 0.85, -p.y)
+		return Clearing.CAMP + Vector3(0, 0.9, 0)
+	return Clearing.CAMP + Vector3(-p.x, 0.85, p.y)

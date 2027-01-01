@@ -32,6 +32,7 @@ func _ready() -> void:
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
+	OnTable.big_soup(k)
 	if old_table():
 		OnTable.loose(k)
 	f = k.flat
@@ -564,7 +565,7 @@ func _by_finger() -> void:
 	check("then it is gone", not main.hud.can_throw())
 	var g := thing("mushroom", 1)
 	await take(g)
-	await stand(1.6, 8.2, Vector3(2.7, 0.0, 8.2))
+	await stand(0.6, 8.2, Vector3(2.7, 0.0, 8.2))
 	p = _on_glass(Vector3(2.7, 0.0, 8.2))
 	_finger(0, p, 1)
 	for i in 10:                                             # a finger that isn't still, as fingers are
@@ -576,7 +577,17 @@ func _by_finger() -> void:
 		await get_tree().process_frame
 	_finger(0, p, -1)
 	await wait(1.0)
-	check("a wobbly tap puts it down", f.hand().held == null and g.global_position.distance_to(Vector3(2.7, 0.0, 8.2)) < 0.4, [f.hand().held, g.global_position])
+	check("a wobbly tap on the ground is a tap: you go there, and keep what you hold", f.hand().held == g and c.place.distance_to(Vector2(2.7, 8.2)) < 0.4, [f.hand().held, c.place])
+	await stand(2.7, 8.2, Vector3(3.5, 0.0, 8.2))
+	p = _on_glass(Vector3(3.5, 0.0, 8.2))
+	_finger(0, p, 1)
+	await wait(0.5)
+	check("a finger that stays eats it, a tap never does", f.working() and f.job == "eat", [f.state, f.job])
+	_finger(0, p, -1)
+	await wait(1.5)
+	if f.hand().held:
+		k.release(f.hand())
+	await wait(0.3)
 	var mate := k.add_cook(77, 1, "Friend")
 	mate.place = Vector2(-1.0, 1.9)
 	mate.head = Vector3(-1.0, 1.64, 1.9)

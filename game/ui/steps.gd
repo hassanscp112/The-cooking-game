@@ -35,5 +35,10 @@ static func now(k: Kitchen) -> Dictionary:
 	return {}
 
 
+## a row is there that isn't done yet: the guide waits until the camp stands
+static func busy() -> bool:
+	return Journey.on and _open != ""
+
+
 static func _done(row: Array) -> bool:
 	return row.all(func(s: Dictionary) -> bool: return s.part >= 1.0)

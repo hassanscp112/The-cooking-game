@@ -25,8 +25,14 @@ class Door:
         self.mid, self.a, self.b, self.into, self.power = (np.asarray(x, float) for x in (mid, a, b, into, power))
 
 
-def shine(p, u, t, b, s, lamps, doors, rays=96, bounces=2, seed=3, more=None):
-    """p (n,3,3) and so on as in hand.Bag. more: triangles that throw shade but are not part of the room. Returns (n,3,3): lamp, day, ember for every corner"""
+def gives(t):
+    """how much of its light something throws back, t (n, 3): its tiles"""
+    return (MEAN[t[:, 0]].mean(1) * 1.5 + .10).clip(0, .75)
+
+
+def shine(p, u, t, b, s, lamps, doors, rays=96, bounces=2, seed=3, more=None, known=None):
+    """p (n,3,3) and so on as in hand.Bag. more: triangles that throw shade but are not part of the room. known: what each
+    of those throws back (len(more), 3), if that is known already. Returns (n,3,3): lamp, day, ember for every corner"""
     r = np.random.default_rng(seed)
     n = len(p)
     face = unit(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]))
@@ -93,7 +99,7 @@ def shine(p, u, t, b, s, lamps, doors, rays=96, bounces=2, seed=3, more=None):
             sky = np.where(d[:, 1] > 0, 1.0, .50)
             direct[:, 1] += see * nl * out * sky * o.power * dA / np.pi / (d2 + .05)
     # what comes back from walls, floor and goods
-    alb = (MEAN[t[:, 0]].mean(1) * 1.5 + .10).clip(0, .75)
+    alb = gives(t)
     if more is not None:
         alb = np.concatenate([alb, np.full(len(more), .25)])
     per = lambda v: np.concatenate([v[one].reshape(n, 3, 3).mean(1), np.zeros((len(every) - n, 3))])
@@ -117,6 +123,8 @@ def shine(p, u, t, b, s, lamps, doors, rays=96, bounces=2, seed=3, more=None):
     total = direct.copy()
     for _ in range(bounces):
         rad = per(total) * alb[:, None]
+        if known is not None:
+            rad[n:] = known
         rad = np.concatenate([rad, np.zeros((2, 3))])          # -1 and -2: out of the door, or buried
         total = direct + rad[hit].mean(1)
     # corners inside of something take what their neighbours have

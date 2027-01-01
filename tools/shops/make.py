@@ -1,7 +1,7 @@
 """Builds the insides of the village's houses: shape (room_NAME.py), light (light.py), fewer triangles, and out into game/shops/<name>.glb and shops.json.
 python make.py [NAME ...] [--quick]      --quick: little light, only for looking at shapes
 What a corner carries: COLOR = light of lamps, of the day, how much of the second tile, how much of the third. UV2 = the three tiles (first + 64 *
-second + 4096 * third) and the light of embers. Light is kept as the square root of a quarter of itself, so that dark places have enough steps."""
+second + 4096 * third) and the light of embers (on what is for sale: see stock.py). Light is kept as the square root of a quarter of itself, so that dark places have enough steps."""
 import json
 import multiprocessing
 import os
@@ -18,6 +18,7 @@ import gloss
 import light
 import parts
 import rooms
+import stock
 from household import lights, wax
 from hand import Bag, fine
 from sdfkit import Glb
@@ -80,6 +81,21 @@ def welded(v, uv, c, w, n, tri):
     return mean(v), mean(uv), mean(c), mean(w), None if n is None else n[first], t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
 
 
+def lanterns(v, t, tile):
+    """which triangles belong to a lantern: its horn and every small thing at it. Thinned like the rest its bars sink into the horn, and what still looks out are two dark specks like eyes"""
+    of = pieces(v, t)
+    lo, hi = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9)
+    p = v[t]
+    np.minimum.at(lo, of, p.min(1)), np.maximum.at(hi, of, p.max(1))
+    size, mid = (hi - lo).max(1), (lo + hi) / 2
+    horn = np.zeros(len(lo), bool)
+    horn[of[tile[t[:, 0]] == HORN]] = True
+    on = np.zeros(len(lo), bool)
+    for k in np.nonzero(horn & (size < .6))[0]:
+        on |= (size < .5) & ((mid > lo[k] - .05) & (mid < hi[k] + .05)).all(1)
+    return on[of]
+
+
 def turned(v, t):
     """which triangles belong to something turned on a wheel or coopered: a jar, a bowl, a tub, a small barrel. As broad as it is deep, not flat, and where one looks: not on the floor, not in the loft. With its ears and its cloth"""
     of = pieces(v, t)
@@ -108,8 +124,10 @@ def rougher(v, uv, c, w, tri, goal, n=None, jars=None):
         t = t[lengths(v, t) > crumbs]
         if jars:
             if not len(keep):
+                h = lanterns(v, t, np.round(w[:, 0]).astype(int) % 64)
+                keep, t = np.asarray(fairly(v, uv * .1, a, t[h], .0015, jars, least=.0004)).reshape(-1, 3), t[~h]
                 j = turned(v, t)
-                keep, t = np.asarray(fairly(v, uv * .1, a, t[j], .012, jars, thick=False)).reshape(-1, 3), t[~j]
+                keep, t = np.concatenate([keep, np.asarray(fairly(v, uv * .1, a, t[j], .012, jars, thick=False)).reshape(-1, 3)]), t[~j]
                 goal -= len(keep)
         t = np.asarray(fairly(v, uv * .1, a, t, off, fair)).reshape(-1, 3)
         if last and len(t) > goal:
@@ -217,6 +235,8 @@ def make(name, quick, glb):
     p, u, bl, t, s = fine(p[k], u[k], bl[k], t[k], s[k], (.60 if quick else .34) if name != 'gear' else .42)
     full = len(p)
     l = light.shine(p, u, t, bl, s, b.lamps, b.doors, 24 if quick else 128, 1 if quick else 3, more=np.concatenate([hidden, swung[0]]) if swung else hidden)
+    lit = stock.light_up(b, (p, u, t, bl, s, l), hidden, 24 if quick else 128, 1 if quick else 3) if getattr(b, 'goods', None) else None      # what is for sale lies there piece by piece
+    l = lit[0] if lit else l
     if hasattr(b, 'dim'):                                      # a room may darken what its paint makes too loud
         l *= np.stack([b.dim(p[:, k], t[:, 0]) for k in range(3)], 1)[..., None] ** 2
     k = t[:, 0] == GLOW
@@ -230,11 +250,19 @@ def make(name, quick, glb):
         k = (t[:, 0] == COAL) & (np.linalg.norm(p.mean(1) - e, axis=1) < getattr(b, 'bed', .36))
         r = np.random.default_rng(5)
         l[k, :, 2] += .25 + 1.1 * np.clip(1 - np.hypot(p[k][..., 0] - e[0], p[k][..., 2] - e[2]) / (getattr(b, 'bed', .36) * .84), 0, 1) * r.uniform(.4, 1.3, (k.sum(), 1))
+    shelves = None
+    if lit:
+        if hasattr(b, 'dim'):
+            P, T = b.goods.all()[0], b.goods.all()[2]
+            lit[3][:] *= np.stack([b.dim(P[:, k], T[:, 0]) for k in range(3)], 1)[..., None] ** 2
+        fine_ = set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))
+        stays, shelves = stock.put(b, (p, u, t, bl, s), (l, *lit[1:]), lambda v, uv, c, w, tri, on: thin(v, uv, c, w, tri, .009, np.isin(t[on][:, 0], (WOOL, ROPE)) | np.isin(s[on], list(fine_)), None, .009))
+        p, u, bl, t, s, l = (x[stays] for x in (p, u, bl, t, s, l))
     v, uv, c, w, tri = corners(p, u, bl, t, s, l)
     small = np.isin(t[:, 0], (WOOL, ROPE)) | np.isin(s, list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
     food = np.isin(t[:, 0], FOOD)
     all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
-    most = MOST
+    most = b.h.get('most', MOST) - (len(shelves[4]) if shelves else 0)
     if swung:                                                  # what swings counts too, and the room gets what is left
         P, U, T, B, S = swung
         L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 2, more=whole)
@@ -242,7 +270,7 @@ def make(name, quick, glb):
         meats = np.isin(T[q][:, 0], FOOD)
         V_, UV_, C_, W_, TR_ = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, ~meats, meats, .018, .0045)
         most -= len(TR_)
-    for fair in FAIR:
+    for fair in b.h.get('fair', FAIR):
         bits, at = [], 0
         for o in np.unique(off):
             q = off == o
@@ -261,11 +289,19 @@ def make(name, quick, glb):
         v, uv, c, w, tri = hanging(b, whole, (v, uv, c, w, tri))
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
     weak = None
+    if shelves and not getattr(b, 'plain', False):             # for the phone the room is thinned as always, and every piece of the goods for itself
+        few = stock.fewer(shelves)
+        *q, _ = rougher(v, uv, c, w, tri, b.h.get('weak', 22000) - len(few[4]), n, b.h.get('jars'))
+        weak = (*stock.join([(*q[:4], q[5]), few]), np.concatenate([q[4], np.zeros_like(few[0]) + [0, 1, 0]]))
+        print('%-8s %6d for a weak phone, %d of them for sale' % (name, len(weak[4]), len(few[4])))
+    if shelves:                                                # in the same piece too
+        v, uv, c, w, tri = stock.join([(v, uv, c, w, tri), shelves])
+        n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
     if getattr(b, 'plain', False):
         import plain
-        weak = plain.room(name, quick)
+        weak = plain.room(name, quick, like=stock.told(b) if shelves else None)
     add(glb, name, v, uv, c, w, tri, b.h.get('weak', 22000), n, b.h.get('jars'), weak)
-    near = [(v, uv, c, w, tri)]
+    near = [stock.still((v, uv, c, w, tri)) if shelves else (v, uv, c, w, tri)]
     if swung:
         add(glb, 'Swung', V_, UV_, C_, W_, TR_, b.h.get('weak_swung', 8000))
         print('         %6d left of what swings' % len(TR_))
@@ -298,7 +334,7 @@ def make(name, quick, glb):
     print('%-8s %6d made, %6d ever seen, %6d for the light, %6d left, %6d corners, %.0f s' % (name, raw, can, full, len(tri), len(v), time.time() - t0), flush=True)
     return dict(marks={k: [[round(float(x), 4) for x in a], round(d, 2)] for k, (a, d) in b.marks.items()}, solid=within_reach(b), hooks=getattr(b, 'hooks', []), show=b.show, tops=b.tops,
                 lamps=[dict(at=[float(x) for x in q.at], power=float(q.power), kind=q.kind) for q in b.lamps],
-                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}), **(dict(hang=[[round(float(x), 3) for x in q[:4]] + [k] for q, k in zip(b.hang.from_, b.hang.called)]) if hasattr(b, 'hang') else {}))
+                inside=[2 * b.w, 2 * b.d], high=b.h['high'], ridge=b.h['ridge'], **getattr(b, 'extra', {}), **(dict(stock=stock.told(b)) if shelves else {}), **(dict(hang=[[round(float(x), 3) for x in q[:4]] + [k] for q, k in zip(b.hang.from_, b.hang.called)]) if hasattr(b, 'hang') else {}))
 
 
 def loose(b, glb, room, lamps, doors, rays, called='Loose'):

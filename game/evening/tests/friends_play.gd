@@ -182,6 +182,27 @@ func _do(c: String) -> void:
 			var spot := e._free_spot()
 			e.slips[n] = {id = "page", want = {like = p.dish}}
 			e._all(e._slip, [n, Wishes.BACK.any[0] % p.name, w[1], spot, p.key])
+		"order":                                             # order KIND MEAL: somebody comes and wants this one meal, see Orders.ALL. On the host
+			var e := _evening()
+			e.guests().next_kind = w[1]
+			e.guests().next_kids = []
+			var n := e.guests().call_one()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var o := Orders.order(w[2])
+			e.slips[n].merge({want = {order = o}}, true)
+			e.slips[n].erase("no")
+			e._all(e._slip, [n, o.name + ".", w[1], e.slips[n].spot, "", "", o])
+		"answer":                                            # answer N: what it says to a dish that is nearly the one it has ordered. On the host
+			var e := _evening()
+			e._all(e._verdict, [int(w[1]), "Nearly.", 6, "pleased", "all", {}, e.slips[int(w[1])].order.of.map(func(k_: String) -> bool: return k_ != e.slips[int(w[1])].order.of[-1])])
+		"orders":                                            # what every slip on the counter says
+			var e := _evening()
+			var all := []
+			for n: int in e.slips:
+				if e.slips[n].get("order", {}):
+					all.append([n, e.slips[n].order.name, e.slips[n].order.of, e.slips[n].get("right", []), e.remembers(n).get("what", "")])
+			print("ORDERS ", JSON.stringify(all))
 		"child":                                             # somebody comes with a child's slip: child KIND WISH, see Kids.ALL
 			var e := _evening()
 			e.guests().next_kind = "sleeper"

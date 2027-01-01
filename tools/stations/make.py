@@ -1,6 +1,7 @@
 """Paints the bodies of the side stations and writes them for the game:
    python tools/stations/make.py TILES_DIR            TILES_DIR: the cart's photo tiles, see tools/cart/photo/make_tiles.py
    python tools/stations/make.py TILES_DIR kitchen    the bodies of the big kitchen (kitchen.py) into kitchen.glb and kitchen.png instead
+   python tools/stations/make.py TILES_DIR stall      the butcher's stall (meat_stall.py) into game/meats/art/stall.glb and stall.png
 Writes game/stations/stations.glb (one shape per station), stations.png (one picture for all of them) and ground.png (what lies on
 the ground round them). Shapes: shapes.py. The paint is the cart's own and photo scans; what depends on the place (flour, soot, mud,
 moss, stains) is put on afterwards, dot by dot, by where each dot lies on the station."""
@@ -19,12 +20,16 @@ from scipy import ndimage
 import bake
 import scene as S
 import kitchen
+import meat_stall
 import shapes
 import shop
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'stations')
-NEW = 'kitchen' in sys.argv                                   # the second picture, for what came with the big kitchen
-FILE, FIRST, RES = ('kitchen', 5, 1280) if NEW else ('stations', 0, 1536)      # FIRST: `who` goes on counting where the first picture ends
+NEW = 'kitchen' in sys.argv or 'stall' in sys.argv            # another picture, for what came later
+SET = meat_stall if 'stall' in sys.argv else kitchen if NEW else shapes
+FILE, FIRST, RES = ('stall', 8, 768) if SET is meat_stall else ('kitchen', 5, 1280) if NEW else ('stations', 0, 1536)      # FIRST: `who` goes on counting where the first picture ends
+if SET is meat_stall:
+    OUT = os.path.join(HERE, '..', '..', 'game', 'meats', 'art')
 TMP = os.environ.get('STATIONS_TMP') or tempfile.mkdtemp()
 _scans = {}
 
@@ -414,6 +419,14 @@ def weather(c, X, H, Z, N, who, kind):
     # the water trough: wet round its mouth
     a = station(8) & is_('oak', 'dark')
     out = np.where(a[..., None], out * (.52 + .2 * ss(-.2, .5, b1))[..., None], out)
+    # the butcher's stall: wet stone, darker in front where the crates are pulled out, and the boards under it have drunk for years
+    a = station(9)
+    slab = a & is_('stone')
+    wet = ss(-.25, .45, b1 + .5 * b2)
+    out = np.where(slab[..., None], out * np.array([.80, .84, .86]) * (.98 - .34 * wet)[..., None], out)
+    run = noise(U, V * .12, .030, 81) + .5 * b2
+    k = ss(.05, .6, run + ss(.60, .86, H) - .55) * (N[..., 1] < .5)
+    out = np.where((a & is_('ochre', 'dark'))[..., None], mix(out, out * np.array([.50, .42, .38]), .70 * k), out)
     # the joints between the boards one works on
     for n, joints in ((2, (-.098, .107)), (3, (-.292, -.094, .087, .292)), (4, (-.242, -.006, .230, .493)), (6, (-.125, .137))):
         flat = station(n) & is_('pale', 'oak') & (N[..., 1] > .8) & (H > .85)
@@ -422,7 +435,7 @@ def weather(c, X, H, Z, N, who, kind):
     # lantern panes: bright low in the middle, brown towards the iron
     glass = is_('horn')
     mid = np.zeros(H.shape)
-    for n in range(1, 9):
+    for n in range(1, 10):
         at = glass & station(n)
         if at.any():
             lo, hi = np.percentile(H[at], 2), np.percentile(H[at], 98)
@@ -437,7 +450,7 @@ def weather(c, X, H, Z, N, who, kind):
 def main(tiles):
     os.makedirs(OUT, exist_ok=True)
     S.reset()
-    parts = [f() for f in (kitchen if NEW else shapes).ALL]
+    parts = [f() for f in SET.ALL]
     for p in parts:
         n = p.tris()
         unseen(p)
