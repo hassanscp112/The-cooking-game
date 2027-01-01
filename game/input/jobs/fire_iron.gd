@@ -1,7 +1,8 @@
 extends HandJob
 ## The iron in the embers of the spit and of the shawarma tower: push it in and the fire blazes up, draw it out and it sinks under its ash.
 ## Point at the iron or simply into the embers. A click goes one notch further: gentle, good, fierce, and from there back to gentle.
-## Hold, and the fire rises slowly until you let go (a fierce one sinks). Or move: away from you is more, towards you is less.
+## Hold, and the fire rises slowly until you let go (a fierce one sinks). Or move: away from you or the way
+## the iron points is more, towards you or back is less.
 
 const NOTCHES := [0.0, 0.5, 1.0]
 const CLICK := 0.30              # seconds, a shorter press is a click
@@ -16,6 +17,7 @@ const WIDE := 0.085              # metres one may aim beside it
 var _on: FireIron
 var _y := 0.0
 var _way := 1.0
+var _aside := 0.0               # how much it points to the side, as you see it: -1 to your left, 0 away from you
 var _t := 0.0
 var _moved := 0.0
 var _go := -1.0                  # a click: until here
@@ -76,6 +78,8 @@ func begin(on: Item, _at: Vector3) -> void:
 	_moved = 0.0
 	_go = -1.0
 	_said = 0.0
+	var d := f.cook.camera.global_basis.inverse() * -_on.global_basis.z
+	_aside = d.normalized().x
 	var inv := _on.global_basis.inverse()
 	_grip = Grips.best(_on.card, f.hand().side, Vector3.ZERO, inv * f._arm(_on.handle().origin, f.hand().side))
 
@@ -86,7 +90,8 @@ func lost() -> bool:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
-	_moved += absf(drag.y)
+	var push := drag.x * _aside - drag.y
+	_moved += absf(push)
 	if _go >= 0.0:
 		if f.grip and not _down:
 			_go = _next(_go)
@@ -95,7 +100,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_still = _still + dt if _y == _go else 0.0
 		_y = move_toward(_y, _go, dt * QUICK)
 	elif _moved > LEADS:
-		_y = clampf(_y - drag.y * MOUSE, 0.0, 1.0)
+		_y = clampf(_y + push * MOUSE, 0.0, 1.0)
 	elif _t > CLICK:
 		_y = clampf(_y + _way * CALM * dt, 0.0, 1.0)
 	_said -= dt

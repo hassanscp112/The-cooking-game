@@ -700,7 +700,19 @@ func _by_the_iron(n: int, name_: String) -> void:
 	t._burns_at(0.0)
 	t.unpack(w)
 	check("who comes late gets the same fire", absf(t.fire - higher) < 0.01 and absf(t.iron.skin.position.z + t.fire * FireIron.SLIDES[t.iron.kind]) < 0.001, [t.fire, higher])
-	if n == 0:
+	if n == 0:                                               # this one lies nearly along the bar, or seen from behind the two would look like a cross
+		var along := (t.iron.berth.basis.z * Vector3(1, 0, 1)).normalized()
+		check("its iron lies nearly along the bar", absf(along.x) > 0.90, along)
+		f.look_to(t.iron.global_position)
+		await wait(0.5)
+		f.grip = true
+		await wait(0.1)
+		await drag(Vector2(0.30, 0), 0.5)
+		lower = t.goal
+		await drag(Vector2(-0.30, 0), 0.5)
+		check("the way it points is more too, back is less", lower < higher - 0.3 and t.goal > lower + 0.3, [higher, lower, t.goal])
+		f.grip = false
+		await wait(0.5)
 		f.look_to(t.to_global(Vector3(0.50, Spit.BED + 0.05, 0.08)))
 		await wait(0.5)
 		check("or simply into the embers", f.job == "fire" and f.over == t.iron, [f.job, f.over])
