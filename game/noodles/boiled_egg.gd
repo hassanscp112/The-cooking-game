@@ -46,6 +46,12 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	_suit()
 
 
+## in its shell it stays as large and as round as it is
+func wear(done: float, gone: float, melted: float, wet := false) -> void:
+	if shell <= 0.0:
+		super(done, gone, melted, wet)
+
+
 func set_cooked(much: float) -> void:
 	super(much)
 	_paint.set_shader_parameter("firm", smoothstep(0.60, 1.40, much))
