@@ -613,6 +613,8 @@ func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true
 		var out := 1.0 if s > span.y - 0.004 else -1.0 if s < span.x + 0.004 else 0.0
 		if not ends or out == 0.0 or go.dot(n) * out < -0.5 * go.length():
 			_past = 0.0
+		elif f.by_finger:                                      # it goes up again after every stroke: only clearly on to the side is past the end
+			_past = maxf(0.0, _past + go.dot(n) * out - absf(go.dot(_blade)) * 0.7)
 		else:                                                  # away from you counts more than on to the side: that may only be a hand that went too far
 			_past += maxf(0.0, go.dot(n) * out) + 1.5 * maxf(0.0, go.dot(f.cook.facing() * Vector3.FORWARD))
 		past = _past > PAST and (_cuts().heap.stub(_food) or _cuts().heap.bit(_food)) and _nothing_there(n * out)

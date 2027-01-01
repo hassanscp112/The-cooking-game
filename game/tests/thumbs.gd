@@ -27,7 +27,7 @@ func alone(kind: String, x := -0.75, z := 0.05, nth := 0) -> Item:
 
 
 func tests() -> Array[Callable]:
-	return [_swiping, _tapping, _holding, _working, _far, _ground, _button, _quickly, _stick, _breaks_off, _serving, _left_handed, _hints_once]
+	return [_swiping, _tapping, _holding, _working, _to_the_end, _far, _ground, _button, _quickly, _stick, _breaks_off, _serving, _left_handed, _hints_once]
 
 
 func _on() -> void:
@@ -163,6 +163,34 @@ func _working() -> void:
 	check("and every stroke is a slice", k.items.size() >= n + 5, [n, k.items.size()])
 	check("  that stays on the board", k.items.filter(func(i: Item) -> bool: return i is Food and i.root == o.root and i.global_position.distance_to(board.global_position) < 0.3).size() >= 6)
 	check("without turning the head away", absf(angle_difference(yaw, c.yaw)) < 0.5, rad_to_deg(angle_difference(yaw, c.yaw)))
+
+
+## up and down without looking how much is left: nothing may fly off into a bowl
+func _to_the_end() -> void:
+	_on()
+	var board := thing("board")
+	var o: Item
+	for it in k.items:
+		if it.kind == "carrot" and it.global_position.distance_to(board.global_position) < 0.25:
+			o = it
+	await stand(0.0, -1.06, board.global_position)
+	var p := at(o.global_position + Vector3(-0.05, 0.01, 0.0))
+	var away := false
+	_finger(0, p, 1)
+	await wait(1.1)
+	check("a finger that rests on the carrot has the knife", f.hand().held != null and f.hand().held.kind == "knife", f.hand().held)
+	var now := p
+	for i in 20:
+		for y: float in [62.0, -52.0]:
+			var next := p + Vector2(4 * mini(i, 10), y)
+			await _drag(0, now, next, 0.17)
+			now = next
+		away = away or f._job == null or f._job.title() == "sweep"
+	_finger(0, p, -1)
+	await wait(0.8)
+	var all := k.items.filter(func(i: Item) -> bool: return i is Food and i.root == o.root)
+	var gone := all.filter(func(i: Item) -> bool: return i.inside != null or absf(board.to_local(i.global_position).x) > 0.32 or absf(board.to_local(i.global_position).z) > 0.22)
+	check("whoever goes on up and down past its end pushes nothing away", gone.is_empty() and not away and all.size() > 8, [all.size(), gone, away])
 
 
 func _far() -> void:
