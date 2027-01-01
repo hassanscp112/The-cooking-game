@@ -279,6 +279,7 @@ func new_run() -> int:
 	asleep = false
 	_fallen = false
 	_bare = false
+	bows = 0.0
 	if is_instance_valid(_stick):                                    # drops it, there is something better to do
 		_stick.queue_free()
 	if is_instance_valid(cup):
@@ -837,6 +838,7 @@ func _with_kids(points: Array, run: int) -> bool:
 	take_hands()
 	if not await _until(func() -> bool: return left_to_go() < 0.9, run): return false
 	hurry = 1.5
+	bows = 0.0
 	state = "coming"
 	return true
 
@@ -846,7 +848,9 @@ func here() -> Array:
 
 
 func take_hands() -> void:
+	bows = 0.0
 	for k in here():
+		bows = maxf(bows, _too_tall_for(k))
 		hands[k.hand].go(_for_a_child.bind(k.hand), 0.35)
 		if k.hand == 0:
 			close.x = 0.62
@@ -854,22 +858,54 @@ func take_hands() -> void:
 			close.y = 0.62
 
 
-## where their two hands meet, in the world: as low as this arm reaches, as high as the other
+const ITS_PALM := 0.030                    # from the child's wrist to where the hands meet,
+const MY_PALM := 0.075                     # and from the grown-up's
+const REACH := 0.97                        # an arm is never quite straight
+const SPARE_ARM := 0.05                    # and the child's keeps so much: its shoulder goes up and down a lot from one picture to the next
+
+var met: Array[Vector3] = [Vector3.INF, Vector3.INF]         # where its hand meets a child's in this picture, in the world
+
+## where their two hands meet, in the world: as low as this arm reaches, as high as the other. In a bend one of them is a bit ahead or has
+## turned already, so it is never further from either shoulder than that arm is long. The child makes its step of this picture after its
+## parent, and then puts its hand where this one is
 func meet(s: int) -> Vector3:
 	var high := 0.70
+	var kid: Little = null
 	for k in here():
 		if k.hand == s:
-			high = k.puppet.rest[k.puppet.at.arm_R].y + k.puppet.arm_length() * 0.55
+			kid = k
+			high = k.puppet.rest[k.puppet.at.arm_R].y + k.puppet.arm_length() * 0.55 + k.global_position.y - global_position.y     # the road is lower at its side
 	var a := arm_root(s)
 	var p := Vector3(a.x + Puppet.SIGN[s] * 0.10, clampf(a.y - puppet.arm_length() * 0.90 - 0.07, high - 0.14, high), a.z - 0.02)
 	p.z -= 0.085 * sin(TAU * _phase) * clampf(speed, 0.0, 1.0)
-	return global_transform * p
+	p = global_transform * p
+	if kid:
+		var mine := global_transform * a + global_basis * _down(s) * MY_PALM
+		var its := kid.global_transform * kid.arm_root(1 - s) + kid.global_basis * kid.up() * ITS_PALM + dir(kid.yaw) * kid.speed * _since
+		for i in 4:
+			p = its + (p - its).limit_length(kid.puppet.arm_length() - SPARE_ARM)
+			p = mine + (p - mine).limit_length(puppet.arm_length() * REACH)
+	met[s] = p
+	return p
+
+
+## so much it has to go down in the knees for their hands to meet, also where the road is a hand lower and both bounce
+func _too_tall_for(k: Little) -> float:
+	var mine := puppet.rest[puppet.at.arm_R]
+	var its := k.puppet.rest[k.puppet.at.arm_R]
+	var far := puppet.arm_length() * REACH + k.puppet.arm_length() - SPARE_ARM + MY_PALM + ITS_PALM
+	var aside := Little.APART - absf(mine.x) - absf(its.x)
+	return clampf(mine.y - its.y + 0.12 - sqrt(far * far - aside * aside), 0.0, 0.08)
+
+
+## this way its fingers point, down to the child's
+func _down(s: int) -> Vector3:
+	return Vector3(Puppet.SIGN[s] * 0.30, -1.0, -0.12).normalized()
 
 
 func _for_a_child(s: int) -> Transform3D:
-	var k: float = Puppet.SIGN[s]
-	var along := Vector3(k * 0.30, -1.0, -0.12).normalized()
-	return grip(s, global_transform.affine_inverse() * meet(s) - along * 0.075, along, Vector3(k * 0.15, 0, 1))
+	var along := _down(s)
+	return grip(s, global_transform.affine_inverse() * meet(s) - along * MY_PALM, along, Vector3(Puppet.SIGN[s] * 0.15, 0, 1))
 
 
 ## to where the way begins, and there it waits until everybody is there
