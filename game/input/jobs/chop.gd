@@ -10,7 +10,8 @@ extends "res://input/jobs/cut.gd"
 
 enum { PUSH_IN, CHOP, SWING }
 
-const QUICK := 0.118             # seconds from chop to chop
+const QUICK := 0.155             # seconds from chop to chop
+const ROLL := 0.34               # radians: no further the handle goes up
 const COARSE := 0.15             # as fast as you like, no coarser than this part of a slice
 const DRIVE := 0.42              # how much of your own speed the knife goes along with
 const MANY := 60                 # so many at once, the others wait
@@ -24,7 +25,7 @@ const LAYERS := 0.62             # slices lie on each other: they need only so m
 const THICK := 0.013             # thicker ones lie side by side
 const TOGETHER := 0.30           # seconds in which the hands push them together
 const SWUNG := 0.19              # and in which the knife swings round
-const ROCK := 0.011              # how high the edge goes over the pile
+const ROCK := 0.008              # how high the edge goes over the pile
 const CROSS := 1.00              # radians the knife swings round
 const CELL := 0.008
 const WIDE := 32
@@ -116,7 +117,7 @@ func _cross(n: Vector3, at: Vector3) -> Array[Food]:
 		var span := food.span(n)
 		var over := food.span(_blade)
 		var b := at.dot(_blade)
-		if s > span.x + Dice.THIN and s < span.y - Dice.THIN and over.y > b - long * 0.62 and over.x < b + long * 0.38:
+		if s > span.x + Dice.THIN and s < span.y - Dice.THIN and over.y > b - long * spot and over.x < b + long * (1.0 - spot):
 			out.append(food)
 	return out
 
@@ -723,7 +724,7 @@ func _run(dt: float) -> void:
 		_swinging(dt)
 		return
 	var n := _blade.cross(Vector3.UP)
-	var speed := minf(_rate * DRIVE, _step / QUICK)
+	var speed := minf(_rate * DRIVE, _step / _tempo())
 	if _phase < 0.22 or _phase > 0.72:                          # while the edge is out of it
 		_s += _dir * speed * dt / 0.5
 	var at_end := _s > _hi - 0.002 if _dir > 0.0 else _s < _lo + 0.002
@@ -764,6 +765,11 @@ func _go_to(dt: float, n: Vector3) -> void:
 	_want = _at
 
 
+## the higher the handle has to go the longer it takes
+func _tempo() -> float:
+	return clampf(5.6 * sqrt((_pile_high() * 0.8 + ROCK) / HASTE), QUICK, 0.23)
+
+
 ## One beat of the knife: down through all of it, up again. The tip stays low, the handle does the work
 func _rock(dt: float, n: Vector3) -> void:
 	var before := _phase
@@ -771,8 +777,8 @@ func _rock(dt: float, n: Vector3) -> void:
 	if _phase < 0.12 and _rate < 0.02 and _spot != Vector3.INF and _flat(_at - _spot).length() < 0.0012:
 		_reach(_floor + high + hop, dt)                          # nothing new to cut here: it waits
 		return
-	_phase += dt / QUICK
-	var top := high + ROCK
+	_phase += dt / _tempo()
+	var top := high * 0.8 + ROCK
 	_bite_top = _floor + high
 	_high = _floor + 0.0004 + top * (0.5 + 0.5 * cos(TAU * minf(_phase, 1.0)))
 	if _phase >= 0.24 and not _went:
@@ -841,14 +847,14 @@ func _pose() -> Transform3D:
 	var knife := f.hand().held
 	var e: Array = _cuts().edge_of(knife)
 	var up := maxf(0.0, _high - _floor)
-	var long := _long_edge()
-	var nod := asin(clampf(up * 0.55 / (long * 0.62), 0.0, 0.5))
+	var far := _long_edge() * (1.0 - spot)
+	var nod := asin(clampf(up / far, 0.0, sin(ROLL)))
 	var z := -(_blade * cos(nod) + Vector3.DOWN * sin(nod))
 	var x := Vector3.UP.cross(z).normalized()
 	var own := Basis(Quaternion(((e[1] as Vector3) - (e[0] as Vector3)).normalized(), Vector3.FORWARD))
 	var b := Basis(x, z.cross(x), z) * own
-	var c := (e[0] as Vector3).lerp(e[1], 0.62)
-	return Transform3D(b, Vector3(_at.x, _high, _at.z) - b * c)
+	var tip := Vector3(_at.x, _high - far * sin(nod), _at.z) + _blade * far      # that stays where it is
+	return Transform3D(b, tip - b * (e[1] as Vector3))
 
 
 ## let go while the hands push: they finish that

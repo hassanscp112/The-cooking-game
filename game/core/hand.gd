@@ -72,6 +72,9 @@ var _calm := 0.0                 # seconds since it last changed
 var _since := INF                # when it began to be easier the other way round
 var _so := Transform3D()         # how it is held now, as you see it: `grip` is only what the kitchen reckons with
 var _go := Vector3.BACK          # which way the forearm leaves the wrist, seen from the cook
+var _go_mid := Vector3.BACK      # the same where its chopping knife is on average, see _amid
+var _mid := Transform3D()        # that place, seen from the cook
+var _mid_of: Item                # and of what
 var _would := Vector3.BACK       # the same before it makes way for anything: or it would come back from there twice as softly, a whole second long
 var _tries: Array[Vector3] = []  # other ways it could go
 var _cost := PackedFloat32Array()
@@ -350,13 +353,39 @@ func _regrip(from: Transform3D) -> void:
 	_grab = 0.0
 
 
+## A knife goes up and down so quickly that no elbow comes along. So the fist closes round its handle, and the arm stands, as it is right for the
+## place where it works, not for where it is just now: one hold, one arm, and only the forearm swings
+func _amid(dt: float) -> Transform3D:
+	var at := held.drawn()
+	if steers or not held.card.get("chops", false):
+		_mid_of = null
+		return at
+	var face := Transform3D(cook.facing(), cook.head)
+	var here := face.affine_inverse() * at
+	if _mid_of != held:
+		_mid_of = held
+		_mid = here
+	var k := 1.0 - exp(-dt / 0.22)
+	var off := (_mid.origin - here.origin) * (1.0 - k)
+	var q := here.basis.get_rotation_quaternion()
+	var was := _mid.basis.get_rotation_quaternion()
+	var turn := was.angle_to(q) * (1.0 - k)
+	_mid = Transform3D(Basis(q.slerp(was, minf(turn, 0.30) / maxf(turn, 0.0001) * (1.0 - k))), here.origin + off.limit_length(0.060))
+	return face * _mid
+
+
+## where that is in the world, or where the thing is
+func _place_of_it() -> Transform3D:
+	return Transform3D(cook.facing(), cook.head) * _mid if _mid_of == held and held else held.drawn()
+
+
 ## The hand round the handle of what it holds. It keeps still in the hand while that moves fast, as a real grip does, and settles where the wrist is straight.
 func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var turn := held.handle_turn()
 	var u := (_bar.to - _bar.bar as Vector3).normalized()
 	var all := at.basis * turn.basis                            # from the handle's own space to the world
-	var d := cook.facing() * _go
-	var e := shown * WRIST + d * FORE
+	var d := cook.facing() * (_go_mid if _mid_of else _go)
+	var e := (at * _so if _mid_of else shown) * WRIST + d * FORE
 	var s := (cook.shoulder(side) - e + Vector3.UP * 0.2).normalized()
 	var t := (all * u * _thumb).normalized()
 	var one := _thumb * _end
@@ -580,7 +609,7 @@ func show_frame(dt: float, local: bool) -> void:
 		elif _bar.is_empty():
 			goal = _beside_it(dt, held.drawn())
 		else:
-			goal = held.drawn() * _fist(dt, held.drawn())
+			goal = held.drawn() * _fist(dt, _amid(dt))
 	elif is_instance_valid(tied):
 		goal = _tie
 		reach_to = tied
@@ -714,6 +743,22 @@ func _elbows() -> Array[Vector3]:
 ## Where the elbow goes. The straight way to the shoulder is best, but the wrist only bends so far, and no arm goes through a table or a bowl.
 ## A handful of ways are tried, a few of them each frame, and it moves softly towards the good ones.
 func _elbow_room(dt: float) -> void:
+	if _mid_of == null or _mid_of != held or _bar.is_empty():
+		_mid_of = null
+		_find_elbow(dt)
+		return
+	var real := shown
+	shown = _place_of_it() * _so
+	_find_elbow(dt)
+	_go_mid = _go
+	var was := shown * WRIST
+	var w := real * WRIST
+	shown = real
+	var e := was + cook.facing() * _go * FORE + (w - was) * 0.30     # the elbow comes along a little
+	_go = cook.facing().inverse() * _over(w, (e - w).normalized())
+
+
+func _find_elbow(dt: float) -> void:
 	var face := cook.facing()
 	if steers:                                              # a real arm: the cook knows how it hangs, see vr/arm.gd
 		_go = face.inverse() * cook.forearm(self, dt)
@@ -796,7 +841,7 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 	var up := s - e
 	var cost := 0.45 * pow(d.angle_to(by_itself), 2.0) + (90.0 if cook.runner else 9.0) * pow(maxf(0.0, absf(up.length() - UPPER) - 0.05), 2.0)      # on a body one sees where the arm begins
 	if held and _bar and not steers:
-		var t := (held.drawn().basis * held.handle_turn().basis * (_bar.to - _bar.bar as Vector3)).normalized() * _thumb
+		var t := (_place_of_it().basis * held.handle_turn().basis * (_bar.to - _bar.bar as Vector3)).normalized() * _thumb
 		var one := _thumb * _end
 		up = (up + Vector3.UP * 0.2).normalized()               # as it holds it now, or round the other way
 		if _end != 0.0:                                         # a tool is held from above, not from below
