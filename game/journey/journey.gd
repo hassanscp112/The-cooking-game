@@ -343,8 +343,10 @@ func _lay(all: bool) -> void:
 			for p: Array in kitchen._laid:
 				if p[1] == id:
 					p[2] = it.home
+	var needed := Kits.on_road(evening().gifts.owned) if all and evening() else []      # a friend and a saved evening bring theirs themselves, see Kitchen.become
 	for spot: String in TABLES:
-		kitchen.take_table(spot)
+		if spot not in needed:
+			kitchen.take_table(spot)
 	var lie := _lies()
 	for id: int in lie:
 		_lay_at(id, lie[id], all)

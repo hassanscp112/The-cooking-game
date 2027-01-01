@@ -11,6 +11,8 @@ const LEVEL := {Rice_Sack = [0.222, 0.118, 0.020], Small_Jug = [0.0715, 0.0325, 
 static var _made := {}
 static var _where := {}
 
+var _bare: Mesh                          # as it was made, with nothing in it
+
 
 ## has this vessel something one could see from above?
 static func suits(c: Dictionary, id: String) -> bool:
@@ -25,6 +27,7 @@ static func places() -> Dictionary:
 
 func _dress() -> void:
 	super()
+	_bare = skin.mesh
 	skin.mesh = _shape(true)
 	skin.material_override = Paint.mat(PICTURE, 0.0, card.get("tint", Color.WHITE))
 
@@ -39,7 +42,7 @@ func _shape(full: bool) -> ArrayMesh:
 	var k := "%s %s" % [card.sells, full]
 	if _made.has(k):
 		return _made[k]
-	var a: Array = skin.mesh.surface_get_arrays(0)
+	var a: Array = _bare.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]

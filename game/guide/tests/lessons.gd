@@ -259,6 +259,12 @@ func _first_soup() -> void:
 ## is that soup good? One carrot and one onion in three litres, as it says
 func _first_dish() -> void:
 	await anew()
+	guide._tasted = true                                     # a soup is done here, and somebody begins again
+	guide._best = 5
+	Settings.now.learnt = "soup"
+	await wait(0.6)
+	await anew()
+	check("a new cart knows nothing of the last soup", not guide._tasted and guide._best < 1, [guide._tasted, guide._best])
 	var pot := guide.pot_now()
 	l.brews[pot.id] = Brew.new({water = 3000.0}, 15.0)
 	into(pot, InPan.cut(k, a_raw("carrot"), 0.02) + InPan.cut(k, a_raw("onion"), 0.012, 1))

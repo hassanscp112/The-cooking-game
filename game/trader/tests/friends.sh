@@ -43,13 +43,13 @@ for n in "bcd":
             d = math.dist(r[at:at + 3], [p + (q - p) * f for p, q in zip(a[at:at + 3], b[at:at + 3])])
             if d > worst[who][0]: worst[who] = (round(d, 2), r[0], round(r[1]))
         if r[6] and a[6]:                                       # the farmer on foot: how many seconds ago was it there on the host's device?
-            d, ago = min((math.dist(r[10:13], h[10:13]) + 0.02 * abs(k - h[0] * 1e5 - h[1]), k - h[0] * 1e5 - h[1]) for h in host[max(0, i - 90):i + 40])
+            d, ago = min((math.dist(r[10:13], h[10:13]) + 0.02 * abs(k - h[0] * 1e5 - h[1]), k - h[0] * 1e5 - h[1]) for h in host[max(0, i - 90):i + 8])          # no later ones: it comes back the same way
             behind.append((r[1], round(ago, 1), round(d, 1)))
     say(worst["trader"][0] < 1.2 and worst["farmer"][0] < 0.7, n, "sees them where the host does, at most so far apart:", worst, "looks:", seen)
     if n == "d":
         say(len(behind) > 50, n, "has looked at the farmer", len(behind), "times")
         say(all(b[2] < 1.0 and abs(b[1]) < 7.0 for b in behind), n, "sees it on the same way, at most so many seconds behind:", max(b[1] for b in behind))
-        say(all(abs(b[1]) < 3.0 for b in behind[-12:]), n, "and it catches up: in the end", behind[-1][1])
+        say(all(abs(b[1]) < min(4.0, behind[0][1]) for b in behind[-12:]), n, "and it catches up: from", behind[0][1], "to", behind[-1][1])
     say(odd < 12, n, "sees them there and not there as the host does:", odd)
 for word, who in (("gone", "bc"), ("end", "bcd")):
     h = line("a", word); say(bool(h), "host", word, json.dumps(h)[:700])
