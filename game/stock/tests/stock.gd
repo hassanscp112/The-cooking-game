@@ -215,6 +215,7 @@ func _nothing_left() -> void:
 				if w.want.get("has", []) or w.want.get("what", ["soup"]).all(func(m: String) -> bool: return m not in can.makes):
 					odd[w.id] = w
 	check("and nobody asks for what isn't there", odd.is_empty(), odd)
+	check("nobody orders a meal by its name either", Orders.open("wanderer", can).is_empty(), Orders.open("wanderer", can))
 	print("       they wish for: ", what.keys())
 	# the forest's mushrooms
 	var m := k.make("mushroom", k.new_id(), Transform3D(Basis(), Vector3(0.3, 1.1, 0.0))) as Item

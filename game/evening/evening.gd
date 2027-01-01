@@ -243,6 +243,8 @@ func can() -> Dictionary:
 			continue
 		if Foods.has(it.kind) or Larder.has(it.kind) or it.kind == "egg":      # an egg in its shell isn't in the larder: only what is in it
 			foods[Larder.SAME.get(it.kind, it.kind)] = true
+		if stock and Stock.runs_out(it) and not stock.enough(it.kind):      # the sack is there, but what was in it is used up
+			continue
 		for of_: Variant in [it.card.get("dry", ""), it.card.get("filled", [{}])[0]]:      # a bowl of pickles, a crock of tomato sauce
 			for k: String in of_ if of_ is Dictionary else [str(of_)]:
 				if Larder.has(k) and k != "water":
