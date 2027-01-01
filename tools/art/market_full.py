@@ -72,13 +72,16 @@ def main():
         said[name] = [(x + GAP) / WIDE, (y + GAP) / WIDE, w / WIDE, h / WIDE]
     for n, g in GRAINS.items(): put(n, grains(*g))
     for n, c in WET.items(): put(n, np.ones((24, 24, 3)) * np.array(c))
-    for n, glb, png, part in (("Small_Jug", "mortar/art/mortar.glb", "mortar/art/mortar.png", "Small_Jug"), ("Oil_Cruet", "pantry/art/spices.glb", "pantry/art/spices.png", "Oil_Cruet")):
+    for n, glb, png, part in (("Small_Jug", "mortar/art/mortar.glb", "mortar/art/mortar.png", "Small_Jug"), ("Oil_Cruet", "pantry/art/spices.glb", "pantry/art/spices.png", "Oil_Cruet"),
+            ("Coal_Basket", "kebab/kebab.glb", "kebab/kebab.png", "Coal_Basket")):
         pic = np.array(Image.open(GAME + png).convert("RGB")) / 255.0; size = pic.shape[0]
         t = uvs(glb, part); a = np.floor(t.reshape(-1, 2).min(0) * size).astype(int); b = np.ceil(t.reshape(-1, 2).max(0) * size).astype(int) + 1
         a = np.maximum(a, 0); b = np.minimum(b, size)
         put(n, pic[a[1]:b[1], a[0]:b[0]])
         x, y = said[n][:2]
         said[n] = [float(x - a[0] / WIDE), float(y - a[1] / WIDE), size / WIDE, size / WIDE]      # where its whole old picture would begin, and how large it is
+    coal = lin(np.array(Image.open(GAME + "liquid/art/coals.png").convert("RGB").resize((96, 96), Image.LANCZOS)) / 255.0) * lin([0.42, 0.40, 0.41])
+    put("charcoal", np.where(coal <= 0.0031308, coal * 12.92, 1.055 * np.maximum(coal, 1e-6) ** (1 / 2.4) - 0.055))
     Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(GAME + "market/art/full.png", optimize=True)
     json.dump(said, open(GAME + "market/art/full.json", "w"), indent=1)
     print(said, os.path.getsize(GAME + "market/art/full.png"), "%.0f %% used" % (used.mean() * 100))

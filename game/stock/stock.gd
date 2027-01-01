@@ -465,6 +465,9 @@ func _slides(it: Item, food: String, to: Pantry.Crate) -> void:
 ## Everybody sees and hears it, as it falls anywhere else in the kitchen
 func _trickles(it: Item, jar: Item, food: String, dt: float) -> void:
 	var lip := it.global_transform * mouth(it)
+	if jar.has_method("gets_some"):                          # it knows best how that looks
+		jar.call("gets_some", lip, dt)
+		return
 	var what: String = own(jar).keys()[0]
 	var grams := much(BAG + food) / POURS * dt
 	var fall := maxf(0.02, lip.y - jar.global_position.y - 0.03)

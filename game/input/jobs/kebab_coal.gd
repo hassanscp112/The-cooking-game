@@ -45,8 +45,15 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_tip = move_toward(_tip, 0.0 if _done else 1.0, dt * (4.0 if _done else 2.6))
 	if _tip > 0.75:
 		_owed += dt
-		if _owed > 0.10:
+		var st := f.cook.kitchen.get_node_or_null("Stock") as Stock
+		var it := f.hand().held
+		if _owed > 0.10 and st and it and Stock.runs_out(it) and st.left(it) <= 0.0:
+			_owed = 0.0                                      # the basket is empty
+		elif _owed > 0.10:
 			var kg := _owed * 2.9
+			if st and it and Stock.runs_out(it):
+				kg = minf(kg, st.left(it))
+				st.strewed(it, kg)
 			_owed = 0.0
 			var z := randf_range(-0.13, 0.13)
 			_m.tip(_x, z * 0.5, kg)

@@ -6,7 +6,8 @@ extends "res://dolma/thing.gd"
 const PICTURE := "res://market/art/full.png"
 const SPOKES := 20
 ## the height of what is in it and how far it reaches there, in metres of the model, and how much higher it stands in the middle
-const LEVEL := {Rice_Sack = [0.222, 0.118, 0.020], Small_Jug = [0.0715, 0.0325, 0.0], Oil_Cruet = [0.108, 0.0205, 0.0]}
+## Coal_Basket: lumps of its own
+const LEVEL := {Coal_Basket = [], Rice_Sack = [0.222, 0.118, 0.020], Small_Jug = [0.0715, 0.0325, 0.0], Oil_Cruet = [0.108, 0.0205, 0.0]}
 
 static var _made := {}
 static var _where := {}
@@ -47,7 +48,16 @@ func _shape(full: bool) -> ArrayMesh:
 	var moved: Array = places().get(card.model, [0.0, 0.0, 1.0, 1.0])      # where its old picture lies in the new one
 	for i in uv.size():
 		uv[i] = Vector2(moved[0], moved[1]) + uv[i] * Vector2(moved[2], moved[3])
-	if full:
+	if full and card.model == "Coal_Basket":
+		var at: Array = places()[card.sells]
+		var h: Array = (load("res://kebab/plain.gd")._heap(17) as ArrayMesh).surface_get_arrays(0)
+		var first := v.size()
+		for i in (h[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			v.append(h[Mesh.ARRAY_VERTEX][i])
+			n.append(h[Mesh.ARRAY_NORMAL][i])
+			uv.append(Vector2(at[0], at[1]) + (h[Mesh.ARRAY_TEX_UV][i] * 0.8 + Vector2(0.18, 0.18)).clamp(Vector2.ZERO, Vector2.ONE) * Vector2(at[2], at[3]))
+			t.append(first + i)
+	elif full:
 		var l: Array = LEVEL[card.model]
 		var at: Array = places()[card.sells]
 		var first := v.size()

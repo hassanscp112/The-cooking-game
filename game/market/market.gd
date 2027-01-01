@@ -67,7 +67,7 @@ static func _cards() -> void:
 			var c: Dictionary = (Plugs.lines("cards").get(thing, Cards.all.get(thing, {})) as Dictionary).duplicate()
 			if c.is_empty():
 				continue
-			for k: String in ["dry", "holds", "filled", "grains", "heap", "refills", "spout", "most"]:      # they are closed: what is in them comes out at the cart
+			for k: String in ["dry", "holds", "filled", "grains", "refills", "spout", "most", "stocked", "box", "heap"]:      # they are closed: what is in them comes out at the cart
 				c.erase(k)
 			if c.has("two"):                                 # a bag is a small sack
 				c.erase("two")
