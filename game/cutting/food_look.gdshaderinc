@@ -368,7 +368,7 @@ void fragment() {
 	if (dot(abs(nature), vec4(1.0)) > 0.01) {
 		vec3 spot = place * 300.0;
 		if (nature.x > 0.0) {                                // glassy: one sees into it, so it is darker and deeper than raw, and it shines
-			c = mix(c, mix(vec3(0.34, 0.20, 0.10), vec3(0.78, 0.68, 0.42), smoothstep(0.50, 0.84, line_)), nature.x * (UV.x < -0.5 ? 0.80 : 0.45));
+			c = mix(c, mix(vec3(0.46, 0.27, 0.11), vec3(0.88, 0.76, 0.44), smoothstep(0.46, 0.80, line_)), nature.x * (UV.x < -0.5 ? 0.80 : 0.45));
 			shine = max(shine, 0.75 * nature.x);
 		}
 		if (nature.w > 0.0) {                                // wilted: dark, wet, lying on itself

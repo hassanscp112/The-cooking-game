@@ -43,6 +43,18 @@ func _do(line: String) -> void:
 				var o := on.pieces(w[1], "whole")[0]
 				on._drop(o, InPan.pan(k).global_position + Vector3(0.06 * cos(i * 2.4), 0.05, 0.06 * sin(i * 2.4)) * Vector3(sqrt((i + 1.0) / float(w[2])), 1.0, sqrt((i + 1.0) / float(w[2]))))
 				await super._do("wait 0.12")
+		"add":                                               # add KIND HOW [MOST]: so many pieces fall on top of what is in the pan, nothing is cleaned away. thick: slices of 2 cm
+			await _add(w[1], w[2], int(w[3]) if w.size() > 3 else 6)
+		"mix":                                               # mix [N]: as if somebody had tossed it N times, everything lands anew somewhere in the pan
+			for n in (int(w[1]) if w.size() > 1 else 1):
+				var t := (_fry().irons[InPan.pan(k).id] as Skillet).t
+				for b in t.bits:
+					var in_it := t.now.affine_inverse() * b.at.origin
+					var a := randf() * TAU
+					var to := Vector3(cos(a), 0, sin(a)) * 0.075 * sqrt(randf())
+					t.turn_over(b, Vector3(cos(a), 0, sin(a)))
+					b.v += (to - in_it) * Vector3(1, 0, 1) * (Tumble.G / (2.0 * b.v.y))
+				await super._do("wait 0.9")
 		"clean":                                             # an empty pan, all food in it gone
 			_clean()
 		"try":                                               # try KIND HOW [HEAT] [OIL] [SECONDS,SECONDS ...] [turn]: HOW is whole, sliced, half or chopped. One picture after each. turn: somebody turns it over before each
@@ -86,6 +98,27 @@ func _clean() -> void:
 	i.crusts.clear()
 	i.specks = 0.0
 	i.smoke = 0.0
+
+
+func _add(kind: String, how: String, most: int) -> void:
+	var k := main.kitchen
+	var f := OnStation.new(k).pieces(kind, "whole")[0] as Food
+	var some: Array[Food] = [f]
+	match how:
+		"sliced":
+			some = InPan.cut(k, f, 0.010)
+		"thick":
+			some = InPan.cut(k, f, 0.020)
+		"half":
+			some = InPan.cut(k, f, (f.box()[0] as Vector3).y if f.traits.axis == 1 else (f.box()[0] as Vector3).z)
+		"wedges":
+			some = InPan.cut(k, f, (f.box()[0] as Vector3).y if f.traits.axis == 1 else (f.box()[0] as Vector3).z, 1)
+		"chopped":
+			some = InPan.chopped(k, f, 0.010, 0.010)
+	for o in some.slice(most):
+		k.vanish(o)
+	InPan.fill(k, some.slice(0, most))
+	await super._do("wait 1.2")
 
 
 func _try(kind: String, how: String, heat: float, oil: float, at: String, turn := false) -> void:
