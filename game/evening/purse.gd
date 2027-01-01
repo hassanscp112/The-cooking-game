@@ -6,6 +6,9 @@ extends Node3D
 const MODEL := "res://evening/art/evening.glb"
 const COIN := "res://evening/art/coin.png"
 const HIGH := 0.0050                                         # one coin, metres
+const BIG := 1.25                                            # on the counter they are a bit bigger than in the jar: one sees from the pot who has paid
+const APART := 0.050                                         # from one little stack to the next
+const DROP := 0.12                                           # so high above its place a traveler lets go of them, over its slip
 const NEAR := 0.10                                           # so near to a heap you mean the heap
 const ALONG := 0.62                                          # one swipe takes the heaps this near to it along
 const MOUTH := 0.215
@@ -24,6 +27,7 @@ var at: Vector3:                                             # where the jar sta
 var heaps := {}                                              # number -> [place, coins]
 var shown := 0                                               # what the tag says
 var _coins := MultiMeshInstance3D.new()
+var _falls := {}                                             # heaps that are just dropping out of a hand -> for how long
 var _way := []                                               # coins on their way: {from, to, t, wait, long, spin, high, then}
 var _tag: Node3D                                             # hangs on its cord, and slides round to whoever carries the jar
 var _img: Image
@@ -57,27 +61,27 @@ func _ready() -> void:
 	mm.visible_instance_count = 0
 	mm.custom_aabb = AABB(Vector3(-9, 0, -4), Vector3(18, 3, 16))
 	_coins.multimesh = mm
-	_coins.material_override = Paint.mat(COIN)
+	_coins.material_override = Paint.mat(COIN, 0.0, Color(1.45, 1.25, 0.95))      # brighter than the wood they lie on
 	_coins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_coins)
 
 
-## where coin `i` of a heap lies: little stacks that somebody counted out in a hurry
+## Where coin `i` of a heap lies: counted out into one to three little stacks side by side, as wide as the slip behind them, none quite straight
 static func place(heap: int, i: int, of: int) -> Transform3D:
-	var stack := i / 4 if of > 5 else i / 3
-	var up := i % 4 if of > 5 else i % 3
+	var stacks := clampi(ceili(of / 4.0), 1, 3)
+	var stack := i % stacks
+	var up := i / stacks
 	var wild := fposmod(sin(heap * 12.9898 + stack * 78.233) * 43758.5453, 1.0)
 	var little := fposmod(sin(heap * 3.7 + i * 17.17) * 9731.13, 1.0)
-	var a := stack * 2.4 + wild * 1.3
-	var r := 0.0 if stack == 0 else 0.041 + 0.012 * (stack / 4)
-	var o := Vector3(cos(a) * r + (little - 0.5) * 0.005, up * HIGH + 0.0005, sin(a) * r + (wild - 0.5) * 0.004 * up)
-	return Transform3D(Basis(Vector3.UP, little * TAU), o)
+	var o := Vector3((stack - (stacks - 1) * 0.5) * APART + (little - 0.5) * 0.005, up * HIGH * BIG + 0.0005, (wild - 0.5) * 0.008 + (fposmod(little * 7.0, 1.0) - 0.5) * 0.005)
+	return Transform3D(Basis(Vector3.UP, little * TAU).scaled(Vector3.ONE * BIG), o)
 
 
 func lay(id: int, where: Vector3, n: int) -> void:
 	if n <= 0 or heaps.has(id):
 		return
 	heaps[id] = [where, n]
+	_falls[id] = 0.0
 	_dirty = true
 	Sfx.play("coins", where, 0.55)
 
@@ -175,6 +179,7 @@ func tell(n: int) -> void:
 
 func clear() -> void:
 	heaps.clear()
+	_falls.clear()
 	_way.clear()
 	_dirty = true
 
@@ -185,6 +190,11 @@ func _process(dt: float) -> void:
 	_back(dt)
 	_nod = maxf(0.0, _nod - dt * 5.0)
 	jar.skin.rotation.x = 0.03 * sin(_nod * 9.0) * _nod
+	for id: int in _falls.keys():
+		_falls[id] += dt
+		_dirty = true
+		if not heaps.has(id) or _falls[id] > 0.6:
+			_falls.erase(id)
 	var now := jar.drawn()
 	var eye := get_viewport().get_camera_3d()
 	var round_to := 0.0
@@ -204,6 +214,8 @@ func _process(dt: float) -> void:
 			if k < MOST:
 				var t := place(id, i, heaps[id][1])
 				t.origin += heaps[id][0]
+				if _falls.has(id):                           # one after the other
+					t.origin.y += maxf(0.0, DROP - 4.9 * pow(maxf(0.0, _falls[id] - 0.015 * i), 2.0))
 				mm.set_instance_transform(k, t)
 				k += 1
 	var full := mini(shown, 9)                               # what you see of them when you look into the jar
