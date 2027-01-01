@@ -43,7 +43,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
 | Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |
 | Pile food up | hold any food over any other food and click. A click on a finished pile (a bun on top) takes all of it, holding takes it apart from the top | tap |
-| See where it will lie, turn it | with a thing in your hand a pale line and a shadow show where a click lays it. The wheel or F turns it, 15 degrees a step. Is there no room for it that way round, the line goes to the nearest place where there is. `input/laying.gd` | the line comes while the finger is down; the turning button beside jump |
+| See where it will lie, turn it | with a thing in your hand a pale line and a shadow show where a click lays it, also behind a jug or a pot one looks over (`_past` in `flat_hands.gd`). The wheel or F turns it, 15 degrees a step. Is there no room for it that way round, the line goes to the nearest place where there is. `input/laying.gd` | the line comes while the finger is down; the turning button beside jump |
 | Move a station, or a pot with its fire | aim at its side, hold for half a second: both hands lift it with all that is on it. Walk, the wheel turns it, a click sets it down where the chalk line is pale. On the cart's table it goes where you look; set down on another piece the two change places | the same with a finger; a second finger turns it |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
@@ -207,7 +207,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     ease/tests/tidy_two.sh                                   # a friend presses it
     ease/tests/two.sh                                        # a friend sees things fly home, and smells what burns
     godot --headless --fixed-fps 60 res://tests/hills.tscn   # dropping, putting down and pouring out on the hills of the forest
-    godot --headless --fixed-fps 60 res://tests/laying.tscn           # the outline of what you hold and turning it; names after -- run only those. Pictures: tests/laying_shots.tscn, film: tests/film_laying.tscn -- board (tray, fire, stove, oven)
+    godot --headless --fixed-fps 60 res://tests/laying.tscn           # the outline of what you hold and turning it; names after -- run only those. Pictures: tests/laying_shots.tscn, film: tests/film_laying.tscn -- board (jug, tray, fire, stove, oven)
     godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table
     godot --headless --fixed-fps 60 res://labels/tests/run.tscn      # the labels cut into stations, jugs and sacks: has each its own, does it look at the cook. How to add one: labels/README.md
     tests/stations_two.sh [stoves|cutting]; tests/counter_two.sh              # three players see it, one comes late, one leaves with it in their hands
