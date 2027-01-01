@@ -128,6 +128,7 @@ func _ready() -> void:
 	b.setup("bucket", BUCKET, _bucket_place(), kitchen)
 	kitchen.add_item(b)
 	kitchen.child_entered_tree.connect(_new_piece)
+	kitchen.went.connect(_vessel_gone)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_round()
 	_fill()
@@ -154,6 +155,12 @@ func _bucket_place() -> Transform3D:
 func look_again() -> void:
 	_known = -1
 	_look_round()
+
+
+## At once, not only with the next look round: between the two somebody asks every vessel, and this one is no more by then.
+## A new list, because somebody may be going through the old one right now
+func _vessel_gone(id: int) -> void:
+	_vessels = _vessels.filter(func(v: Variant) -> bool: return is_instance_valid(v) and v.id != id)
 
 
 ## new things on the table?
@@ -1363,7 +1370,7 @@ func _stay_there(b: Brew, at: Vector3, ml: float) -> void:
 	var g := Grains.at(kitchen)
 	var some := ml * b.swim_ml() / maxf(b.amount(), 1.0)
 	if g and some > 0.0:
-		g.rain.pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
+		(g.peas if b.grams_of("chickpeas") / Brew.DENSE + b.water_in("chickpeas") > b.swim_ml() * 0.5 else g.rain).pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
 
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
@@ -1867,8 +1874,8 @@ var _plopped := 0
 
 ## What swims gives way to a ladle by the soup's own push. A ladle that comes to rest right on top of an onion must not shoot it out of the pot
 func _apart(o: Item, on: bool) -> void:
-	for l in _vessels:
-		if l.card.has("dips") and l != o:
+	for l: Variant in _vessels:                              # one of them may just have been taken away
+		if is_instance_valid(l) and l.card.has("dips") and l != o:
 			if on:
 				o.add_collision_exception_with(l)
 			else:

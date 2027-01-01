@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## Travelers (Guests) ask, on the host:       meant_for(n, bowl)   judge(n, bowl) -> {face, eats, coins, line}
 ## and on every device, when the hand opens:  slip_place(n)  paper_of(n)  lay_slip(n)      coins_place(n)  coins_in(n)  lay_coins(n)
-## If nobody calls lay_slip or lay_coins, the slip lies there when they sit, and the coins when the bowl is back.
+## If nobody calls lay_slip or lay_coins, the slip lies there when they sit, and the coins when the bowl is back: right before its own slip.
 ## How many children somebody may bring:        may_bring()   (theirs are slips like all others, see kids.gd)
 ## Something big on somebody's back:           bundle(id) -> Node3D   bundle_place(id)   lay_bundle(id), see gifts.gd
 
@@ -45,7 +45,7 @@ var slips := {}                                                   # traveler -> 
 var coins := 0                                                    # in the jar
 var today := {meals = 0, coins = 0}
 var last := {}                                                    # the dish the door had last time
-var pages := []                                                   # the notebook: [{key, name, dish, by, day}], the oldest first. notebook/ shows it
+var pages := []                                                   # the notebook: [{key, name, dish, by, day, ate}], the oldest first. ate: see Meal.ate(). notebook/ shows it
 var recent: Array[String] = []                                    # wishes somebody had not long ago
 var papers := Papers.new()
 var purse := Purse.new()
@@ -313,6 +313,10 @@ func _free_spot() -> int:
 			var p := it.global_position
 			if p.y > 0.9 and absf(p.x - SPOTS[i]) < 0.10 + it.wide() and absf(p.z - SLIP_Z) < 0.07 + it.wide():
 				cost += 10.0
+		for id: int in purse.heaps:                          # somebody has paid there and nobody has taken it yet: those would lie before the wrong slip
+			var p: Vector3 = purse.heaps[id][0]
+			if absf(p.x - SPOTS[i]) < 0.08 and p.z > SERVE_Z:
+				cost += 5.0
 		if cost < least:
 			least = cost
 			best = i
@@ -414,6 +418,12 @@ func judge(n: int, bowl: Item) -> Dictionary:
 	if dish and s.by == "door" and v.eats != "spits":
 		last = Meal.short(dish)
 	_all(_verdict, [n, v.line, v.coins, v.face, v.eats, page])
+	var how := LOVED if v.asked and v.good else ALL_RIGHT if v.asked or v.good else NOT_LIKED
+	if not page:                                             # a new one begins with this one
+		counts(dish, how)
+	var again := page_of(s.get("page_asked", ""))            # they came back for that dish, and it may have been a little different this time
+	if again and again.key != Meal.key(dish) and Meal.near(dish, again.dish) == "":
+		_all(_counted, [again.key, how])
 	judged.emit(n, dish, v)
 	return v
 
@@ -505,7 +515,7 @@ func _worth_a_page(dish: Dictionary, v: Dictionary, by: String) -> Dictionary:
 	var key := Meal.key(dish)
 	if pages.any(func(p: Dictionary) -> bool: return p.key == key) or slips.values().any(func(s: Dictionary) -> bool: return s.get("page", {}).get("key", "") == key):
 		return {}
-	return {key = key, name = Meal.name_for(dish, pages.map(func(p: Dictionary) -> String: return p.name)), dish = Meal.short(dish), by = by, day = Day.number}
+	return {key = key, name = Meal.name_for(dish, pages.map(func(p: Dictionary) -> String: return p.name)), dish = Meal.short(dish), by = by, day = Day.number, ate = [1, 0, 0]}
 
 
 func _into_book(page: Dictionary) -> void:
@@ -516,6 +526,39 @@ func _into_book(page: Dictionary) -> void:
 	if not kitchen.host():                                   # a friend takes it home too
 		Saved.bring_home(page)
 	pages_changed.emit()
+
+
+const LOVED := 0
+const ALL_RIGHT := 1
+const NOT_LIKED := 2
+
+
+## Somebody has eaten this: when the book has a page of it, it is counted there, also when it went wrong this time. Only the host asks
+func counts(dish: Dictionary, how: int) -> void:
+	if dish and _page_or_soon(Meal.key(dish)):
+		_all(_counted, [Meal.key(dish), how])
+
+
+## a page of the book, or one that somebody is only just about to be happy about
+func _page_or_soon(key: String) -> Dictionary:
+	var p := page_of(key)
+	for s: Dictionary in slips.values() if p.is_empty() else []:
+		if s.get("page", {}).get("key", "") == key:
+			return s.page
+	return p
+
+
+@rpc("authority", "reliable")
+func _counted(key: String, how: int) -> void:
+	var p := _page_or_soon(key)
+	if p.is_empty() or how not in [LOVED, ALL_RIGHT, NOT_LIKED]:
+		return
+	p.ate = Meal.ate(p).duplicate()
+	p.ate[how] += 1
+	if page_of(key):
+		if not kitchen.host():
+			Saved.bring_home(p, true)
+		pages_changed.emit()
 
 
 ## any cook may give a dish another name
@@ -570,20 +613,22 @@ func _had_some(n: int, extra: int) -> void:
 		papers._write(n)
 
 
-## beside the empty bowl, on whichever side nothing stands
+const COINS := [-0.100, -0.155, -0.210, -0.265]                    # so far before the slip: right at its foot, and a step nearer when coins lie there already or something stands in the way
+
+## At the foot of its own slip (Hassan: "pay in front of their card"): one sees whose they are, who hasn't paid yet, and no bowl hides them from a cook
 func coins_place(n: int) -> Vector3:
-	var x: float = _seen.get(n, {}).get("back", SPOTS[slips.get(n, {}).get("spot", 0)])
-	var best := Vector3(x, Kitchen.TOP, SERVE_Z)
+	var at := Vector3(SPOTS[slips.get(n, {}).get("spot", 0)], Kitchen.TOP, SLIP_Z)
+	var best := at
 	var least := INF
-	for o: Vector2 in [Vector2(0.17, 0.02), Vector2(-0.17, 0.02), Vector2(0.15, -0.04), Vector2(-0.15, -0.04), Vector2(0.27, 0.0), Vector2(-0.27, 0.0)]:
-		var p := Vector3(clampf(x + o.x, 0.22 - Kitchen.TABLE.x, Kitchen.TABLE.x - 0.22), Kitchen.TOP, SERVE_Z + o.y)
-		var cost := o.length()
+	for i in COINS.size():
+		var p := at + Vector3(0, 0, COINS[i])
+		var cost := i * 0.1
 		for it in kitchen.items:
 			var q := it.global_position
-			if q.y > 0.9 and it.holders.is_empty() and Vector2(q.x - p.x, q.z - p.z).length() < 0.055 + it.wide():
+			if q.y > 0.9 and it.holders.is_empty() and Vector2(q.x - p.x, q.z - p.z).length() < 0.045 + it.wide():
 				cost += 1.0
 		for id: int in purse.heaps:
-			cost += 1.0 if p.distance_to(purse.heaps[id][0]) < 0.11 else 0.0
+			cost += 1.0 if p.distance_to(purse.heaps[id][0]) < 0.05 else 0.0
 		if cost < least:
 			least = cost
 			best = p
