@@ -1,0 +1,42 @@
+			"globe":                                         # globe X Z [FAR]: where on the globe the middle of the test map lies, and how far one may get from zero (0: it never moves)
+				realm.middle_x = float(w[1])
+				realm.middle_z = float(w[2])
+				Globe.far = float(w[3]) if w.size() > 3 and float(w[3]) > 0.0 else 512.0 if w.size() < 4 else 1e12
+				realm.stand()
+			"zero":                                          # zero X Z: puts the engine's zero so much further on, now
+				var z0 := [Globe.x, Globe.z]
+				Globe.shift(Vector3(float(w[1]), 0, float(w[2])), world)
+				realm.stand()
+				feet += Globe.here(z0[0], z0[1])
+				print("TOLD moved in %d us, feet now %s" % [Globe.took, feet])
+			"round":                                         # round KM: bent like a planet so far round, 0: flat
+				Throng.bent = PI / float(w[1]) / 1000.0 if float(w[1]) > 0.0 else 0.0
+				RenderingServer.global_shader_parameter_set("world_bent", Throng.bent)
+			"frames":
+				for i in int(w[1]):
+					await get_tree().process_frame
+			"log":                                           # log FILE: every frame: the clock, where I am on the map, where I see each friend on it, how often the zero moved
+				_log = FileAccess.open(a[0].path_join(w[1]), FileAccess.WRITE)
+			"hold":                                          # hold KEYS FRAMES|SECONDSs [ROAD METRE]: while all runs as in the game. With a road: its turns are followed by themselves
+				for k in w[1].split("+"):
+					_keys[k] = true
+				var at_ := float(w[4]) / 8.0 if w.size() > 4 else 0.0
+				var clock := w[2].ends_with("s")
+				var from_ := Time.get_ticks_msec()
+				var i_ := 0
+				while (Time.get_ticks_msec() - from_ < float(w[2]) * 1000.0) if clock else i_ < int(w[2]):
+					i_ += 1
+					if w.size() > 4:
+						var r: Array = realm.told.roads[int(w[3])]
+						var q := feet - realm.position
+						while at_ < r.size() - 1 and Vector2(r[int(at_)][0] - q.x, r[int(at_)][1] - q.z).length() < 14.0:
+							at_ += 1.0
+						var want := Horse.yaw_to(Vector3(r[int(at_)][0] - q.x, 0, r[int(at_)][1] - q.z))
+						horse.yaw = lerp_angle(horse.yaw, want, 0.12)
+						yaw = lerp_angle(yaw, want, 0.08)
+					await get_tree().process_frame
+				_keys.clear()
+			"on_the":                                        # on_the S: waits until the clock's seconds reach a multiple of S, so that several copies begin together
+				var till := ceilf(Time.get_unix_time_from_system() / float(w[1])) * float(w[1])
+				while Time.get_unix_time_from_system() < till:
+					await get_tree().process_frame
