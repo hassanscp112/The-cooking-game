@@ -40,8 +40,9 @@ func _shops_are_open() -> void:
 	for shop: String in m.stalls:
 		var st: Stall = m.stalls[shop]
 		var mine := Worth.for_sale(shop)
-		var free := st.foods().filter(func(id: String) -> bool: return Worth.ware(id).has("start"))
-		check("what every cart has costs nothing there: %s" % [free], free.all(func(id: String) -> bool: return m.has(id) and st._slates.has(id) and st._slates[id][2] == "have"), free)
+		var odd := st.shelves.values().filter(func(h: Shelf) -> bool: return h.left != h.most or h.left % h.lot or h.left < h.lot).map(func(h: Shelf) -> Array: return [h.place, h.left, h.lot])
+		check("every shelf there is full, and holds whole kilos", odd.is_empty(), odd)
+		print("       ", shop, ": ", st.shelves.values().map(func(h: Shelf) -> String: return "%s %d%s" % [h.place, h.left, "" if h.room else "*"]), " (*: one real piece for all of them)")
 		check("the %s has a place for each of its %d wares" % [shop, mine.size()], mine.all(func(id: String) -> bool: return st.wares.has(id)), mine.filter(func(id: String) -> bool: return not st.wares.has(id)))
 		check("and a slate for each", mine.all(func(id: String) -> bool: return st._slates.has(id)), mine.filter(func(id: String) -> bool: return not st._slates.has(id)))
 		check("somebody stands behind the counter", is_instance_valid(st.keeper) and st.keeper is Keeper)
@@ -75,11 +76,11 @@ func means_it(id: String) -> bool:
 
 ## press on it, from the middle one of all the places from where one can, and it is in the basket
 func grab_here(id: String) -> void:
-	var it := on_shelf(id)
-	if it == null:
-		check("%s lies there" % id, false, s.stock)
+	var h: Shelf = s.shelves[id]
+	if h.left < 1:
+		check("%s lies there" % id, false, s.counts())
 		return
-	var p := it.skin.global_transform * it.skin.mesh.get_aabb().get_center() if it.skin and it.skin.mesh else it.global_position
+	var p := h.top() + Vector3.UP * 0.02
 	var w: Array = await places(p, means_it.bind(id))
 	ways[id] = "%d of %d" % [w[0].size(), w[1]]
 	if w[0].size() < 3:
@@ -90,7 +91,7 @@ func grab_here(id: String) -> void:
 	await stand(q.x, q.y, p)
 	await wait(0.05)
 	var food := Stall.food(id)
-	if main.hud._word != Worth.ware(food).get("called", Names.said(food)):
+	if main.hud._word != Worth.ware(food).get("says", Worth.ware(food).get("called", Names.said(food))):
 		words.append([id, main.hud._word])
 	var price: Variant = root_of("price_" + id)
 	if price != null and not Worth.ware(id).has("cut"):
@@ -99,17 +100,21 @@ func grab_here(id: String) -> void:
 		if not by_slate[id]:
 			print("       the slate of %s, %.2f m away: %s %s, there is %s" % [id, c.head.distance_to(price), f.job, f._job.get("_id") if f._job else "", f._hit.get("collider")])
 		await stand(q.x, q.y, p)
-	var had := s.carries(c).size()
 	var kinds := lies_in(id)
+	var was := h.left
+	var n := mini(h.lot, h.left)
 	var from := Engine.get_physics_frames()
 	await click()
-	check("%s: in the basket" % id, await until(func() -> bool: return lies_in(id) > kinds and c.hands[0].held == null and c.hands[1].held == null, 2.5), [s.carries(c), had, c.hands[0].held, c.hands[1].held, ways[id], c.place.distance_to(q)])
+	check("%s: %d in the basket, and gone from the shelf" % [id, n], await until(func() -> bool: return lies_in(id) == kinds + n and h.left == was - n and c.hands[0].held == null and c.hands[1].held == null and not f.working(), 3.0), [s.carries(c), kinds, lies_in(id), h.left, was, c.hands[0].held, c.hands[1].held, ways[id], c.place.distance_to(q)])
 	longest = maxf(longest, (Engine.get_physics_frames() - from) / 60.0)
+	if h.room:
+		check("  and one sees it", h.room._shelves[h.room._shelf[id]].x == h.left, [h.room._shelves[h.room._shelf[id]], h.left])
 
 
 ## so many of these are in the basket
 func lies_in(id: String) -> int:
-	return trug().things.filter(func(o: Dictionary) -> bool: return o.kind == Market.kind_of(Stall.food(id))).size() if trug() else 0
+	var food := Stall.food(id)
+	return trug().things.filter(func(o: Dictionary) -> bool: return o.kind in ["ware_" + food, food, "bag_" + food]).size() if trug() else 0
 
 
 func root_of(n: String) -> Variant:
@@ -129,13 +134,7 @@ func _buys(shop: String) -> void:
 	var mid := s.centre
 	await stand(mid.x, mid.y, s.table.spot_on())
 	await wait(2.0)
-	check("%s: open, and everything lies there" % shop, s.open > 0.9 and s.stock.size() == s.wares.size(), [s.open, s.stock.size(), s.wares.size(), s.wares.keys().filter(func(id: String) -> bool: return not s.stock.has(id))])
-	var wrong := []
-	for id: String in s.stock:
-		var it := on_shelf(id)
-		if it and it.global_position.distance_to(s.wares[id].origin) > 0.01:
-			wrong.append(id)
-	check("right where it belongs", wrong.is_empty(), wrong)
+	check("%s: open, and something lies everywhere" % shop, s.open > 0.9 and s.shelves.values().all(func(h: Shelf) -> bool: return h.left > 0), [s.open, s.counts()])
 	# the basket by the door
 	var b: Array = m.lent().filter(func(t: Trug) -> bool: return t.worn == 0 and t.global_position.distance_to(s._basket.origin) < 0.4)
 	check("%s: a basket stands ready" % shop, b.size() == 1, s._basket)
@@ -160,17 +159,17 @@ func _buys(shop: String) -> void:
 	for round in 4:
 		var got := []
 		for id: String in left:
-			var room: bool = trug().room(Market.kind_of(id)) or trug().things.any(func(o: Dictionary) -> bool: return Worth.WARES.has(o.kind) and m.has(o.kind))
-			if not room:
+			if not m.could_have_room(trug(), "ware_" + id, s.shelves[id].lot):
 				continue
 			var was := lies_in(id)
 			await grab_here(id)
 			if lies_in(id) > was:
 				got.append(id)
 		var had := e.coins
-		var cost := Stall.worth(got)
+		var all := s.carries(c)
+		var cost := Stall.worth(all)
 		await at_counter()
-		check("%s: at the counter the ring says %d coins" % [shop, cost], f.job == "pay" and (f._job as EasyJob).ring().word == "Buy for %d coins" % cost, [f.job, (f._job as EasyJob).ring() if f._job is EasyJob else {}])
+		check("%s: at the counter the ring says %d coins" % [shop, cost], f.job == "pay" and (f._job as EasyJob).ring().word == ("Buy for %d coins" % cost if cost > 1 else "Buy for 1 coin") or cost == 0, [f.job, (f._job as EasyJob).ring() if f._job is EasyJob else {}])
 		secs.append(await buys(9.0))
 		check("%s: %d things paid with one hold" % [shop, got.size()], e.coins == had - cost and got.all(func(id: String) -> bool: return m.has(id) or Worth.ware(id).has("cut")), [had, e.coins, cost, s.on_tray])
 		check("%s: the basket is back on the arm" % shop, await until(func() -> bool: return trug() != null, 1.0))
@@ -184,9 +183,10 @@ func _buys(shop: String) -> void:
 	check("%s: all of it is yours" % shop, left.is_empty(), left)
 	for place: String in s.wares:                            # the same food somewhere else in the shop
 		if Stall.food(place) != place:
-			while trug().things and not trug().room(Market.kind_of(Stall.food(place))):      # a shop may have more places than a basket holds
+			while trug().things and not trug().holds("ware_" + Stall.food(place), s.shelves[place].lot):      # a shop may have more places than a basket holds
 				trug().pop()
 			await grab_here(place)
+	trug().things.clear()
 	print("       from so many places a look is enough: ", ways)
 	check("%s: the word under the dot is what one sees" % shop, words.is_empty(), words)
 	print("       at the slate too: %d of %d %s" % [by_slate.values().count(true), by_slate.size(), by_slate.keys().filter(func(id: String) -> bool: return not by_slate[id])])
@@ -226,5 +226,6 @@ func _new_cart() -> void:
 	await wait(0.2)
 	for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"]:
 		check("%s hangs there again" % id, hangs(id) == [true, false], hangs(id))
-	check("a new cart: nothing is bought", not Worth.for_sale().any(func(id: String) -> bool: return m.has(id)), y().owned)
+	check("a new cart: nothing is bought", not Worth.for_sale().any(func(id: String) -> bool: return m.has(id) and id not in Pantry.MORNING), y().owned)
+	check("and every shelf is full again", m.stalls.values().all(func(st: Stall) -> bool: return st.shelves.values().all(func(h: Shelf) -> bool: return h.left == h.most)), m.stalls.values().map(func(st: Stall) -> Dictionary: return st.counts()))
 	check("the shops are still there", m.stalls.size() == 3 and m.stalls.values().all(func(st: Stall) -> bool: return is_instance_valid(st.keeper)))

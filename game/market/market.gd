@@ -341,14 +341,15 @@ func paid(shop: String, n: int, all_in: int, left: int) -> void:
 		stalls[shop].on_paid(n, all_in)
 
 
+## `first`: those the cart has no crate for yet. The host says which, for the others may have the crate before they hear of this
 @rpc("authority", "reliable")
-func sold(shop: String, ids: Dictionary) -> void:
+func sold(shop: String, ids: Dictionary, first: Array) -> void:
 	var g := gifts()
 	for id: String in ids:
 		if Worth.ware(id).has("cut"):
 			_cut_sold = Day.number
 		elif g and not Worth.ware(id).has("gift"):
-			if not has(id):                                  # a crate for it at the cart
+			if id in first:                                  # a crate for it at the cart
 				if Worth.BOUGHT + id not in g.owned:
 					g.owned.append(Worth.BOUGHT + id)
 				g.give(Worth.gift(Worth.BOUGHT + id), PackedInt32Array())
@@ -508,20 +509,24 @@ func kept(w: Dictionary) -> void:
 			stalls[shop].on_filled(w.shelves[shop])
 		else:
 			_told[shop] = [w.shelves[shop], {}, 0]
-	var here: Array = keep().cuts
+	var now := keep()
+	var here: Array = now.cuts
 	for kind: String in w.get("cuts", []):
 		if kind in here:
 			here.erase(kind)
 		elif Cards.all.has(kind):
 			hands_over(kind, kitchen.new_id(), cut_home(kind))
-	_unloads.call_deferred(w.get("goods", {}))
+	var goods := {}
+	for kind: String in w.get("goods", {}):                  # the same version has the baskets just as they were, and all of it in them
+		goods[kind] = int(w.goods[kind]) - int(now.goods.get(kind, 0))
+	_unloads.call_deferred(goods)
 
 
 ## what was in the baskets is in its crates: the baskets hang at the cart again
 func _unloads(goods: Dictionary) -> void:
 	for kind: String in goods if Stock.counts and kitchen.host() and kitchen.has_node("Stock") else {}:
 		var id := kind.trim_prefix("bag_")
-		Stock.at(kitchen).gets(id, int(goods[kind]) * (float(Worth.ware(id).get("lot", 1)) if kind.begins_with("bag_") else 1.0))
+		Stock.at(kitchen).gets(id, maxi(0, goods[kind]) * (float(Worth.ware(id).get("lot", 1)) if kind.begins_with("bag_") else 1.0))
 
 
 # ------------------------------------------------------------ friends who come later
@@ -538,6 +543,9 @@ func unpack(w: Dictionary) -> void:
 	_told = {}
 	_cut_sold = w.get("", [0, 0])[0]
 	filled = w.get("", [0, 0])[1]
+	for shop: String in stalls:
+		if not w.has(shop):                                  # a new cart: its shops are full
+			stalls[shop].unpack([{}, {}, 0])
 	for shop: String in w:
 		if shop == "":
 			continue

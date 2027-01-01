@@ -354,7 +354,7 @@ func aimed(from: Vector3, way: Vector3, far: float) -> String:
 	var best := ""
 	var least := 1.0
 	for id: String in wares:
-		for w: Array in _aims(id):                           # [where, how far around that]
+		for w: Array in _aims(id) + _pieces(id, from, way):     # [where, how far around that]
 			var along: float = (w[0] - from).dot(way)
 			if along < 0.15 or along > far + maxf(w[1], 0.25):     # (the solid of a shelf is a plain box and often sticks out in front of the slate)
 				continue
@@ -367,7 +367,7 @@ func aimed(from: Vector3, way: Vector3, far: float) -> String:
 
 func _aims(id: String) -> Array:
 	if not _aim.has(id):
-		var all := [[(wares[id] as Transform3D).origin + Vector3.UP * 0.02, maxf(0.17, (shelves[id] as Shelf).wide() * 0.8 + 0.04)]]
+		var all := [[(wares[id] as Transform3D).origin + Vector3.UP * 0.02, 0.17]]
 		var called := "cut" if Worth.ware(id).has("cut") else id
 		var what := "cut" if called == "cut" else food(id)
 		for w: Array in [["price_", 0.09], ["rope_", 0.42], ["pile_", 0.20]]:
@@ -385,6 +385,20 @@ func _aims(id: String) -> Array:
 
 
 var _aim := {}
+
+
+## Every single thing that lies there counts for itself: flasks, pots and bowls stand close together on one board
+func _pieces(id: String, from: Vector3, way: Vector3) -> Array:
+	var s: Shelf = shelves[id]
+	if s.pile.size() < 2:
+		return []
+	var mid: Vector3 = wares[id].origin
+	if (from + way * (mid - from).dot(way)).distance_to(mid) > s.wide() + 0.14:
+		return []
+	var out := []
+	for i in s.seen():
+		out.append([s.pile[i].origin + Vector3.UP * 0.03, 0.14])
+	return out
 
 
 ## what this cook has in the hands and in the basket, of this shop and not paid -> how many
@@ -607,7 +621,7 @@ func _sell() -> void:
 	for id: String in ids:
 		if Worth.ware(id).has("gift"):
 			market.gifts().deliver(Worth.ware(id).gift)
-	market.all(market.sold, [shop, ids])
+	market.all(market.sold, [shop, ids, ids.keys().filter(func(id: String) -> bool: return not market.has(id))])
 	for it: Item in kitchen.items.duplicate():               # the keeper takes the tags, and hands the rest over: now it is yours
 		if it.holders.is_empty() and not it.inside and ware_of(it.kind) in ids and over_tray(it.global_position):
 			var kind := Market.paid_kind(ware_of(it.kind))
@@ -1143,4 +1157,7 @@ func pack() -> Array:
 func unpack(w: Array) -> void:
 	on_tray = w[1]
 	inside = w[2]
+	for s: Shelf in shelves.values():
+		if not w[0].has(s.place):
+			s.by((s.most if not Worth.ware(s.id).has("cut") or market.cut() == s.id else 0) - s.left)
 	on_filled(w[0])

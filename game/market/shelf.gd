@@ -97,17 +97,24 @@ func spots(n: int) -> Array[Transform3D]:
 	return out
 
 
-## the middle of what lies there, and how far one can look past it and still mean it
+## the middle of what lies there when it is full, and how far it reaches from there
 func middle() -> Vector3:
-	var p := Vector3.ZERO
-	for t in pile:
-		p += t.origin / pile.size()
-	return p
+	if _wide < 0.0:
+		_wide = 0.0
+		for t in pile:
+			_mid += t.origin / pile.size()
+		for t in pile:
+			_wide = maxf(_wide, t.origin.distance_to(_mid))
+	return _mid
 
 
 func wide() -> float:
-	var m := middle()
-	return pile.reduce(func(w: float, t: Transform3D) -> float: return maxf(w, t.origin.distance_to(m)), 0.0)
+	middle()
+	return _wide
+
+
+var _mid := Vector3.ZERO
+var _wide := -1.0
 
 
 ## the top of the heap, for a hand
