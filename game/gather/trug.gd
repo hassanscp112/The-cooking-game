@@ -136,10 +136,56 @@ func add(what: String, data := PackedByteArray(), in_air := false) -> Dictionary
 	if m.long:                                               # bunches lie along the basket, heads and tails: never across each other
 		spin = 0.42 * sin(n * 2.1) + (PI if n % 2 else 0.0)
 	e.turn = Basis(Vector3.UP, spin) * Basis(Vector3.RIGHT, 0.35 * sin(n * 1.7)) * Basis(Vector3.BACK, 0.30 * sin(n * 2.9))
+	_keep_inside(e, Gather.ends(what), m.mid)
 	things.append(e)
 	if not in_air:
 		_dirty = true
 	return e
+
+
+## how wide it is inside at this height, as a part of its rim
+static func _wall(y: float) -> float:
+	return 0.73 + 2.5 * clampf(y, 0.0, 0.04) + 1.4 * clampf(y - 0.04, 0.0, 0.05) + 0.5 * clampf(y - 0.09, 0.0, 0.05)
+
+
+## how far the points of a thing reach through the side: the way back in for the farthest of them, and how far under the floor the lowest is
+static func _through(turn: Basis, at: Vector3, ends: PackedVector3Array, mid: Vector3) -> Vector3:
+	var back := Vector2.ZERO
+	var low := INF
+	for v in ends:
+		var q := at + turn * (v - mid)
+		low = minf(low, q.y)
+		if q.y < BRIM:
+			var w := _wall(q.y)
+			var far := Vector2(q.x / (AX * w), q.z / (AZ * w)).length()
+			if far > 1.0:
+				var by := Vector2(q.x, q.z) * (1.0 / far - 1.0)
+				if by.length_squared() > back.length_squared():
+					back = by
+	return Vector3(back.x, maxf(0.0, FLOOR - 0.008 - low), back.y)
+
+
+## Nothing sticks out through the wicker: it lies as the basket is long if it has to, and a little farther in
+func _keep_inside(e: Dictionary, ends: PackedVector3Array, mid: Vector3) -> void:
+	var was: Basis = e.turn
+	var at := Vector3(e.at.x, e.at.y, e.at.z)
+	var best := INF
+	for i in 16:                                             # this way round, or another one
+		var turn := Basis(Vector3.UP, i * TAU / 16.0) * was
+		var p := at
+		for k in 9:
+			var by := _through(turn, p, ends, mid)
+			if by.length_squared() < 1e-7:
+				break
+			p += by
+		var left_ := Vector3(1, 1, 1).dot(_through(turn, p, ends, mid).abs())
+		var much := p.distance_to(at) + left_ * 80.0 + (0.004 if i else 0.0)
+		if much < best:
+			best = much
+			e.turn = turn
+			e.at = Vector4(p.x, p.y, p.z, e.at.w)
+		if much < 0.004:
+			break
 
 
 ## the last one of this kind, or the last one of all

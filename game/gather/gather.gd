@@ -83,6 +83,28 @@ static func model(kind: String, grows := false) -> Dictionary:
 	return _models[kind]
 
 
+## the points of it that stick out farthest, as many as say where it ends
+static func ends(kind: String) -> PackedVector3Array:
+	var m := model(kind)
+	if not m.has("ends"):
+		var all: PackedVector3Array = m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var out := PackedVector3Array()
+		for i in 48:                                         # evenly round a ball
+			var y := 1.0 - (i + 0.5) / 24.0
+			var way := Vector3(cos(i * 2.39996) * sqrt(1.0 - y * y), y, sin(i * 2.39996) * sqrt(1.0 - y * y))
+			var far := -INF
+			var end := Vector3.ZERO
+			for v in all:
+				var d := v.dot(way)
+				if d > far:
+					far = d
+					end = v
+			if not end in out:
+				out.append(end)
+		m.ends = out
+	return m.ends
+
+
 ## how it looks while it grows
 static func wild(part: String, kind: String) -> Dictionary:
 	if not _models.has(part):
