@@ -1,0 +1,199 @@
+{
+ "note": "The real Earth measured with s1_measure.numbers on Globe(256). Heights: earth/real/height. Age of the sea floor: Mueller 2008. Crust and its thickness: LITHO1.0 and CRUST1.0. All three come in the PyPI package litho1pt0.",
+ "west": {
+  "land, % of the surface": 21.207,
+  "shelf to 200 m, % of the surface": 4.517,
+  "continental crust, % of the surface": 29.102,
+  "crust under water, %": 27.226,
+  "landmasses over 2 million km2": 2,
+  "their sizes, million km2": [
+   39.1,
+   2.5
+  ],
+  "how well they fill their hull": 0.541,
+  "islands over 10,000 km2": 13,
+  "islands over 100,000 km2": 2,
+  "land on islands, %": 2.198,
+  "islands: how fast they get rarer with size": 0.754,
+  "roughness of the coast (fractal number)": 1.219,
+  "coast, 1000 km (ruler 130 km)": 130.719,
+  "coast per land, km per 1000 km2": 2.901,
+  "land: km to the sea, half / tenth are further": [
+   324,
+   994
+  ],
+  "sea: km to land, half / tenth are further": [
+   999,
+   2181
+  ],
+  "land in necks and peninsulas under 300 km wide, %": 6.14,
+  "bays and straits under 300 km wide, % of land": 8.373,
+  "land in necks and peninsulas under 800 km wide, %": 13.883,
+  "bays and straits under 800 km wide, % of land": 18.367,
+  "shelf: mean width, km": 73.427,
+  "heights in m: lowest 5, 25, 50, 70.9, 85, 95, 99 %": [
+   -5508,
+   -4727,
+   -3797,
+   -1347,
+   190,
+   958,
+   2420
+  ],
+  "mean depth of the sea, m": -3876.345,
+  "mean height of the land, m": 684.252,
+  "land below 200 / 500 / 1000 m, %": [
+   31,
+   61,
+   77
+  ],
+  "sea floor: mean and greatest age, million years": [
+   57,
+   166
+  ],
+  "sea floor younger than 20, 60, 100, 140, %": [
+   24,
+   56,
+   81,
+   97
+  ],
+  "quiet inland heights 2 10 25 50 75 90 98 %": [
+   -346,
+   -79,
+   34,
+   177,
+   351,
+   551,
+   826
+  ]
+ },
+ "east": {
+  "land, % of the surface": 34.526,
+  "shelf to 200 m, % of the surface": 5.696,
+  "continental crust, % of the surface": 44.94,
+  "crust under water, %": 23.38,
+  "landmasses over 2 million km2": 3,
+  "their sizes, million km2": [
+   80.3,
+   12.2,
+   7.7
+  ],
+  "how well they fill their hull": 0.777,
+  "islands over 10,000 km2": 32,
+  "islands over 100,000 km2": 11,
+  "land on islands, %": 4.867,
+  "islands: how fast they get rarer with size": 0.558,
+  "roughness of the coast (fractal number)": 1.151,
+  "coast, 1000 km (ruler 130 km)": 234.583,
+  "coast per land, km per 1000 km2": 2.283,
+  "land: km to the sea, half / tenth are further": [
+   431,
+   1145
+  ],
+  "sea: km to land, half / tenth are further": [
+   700,
+   1940
+  ],
+  "land in necks and peninsulas under 300 km wide, %": 2.717,
+  "bays and straits under 300 km wide, % of land": 6.526,
+  "land in necks and peninsulas under 800 km wide, %": 9.201,
+  "bays and straits under 800 km wide, % of land": 21.436,
+  "shelf: mean width, km": 72.256,
+  "heights in m: lowest 5, 25, 50, 70.9, 85, 95, 99 %": [
+   -5476,
+   -4375,
+   -2481,
+   116,
+   552,
+   1635,
+   3667
+  ],
+  "mean depth of the sea, m": -3517.953,
+  "mean height of the land, m": 844.076,
+  "land below 200 / 500 / 1000 m, %": [
+   26,
+   53,
+   73
+  ],
+  "sea floor: mean and greatest age, million years": [
+   70,
+   176
+  ],
+  "sea floor younger than 20, 60, 100, 140, %": [
+   14,
+   45,
+   73,
+   89
+  ]
+ },
+ "all": {
+  "land, % of the surface": 28.978,
+  "shelf to 200 m, % of the surface": 5.205,
+  "continental crust, % of the surface": 38.343,
+  "crust under water, %": 24.596,
+  "landmasses over 2 million km2": 5,
+  "their sizes, million km2": [
+   80.3,
+   39.1,
+   12.2,
+   7.7,
+   2.5
+  ],
+  "how well they fill their hull": 0.617,
+  "islands over 10,000 km2": 45,
+  "islands over 100,000 km2": 13,
+  "land on islands, %": 4.054,
+  "islands: how fast they get rarer with size": 0.627,
+  "roughness of the coast (fractal number)": 1.175,
+  "coast, 1000 km (ruler 130 km)": 365.303,
+  "coast per land, km per 1000 km2": 2.471,
+  "land: km to the sea, half / tenth are further": [
+   393,
+   1104
+  ],
+  "sea: km to land, half / tenth are further": [
+   837,
+   2061
+  ],
+  "land in necks and peninsulas under 300 km wide, %": 4.162,
+  "bays and straits under 300 km wide, % of land": 7.089,
+  "land in necks and peninsulas under 800 km wide, %": 11.368,
+  "bays and straits under 800 km wide, % of land": 20.5,
+  "shelf: mean width, km": 72.675,
+  "heights in m: lowest 5, 25, 50, 70.9, 85, 95, 99 %": [
+   -5492,
+   -4539,
+   -3302,
+   -1,
+   406,
+   1372,
+   3385
+  ],
+  "mean depth of the sea, m": -3683.579,
+  "mean height of the land, m": 795.354,
+  "land below 200 / 500 / 1000 m, %": [
+   27,
+   56,
+   74
+  ],
+  "sea floor: mean and greatest age, million years": [
+   64,
+   173
+  ],
+  "sea floor younger than 20, 60, 100, 140, %": [
+   19,
+   50,
+   77,
+   93
+  ],
+  "quiet inland heights 2 10 25 50 75 90 98 %": [
+   -800,
+   -80,
+   25,
+   190,
+   390,
+   600,
+   890
+  ]
+ }
+}
