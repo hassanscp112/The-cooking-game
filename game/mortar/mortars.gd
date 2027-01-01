@@ -10,7 +10,8 @@ extends Node3D
 
 const FIRST := 300                                           # numbers of its things
 const SPOT := "back_left"
-const BEDS := ["stone_mortar", "mixing_bowl", "flat_plate"]  # vessels with a Mash in them
+const BEDS := ["stone_mortar", "mixing_bowl", "flat_plate", "dinner_plate"]      # vessels with a Mash in them
+const FLAT := ["flat_plate", "dinner_plate"]                 # and those of them that are plates
 const PAUSE := 0.6                                           # seconds without work until the truth is told
 const TELL := 3.0                                            # and at least this often while somebody works
 
@@ -105,10 +106,12 @@ func lay() -> void:
 ## a new thing in the kitchen: is it one of ours?
 func _comes(n: Node) -> void:
 	var it := n as Item
-	if it == null or it.card.get("file", "") != "res://mortar/art/mortar.glb":
+	var ours: bool = it != null and it.card.get("file", "") == "res://mortar/art/mortar.glb"
+	if it == null or not ours and it.kind not in BEDS:
 		return
-	it.skin.material_override = Paint.mat("res://mortar/art/mortar.png")
-	rows.add(it)
+	if ours:
+		it.skin.material_override = Paint.mat("res://mortar/art/mortar.png")
+		rows.add(it)
 	if it.kind in BEDS and not beds.has(it.id):
 		var m := Mash.new(it, crumbs)
 		m.spill = _spill
@@ -718,7 +721,7 @@ func tears(b: Item, v: Item) -> bool:
 	var loose := _loose(v).size()
 	if m.volume() > 25.0 or loose < 3 and Mash._sum(m.over) >= 4.0:
 		return false
-	return loose >= 3 or v.kind != "flat_plate"
+	return loose >= 3 or v.kind not in FLAT
 
 
 static func whole(b: Item) -> float:

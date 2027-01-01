@@ -88,6 +88,7 @@ const COUNTER := {
 	jug = Vector3(0.135, -0.330, 125),
 	rest = Vector3(0.490, -0.460, 0), board = Vector3(0.900, -0.520, 90),
 	basket = Vector3(1.460, -0.280, 0),
+	plates = Vector3(0.490, -0.150, 0),      # six in a pile, between the knives and the bowls, see plates/
 	bowl_1 = Vector3(0.810, -0.230, 30), bowl_2 = Vector3(1.040, -0.230, 80), bowl_3 = Vector3(0.810, -0.230, 10), bowl_4 = Vector3(1.040, -0.230, 140),      # three and four stand in one and two
 	jar = Vector3(-1.330, -0.070, 17), slate = Vector3(-1.55, 0.0, -90),
 
