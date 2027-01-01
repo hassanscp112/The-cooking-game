@@ -8,6 +8,7 @@
 Two grids, row 0 is the north, column 0 begins at 180 degrees west, months go from January (0) to December (11):
     f  1024 x 2048   land       c  256 x 512   air and sea
 East and west meet, always. All lengths are the Earth's: metres up, kilometres along, 40,000 km round.
+Step 6 also writes fine.npy, the ground in cells of 5 km (4096 x 8192), and fine_more.npz (its rivers, lakes, sea): w.fine() gives the ground.
 The game makes it smaller at the very end (GAME_ALONG, GAME_UP)."""
 import json, os
 import numpy as np
@@ -29,7 +30,7 @@ LAYERS = {
     'thick':      (1, 'f', (), 'f2', 'km', 'thickness of the crust with all that was pushed together or added by volcanoes: where ranges, plateaus and worn old mountains belong'),
     'torn':       (1, 'f', (), 'f2', 'million years', 'time since the ground was last stretched (rifts, basins); 9999 never'),
     'hot':        (1, 'f', (), 'f2', 'million years', 'time since a hot spot passed below (basalt fields, volcanoes); 9999 never'),
-    'place':      (1, 'f', (), 'u1', '', '1 to 9 continents, 11 to 19 continents kept for later, 20 and up islands, 0 open sea'),
+    'place':      (1, 'f', (), 'u1', '', '1 to 9 continents, 11 to 19 continents kept for later, 20 and up islands (255: every one too small for a number), 0 open sea'),
     'raw':        (2, 'f', (), 'f4', 'm', 'height with mountains, before water and ice work on it'),
     'uplift':     (2, 'f', (), 'f2', 'm in a million years', 'how fast the ground still rises'),
     'rock':       (2, 'f', (), 'u1', '', '1 granite and gneiss, 2 folded hard rock, 3 sandstone, 4 limestone, 5 clay and shale, 6 basalt, 7 young lava and ash, 8 loose sediment, 9 salt and gypsum'),
@@ -41,6 +42,7 @@ LAYERS = {
     'tide':       (3, 'f', (), 'f2', 'm', 'between low and high water at spring tide'),
     'wind':       (4, 'c', (12, 2), 'f4', 'm/s', 'wind near the ground, to the east and to the north'),
     'wind_up':    (4, 'c', (12, 2, 2), 'f4', 'm/s', 'wind at 1500 m (850 hPa) and at 3000 m (700 hPa), to the east and to the north; it carries the water'),
+    'wind_top':   (4, 'c', (12, 2), 'f4', 'm/s', 'wind at 12 km (200 hPa), to the east and to the north; great tropical storms need it to agree with the wind below'),
     'pressure':   (4, 'c', (12,), 'f4', 'hPa', 'pressure at the height of the sea'),
     'air':        (4, 'c', (12,), 'f4', 'C', 'heat of the air 2 m above ground, brought down to the height of the sea (6.0 C a km)'),
     'rain_rough': (4, 'c', (12,), 'f4', 'mm a month', 'rain as the winds\' step sees it'),
@@ -67,6 +69,9 @@ LAYERS = {
     'form':       (6, 'f', (), 'u1', '', 'shape of the land, codes in steps/s6_rivers.py: plain, delta, canyon, fjord, dunes, cave land, stone towers ...'),
     'shore':      (6, 'f', (), 'u1', '', 'kind of coast, codes in steps/s6_rivers.py: cliff, beach, mud, delta, fjord ...'),
     'deep_water': (6, 'f', (), 'f2', 'm', 'how far below the ground there is water; 0 is a spring or an oasis'),
+    'valley':     (6, 'f', (), 'f4', 'm', 'lowest ground inside the cell'),
+    'peaks':      (6, 'f', (), 'f4', 'm', 'highest ground inside the cell'),
+    'icy':        (6, 'f', (), 'f4', 'm', 'ice that lay here in the greatest ice age'),
     'soil':       (7, 'f', (), 'u1', '', 'codes in steps/s7_soil.py'),
     'fertile':    (7, 'f', (), 'f2', '0 to 1', 'how well plants grow on it, if there is water'),
     'biome':      (8, 'f', (), 'u1', '', 'codes BIOMES below, the same as in the real data'),
@@ -129,6 +134,11 @@ class World:
     def told(self, name):
         p = self._where(name, '.json')
         return json.load(open(p)) if p else None
+
+    def fine(self):
+        """Ground in cells of 5 km, 4096 x 8192, in metres; None if step 6 hasn't run"""
+        p = self._where('fine')
+        return np.load(p) if p else None
 
     def cell(self, n=H):
         """Size of the cells in km: (north to south, west to east for every row)."""
