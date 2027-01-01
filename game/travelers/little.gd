@@ -110,16 +110,21 @@ func _lets_go() -> void:
 func _keeps_up() -> float:
 	if not is_instance_valid(big):
 		return pace
-	return clampf(big.speed + ((big.spot - spot).dot(dir(big.yaw)) + 0.03) * 3.5, 0.0, FAST)
+	# its parent has made its step of this picture already, and it makes its own right after this: without that one counted it is a
+	# step too far ahead, and on a slow phone that is too far for its arm
+	return clampf(big.speed + ((big.spot - spot).dot(dir(big.yaw)) - big.speed * _since + 0.03) * 6.0, 0.0, FAST)
 
 
 func _in_its_hand() -> Transform3D:
 	var s := 1 - hand
-	if not is_instance_valid(big):
+	if not is_instance_valid(big) or big.met[hand] == Vector3.INF:
 		return hang(s)
-	var k: float = Puppet.SIGN[s]
-	var along := Vector3(k * 0.35, 1.0, -0.15).normalized()
-	return grip(s, global_transform.affine_inverse() * big.meet(hand) - along * 0.030, along, Vector3(k * 0.2, 0.1, -1))
+	return grip(s, global_transform.affine_inverse() * big.met[hand] - up() * ITS_PALM, up(), Vector3(Puppet.SIGN[s] * 0.2, 0.1, -1))
+
+
+## this way its fingers point, up to its parent's
+func up() -> Vector3:
+	return Vector3(Puppet.SIGN[1 - hand] * 0.35, 1.0, -0.15).normalized()
 
 
 ## home again. With its parent, when that one goes too

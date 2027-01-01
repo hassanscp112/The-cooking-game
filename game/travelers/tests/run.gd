@@ -46,7 +46,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _a_family, _a_family_and_a_friend, _the_crowd, _seat_not_free_yet, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _a_family, _hand_in_hand, _a_family_and_a_friend, _the_crowd, _seat_not_free_yet, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -950,7 +950,9 @@ func _skin(sk: Skeleton3D) -> Dictionary:
 func _sizes() -> void:
 	for z: Vector2 in [Vector2(1, 1), Vector2(0.80, 0.9), Vector2(1.15, 0.95), Vector2(1.0, 1.35), Vector2(1.08, 0.72)]:
 		g.figure = StandIn.build.bind(z.x, z.y)
+		g.next_kind = "wanderer"                                   # the lantern one's own gesture, its bowl held far out, is made for its long arms
 		var t := guest()
+		g.next_kind = ""
 		for i in 40:
 			await get_tree().process_frame
 		var foot := 0.0
@@ -1398,7 +1400,7 @@ func _a_family() -> void:
 		await get_tree().process_frame
 		for c: Little in t.kids:
 			far = maxf(far, (c.global_transform * c.puppet.joint("hand_" + "RL"[1 - c.hand])).distance_to(t.global_transform * t.puppet.joint("hand_" + "RL"[c.hand])))
-	check("hand in hand", t.state == "together" and far < 0.16, [t.state, far])
+	check("hand in hand", t.state == "together" and far < 0.145, [t.state, far])
 	check("each lays down its own slip", await until(func() -> bool: return e.laid.size() == 3, 60.0), e.laid)
 	check("all three sit", await until(func() -> bool: return g.who.values().all(func(c: Traveler) -> bool: return c.state == "waiting" and c.sitting >= 1.0), 40.0), g.who.values().map(func(c: Traveler) -> String: return c.state))
 	for c: Little in t.kids:
@@ -1420,6 +1422,52 @@ func _a_family() -> void:
 	check("side by side", t.kids.all(func(c: Traveler) -> bool: return c.spot.distance_to(t.spot) < 0.8), t.kids.map(func(c: Traveler) -> float: return c.spot.distance_to(t.spot)))
 	await empty()
 	e.free()
+
+
+## how far a child's hand is from its parent's: 10 cm from wrist to wrist is the grip itself, each holds the other's palm
+func _hands_apart(c: Little) -> float:
+	return (c.global_transform * c.puppet.joint("hand_" + "RL"[1 - c.hand])).distance_to(c.big.global_transform * c.big.puppet.joint("hand_" + "RL"[c.hand]))
+
+
+## the whole road in and out, every child, with small and tall parents. 4 cm open for one single picture is not seen, 16 were. Slow pictures are the hard ones: run it with --fixed-fps 20 too.
+## ALL=lantern,nest in the environment: these parents with every child, on both sides
+func _hand_in_hand() -> void:
+	var kids := Figure.kids()
+	var bigs := Figure.travelers()
+	var pairs := []
+	if OS.get_environment("ALL"):
+		for b: String in OS.get_environment("ALL").split(","):
+			for i in kids.size():
+				pairs.append([b, kids[i], kids[(i + 1) % kids.size()]])
+	else:
+		for i in 3:
+			pairs.append([[bigs[0], bigs[bigs.size() / 2], bigs[-1]][i], kids[2 * i], kids[2 * i + 1]])
+	for p: Array in pairs:
+		g.next_kind = p[0]
+		g.next_kids = [p[1], p[2]]
+		var t: Traveler = g.who[g.call_one()]
+		g.next_kind = ""
+		g.next_kids = []
+		for way in ["in", "out"]:
+			var far := {}
+			var at := {}
+			var held := {}
+			if way == "out":
+				for c: Traveler in g.family(t):
+					c.leave(Paths.way_out())
+			for i in 6000:
+				await get_tree().process_frame
+				if not is_instance_valid(t) or t.state == ("waiting" if way == "in" else "away"):
+					break
+				for c: Little in t.here():
+					held[c.kind] = held.get(c.kind, 0.0) + get_process_delta_time() if not c._free else 0.0
+					if held[c.kind] > 0.6 and _hands_apart(c) > far.get(c.kind, 0.0):       # the arms have come up by then
+						far[c.kind] = _hands_apart(c)
+						at[c.kind] = c.spot.snappedf(0.1)
+			check("%s and its children hold hands on the way %s" % [p[0], way], far.size() == 2 and far.values().max() < 0.145, [far, at])
+			if way == "in":
+				await until(func() -> bool: return g.who.values().all(func(c: Traveler) -> bool: return c.sitting >= 1.0), 60.0)
+		await until(func() -> bool: return g.who.is_empty(), 60.0)
 
 
 ## somebody joins the cooks while a family is there
