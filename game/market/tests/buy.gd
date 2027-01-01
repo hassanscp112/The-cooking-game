@@ -404,6 +404,9 @@ func _not_enough() -> void:
 func _borrowed() -> void:
 	if trug():
 		k.get_node("Gather").act("lay", [trug().id, Transform3D(Basis(), Vector3(AT.x + 6.0, Clearing.high(AT + Vector2(6, 9)), AT.y + 9.0)), false])
+	for t: Trug in m.lent():                                 # the shop that stood here before had its door at the same place, and its basket somewhere else beside it
+		if t.global_position.distance_to(s._basket.origin) > 0.4:
+			m.takes_back(t)
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	check("one stands by the door", await until(func() -> bool: return m.lent().size() == 1, 3.0), m.lent())
 	var t: Trug = m.lent()[0]
