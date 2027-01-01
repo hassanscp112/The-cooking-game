@@ -8,18 +8,19 @@ extends Node3D
 ## don't slide, before the size. face: how far forward, how wide, how round and how high it lies in the model. head: its middle, and how big it is.
 ## belly: how thick, how long, how high its middle. back: from the head to the tail. fur: metres from those bones to the skin.
 ## lies: so far its body reaches ahead of its place and behind it, however it rests there (tools/cats/poses.py keeps it over its place)
+## eats: so far from the middle of the dish on the ground it stands while it eats out of it (tools/cats/eats.py)
 const BREEDS := {
-	kitten = {size = 1.18, walk = 0.12, run = 0.40, lies = [0.12, 0.08], face = [0.1163, 0.050, 0.0, 0.1338], head = Vector3(0, 0.1315, -0.085), round = 0.045,
+	kitten = {size = 1.18, walk = 0.12, run = 0.40, lies = [0.12, 0.08], eats = 0.385, face = [0.1163, 0.050, 0.0, 0.1338], head = Vector3(0, 0.1315, -0.085), round = 0.045,
 		belly = [0.056, 0.17, 0.088], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.034, turns = 5.5, hops = 1.25},
-	cat = {size = 1.18, walk = 0.274, run = 0.70, lies = [0.26, 0.19], rises = "stretch", face = [0.2596, 0.054, 0.0, 0.2750], head = Vector3(0, 0.279, -0.222), round = 0.050,
+	cat = {size = 1.18, walk = 0.274, run = 0.70, lies = [0.26, 0.19], eats = 0.515, rises = "stretch", face = [0.2596, 0.054, 0.0, 0.2750], head = Vector3(0, 0.279, -0.222), round = 0.050,
 		belly = [0.064, 0.33, 0.185], back = ["neck", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
-	peg = {size = 1.18, walk = 0.31, run = 0.70, lies = [0.25, 0.16], face = [0.2340, 0.060, 0.0, 0.2799], head = Vector3(0, 0.282, -0.198), round = 0.050,
+	peg = {size = 1.18, walk = 0.31, run = 0.70, lies = [0.25, 0.16], eats = 0.50, face = [0.2340, 0.060, 0.0, 0.2799], head = Vector3(0, 0.282, -0.198), round = 0.050,
 		belly = [0.064, 0.32, 0.190], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
 }
-const LOOPS := ["idle", "walk", "run", "sit", "loaf", "sleep", "crouch"]
-const DOWN := {sit = "idle", loaf = "idle", crouch = "idle", sleep = "loaf"}                # the pose each one is reached from
-const INTO := {sit = "sit_down", loaf = "lie_down", sleep = "curl_up", crouch = ""}         # with which clip,
-const OUT_OF := {sit = "stand_up", loaf = "get_up", sleep = "wake", crouch = ""}            # and back again
+const LOOPS := ["idle", "walk", "run", "sit", "loaf", "sleep", "crouch", "eat"]
+const DOWN := {sit = "idle", loaf = "idle", crouch = "idle", eat = "idle", sleep = "loaf"}             # the pose each one is reached from
+const INTO := {sit = "sit_down", loaf = "lie_down", sleep = "curl_up", crouch = "", eat = ""}         # with which clip,
+const OUT_OF := {sit = "stand_up", loaf = "get_up", sleep = "wake", crouch = "", eat = ""}            # and back again
 const LEAVES := 0.24             # in a leap: when its paws leave the ground, as a part of the clip,
 const LANDS := 0.80              # and when they are down again
 
@@ -234,8 +235,8 @@ func _towards(to: String) -> void:
 		if pose == "loaf" and hurry < 1.5 and breed.has("rises"):      # it has time: a long stretch
 			clip = breed.rises
 	if clip == "":
+		play(_next, 0.35 if "eat" in [pose, _next] else 0.2)
 		pose = _next
-		play(pose, 0.2)
 		return
 	play(clip, 0.12, 1.5 if walking() else 1.0)
 	_left = player.get_animation(clip).length

@@ -30,7 +30,7 @@ func _only_soup() -> void:
 	_nobody()
 	check("nothing is there yet but soup", not y.everything and e.can().makes == ["soup"] and not k.has_node("Mortars") and not k.has_node("Tea"), [e.can().makes, k.parts.map(func(p: Node) -> String: return p.name)])
 	check("a few foods for soup", "carrot" in e.can().foods and "oil" not in e.can().foods and "honey" not in e.can().foods, e.can().foods)
-	check("first something to sit on", y.next_one() == "cushions", y.next_one())
+	check("first some meat", y.next_one() == "beef", y.next_one())
 	check("nobody brings what the village sells", Worth.gifts().filter(func(o: Dictionary) -> bool: return o.has("shop")).size() == 14)
 	check("two places are empty", y.room() == 0)
 
@@ -61,7 +61,7 @@ func _on_its_back() -> void:
 	await wait(0.3)
 	g.next_kind = ""
 	g.crowd.on = false
-	check("somebody comes with it", y.slots[0].get("id") == "cushions" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
+	check("somebody comes with it", y.slots[0].get("id") == "beef" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
 	var n: int = g.who.keys()[0]
 	var t: Traveler = g.who[n]
 	await wait(1.0)
@@ -77,11 +77,11 @@ func _on_its_back() -> void:
 	print("       the traveler was %.2f m away" % t.global_position.distance_to(Gifts.spot(0).origin))
 	check("nobody walks through it", k.blocks.any(func(b: Vector3) -> bool: return b == y._shown[0].block))
 	check("and goes on to its seat", await until(func() -> bool: return t.state == "waiting", 60.0), t.state)
-	check("the next one is something else", y.next_one() == "sack_8", y.next_one())
+	check("the next one is something else", y.next_one() == "bread", y.next_one())
 	await stand(y.middle(0).x, y.middle(0).z - 2.2, y.middle(0))
 	y._take_away(0)                                          # an older cart, where somebody had brought a sack with garlic and oil
 	here(0, "sack_1", "lantern")
-	check("the next one is still the same", y.next_one() == "cushions", y.next_one())
+	check("the next one is still the same", y.next_one() == "beef", y.next_one())
 	check("looking at it shows the note", await until(func() -> bool: return e.papers.reading == Papers.GIFT and e.papers._in > 0.9, 2.0), [e.papers.reading, e.papers._in])
 
 
@@ -183,7 +183,7 @@ func _to_its_place() -> void:
 	await wait(0.2)
 	check("the bundle is gone, the place by the road empty", y.slots[0].is_empty() and k.thing(Gifts.FIRST) == null and y.room() == 0 and y._flag == null)
 	check("and there are oil and pepper", "oil" in e.can().foods and "black_pepper" in e.can().foods, e.can().foods)
-	check("the next is on its way soon", y.next_one() == "cushions", y.next_one())
+	check("the next is on its way soon", y.next_one() == "beef", y.next_one())
 
 
 ## the short way, for what has been tried above
@@ -363,6 +363,7 @@ func _real_ones() -> void:
 			k.drop_part(p)
 		await wait(0.2)
 		y.give({foods = one.get("foods", [])}, PackedInt32Array())
+		y.kits.table_for(one.id)                             # that stays, for the next one
 		var pantry: Pantry = k.get_node("Pantry")
 		await until(func() -> bool: return pantry.crates.all(func(c: Pantry.Crate) -> bool: return c.ids.all(func(id: int) -> bool: return k.thing(id) != null)), 10.0)      # the crates fill up by and by
 		var before := k.items.map(func(it: Item) -> int: return it.id)
@@ -370,7 +371,7 @@ func _real_ones() -> void:
 		for i in 2:
 			y.give(one, y._numbers(one.id))
 			await wait(0.5)
-			check("%s is there" % one.id, one.parts.all(func(p: String) -> bool: return k.has_node(p)) and one.makes.all(func(m: String) -> bool: return m in e.can().makes), e.can().makes)
+			check("%s is there" % one.id, one.parts.all(func(p: String) -> bool: return k.has_node(p)) and one.get("makes", []).all(func(m: String) -> bool: return m in e.can().makes), e.can().makes)
 			var at := y.place(one.id).origin
 			var gap: float = k.items.map(func(it: Item) -> float: return it.global_position.distance_to(at) if it.kind not in Pantry.lines() else 99.0).min()
 			print("       %s: %.2f m from its flag to the nearest thing" % [one.id, gap])

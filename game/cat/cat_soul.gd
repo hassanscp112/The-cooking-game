@@ -118,8 +118,9 @@ func _feel(dt: float) -> void:
 		_sees = _something()
 	var g := kit.gaze
 	g.at = _seen()
-	g.how = 0.0 if not awake else 0.25 if kit.walking() else 0.75 if kit.pose == "loaf" else 1.0
-	g.nod = 0.10 * sin(_t * 21.0) if _chew > 0.0 else 0.0
+	var eats := kit.pose == "eat"                            # its nose stays in the dish, see tools/cats/eats.py
+	g.how = 0.0 if not awake or eats else 0.25 if kit.walking() else 0.75 if kit.pose == "loaf" else 1.0
+	g.nod = 0.10 * sin(_t * 21.0) if _chew > 0.0 and not eats else 0.0
 	g.tilt = 0.0 if _mood_t <= 0.0 else 0.30 * sin(_t * 0.9) if _mood == "begs" else _lean if _mood == "happy" else 0.0
 	kit.face.say(_mood if _mood_t > 0.0 else "asleep" if not awake else "drowsy" if kit.pose == "loaf" and _until > 1.0 and g.at == null else "looks")
 	if _purr > 0.0:
@@ -141,7 +142,7 @@ func _awful(it: Item) -> bool:
 
 ## what the cooks have in their hands
 func _smell(dt: float) -> void:
-	if _held_out > 0.0 or _chew > 0.0:
+	if _held_out > 0.0 or _chew > 0.0 or kit.pose == "eat":
 		return
 	_tasty = null
 	var least := smells
@@ -271,17 +272,7 @@ func _eaten(id: int, who: int) -> void:
 	var it := kitchen.thing(id)
 	if not _his(it):
 		return
-	var bite := it.skin                                      # into the dark with it
-	var at := bite.global_transform
-	it.remove_child(bite)
-	add_child(bite)
-	bite.global_transform = at
-	bite.material_overlay = null
-	kitchen.remove_item(id)
-	var t := bite.create_tween().set_parallel()
-	t.tween_method(func(k: float) -> void: bite.global_position = at.origin.lerp(kit.face.global_transform * Vector3(0, 0, -0.03), k), 0.0, 1.0, 0.16)
-	t.tween_property(bite, "scale", bite.scale * 0.3, 0.10).set_delay(0.08)
-	t.chain().tween_callback(bite.queue_free)
+	_gone_in(it)
 	fond = who
 	_tasty = null
 	_held_out = 0.0
@@ -293,6 +284,21 @@ func _eaten(id: int, who: int) -> void:
 	if _leads():
 		_busy = 5.0
 		_bored = 0.0
+
+
+## into the dark with it
+func _gone_in(it: Item) -> void:
+	var bite := it.skin
+	var at := bite.global_transform
+	it.remove_child(bite)
+	add_child(bite)
+	bite.global_transform = at
+	bite.material_overlay = null
+	kitchen.remove_item(it.id)
+	var t := bite.create_tween().set_parallel()
+	t.tween_method(func(k: float) -> void: bite.global_position = at.origin.lerp(kit.face.global_transform * Vector3(0, 0, -0.03), k), 0.0, 1.0, 0.16)
+	t.tween_property(bite, "scale", bite.scale * 0.3, 0.10).set_delay(0.08)
+	t.chain().tween_callback(bite.queue_free)
 
 
 @rpc("any_peer", "reliable")

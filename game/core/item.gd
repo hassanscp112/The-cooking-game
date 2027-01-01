@@ -351,6 +351,8 @@ func stays() -> float:
 	var p := Vector2(global_position.x, global_position.z)
 	if global_position.y < Clearing.high(p) - 0.30 or Clearing.water_at(p) > global_position.y + 0.25 or p.length() > 60.0 and not VillageLand.has(p):
 		return 2.2
+	if kitchen.who("lies_safe").any(func(n: Node) -> bool: return n.lies_safe(self)):      # it lies in the cats' dish
+		return INF
 	if one_of_many():
 		return 90.0 if laid else 25.0
 	return INF if laid else 60.0
