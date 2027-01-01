@@ -26,7 +26,8 @@ const THICK := 0.013             # thicker ones lie side by side
 const TOGETHER := 0.30           # seconds in which the hands push them together
 const SWUNG := 0.19              # and in which the knife swings round
 const ROCK := 0.008              # how high the edge goes over the pile
-const CROSS := 1.00              # radians the knife swings round
+const CROSS := 0.16               # radians its tip goes further to the left every second time. No more: across the board the arm would have to go all round the heap
+const BACK_AGAIN := -0.38         # and the other times it points straight away from you. Never to the right: there the wrist turns over
 const CELL := 0.008
 const WIDE := 32
 
@@ -44,6 +45,7 @@ var _walls := [0.0, 0.0, 0.0, 0.0]       # where hand and blade begin, and where
 var _start_at := Vector3.ZERO            # the knife, before it moves over there
 var _start_high := 0.0
 var _start_blade := Vector3.FORWARD
+var _side := 1.0                         # where it comes down after a turn: 1 on the right, -1 on the left
 var _ahead_now := Vector3.FORWARD        # how it lies in the hand, and how it goes through the heap this time
 var _passes := 0
 var _dir := 1.0                          # which way the knife goes along the pile
@@ -52,6 +54,9 @@ var _hi := 0.0
 var _s := 0.0                            # where the knife is on that way
 var _rate := 0.0                         # how fast you move, metres a second
 var _against := 0.0                      # how long you have been going the other way, seconds
+var _heading := 0.0                      # and which way you go, smoothed: over 0 to the right of the blade
+var _been := Vector2.ZERO                # from where to where it has chopped since the last turn
+var _idle := 0                           # so many chops in a row fell where it had been
 var _step := 0.007                       # the widest step from chop to chop
 var _phase := 0.0                        # of the chop: 0 up, 0.5 on the board
 var _went := false
@@ -244,7 +249,7 @@ func _heap_up() -> void:
 		# it leans on what lies under one side of it
 		var lean := 0.25 if z.heap else 0.75
 		var tilt := Basis(Vector3.BACK, clampf(atan2(y[1] - y[2], h.x * 1.5) * lean, -0.5, 0.5)) * Basis(Vector3.RIGHT, clampf(atan2(y[4] - y[3], h.y * 1.5) * lean, -0.5, 0.5))
-		var b := Basis(Vector3.UP, _rng.randfn(0.0, 0.10)) * tilt * (z.b as Basis)
+		var b := Basis(Vector3.UP, _rng.randfn(0.0, 0.45 if _tumble else 0.10)) * tilt * (z.b as Basis)      # mixed up by the hands they get cut from another side
 		var low := INF
 		for q in _pile[z.i]._pts:
 			low = minf(low, (b * (q - z.c)).y)
@@ -574,11 +579,11 @@ func _start_pile() -> void:
 		_push_together()
 
 
-## how the knife lies this time: away from you, and every second time across that
+## how the knife lies this time: it goes to and fro like a fan, and the cuts cross
 func _way_through() -> Vector3:
 	var d := Vector2(_mid.x, _mid.z) - f.cook.place
 	var way := Basis.looking_at(Vector3(d.x, 0, d.y).normalized()) if d.length() > 0.25 else f.cook.facing()
-	var by := 0.05 if _passes % 2 == 0 else CROSS
+	var by := BACK_AGAIN if _passes % 2 == 0 else CROSS
 	return (way * AHEAD).normalized().rotated(Vector3.UP, by + (_rng.randfn(0.0, 0.08) if _passes > 1 else 0.0))
 
 
@@ -588,6 +593,7 @@ func _swing() -> void:
 	_start_at = _at
 	_start_high = _high
 	_start_blade = _blade
+	_side = -1.0 if _heading > 0.02 else 1.0                     # it goes on the way you go
 	_blade = _ahead_now
 	_measure()
 	_blade = _start_blade
@@ -598,12 +604,12 @@ func _swinging(dt: float) -> void:
 	_t += dt
 	var u := smoothstep(0.0, 1.0, clampf(_t / SWUNG, 0.0, 1.0))
 	_blade = _start_blade.rotated(Vector3.UP, _start_blade.signed_angle_to(_ahead_now, Vector3.UP) * u)
-	var to := _mid + _ahead_now.cross(Vector3.UP) * (_hi - 0.002)
+	var to := _mid + _ahead_now.cross(Vector3.UP) * (_hi - 0.002 if _side > 0.0 else _lo + 0.002)
 	_at = _start_at.lerp(Vector3(to.x, 0, to.z), u)
 	_want = _at
 	_high = lerpf(_start_high, _floor + _pile_high() + ROCK, u)
 	if _t >= SWUNG:
-		_begin_pass(-1.0)
+		_begin_pass(-_side)
 
 
 func _begin_pass(dir: float) -> void:
@@ -612,10 +618,13 @@ func _begin_pass(dir: float) -> void:
 	_dir = dir
 	_cutting = 0
 	_against = 0.0
-	_phase = 0.0
-	_went = false
+	var up := clampf((_high - _floor) / (_pile_high() * 0.8 + ROCK), 0.0, 1.0)
+	_phase = 0.0 if up > 0.9 else 1.0 - acos(up * 2.0 - 1.0) / TAU      # it may still be down on the board: then it comes up first
+	_went = _phase > 0.0
 	_measure()
 	_s = _lo + 0.001 if _dir > 0.0 else _hi - 0.001
+	_been = Vector2(INF, -INF)
+	_idle = 0
 	_tip_new = true
 	_tip_in = 0.13
 
@@ -664,7 +673,8 @@ func left(dt: float) -> Variant:
 	var z := Vector3(arm.x, 0, arm.z).normalized()
 	z = (z + f.cook.facing() * Vector3(-0.8, 0.30, 0.0)).normalized()
 	var y := (Vector3.UP - z * z.y).normalized()
-	return [Transform3D(Basis(y.cross(z), y, z), on + y * 0.017 + z * 0.052), _tip_in, new]
+	y = y.rotated(z, 0.20)                                      # the fingers press, the thumb stays on this side of the blade
+	return [Transform3D(Basis(y.cross(z), y, z), on + y * 0.019 + z * 0.080), _tip_in, new]
 
 
 ## the hand on its edge, its palm towards the heap, the fingers ahead
@@ -698,6 +708,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if first:
 		return _away_with(first, dt)
 	_rate = lerpf(_rate, go.length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
+	_heading = lerpf(_heading, go.dot(n) / maxf(dt, 0.001), 1.0 - exp(-dt * 9.0))
 	if go.length() > 0.0001 and absf(go.dot(n)) > 0.6 * go.length():
 		_against = _against + dt if go.dot(n) * _dir < 0.0 else 0.0
 	if absf(f.turn) > 0.0 and _doing == CHOP:
@@ -729,10 +740,10 @@ func _run(dt: float) -> void:
 		_s += _dir * speed * dt / 0.5
 	var at_end := _s > _hi - 0.002 if _dir > 0.0 else _s < _lo + 0.002
 	_s = clampf(_s, _lo + 0.001, _hi - 0.001)
-	if _against > (0.20 if _rate < 0.13 else 0.9) and not at_end:      # back on purpose, without a turn. Quick strokes to and fro are not that
+	if _against > (0.20 if _rate < 0.13 else 0.45) and not at_end:      # back on purpose, without a turn. Quick strokes to and fro are not that
 		_dir = -_dir
 		_against = 0.0
-	if at_end and _phase < 0.2 and _rate > 0.03:
+	if (at_end or _idle >= 3) and _phase < 0.2 and _rate > 0.03:        # where it has been there is nothing more to cut this way
 		if _cutting > 0 or _hi - _lo < 0.01:
 			_next_pass()
 		else:
@@ -786,6 +797,9 @@ func _rock(dt: float, n: Vector3) -> void:
 		var lean := n.rotated(Vector3.UP, _wobble)
 		_wobble = 0.0 if _passes < 2 else _rng.randfn(0.0, 0.10)
 		_spot = _at
+		var s := (_at - _mid).dot(n)
+		_idle = _idle + 1 if s > _been.x + 0.0005 and s < _been.y - 0.0005 else 0
+		_been = Vector2(minf(_been.x, s), maxf(_been.y, s))
 		_go_through(_cross(lean, _at), lean)
 	if was_at < 0.5 and _phase >= 0.5:
 		_knock()

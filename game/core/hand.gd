@@ -76,6 +76,7 @@ var _go_mid := Vector3.BACK      # the same where its chopping knife is on avera
 var _mid := Transform3D()        # that place, seen from the cook
 var _mid_now := Transform3D()    # what of it counts just now
 var _mid_of: Item                # and of what
+var _low := 0.0                  # 0..1 how near it is to the board
 var _at_work := 0.0              # seconds since that place has stayed about the same
 var _would := Vector3.BACK       # the same before it makes way for anything: or it would come back from there twice as softly, a whole second long
 var _tries: Array[Vector3] = []  # other ways it could go
@@ -356,6 +357,7 @@ func _regrip(from: Transform3D) -> void:
 
 
 const HOLDS_ON := 0.38           # radians
+const BEHIND := 0.35             # radians its forearm goes outwards from the line of the handle
 
 ## A knife goes up and down so quickly that no elbow comes along. So the fist closes round its handle, and the arm stands, as it is right for the
 ## place where it works, not for where it is just now: one hold, one arm, and only the forearm swings
@@ -400,7 +402,9 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var t := (all * u * _thumb).normalized()
 	var one := _thumb * _end
 	_calm += dt
-	if not sure and _grab >= 1.0 and _beat == 0:
+	if _mid_of and one > 0.0:                                  # the thumb is at the blade: nobody holds a knife the other way
+		_since = INF
+	elif not sure and _grab >= 1.0 and _beat == 0:
 		if Grips.strain(-t, d, s, side) + Grips.wrong(-t, -one, Vector3.UP) + maxf(_firm(), 0.45 if _calm > 1.2 else 1.6) >= Grips.strain(t, d, s, side) + Grips.wrong(t, one, Vector3.UP):
 			_since = INF
 		elif _since == INF:                                    # round the other way it is far easier
@@ -415,7 +419,8 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	w = (w - t * w.dot(t)).normalized()
 	var above := (Vector3.UP - t * t.y).cross(t) * side            # with the wrist here, the back of the hand is up
 	var deep := (at * (turn * _on)).y - _floor()
-	var low := smoothstep(0.075, 0.03, deep) if _mid_of == null else smoothstep(0.17, 0.09, deep)         # close over the table it comes from above, and it will be there in a moment when it chops
+	var low := smoothstep(0.075, 0.03, deep) if _mid_of == null else smoothstep(0.30, 0.17, deep)         # close over the table it comes from above, and it will be there in a moment when it chops
+	_low = low
 	var flat := d - t * d.dot(t)
 	if _bar.has("loop"):                                       # an arm in line with the loop says nothing about how the hand lies round it: from outside
 		var out := (all * Grips.stands_out(_bar)).normalized()
@@ -423,7 +428,7 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 		flat -= t * flat.dot(t)
 	var to := flat + above * lerpf(0.25 * smoothstep(-0.30, 0.0, flat.dot(above)), 0.70, low)      # but not against the arm
 	if _mid_of:                                                # a knife is held as one gives somebody a hand, its back turned a little up: when you carry it as when you cut, so nothing turns in the fist between the two
-		to = flat + (above * 0.45 + (Vector3.UP - t * t.y) * 0.9) * lerpf(0.25, 0.9, low)
+		to = flat * lerpf(1.0, 0.35, low) + (above * lerpf(0.45, 0.10, low) + (Vector3.UP - t * t.y) * 0.9) * lerpf(0.25, 0.9, low)
 	if to.length() > 0.08:
 		var out := (all * Grips.keep_out(_bar, u * _thumb, (all.inverse() * to).normalized(), side)).normalized()
 		var off := atan2(t.dot(w.cross(out)), w.dot(out))
@@ -827,6 +832,12 @@ func _find_elbow(dt: float) -> Vector3:
 			var off := goal - dir * goal.dot(dir)
 			if off.length() > 0.05:
 				goal = (dir * along + off.normalized() * sqrt(maxf(FORE * FORE - along * along, 0.0))).normalized()
+		if _mid_of and _low > 0.0:                              # who chops stands behind the knife: the forearm goes on where the handle points, a little outwards
+			var t := (_place_of_it().basis * held.handle_turn().basis * (_bar.to - _bar.bar as Vector3)).normalized() * _thumb
+			var back := Vector3(-t.x, 0.0, -t.z)
+			if back.length() > 0.3:
+				back = (back.normalized().rotated(Vector3.UP, BEHIND * side) + Vector3.UP * 0.18).normalized()
+				goal = goal.slerp(back, _low * 0.85)
 	else:
 		_cost.fill(-1.0)
 	_unseen = 0.13 if cook.local and _out_of_sight(w) else _unseen - dt      # it comes in from below: as it belongs there, not as it hung a moment ago

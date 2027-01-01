@@ -301,7 +301,7 @@ func _at_the_edge() -> void:
 	put("carrot", 0.20, 0.02, 85)
 	await wait(1.0)
 	_watch = true
-	await look(there(0.27, 0.02))
+	await look(there(0.235, 0.02))
 	f.grip = true
 	await wait(0.9)
 	await swipe(-0.9, 2.6)
