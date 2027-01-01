@@ -60,6 +60,7 @@ static var _string: ArrayMesh    # with more joints
 static var _ball: ArrayMesh      # rounder than a bean
 
 var mat := ShaderMaterial.new()
+var slowly := false              # they have just fallen in, and come up one by one
 var apart := 0.0                 # big ones don't lie in each other, see dye.gdshader. 1 is the vessel's wall
 var _roll := 0.0
 var _up := 1.0
@@ -199,7 +200,9 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 		kinds.append(kinds[-1])
 		shapes.append(shapes[-1])
 	kinds[PER - 1].w = 2.0
-	_shown = n if _shown == 0.0 else lerpf(_shown, n, 1.0 - exp(-dt * 3.0))
+	if _shown == 0.0:
+		_shown = 1.0 if slowly else n
+	_shown = lerpf(_shown, n, 1.0 - exp(-dt * 3.0))
 	multimesh.visible_instance_count = clampi(roundi(_shown), 1 if n > 0.5 else 0, _room)
 	apart = 0.0
 	if beaks != Vector4.ZERO:

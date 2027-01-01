@@ -15,6 +15,7 @@ var wide := 0.1                  # metres to the wall, where the top is now
 var whirls := 1.0                # see whirl_in
 var high := 0.0                  # height of the top, world
 var swarm: Swarm                 # rice or lentils in it, as soon as there are any
+var rises := 0.0                 # seconds: some fell in and went under, so nobody sees them all at once
 var _said := {}                  # what the shader was told: the swarm wants to know the same
 var lip := 0.3                   # wall left above it, in `wide`
 var rings: Array[Vector4] = []
@@ -105,6 +106,7 @@ func _both(what: String, v: Variant) -> void:
 
 ## Rice, lentils and peas in it
 func _swims(b: Brew, dt: float) -> void:
+	rises -= dt
 	if swarm == null:
 		if b.loose.is_empty():
 			return
@@ -114,6 +116,7 @@ func _swims(b: Brew, dt: float) -> void:
 			swarm.mat.set_shader_parameter(k, _said[k])
 		if flow:
 			flow.swarm = swarm
+	swarm.slowly = rises > 0.0
 	swarm.show_brew(b, wide, flow, boil, dt)
 
 

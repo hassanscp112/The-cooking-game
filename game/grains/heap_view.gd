@@ -262,8 +262,8 @@ static func ball() -> ArrayMesh:
 	var s := SphereMesh.new()
 	s.radius = 0.0055
 	s.height = 0.0106
-	s.radial_segments = 7
-	s.rings = 4
+	s.radial_segments = 8
+	s.rings = 5
 	var a := s.get_mesh_arrays()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	for i in v.size():

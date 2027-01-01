@@ -143,6 +143,17 @@ func holds(fast: float, wet: float) -> float:
 	return clampf(q, 0.0, 1.0)
 
 
+## this much of a handful, the rest of it stays what it was
+static func part_of(h: Dictionary, f: float) -> Dictionary:
+	var o := h.duplicate(true)
+	for k: String in ["ml", "drunk", "oil"]:
+		if o.has(k):
+			o[k] *= f
+	for k: String in o.parts:
+		o.parts[k] *= f
+	return o
+
+
 ## So many millilitres of it, from here: what lies here is what one gets. Give it to put()
 func take(ml: float, at: Vector2, wide: float) -> Dictionary:
 	var mid := mean() if not heap.plain else [heap.share[0], heap.tint[0]]

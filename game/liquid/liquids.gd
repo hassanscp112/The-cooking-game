@@ -1148,7 +1148,10 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds))      # tea lets the light through
 	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
 	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
-	s.mat.set_shader_parameter("grain", Vector4(gr.r, gr.g, gr.b, minf(swim * 1.5, 0.7)))
+	var balls := _mostly_balls(b)
+	s.mat.set_shader_parameter("grain", Vector4(gr.r, gr.g, gr.b, 0.0 if balls else minf(swim * 1.5, 0.7)))
+	if balls:
+		_balls_fall(v, lip, speed, rate * dt * swim, across * h.brim.x * lerpf(0.22, 0.62, full))
 	var fuller := 0.5
 	var goal := _goes_to(lip, speed, v)
 	if goal >= 0:
@@ -1335,11 +1338,38 @@ func under(p: Vector3, but: Item) -> Dictionary:
 
 
 ## rice and lentils that went beside lie there for a while
+## so many of what swims in it are chickpeas that one sees them fall, one by one
+func _mostly_balls(b: Brew) -> bool:
+	var all := b.swim_ml()
+	return all > 1.0 and b.grams_of("chickpeas") / Brew.DENSE + b.water_in("chickpeas") > all * 0.5 and b.done_of("chickpeas") < 1.7
+
+
+func _balls_fall(v: Item, lip: Vector3, speed: Vector3, ml: float, wide: Vector3) -> void:
+	var g := Grains.at(kitchen)
+	if g == null:
+		return
+	_balls_due = minf(_balls_due + ml / 1.3, 9.0)
+	while _balls_due >= 1.0:
+		_balls_due -= 1.0
+		var p := lip + wide * _rng.randf_range(-0.5, 0.5) + Vector3.UP * Balls.R * _rng.randf_range(0.0, 1.2)
+		var q := speed + Vector3(_rng.randfn(0, 0.03), _rng.randfn(0, 0.04), _rng.randfn(0, 0.03))
+		var u := under(p, v)
+		var t := Balls.lasts(q.y, p.y - float(u.y))
+		u = under(p + Vector3(q.x, 0, q.z) * t, v)
+		var wet := u.has("surface") or u.has("pool")
+		t = g.peas.fling(p, q, maxf(p.y - float(u.y) - Balls.R * 0.6, 0.0), Balls.colour(brews[v.id].done_of("chickpeas"), _rng.randf()), (g._sinks(u.item) if u.has("item") else GrainRain.WET) if wet else 0.15 if u.has("item") else Grains.LIES * _rng.randf_range(0.6, 1.2))
+		if wet and u.has("item") and _rng.randf() < 0.3:
+			g.plop_later(t, p + Vector3(q.x, 0, q.z) * t, u.item, 0.25)
+
+
+var _balls_due := 0.0
+
+
 func _stay_there(b: Brew, at: Vector3, ml: float) -> void:
 	var g := Grains.at(kitchen)
 	var some := ml * b.swim_ml() / maxf(b.amount(), 1.0)
-	if g and some > 0.0:
-		(g.peas if b.grams_of("chickpeas") / Brew.DENSE + b.water_in("chickpeas") > b.swim_ml() * 0.5 else g.rain).pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
+	if g and some > 0.0 and not _mostly_balls(b):            # those have fallen there themselves
+		g.rain.pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
 
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
@@ -1822,6 +1852,22 @@ func _stands_in(o: Item, high: float, room: float) -> bool:
 		if s.y - s.x > room:
 			return false
 	return o.global_position.y + lump.along(o.global_basis.inverse() * Vector3.UP).x < high - 0.012
+
+
+## a small thing falls in there that is no piece of its own yet: rings, a splash and its sound
+func plop_at(at: Vector3, home: int, hard: float, size: float, rings := true) -> void:
+	if not tops.has(home) or kitchen.thing(home) == null:
+		return
+	var top: Surface = tops[home]
+	top.rises = 1.2
+	at.y = top.high
+	if rings:                                                # too many at one place dig a hole
+		top.ring(top.spot(at), 0.03 + 0.05 * hard)
+	drops.splash(at, _looks(kitchen.thing(home)), hard, size)
+	var now := Time.get_ticks_msec()
+	if now - _plopped > 45:
+		_plopped = now
+		sounds.shot("plop", at, 0.25 + 0.4 * hard, _rng.randf_range(1.05, 1.3))
 
 
 func _plop(o: Item, home: int) -> void:
