@@ -32,5 +32,5 @@ static func line(title: String, named: String) -> String:
 	if not says.contains("%s"):
 		return says
 	if named == "":                                          # "Pour into" nothing says nothing
-		return says.get_slice(" ", 0)
+		return "Lay down" if title == "lay" else says.get_slice(" ", 0)
 	return says % (named.left(1).to_lower() + named.substr(1))
