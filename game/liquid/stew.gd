@@ -44,6 +44,8 @@ const ROASTED := 1.5             # what is brown when it goes in makes a dark br
 const SETS := 62.0               # degrees: hotter than this a raw one sets
 const RIBBONS := 1.0             # seconds until what is stirred in has become ribbons
 ## what falls to pieces when it is stirred and has cooked far too long: `falls` in the Larder says when
+const MELTS := 0.50               # a tomato begins to melt when it is half done
+const DISSOLVES := 45.0          # seconds in which all of it would be gone, if it all could
 const LEAST := 7.0               # grams: a piece this small does not fall in two, it crumbles
 const MANY := 24.0               # with more pieces than this in one soup bigger ones crumble, too: a phone has to draw all of them
 
@@ -76,6 +78,7 @@ func step(dt: float) -> void:
 			_give(o, home, all, dt)
 			if all:
 				_drink(o, home, all, dt)
+				_dissolve(o, home, all, dt)
 	_heaps()
 	for v in l._vessels:
 		if not is_instance_valid(v):                       # taken away since they were counted
@@ -136,6 +139,23 @@ func _drink(o: Item, home: int, all: Morsels, dt: float) -> void:
 	var ml := all.thirst(o, dt) * (1.0 if l.brews[home].heat > 60.0 else 0.5)
 	if ml > 0.05:
 		all.soak(o, l.soak(l.kitchen.thing(home), ml))
+
+
+## It goes away into the soup bit by bit: a tomato melts by itself, and whatever cooks to pieces wears off at its edges first, sooner where
+## somebody stirs. Meat only gets tender. What is gone of it, its shape shows: see Nature.shape()
+func _dissolve(o: Item, home: int, all: Morsels, dt: float) -> void:
+	if not o is Food or o is SoftEgg or l.brews[home].heat < 70.0:
+		return
+	var n := Nature.of(o.kind)
+	var most := maxf(float(n.melts), 0.45 if n.falls > 0.0 and not n.meat else 0.0)
+	var from: float = MELTS if n.melts > 0.0 else n.falls - 0.30
+	var m := all.of(o)
+	if m.done < from or m.melted >= most:
+		return
+	var f: Flow = l.flows.get(home)
+	var more := minf(most - m.melted, dt / DISSOLVES * smoothstep(from - 0.05, from + 0.6, m.done) * (1.0 + 2.0 * (f.wild if f else 0.0)))
+	_tell(home, o.id, "mush", more * o.mass * float(MUSH.get(name_of(o), 50.0)))
+	all.tell(o, {melted = m.melted + more})
 
 
 ## A handful of rice or lentils in a pot of soup swims in it from now on. Too much of it lies there as a heap, and so does whatever swam

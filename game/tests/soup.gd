@@ -20,7 +20,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _snatched, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _lumps, _dry_pot, _egg_in_soup, _cream_splits, _falls_apart, _honey_and_oil, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _weight, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _snatched, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _lumps, _dry_pot, _egg_in_soup, _cream_splits, _dissolves, _falls_apart, _honey_and_oil, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _weight, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -435,7 +435,7 @@ func _weight() -> void:
 		if o.kind == "meat":
 			check("meat %d sank" % o.id, b.under and b.y < flat + 0.07, [b.y, b.flat, up])
 		else:
-			check("%s %d swims, most of it in the soup" % [o.kind, o.id], not b.under and absf(b.y - (l.tops[pot.id].high - pot.global_position.y)) < 0.055, [b.y, up])
+			check("%s %d swims, most of it in the soup" % [o.kind, o.id], not b.under and absf(b.y - (l.tops[pot.id].high - pot.global_position.y)) < 0.055, [b.y, l.tops[pot.id].high - pot.global_position.y, b.flat, b.tip, b.p, b.lies, b.close.map(func(c: Bits.Bit) -> Array: return [c.thing.kind if c.thing else "", c.y, c.flat, c.p])])
 	var was := {}
 	for b: Bits.Bit in all:
 		was[b] = (b.thing as Item).global_transform
@@ -967,6 +967,35 @@ func _cream_splits() -> void:
 		l.brews[pot.id].heat = 99.0
 		l._rolls[pot.id] = 1.0
 		check("boiling hard for long does it, too (%d)" % i, (l.brews[pot.id].grams_of("cream") > 5.0) == (i == 1), l.brews[pot.id].everything())
+
+
+## Hassan: "They don't like go in and dissolve or whatever they do in the soup"
+func _dissolves() -> void:
+	var pot := thing("pot")
+	var all := Morsels.at(k)
+	l.brews[pot.id] = Brew.new({"water": 3000.0}, 97.0)
+	throw_in("tomato", 3)
+	throw_in("meat", 2)
+	await wait(1.5)
+	var of_it := func(kind: String) -> Array: return k.items.filter(func(o: Item) -> bool: return o is Food and o.kind == kind and o.afloat)
+	var tomatoes: Array = of_it.call("tomato")
+	var meat: Array = of_it.call("meat")
+	check("tomato and meat are in the soup", tomatoes.size() == 3 and meat.size() == 2, [tomatoes.size(), meat.size(), k.items.filter(func(o: Item) -> bool: return o.kind == "tomato" and o is Food and not o.afloat).map(func(o: Item) -> Array: return [o.id, o.mass, o.global_position - pot.global_position, o.freeze])])
+	check("nothing has dissolved yet", tomatoes.all(func(o: Item) -> bool: return all.of(o).melted < 0.02))
+	for o: Item in tomatoes + meat:
+		all.tell(o, {done = 0.9})
+	for i in 12:
+		l.brews[pot.id].heat = 97.0
+		cook(pot, 2.0, 0.0)
+		await get_tree().process_frame
+	await wait(0.3)
+	var least := 9.0
+	for o: Item in tomatoes:
+		least = minf(least, all.of(o).melted)
+	check("a tomato melts into it", least > 0.10, least)
+	check("and gets smaller", tomatoes.all(func(o: Item) -> bool: return (o as Food).worn.x < 0.97), tomatoes.map(func(o: Item) -> Vector3: return (o as Food).worn))
+	check("the soup gets thicker by it", float(l.brews[pot.id].parts.get("mush", 0.0)) > 0.5, l.brews[pot.id].parts)
+	check("meat does not dissolve", meat.all(func(o: Item) -> bool: return all.of(o).melted == 0.0))
 
 
 func _falls_apart() -> void:
