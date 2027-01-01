@@ -96,6 +96,11 @@ func fit() -> void:
 	heap.swell(volume_of(parts, drunk, loose))
 
 
+## cooked and still one block: nobody has loosened it yet
+func set_hard() -> bool:
+	return done > 0.5 and loose < 0.60 * loosest()
+
+
 ## what the four shares and colours of this mix are
 static func look_of(what: Dictionary) -> Array:
 	var s := [0.0, 0.0, 0.0, 0.0]

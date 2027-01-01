@@ -18,7 +18,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if v == null or v == held or v.holders or _g.ml(v) < 40.0 or _g.shut(v) or _g.ml(held) > Grains.LEAST:
 		return null
 	var l := _g.lot(v)
-	return null if l.done > 0.5 and l.loose >= 0.78 * l.loosest() and held.card.has("scoops") and not l.dry() else v      # loose enough: now it is lifted out, see grain_scoop.gd
+	return null if l.done > 0.5 and not l.set_hard() and held.card.has("scoops") and not l.dry() else v      # loose enough: now it is lifted out, see grain_scoop.gd
 
 
 func help() -> Item:

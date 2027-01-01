@@ -54,7 +54,7 @@ func _full(held: Item, v: Item) -> float:
 ## cooked rice that is still one block in its pot
 static func _sets(g: Grains, v: Item) -> bool:
 	var l := g.lot(v)
-	return l != null and l.done > 0.5 and l.stands < 0.05 and v.card.get("packs", false) and l.loose < 0.78 * l.loosest()
+	return l != null and l.done > 0.5 and l.stands < 0.05 and v.card.get("packs", false) and l.set_hard()
 
 
 func help() -> Item:
