@@ -61,7 +61,7 @@ def of_world(w, row, col, n=3):
             if d[c] >= 0 and thin.ravel()[d[c]]: q[d[c]] = max(q[d[c]], q[c])
         q = q.reshape(h.shape)
     from ground_flow import flood
-    f, _ = flood(np.where(sea, -1., h), sea.copy()); s = Spot(h, F, j0 * F, i0 * F, down=down, area=a, water=q, sea=sea, lake=lake, level=np.where(sea, 0., np.where(lake, f, -1e9)), rock=np.maximum(coarse(w.get('rock')), 1) if w.has('rock') else np.full(h.shape, 2), hard=soft('hard', .5), relief=np.maximum(soft('peaks', 0) - soft('valley', 0), 0) * UP if w.has('peaks') else 1. * _spread(h, 4)).stand()
+    f, _ = flood(np.where(sea, -1., h), sea.copy()); s = Spot(h, F, j0 * F, i0 * F, down=down, area=a, water=q, sea=sea, lake=lake, level=np.where(sea, 0., np.where(lake, f, -1e9)), rock=np.maximum(coarse(w.get('rock')), 1) if w.has('rock') else np.full(h.shape, 2), hard=soft('hard', .5), rain=coarse(np.asarray(w.get('rain')).sum(0)) if w.has('rain') else np.full(h.shape, 900.), relief=np.maximum(soft('peaks', 0) - soft('valley', 0), 0) * UP if w.has('peaks') else 1. * _spread(h, 4)).stand()
     return s, (sx * 512., sz * 512., (sx + n) * 512., (sz + n) * 512.)
 
 

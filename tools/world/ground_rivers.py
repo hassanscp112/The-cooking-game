@@ -11,6 +11,7 @@ BEND = 11.                      # a bend is so many widths of its river long (Le
 POOL = 6.                       # from pool to pool, in widths (5 to 7)
 STEEP = .012                    # fall at which a river in flat land stops winding
 WIND = 1.8                      # a river in flat land swings out so many of its widths to each side (real ones: 1.5 to 3)
+ROUNDED = .5                       # how round the corners of the slopes beside it are, in half widths of the valley floor
 FLOOR = 1.3                     # and has made flat ground so many widths beyond its bends
 D8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
@@ -244,7 +245,14 @@ class Rivers:
         n, m = len(Z), len(X)
         if not len(s.p): return np.zeros((n, m)), np.ones((n, m)), np.full((n, m), 1e9)
         i, j, t, u = pieces(s, 6.); W = ends(s, s.wide); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None])
-        a, b, c, e, o = _floor(mix(s.axis, t), mix(s.axis, u), mix(s.z, t), mix(s.z, u), s.wide[i] + (W[i] - s.wide[i]) * t, s.wide[i] + (W[i] - s.wide[i]) * u, X[0], Z[0], dx, n, m, 2.6); k = np.maximum(a, 1e-30); w = c / k; return b / k, w, np.where(a == 0, 1e9, np.where(e < 1, e, 1 + o / k / np.maximum(w, .1)))
+        a, b, c, e, o = _floor(mix(s.axis, t), mix(s.axis, u), mix(s.z, t), mix(s.z, u), s.wide[i] + (W[i] - s.wide[i]) * t, s.wide[i] + (W[i] - s.wide[i]) * u, X[0], Z[0], dx, n, m, 2.6); k = np.maximum(a, 1e-30); flat = e < 1
+        if not flat.any(): return b / k, np.maximum(c / k, .1), np.where(a == 0, 1e9, e)
+        y = tuple(ndimage.distance_transform_edt(~flat, return_distances=False, return_indices=True)); h, w = (b / k)[y], np.maximum((c / k)[y], .1)      # the slope beside a floor belongs to the nearest one
+        d = ndimage.distance_transform_edt(~flat, sampling=dx) - ndimage.distance_transform_edt(flat, sampling=dx); far = np.maximum(3 * w, 40.) < d; d = np.minimum(d, 150.)      # the line between floor and slopes is drawn soft, or spurs would run out into the plain as thin as knives
+        size = ndimage.gaussian_filter(np.clip(np.log2(np.maximum(ROUNDED * w, .01) / 3.), 0, 3.), 9. / dx); q = [d] + [ndimage.gaussian_filter(d, r / dx) for r in (3., 6., 12., 24.)][0:4]; o = q[1] * np.clip(1 - size, 0, 1)
+        for l in (1, 2, 3): o = o + q[l + 1] * np.clip(1 - np.abs(size - l), 0, 1)
+        t = np.clip(d / 8., 0, 1); h, w = (v * (1 - t) + t * ndimage.gaussian_filter(v, 9. / dx) for v in (h, w))      # and where two of them meet the one goes over into the other
+        return h, w, np.where(far, 1e9, np.where(o > 0, np.where(e < .5, .98, 1 + o / w), np.minimum(e, .99)))
 
     def _join(s, near):
         """a side stream that comes this near to a bigger one runs into it, and not beside it"""
