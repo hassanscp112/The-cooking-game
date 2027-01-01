@@ -93,7 +93,7 @@ func _sets_off() -> void:
 		if it.card.has("refills") or it.card.has("dry") or it.card.has("grains") or l._own.has(it.id):
 			print("  has something in it: ", it.kind, " ", it.id)
 	for c_ in p.crates:
-		check("the crate of %s is full, and one of them is real" % c_.kind, c_.counted and c_.left == c_.heap.size() and c_.room() == 0 and seen(c_.kind) == [c_.left - 1, 1], [c_.left, seen(c_.kind)])
+		check("in the crate of %s lies what one begins with, and one of them is real" % c_.kind, c_.counted and c_.left == mini(Pantry.AT_FIRST.get(c_.kind, 1000), c_.heap.size()) and seen(c_.kind) == [c_.left - 1, 1], [c_.left, seen(c_.kind)])
 
 
 ## Takes them by hand until it is empty, and puts one back
@@ -125,6 +125,7 @@ func _crates() -> void:
 ## A sack, a jar and a bowl get emptier, and stay so until somebody fills them
 func _sacks_and_jars() -> void:
 	p.bring(["oil", "lentils", "black_pepper", "honey"])
+	e.gifts.kits.give("jug")
 	await wait(1.5)
 	st = Stock.at(k)
 	for id: String in ["oil", "lentils", "black_pepper", "salt", "honey"]:

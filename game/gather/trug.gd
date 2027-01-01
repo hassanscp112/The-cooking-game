@@ -85,8 +85,14 @@ func room(what: String) -> bool:
 	return things.size() < MOST and _drop(Gather.model(what).r).y < HIGHEST
 
 
-## and for so many of them?
-func holds(what: String, n: int) -> bool:
+## and for so many of them? `without`: as if those weren't there
+func holds(what: String, n: int, without := Callable()) -> bool:
+	if without.is_valid():
+		var all := things
+		things = all.filter(func(e: Dictionary) -> bool: return not without.call(e.kind))
+		var fits := holds(what, n)
+		things = all
+		return fits
 	if things.size() + n > MOST:
 		return false
 	var was := things.size()

@@ -151,7 +151,7 @@ func makes_room(t: Trug, kind: String, n := 1) -> bool:
 
 
 func could_have_room(t: Trug, kind: String, n := 1) -> bool:
-	return t.holds(kind, n) or t.things.any(func(e: Dictionary) -> bool: return _spare(e.kind))
+	return t.holds(kind, n) or t.things.any(func(e: Dictionary) -> bool: return _spare(e.kind)) and t.holds(kind, n, _spare)
 
 
 func _spare(kind: String) -> bool:

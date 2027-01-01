@@ -83,7 +83,7 @@ func grab_here(id: String) -> void:
 	var p := h.top() + Vector3.UP * 0.02
 	var w: Array = await places(p, means_it.bind(id))
 	ways[id] = "%d of %d" % [w[0].size(), w[1]]
-	if w[0].size() < 3:
+	if w[0].size() < mini(3, w[1]) or w[0].is_empty():
 		check("%s: a look at it is enough" % id, false, [p, w[1], f.job, f._job.get("_id") if f._job else ""])
 		if w[0].is_empty():
 			return

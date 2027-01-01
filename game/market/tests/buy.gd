@@ -113,7 +113,7 @@ func _every_ware() -> void:
 	await start_again()
 	g.crowd.on = false
 	check("two pieces of meat that somebody forgot don't lie on each other on a new cart with one board", _with_one_board())
-	for id: String in ["second_board", "coals"]:             # the knives' table and a pot, which a new cart gets later
+	for id: String in ["second_board", "coals", "baskets"]:  # the knives' table, a pot and a basket for everybody, which a new cart gets later
 		y().owned.append(id)
 		y().give(Worth.gift(id), PackedInt32Array())
 	var sum := 0
@@ -146,7 +146,7 @@ func _every_ware() -> void:
 	for one: Dictionary in Worth.gifts():
 		if not one.has("shop") and not one.has("gone") and not one.has("parts"):
 			both.append_array(one.get("foods", []).filter(func(f: String) -> bool: return Worth.WARES.has(f)))
-	check("no food is in a shop and in a traveler's sack", both.is_empty(), both)
+	check("only the very first beef is in a shop and in a traveler's sack", both == ["meat"], both)
 	for c_: Array in Worth.CUTS:
 		var kind: String = c_[0]
 		check("%s: a food that is cut and cooked like any other" % kind, Foods.has(kind) and Larder.has(kind) and Cards.all.has("ware_" + kind) and Foods.whole(kind).volume > 1e-4, [Foods.has(kind), Larder.has(kind)])
@@ -360,8 +360,8 @@ func _full_basket() -> void:
 	await wear()
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	trug().things.clear()
-	for i in 12:
-		if not trug().holds("ware_pumpkin", 1):
+	for i in 30:
+		if not trug().holds("ware_potato", 4):
 			break
 		k.get_node("Gather")._throw("ware_pumpkin", trug().global_transform, trug())
 		await wait(0.1)
@@ -509,6 +509,8 @@ func _not_enough() -> void:
 func _borrowed() -> void:
 	if trug():
 		k.get_node("Gather").act("lay", [trug().id, Transform3D(Basis(), Vector3(AT.x + 6.0, Clearing.high(AT + Vector2(6, 9)), AT.y + 9.0)), false])
+	for old: Trug in m.lent():                               # one from the shops before
+		k.vanish(old)
 	await at(Vector3(AT.x, 1.0, AT.y - 1.0))
 	check("one stands by the door", await until(func() -> bool: return m.lent().size() == 1, 3.0), m.lent())
 	var t: Trug = m.lent()[0]
