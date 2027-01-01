@@ -1464,7 +1464,7 @@ func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 		var wet := i.free_water() / maxf(ml, 0.01)
 		var c := b.colour() if b and b.amount() > 0.5 else i.juice_is
 		if b and i.juice > 0.0:
-			c = c.lerp(i.juice_is, i.juice / ml * 0.8)
+			c = c.lerp(i.juice_is, minf(i.juice / maxf(ml, 0.01), 1.0) * 0.8)      # the sauce holds most of the juice, so there can be more of it than runs free
 		if i.sauce > 0.5:
 			c = c.lerp(i.sauce_is.lerp(Color(0.86, 0.42, 0.10), 0.45), (0.35 + 0.45 * wet) * clampf(i.sauce / 25.0, 0.0, 1.0))
 		c = c.lerp(Color(0.95, 0.36, 0.06), 0.7 * i.flames)
