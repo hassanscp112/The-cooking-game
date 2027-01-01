@@ -70,7 +70,9 @@ func fits_place(_held: Item, hit: Dictionary) -> bool:
 	if _s == null or hit and hit.collider is Item and hit.collider.shelved and not hit.collider is Trug:
 		return false
 	var from := c.camera.project_ray_origin(f.at)
-	if not _s.meant(from, c.camera.project_ray_normal(f.at), from.distance_to(hit.position) if hit else 3.0):
+	var way := c.camera.project_ray_normal(f.at)
+	var long: float = from.distance_to(hit.position) if hit else 3.0
+	if not _s.meant(from, way, long) or _s.by_cart and _s.aimed(from, way, long) != "":      # on the trader's cart the boxes stand right beside the scale
 		return false
 	_g = _m.gather()
 	_mine = _s.carries(c)
@@ -106,7 +108,7 @@ func _on_now() -> bool:
 
 
 func word() -> String:
-	return _says if _on_now() else "Take the basket" if is_instance_valid(_fetch) else _for(Stall.worth(_all()) - _s.inside)
+	return _says if _on_now() or not is_instance_valid(_s) else "Take the basket" if is_instance_valid(_fetch) else _for(Stall.worth(_all()) - _s.inside)
 
 
 static func _for(n: int) -> String:
@@ -114,7 +116,7 @@ static func _for(n: int) -> String:
 
 
 func why_not() -> String:
-	if _on_now():
+	if _on_now() or not is_instance_valid(_s):               # the trader may have left with its shop
 		return _no
 	if is_instance_valid(_fetch):
 		return ""
@@ -127,7 +129,7 @@ func why_not() -> String:
 
 
 func part() -> float:
-	if _sold or _on_now() and _s.sales != _n:
+	if not is_instance_valid(_s) or _sold or _on_now() and _s.sales != _n:
 		return 1.0
 	var all := float(maxi(_due, _s.sum()) if _on_now() else Stall.worth(_all()))
 	return clampf(0.5 * _s.sum() / all + 0.5 * _s.inside / all, 0.0, 0.999) if all > 0.0 else 0.0

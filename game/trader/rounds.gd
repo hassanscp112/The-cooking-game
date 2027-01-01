@@ -5,7 +5,7 @@ extends Node3D
 ## Only the host says at which moment goods are on their shelves, and so it happens too when nobody is there to see it. A piece of the kitchen, see core/plugs.gd.
 ##   today                      what is known of this day: {day, free = {grocery = {free_1 = "aubergine"}}, camp = {...}}. The host thinks of it, all know it
 ##   today.camp                 {} as long as the trader doesn't come to the camp today. Otherwise {goods = ["rice", ...], at, open, left}: it set off at this second of the
-##                              day, its boxes are for sale, and it went at that one (-1: not yet)
+##                              day, its boxes are for sale, and it went at that one (-1: not yet). Then also {has, basket}: what it takes along
 ##   fills(shop, stop)          the goods of one box are on their shelves now
 
 const ASKS := 12                                             # steps of the physics from one look at the clock to the next
@@ -54,29 +54,33 @@ func _physics_process(_dt: float) -> void:
 	if trader == null or not kitchen.host() or not kitchen.knows() or Engine.get_physics_frames() % ASKS:
 		return
 	if today.day != Day.number:
+		_ends_day()
 		_all(_new_day, [_thinks()])
 	_minds_trader()
 	if farmer:
 		_minds_farmer()
 
 
+## The farmer has been here with everything of the day before, also when the clock has made a jump, or nobody has looked
+func _ends_day() -> void:
+	for w: Dictionary in FarmerWay.line().plan if farmer else []:
+		if w.what == "fills" and done.get("%s %d" % [w.shop, w.stop], 0) != Day.number - 1:
+			fills(w.shop, w.stop, Day.number - 1)
+
+
 func _minds_farmer() -> void:
 	var secs := CartLine.secs()
 	for w: Dictionary in FarmerWay.line().plan:
-		if w.what != "fills":
+		if w.what != "fills" or secs < w.fill or done.get("%s %d" % [w.shop, w.stop], 0) == Day.number:
 			continue
-		var was := int(done.get("%s %d" % [w.shop, w.stop], 0))
-		if was >= Day.number or was == Day.number - 1 and secs < w.fill:
-			continue
-		if secs >= w.fill and secs < w.fill + 8.0 and farmer.brings(w.shop, w.stop):      # it is on its way in with that box: then when it is there
+		if secs < w.fill + 8.0 and farmer.brings(w.shop, w.stop):      # it is on its way in with that box: then when it is there
 			continue
 		fills(w.shop, w.stop)
 
 
 ## The host: this box is on the shelves
-func fills(shop: String, stop: int) -> void:
-	done["%s %d" % [shop, stop]] = Day.number
-	_all(_was_here, [shop, stop, Day.number])
+func fills(shop: String, stop: int, day := Day.number) -> void:
+	_all(_was_here, [shop, stop, day])
 	var s: Stall = market().stalls.get(shop)
 	var list := FarmerWay.stops(shop)
 	if s == null or stop >= list.size():
@@ -170,7 +174,8 @@ func _knows(w: Dictionary) -> void:
 # ------------------------------------------------------------ the trader at the camp
 
 const BOXES := 10
-const FAR := 4                                               # of these so many at most are for what comes from far away
+const FAR := 4                                               # of these so many at most are for what comes from far away,
+const BAGS := 3                                              # and so many for what stands in bags and pots
 
 
 ## Does it come today, does it open, does it go on? The host says so
@@ -190,7 +195,9 @@ func _minds_trader() -> void:
 	elif Day.hour >= TraderWay.GOES or Day.hour < Day.PARTS.morning[0] or _sold_out():
 		var s: Stall = market().stalls.get("trader")
 		if s == null or s._in.is_empty() and s.sum() == 0 or Day.hour >= TraderWay.SURELY:
-			_all(_trader_goes, [secs, s.counts() if s else {}])
+			if s:
+				s.gives_up()
+			_all(_trader_goes, [secs, s.counts() if s else {}, s != null and s.basket_back()])
 
 
 ## somebody lives here: nobody sells to a cold fireplace. And no kitchen cart is for sale there, that stands at the same place
@@ -210,19 +217,23 @@ func _sold_out() -> bool:
 	return s != null and s.counts().values().all(func(n: int) -> bool: return n == 0)
 
 
-## Ten boxes: four of what comes from far away, or as many as the camp has a place for, and the rest of what it is short of. Where nothing runs out it has only what
-## is new there, and if there is nothing new it doesn't come
+## Ten boxes, most of them full of vegetables: a few of what comes from far away, if the camp has a place for it, and the rest of what it is short of. Bags and pots
+## stand in the row behind. Where nothing runs out it has only what is new there, and if there is nothing new it doesn't come. Meat it leaves to the butcher
 func _for_camp() -> Array:
-	var near := (Worth.for_sale("grocery") + Worth.for_sale("butcher")).filter(func(id: String) -> bool: return not market().gratis(id) and not Worth.ware(id).has("cut") and Cards.all.has("ware_" + id))
-	var far := by_need(Worth.for_sale("trader")) if Stock.counts else []
+	var near := Worth.for_sale("grocery").filter(func(id: String) -> bool: return not market().gratis(id) and Cards.all.has("ware_" + id))
+	var far := by_need(Worth.for_sale("trader")).filter(func(id: String) -> bool: return not Worth.meat(id)) if Stock.counts else []
 	var st := Stock.at(kitchen)
 	var need := {}
 	for i in near.size():
 		need[near[i]] = (st.has(near[i]) / maxf(1.0, st.most(near[i])) if Stock.counts and market().has(near[i]) else 0.6) + 0.002 * ((i + Day.number * 7) % near.size())
 	near.sort_custom(func(a: String, b: String) -> bool: return need[a] < need[b])
-	var out := far.slice(0, FAR)
-	out.append_array(near.slice(0, BOXES - out.size()))
-	return out
+	var loose := []
+	var stand := []
+	for id: String in far.slice(0, FAR) + near:
+		var into := loose if Foods.has(id) else stand
+		if loose.size() + stand.size() < BOXES and (into == loose or stand.size() < BAGS):
+			into.append(id)
+	return loose + stand
 
 
 func is_open() -> bool:
@@ -232,7 +243,7 @@ func is_open() -> bool:
 @rpc("authority", "reliable")
 func _trader_comes(goods: Array, at: float, day: int) -> void:
 	came = day
-	today.camp = {goods = goods, at = at, open = false, left = -1.0}
+	today.camp = {goods = goods, at = at, open = false, left = -1.0, lent = -1}      # lent: the number of its basket, as the host knows it
 	_camp_is()
 
 
@@ -244,9 +255,10 @@ func _trader_opens() -> void:
 
 
 @rpc("authority", "reliable")
-func _trader_goes(at: float, n: Dictionary) -> void:
+func _trader_goes(at: float, n: Dictionary, basket: bool) -> void:
 	today.camp.left = at
 	today.camp.has = n
+	today.camp.basket = basket                               # somebody may have it at the camp
 	_camp_is()
 
 
@@ -276,7 +288,7 @@ func _camp_is() -> void:
 		m.open_stall("trader", s, trader.keeper)
 	elif not is_open():
 		m.close_stall("trader")
-		s.stands(false)
+		s.stands(false, c.get("basket", true))
 		s.shows(true, c.get("has", {}))
 
 
@@ -314,7 +326,7 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	done = {}
-	_knows({day = 0, free = {}, camp = {}})
+	_knows({day = 0, free = {grocery = {}, butcher = {}}, camp = {}})      # nothing of another cart's day is left
 	kept(w)
 	if farmer:
 		farmer.sets_out()

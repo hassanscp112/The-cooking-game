@@ -230,7 +230,7 @@ static func ware(id: String) -> Dictionary:
 
 ## what one can buy there. "" for all shops
 static func for_sale(shop := "") -> Array:
-	return WARES.keys().filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id) or Cards.all.has(WARES[id].get("thing", ""))))
+	return WARES.keys().map(func(id: StringName) -> String: return String(id)).filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id) or Cards.all.has(WARES[id].get("thing", ""))))
 
 
 static func price(what: String) -> int:

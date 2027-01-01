@@ -58,7 +58,7 @@ func places(p: Vector3, on: Callable, rings := [0.75, 0.95, 1.4, 1.9]) -> Array:
 			var q := Vector2(p.x, p.z) + Vector2.from_angle(TAU * i / 16.0) * ring
 			if Clearing.room_for(q, Clearing.high(q), true).distance_to(q) > 0.03 or q.distance_to(s.centre) > s.wide:
 				continue
-			if q.distance_to(s.centre) > Vector2(p.x, p.z).distance_to(s.centre) + 0.3:
+			if not s.by_cart and q.distance_to(s.centre) > Vector2(p.x, p.z).distance_to(s.centre) + 0.3:
 				continue
 			all.append(q)
 	all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(s.centre) < b.distance_to(s.centre))
@@ -90,7 +90,7 @@ func grab_here(id: String) -> void:
 	var q: Vector2 = w[0][w[0].size() / 2]
 	await stand(q.x, q.y, p)
 	await wait(0.05)
-	var food := Stall.food(id)
+	var food: String = s.shelves[id].id
 	if main.hud._word != Worth.ware(food).get("says", Worth.ware(food).get("called", Names.said(food))):
 		words.append([id, main.hud._word])
 	var price: Variant = root_of("price_" + id)
@@ -113,7 +113,7 @@ func grab_here(id: String) -> void:
 
 ## so many of these are in the basket
 func lies_in(id: String) -> int:
-	var food := Stall.food(id)
+	var food: String = s.shelves[id].id if s.shelves.has(id) else Stall.food(id)
 	return trug().things.filter(func(o: Dictionary) -> bool: return o.kind in ["ware_" + food, food, "bag_" + food]).size() if trug() else 0
 
 

@@ -506,7 +506,7 @@ func kept(w: Dictionary) -> void:
 	for shop: String in w.get("shelves", {}):
 		if stalls.has(shop):
 			stalls[shop].sets(w.shelves[shop])
-		else:
+		if not stalls.has(shop) or stalls[shop].by_cart:
 			_told[shop] = [w.shelves[shop], {}, 0]
 	var now := keep()
 	var here: Array = now.cuts
@@ -549,5 +549,5 @@ func unpack(w: Dictionary) -> void:
 			continue
 		if stalls.has(shop):
 			stalls[shop].unpack(w[shop])
-		else:
+		if not stalls.has(shop) or stalls[shop].by_cart:     # the trader comes after this, and may open anew
 			_told[shop] = w[shop]

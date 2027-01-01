@@ -14,6 +14,9 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(Saved.dir)
 	Saved.start_new(true, true)
 	main.start()
+	(main.kitchen.get_node("Guests") as Guests).coming = true
+	for i in 30:
+		await get_tree().process_frame
 	main.hud.visible = false
 	main.set_process(false)
 	(main.kitchen.get_node("Guests") as Guests).crowd.on = OS.has_environment("CROWD")
@@ -34,7 +37,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	print("LINE camp ", r.today.camp, " long ", TraderWay.line().long(), " stand ", TraderWay.line().at)
 	if r.today.camp.is_empty():
-		print("LINE it doesn't come: warm %s stage %s counts %s hour %s goods %s" % [Journey.warm(), (main.kitchen.get_node("Journey") as Journey).kitchen_cart.stage, Stock.counts, Day.hour, r._for_camp()])
+		print("LINE it doesn't come: warm %s stage %s counts %s hour %s goods %s" % [Journey.warm(), Journey.on, Stock.counts, Day.hour, r._for_camp()])
 		get_tree().quit()
 		return
 	var at: float = r.today.camp.at

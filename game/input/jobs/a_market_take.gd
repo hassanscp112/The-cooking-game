@@ -96,8 +96,8 @@ func finds(hit: Dictionary) -> bool:
 	_at = _s.aimed(from, c.camera.project_ray_normal(f.at), from.distance_to(hit.position) if hit else 3.0)
 	if _at == "" or c.place.distance_to(_there()) > FAR:
 		return false
-	_id = Stall.food(_at)
 	_shelf = _s.shelves[_at]
+	_id = _shelf.id
 	return true
 
 

@@ -103,9 +103,9 @@ func _under(on: Node3D, what: String, at: Vector3, turn := 0.0, back := 0.0) -> 
 
 
 ## The cart stands, and the Stall has hung up its own bell, and made a basket one can take
-func stands(yes: bool) -> void:
+func stands(yes: bool, basket := true) -> void:
 	_bell.visible = not yes
-	_trug.visible = not yes
+	_trug.visible = not yes and basket
 	_bed.collision_layer = 1 if yes else 0
 
 

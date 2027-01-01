@@ -36,6 +36,7 @@ const DOWN := 1.7                                            # seconds, as long 
 const OVER := 0.12                                           # its mouth so high over the bowl
 const COUNTER := 0.34                                        # so near to the line from the tray to the bowl one means the counter
 const STAND := 0.60                                          # and so far before that line one stands there, or a bit farther
+const BEFORE := Vector3(0, -0.113, 0.212)                    # from a free box to its slate
 const LEND := 4                                              # so many baskets the shops lend
 const FORGOT := 12.0                                         # seconds until an empty one that nobody wants is taken back
 const LEFT := 20.0                                           # and until the keeper has brought to the cart what is paid and still lies on the tray
@@ -91,7 +92,6 @@ var _mid := Vector3.ZERO                                     # the middle betwee
 var _before := Vector2.INF                                   # where one stands to buy
 var _basket := Transform3D(Basis(), Vector3.INF)             # where the basket to borrow stands
 var _no_basket := 0.0
-var _has_lent := 0                                           # the trader's own one
 var _idle := {}                                              # a lent basket nobody wants -> so long already
 var _swept := {}                                             # what is paid and lies on the tray -> so long
 var _out := {}                                               # what the cooks in here carry and haven't paid -> how many
@@ -142,9 +142,6 @@ func _ready() -> void:
 			push_warning("the %s has no place for %s" % [shop, id])
 	for p in spots:
 		centre += p / spots.size()
-	for spot: String in _empty:
-		if not root.find_child("price_" + spot, true, false):
-			push_warning("the %s has no slate at %s" % [shop, spot])
 	for p in spots:
 		wide = maxf(wide, p.distance_to(centre) + 0.6)
 	if _plank:
@@ -357,7 +354,7 @@ static func _apart(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> float:
 	return p[0].distance_to(p[1])
 
 
-## what lies at this place: "oil_2" is oil, "bowls_2" is a ware of its own
+## what belongs to this place by its name: "oil_2" is oil, "bowls_2" is a ware of its own. In a free box lies now this and now that: shelves[place].id
 static func food(place: String) -> String:
 	return place if Worth.ware(place) or not "_" in place else place.rsplit("_", true, 1)[0]
 
@@ -365,9 +362,9 @@ static func food(place: String) -> String:
 ## every ware of this shop once, however many places it has
 func foods() -> Array:
 	var out := []
-	for place: String in wares:
-		if food(place) not in out:
-			out.append(food(place))
+	for place: String in shelves:
+		if shelves[place].id not in out:
+			out.append(shelves[place].id)
 	return out
 
 
@@ -610,7 +607,7 @@ func _lend(dt: float) -> void:
 	var lent := market.lent()
 	var enough := LEND
 	if by_cart:                                              # it has one
-		enough = lent.size() + 1 if kitchen.thing(_has_lent) == null else 0
+		enough = mini(lent.size(), LEND) + 1 if kitchen.thing(_visit().get("lent", -1)) == null else 0
 	for t: Trug in lent:
 		var p := Vector2(t.global_position.x, t.global_position.z)
 		var idle := t.worn == 0 and not t.hooked and t.holders.is_empty() and t.things.is_empty() and p.distance_to(centre) < wide + LOST and t.global_position.distance_to(_basket.origin) > 0.4
@@ -627,8 +624,16 @@ func _lend(dt: float) -> void:
 		_no_basket += dt
 		if _no_basket > SOON or by_cart:
 			_no_basket = 0.0
-			_has_lent = market.number()
-			market.all(market.lends, [_has_lent, _basket])
+			var id := market.number()
+			if by_cart:
+				_visit().lent = id
+			market.all(market.lends, [id, _basket])
+
+
+## what is known of the trader's visit today, see trader/rounds.gd
+func _visit() -> Dictionary:
+	var r := kitchen.get_node_or_null("Trader") as Rounds
+	return r.today.camp if r else {}
 
 
 func _count(kind: String, ids: Dictionary) -> void:
@@ -730,6 +735,27 @@ func _clear_away() -> void:
 			_goes_back(it)
 		elif _is_paid(it) and (not by_cart or over_tray(it.global_position)):
 			market.carried_home(it)
+
+
+## The trader has to go now, and somebody still has something in the basket, or stopped in the middle of paying: as if they had never begun. The host does it
+func gives_up() -> void:
+	if inside > 0:
+		market.all(market.paid, [shop, -inside, 0, market.evening().coins + inside])
+	for it: Item in kitchen.items.duplicate():
+		if is_instance_valid(it) and not it.is_queued_for_deletion():
+			if _is_paid(it) and it.holders.is_empty() and not it is Trug and over_tray(it.global_position):
+				market.carried_home(it)
+			else:
+				_goes_back(it)
+
+
+## is it on its peg? Then it goes along
+func basket_back() -> bool:
+	for t: Trug in market.lent():
+		if t.worn == 0 and t.things.is_empty() and t.global_position.distance_to(_basket.origin) < 0.4:
+			market.takes_back(t)
+			return true
+	return false
 
 
 # ------------------------------------------------------------ on every device
@@ -1114,8 +1140,12 @@ func will_have(what: Dictionary) -> void:
 	for spot: String in _empty:
 		if not _slates.has(spot):
 			var at := root.find_child("price_" + spot, true, false) as Node3D
-			if at:
-				_slates[spot] = slate(at, CartStand.SLATE if by_cart else 0.7)
+			if at == null:                                   # the room has none there: on the edge of the board before the box
+				at = Node3D.new()
+				at.name = "price_" + spot
+				add_child(at)
+				at.global_transform = (_empty[spot] as Transform3D).orthonormalized() * Transform3D(Basis(), BEFORE)
+			_slates[spot] = slate(at, CartStand.SLATE if by_cart else 0.7)
 	_draw_slates()
 
 

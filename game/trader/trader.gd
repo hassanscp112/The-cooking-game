@@ -112,14 +112,18 @@ func _at_its_place() -> void:
 		rounds.has_keeper(keeper)
 
 
-## the host asks: does the cart stand where it sells?
-func is_there() -> bool:
+func _cart_stands() -> bool:
 	return stand != null and not inside and not _leads and absf(_at - _line().at.stand) < 0.05 and cart.down > 0.95
 
 
-## and everybody, before it is opened: wherever it is on this device, now it stands there
+## the host asks: does it stand where it sells, behind its scale?
+func is_there() -> bool:
+	return _cart_stands() and _sells
+
+
+## and everybody, before it is opened: wherever the cart is on this device, now it stands there
 func has_to_be_there() -> void:
-	if not is_there():
+	if not _cart_stands():
 		begin()
 		_at = _line().at.stand
 		_leads = false
