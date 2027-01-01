@@ -103,13 +103,18 @@ func shows(owned: Array, journey: bool) -> void:
 	_shows(beds, journey or "second_board" in owned)
 
 
-## a pan or an iron needs something to stand on. On a journey they ride on the carts
+## a pan or an iron needs something to stand on, in both games
 func table_for(id: String) -> void:
-	if ON.has(id) and not Journey.on:
+	if ON.has(id):
 		kitchen.bring_table(ON[id])
 		var trays := kitchen.get_node_or_null("Trays") as Trays
-		if trays:
+		if trays and not Journey.on:                         # there is one tray on a journey, and it has come already or comes by itself
 			trays.lay()
+
+
+## the tables that stand in the camp on a journey: only those that something of theirs stands on
+static func on_road(owned: Array) -> Array:
+	return owned.filter(func(id: String) -> bool: return ON.has(id)).map(func(id: String) -> String: return ON[id])
 
 
 ## somebody has just set it up: everybody does this

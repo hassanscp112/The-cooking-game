@@ -1,6 +1,6 @@
 extends "res://evening/tests/save.gd"
-## A new cart begins with very little, and everything else comes one by one (evening/kits.gd). In four parts that can run side by side:
-##   PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      or journey, saves, moved
+## A new cart begins with very little, and everything else comes one by one (evening/kits.gd). In five parts that can run side by side:
+##   PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      or journey, stations, saves, moved
 
 var ENDLESS := [0, 5, 11]                                    # board, ladle, knife and three bowls
 const FULL := ["cutting", "stoves"]
@@ -16,6 +16,8 @@ func tests() -> Array[Callable]:
 		return [_journey_first, _journey_steps, _journey_goes_on, _clean_up]
 	if part == "moved":
 		return [_table_moved_before, _table_moved_between, _in_its_place, _in_its_place_again, _in_its_place_on_the_road, _clean_up]
+	if part == "stations":
+		return [_stations_on_the_road, _stations_go_on, _clean_up]
 	if part == "saves":
 		return [_older_save, _older_journey, _both_carts, _kitchen_before_kits, _full, _clean_up]
 	return [_first_morning, _wishes, _friends_knife, _steps, _all_there, _clean_up]
@@ -324,6 +326,53 @@ func _older_save() -> void:
 	check("and its foods", ["beef", "mushroom", "carrot", "onion", "bread", "cream", "walnut"].all(func(s: String) -> bool: return s in e.can().foods), e.can().foods)
 	check("what it had bought", k.has_node("Mortars") and k.has_node("Trays") and k.has_node("Fishing"))
 	check("and nobody brings what it has", y.next_one() == ("sack_8" if Worth.gift("catdish").is_empty() else "catdish"), y.next_one())   # the cats' dish is newer than such a cart
+
+
+## a pan, irons or a basket of loaves that hang in the air because the table under them is missing. None of them comes as a gift on a journey: one buys them
+func _hang() -> Array:
+	var on: OnCart = (k.get_node("Moves") as Moves).cart
+	return OnCart.ALL.filter(func(p: String) -> bool: return on.here(p) and on.line(p).at.origin.y > -5.0 and not on.on_wood(Vector2(on.line(p).at.origin.x, on.line(p).at.origin.z)))
+
+
+func _stations_on_the_road() -> void:
+	await _begin(false, true)
+	_burns()
+	check("no table in the camp yet", not _spots().any(func(s: String) -> bool: return s in FULL), _spots())
+	for id: String in ["pan", "flour", "burger", "ramen", "masgouf"]:
+		if not Worth.gift(id):
+			continue
+		await _sets_up(id)
+		check("   and nothing hangs in the air", _hang().is_empty(), _hang())
+		check("   its table stands there", Kits.ON[id] in _spots(), _spots())
+	check("one tray at most", k.of("carry_tray").size() <= 1, k.of("carry_tray").size())
+	var t: Table = k.tables.filter(func(o: Table) -> bool: return o.spot == "stoves")[0]
+	var eggs: Vector3 = (k.get_node("Moves") as Moves).cart.line("eggs").at.origin
+	check("eggs beside the pan", t.gap(Vector2(eggs.x, eggs.z)) <= 0.0, eggs)
+
+
+func _stations_go_on() -> void:
+	var has := _spots()
+	k.become(bytes_to_var(var_to_bytes(k.whole())))
+	await wait(0.2)
+	check("a friend sees the same tables", _spots() == has and _hang().is_empty(), [_spots(), has, _hang()])
+	for older: bool in [false, true]:
+		e.save()
+		var w := Saved.read()
+		if older:
+			w.game = "older"
+			w.whole.tables = w.whole.tables.filter(func(s: String) -> bool: return s not in FULL)      # as it was when they were missing
+			Saved.write(w)
+		e.open = false
+		main.to_front()
+		await wait(0.2)
+		await start_again()
+		g.crowd.on = false
+		await wait(0.3)
+		var now := _spots()
+		now.sort()
+		var was := has.duplicate()
+		was.sort()
+		check("and who goes on%s has them, too" % (" with a newer game" if older else ""), Journey.on and now == was and _hang().is_empty(), [now, was, _hang()])
 
 
 func _older_journey() -> void:
