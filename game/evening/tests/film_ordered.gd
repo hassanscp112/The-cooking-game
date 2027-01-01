@@ -58,5 +58,5 @@ func story() -> void:
 		await wait(0.2)
 		t += 0.2
 	print("said: ", e.slips.get(ids[0], {}).get("line"), " right ", e.slips.get(ids[0], {}).get("right"), " coins ", e.coins_in(ids[0]), " after ", t)
-	await see("answer", Vector2(p.x, -0.45), p + Vector3.UP * 0.05)
+	await see("answer", Vector2(p.x, -0.45), p + Vector3.UP * 0.05, 2.5)      # until it has finished writing
 	await see("answer_far", Vector2(0.0, -1.0), Vector3(0.0, 1.0, 0.55))

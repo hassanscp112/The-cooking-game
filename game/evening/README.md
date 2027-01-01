@@ -90,7 +90,7 @@ var orders := {ribs_sauced = ["Ribs with sauce", ["roast", "kebab"], ["lamb_ribs
 - `Orders.compare(dish, order)` looks at `dish.seen`: what one sees in it. A patty in there is a patty and no beef, a broth made of a chicken is no chicken (`dish.juice`).
 - All of it: the price and 2 coins more, 3 for four foods or more (`Worth.ORDER`). One thing more in it: the price. One thing missing, or two too many: three quarters (`Worth.NEARLY`). Anything else is judged like every dish: good, but not what it wanted, half. Burnt, raw or dull counts as always.
 - The slip shows the dish and its foods, after the answer a tick or a stroke at each of them (`Paper._list`). Never a cross.
-- `orders.tscn` cooks every meal of the list by numbers, leaves out each food once and looks at its picture. `film_orders.tscn` draws the slips: look at a new one there.
+- `orders.tscn` cooks every meal of the list by numbers, leaves out each food once and looks at its picture. `film_orders.tscn` draws the slips: look at a new one there. `film_ordered.tscn` is the same in the running game, with a real burger for the one who wants one.
 
 ## Children
 Somebody big may bring a child or two (`travelers/`; its kind begins with `kid_`). A child has its own slip, food and coins like everybody, but:
@@ -115,6 +115,7 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
 	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=saves
 	godot --headless --fixed-fps 60 res://evening/tests/orders.tscn     # everything one can order: is it recognised, who orders what, how often, what it pays
+	evening/tests/orders_two.sh                                         # do friends at the same cart read the same order, and the same answer?
 	evening/tests/small_four.sh [journey]                               # four cooks on a cart that begins with very little
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR
