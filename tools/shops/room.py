@@ -66,36 +66,40 @@ def feet(p, f, tile, low=.22, much=.8):
 
 def finished(make, name):
     def f(with_heaps=True):
-        b = make()
-        file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'heaps_%s.json' % name)
-        if with_heaps and os.path.exists(file):
-            from scipy.spatial.transform import Rotation
-            for h in json.load(open(file)):
-                if getattr(b, 'stocked', False):               # every piece of it can be bought: stock.py
-                    for q in h['at']:
-                        m = np.eye(4)
-                        m[:3, :3], m[:3, 3] = Rotation.from_quat(q[3:]).as_matrix(), q[:3]
-                        stock.sell(b, h['ware'] if isinstance(h['ware'], str) else h['kind'], h['kind'], m, getattr(b, 'near', False))
-                    continue
-                A = np.array([q[:3] for q in h['at']])
-                for i, q in enumerate(h['at']):
+        return laid(make(), name, with_heaps)
+    return f
+
+
+def laid(b, name, with_heaps=True):
+    """puts everything on its shelves that has fallen into heaps (piles.py NAME)"""
+    file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'heaps_%s.json' % name)
+    if with_heaps and os.path.exists(file):
+        from scipy.spatial.transform import Rotation
+        for h in json.load(open(file)):
+            if getattr(b, 'stocked', False):               # every piece of it can be bought: stock.py
+                for q in h['at']:
                     m = np.eye(4)
                     m[:3, :3], m[:3, 3] = Rotation.from_quat(q[3:]).as_matrix(), q[:3]
-                    last = i == len(h['at']) - 1 and h['ware']
-                    if last:                                   # the topmost one is a real one, the game puts it there
-                        name_ = h['ware'] if isinstance(h['ware'], str) else h['kind']      # 'potato_2': a second place for the same food
-                        b.tops[name_] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
-                        b.mark('ware_' + name_, q[:3])
-                    else:
-                        near = getattr(b, 'near', False)
-                        d = A - A[i]
-                        if near and len(A) > 6 and ((np.hypot(d[:, 0], d[:, 2]) < np.maximum(d[:, 1], 0) * 1.1 + .012) & (d[:, 1] > .025)).any():      # others lie on it, so little of it shows
-                            near = .4
-                        foods.into(b, h['kind'], m, near)
-        if getattr(b, 'stocked', False) and getattr(b, 'goods', None):
-            for name_, q in stock.places(b).items():           # until the market counts what is left, the last one is a real thing that it puts there
-                m = b.goods.from_[q[-1]][3]
-                b.tops[name_] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
-                b.mark('ware_' + name_, m[:3, 3], math.degrees(math.atan2(m[0, 2], m[2, 2])))
-        return b
-    return f
+                    stock.sell(b, h['ware'] if isinstance(h['ware'], str) else h['kind'], h['kind'], m, getattr(b, 'near', False))
+                continue
+            A = np.array([q[:3] for q in h['at']])
+            for i, q in enumerate(h['at']):
+                m = np.eye(4)
+                m[:3, :3], m[:3, 3] = Rotation.from_quat(q[3:]).as_matrix(), q[:3]
+                last = i == len(h['at']) - 1 and h['ware']
+                if last:                                   # the topmost one is a real one, the game puts it there
+                    name_ = h['ware'] if isinstance(h['ware'], str) else h['kind']      # 'potato_2': a second place for the same food
+                    b.tops[name_] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
+                    b.mark('ware_' + name_, q[:3])
+                else:
+                    near = getattr(b, 'near', False)
+                    d = A - A[i]
+                    if near and len(A) > 6 and ((np.hypot(d[:, 0], d[:, 2]) < np.maximum(d[:, 1], 0) * 1.1 + .012) & (d[:, 1] > .025)).any():      # others lie on it, so little of it shows
+                        near = .4
+                    foods.into(b, h['kind'], m, near)
+    if getattr(b, 'stocked', False) and getattr(b, 'goods', None):
+        for name_, q in stock.places(b).items():           # until the market counts what is left, the last one is a real thing that it puts there
+            m = b.goods.from_[q[-1]][3]
+            b.tops[name_] = [round(float(x), 4) for x in m[:3].T.reshape(-1)]
+            b.mark('ware_' + name_, m[:3, 3], math.degrees(math.atan2(m[0, 2], m[2, 2])))
+    return b

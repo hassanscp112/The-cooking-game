@@ -91,6 +91,9 @@ Hassan: "I told you to remove the fake vegetables", "Even the shop needs to have
 - Taken is always a piece nothing else lies on, so nothing ever hovers. What holds the goods is lit empty and full, and the game goes from one to the other.
 - It costs no draw. The pieces cost triangles: the grocery has 454 (39,000 on the PC, 23,000 on the phone). `b.plain = True` is needed for the phone, and both rooms must sell the same pieces (make.py stops if not).
 - Look at it full, half empty and empty: `LEFT=0.5 shops/tests/look.sh ...`, and the same with `PHONE=1`.
+- Heaps hold whole kilos or bunches only: `LOTS` in `stock.py`, the same numbers as in the market. `piles.py` takes off what is over.
+- What stands before the door can be for sale too: `tools/shops/porch_grocery.py` writes `front.json` beside its `.glb`, its places count from 50 on, and `shops.gd` (`BEFORE`, `also()`) puts both together.
+- Round food (`BALLS` in `foods.py`) has its sides spread evenly. From about 24 degrees between two sides on the ink draws a line there, and a tomato looks speckled.
 - In the game: `places()`, `on_shelf(place)`, `piece(place, i)`, `left(place, n)` in `game/shops/shops.gd`.
 
 ## Small files

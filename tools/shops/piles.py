@@ -1,5 +1,5 @@
 """Lets the foods fall into their baskets, crates and bowls (Blender's rigid bodies), so that every heap lies the way such a heap lies.
-python piles.py grocery      reads the piles of room_grocery.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
+python piles.py grocery      (or porch: what stands before it) reads the piles of room_grocery.py, writes heaps_grocery.json: [{kind, ware, at: [x, y, z, qx, qy, qz, qw] each}], the topmost one last
 Only what has changed is let go again. pip install bpy"""
 import hashlib
 import json
@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
 import foods
 import stock
+import porch_grocery
 import rooms
 from hand import place, unit
 
@@ -133,7 +134,7 @@ def fall(p, tri, r):
 
 if __name__ == '__main__':
     name = sys.argv[1]
-    b = rooms.ALL[name](with_heaps=False)
+    b = porch_grocery.goods(with_heaps=False) if name == 'porch' else rooms.ALL[name](with_heaps=False)
     NEAR = getattr(b, 'near', False)
     tri = np.concatenate(b.p)
     file = os.path.join(HERE, 'heaps_%s.json' % name)
@@ -153,4 +154,7 @@ if __name__ == '__main__':
     if getattr(b, 'stocked', False):                           # the one that is taken first comes last
         for h in out:
             h['at'] = stock.order(h['kind'], h['at'])
+            if len(h['at']) > 1:
+                h['at'] = h['at'][:len(h['at']) // stock.LOTS.get(h['kind'], 1) * stock.LOTS.get(h['kind'], 1)]
+                print('%-10s %d' % (h['ware'] if isinstance(h['ware'], str) else h['kind'], len(h['at'])), end='  ')
     json.dump(out, open(file, 'w'), separators=(',', ':'))

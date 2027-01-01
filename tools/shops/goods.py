@@ -1,5 +1,5 @@
 """The pictures for clay, glaze, willow and what lies in heaps (household/crocks.py), painted here. They come behind the scans of tiles.py.
-python goods.py       puts these pictures behind the others in game/shops/tiles.png, without the scans"""
+python goods.py       puts these pictures behind the others in game/shops/tiles.png, without the scans. With names behind it (goods.py chickpeas): only these"""
 import math
 import os
 
@@ -101,6 +101,11 @@ def knit():
     return (np.clip(wool * (.34 + .74 * round_)[..., None] * (1 + .06 * _soft(r, SIZE, (120, 120)) + .05 * _soft(r, SIZE, (12, 12)))[..., None], 0, 1))
 
 
+def chickpeas():
+    """dry ones, the colour of grains/grain.gd, in two sizes so that they don't look sieved"""
+    return _seeds(np.random.default_rng(37), 420, 15.5, (.70, .545, .33), .09, 1.08, .05)
+
+
 if __name__ == '__main__':
     import sys
     sys.path[:0] = [HERE, os.path.join(HERE, '..', 'art'), os.path.join(HERE, '..', 'art', 'place')]
@@ -110,7 +115,8 @@ if __name__ == '__main__':
     old = np.asarray(Image.open(f).convert('RGB'))
     pile = np.zeros((len(NAMES) * SIZE, SIZE, 3), 'uint8')      # every page that isn't from here stays as it is
     pile[:min(len(old), len(pile))] = old[:len(pile)]
-    mine = dict(zip(GOODS, pages()), knit=knit())
+    mine = dict(zip(GOODS, pages()), knit=knit(), chickpeas=chickpeas())
+    mine = {k: q for k, q in mine.items() if k in sys.argv[1:] or len(sys.argv) < 2}
     m = os.path.join(HERE, 'mean.npy')
     was = np.load(m)
     mean = np.zeros((len(NAMES), 3))

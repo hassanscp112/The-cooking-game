@@ -17,7 +17,8 @@ from hand import Bag
 from tiles import NAMES
 
 MOST, BED = 63, 63                                             # so many pieces a place may have, and the rank of what holds them
-GRAIN = {'lentil_sack': 'lentils', 'pea_sack': 'peas', 'flour_sack': 'flour'}      # a small open sack of it, as large as the one that stands on the cart's tail (pantry/part.gd)
+GRAIN = {'lentil_sack': 'lentils', 'pea_sack': 'peas', 'flour_sack': 'flour', 'chickpea_sack': 'chickpeas'}      # a small open sack of it, as large as the one that stands on the cart's tail (pantry/part.gd)
+LOTS = dict(potato=4, tomato=4, beetroot=4, cucumber=4, carrot=4, onion=3, spinach=3, parsley=3, lemon=5, garlic=5, pepper=6, chili=6, mushroom=9)      # so many are a kilo or a bunch in the market (evening/worth.gd): no heap has half of one
 _told = lambda m: [round(float(x), 4) for x in m[:3].T.reshape(-1)]
 
 
@@ -36,8 +37,8 @@ def sell(b, place, kind, m, near=True):
         from household import crocks
         i, q = len(g.from_), Bag(5 + len(g.from_))
         fold = lambda A, H: 1 + .035 * np.sin(A * 2 + i) + .022 * np.sin(A * 5 + i * 2) * (H > .08)
-        crocks.turned(q, [(.086, 0), (.103, .030), (.105, .085), (.095, .142), (.116, .152), (.114, .178), (.094, .186), (.084, .170)], (0, 0, 0), 'sack', (14 if crocks.N > 12 else 7), 2., shape=fold, wob=0)
-        a = np.linspace(0, 2 * np.pi, (14 if crocks.N > 12 else 7) + 1)
+        crocks.turned(q, [(.086, 0), (.103, .030), (.105, .085), (.095, .142), (.116, .152), (.114, .178), (.094, .186), (.084, .170)], (0, 0, 0), 'sack', (12 if crocks.N > 12 else 7), 2., shape=fold, wob=0)
+        a = np.linspace(0, 2 * np.pi, (12 if crocks.N > 12 else 7) + 1)
         ring = np.stack([np.cos(a) * .088, 0 * a + .168, -np.sin(a) * .088], 1)
         P = np.array([[x, y, (0, .190, 0)] for x, y in zip(ring, ring[1:])])
         q.tris(P, P[:, :, [0, 2]] * crocks.GRAIN.get(GRAIN[kind], 5.) + i * .37, GRAIN[kind], q.group())
@@ -59,7 +60,7 @@ def seen(b, rest, many=90):
     rank = np.zeros(len(g.from_), int)
     for q in places(b).values():
         rank[q] = np.arange(len(q))
-    eyes = []
+    eyes = list(getattr(b, 'eyes', []))                        # from where one looks at it: in a room from anywhere
     while len(eyes) < many * 3:
         e = np.array([r.uniform(-b.w + .2, b.w - .2), r.choice([.75, 1.2, 1.62, 1.62, 2.0]), r.uniform(-b.d + .2, b.d - .2)])
         if not any((o[0] == 'box' and np.all(np.abs(e - o[1]) < np.array(o[2]) + .02)) or (o[0] == 'drum' and np.hypot(*(e - o[1])[[0, 2]]) < o[2] and abs(e[1] - o[1][1]) < o[3]) for o in b.solid):
@@ -196,14 +197,14 @@ def put(b, room, lit, fewer=None):
     out, a = [], 0
     with_ = lambda l, k: np.concatenate([l[..., :2], (4 * k ** 2)[..., None]], 2)      # corners() keeps the root of a quarter of it
     num = {}
-    at = list(places(b))
+    at, first = list(places(b)), getattr(b, 'first', 0)          # first: what stands outside counts from there on, so that it never has the number of something inside
     for i, (place, kind, many, m) in enumerate(b.goods.from_):
         e = slice(a, a + many)
         a += many
         v, uv, c, w, tri = corners(P[e], U[e], B[e], T[e], S[e], with_(bare[e], much[e]))
         r = num[place] = num.get(place, -1) + 1
         w = w.copy()
-        w[:, 1] = (at.index(place) + 1) * 64 + r + .98 * w[:, 1].clip(0, 1)
+        w[:, 1] = (first + at.index(place) + 1) * 64 + r + .98 * w[:, 1].clip(0, 1)
         out.append((v, uv, c, w, tri))
     goods = sum(len(q[4]) for q in out)
     for k in range(len(at)):
@@ -213,7 +214,7 @@ def put(b, room, lit, fewer=None):
             if fewer:
                 v, uv, c, w, tri = fewer(v, uv, c, w, tri, on)
             w = w.copy()
-            w[:, 1] = (k + 1) * 64 + BED + .98 * w[:, 1].clip(0, 1)
+            w[:, 1] = (first + k + 1) * 64 + BED + .98 * w[:, 1].clip(0, 1)
             out.append((v, uv, c, w, tri))
     print('stock: %d pieces at %d places, %d triangles, and %d of what holds them' % (len(b.goods.from_), len(at), goods, sum(len(q[4]) for q in out) - goods))
     return bed < 0, join(out)

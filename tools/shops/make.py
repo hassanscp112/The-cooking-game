@@ -245,7 +245,7 @@ def make(name, quick, glb):
     small = np.isin(t[:, 0], (WOOL, ROPE)) | np.isin(s, list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
     food = np.isin(t[:, 0], FOOD)
     all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
-    most = MOST - (len(shelves[4]) if shelves else 0)
+    most = b.h.get('most', MOST) - (len(shelves[4]) if shelves else 0)
     if swung:                                                  # what swings counts too, and the room gets what is left
         P, U, T, B, S = swung
         L = light.shine(P, U, T, B, S, b.lamps, b.doors, 24 if quick else 96, 1 if quick else 2, more=whole)
