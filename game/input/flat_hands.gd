@@ -2872,6 +2872,8 @@ func _find_place(anywhere := false) -> void:
 		_on_ground(want)
 	else:
 		_on_table(on, want)
+		if not _place_ok and want.distance_to(_spot) > 0.001:    # a stove wants it: its handles may stick out over the edge
+			_on_table(on, want, false, true)
 	if _place_ok or not anywhere or not laying.is_turned() and _where_it_was(it):      # once you have turned it, its old place would turn it back
 		return
 	_on_table(on, want, true)
@@ -2971,7 +2973,7 @@ func _leans_on(q: PhysicsShapeQueryParameters3D, at_: Transform3D) -> bool:
 	return false
 
 
-func _on_table(on: Table, want: Vector3, any_way := false) -> void:
+func _on_table(on: Table, want: Vector3, any_way := false, sticks_out := false) -> void:
 	var it := hand().held
 	var own := _own()
 	var low := on.low() + Vector2(0.01, 0.01)
@@ -2992,6 +2994,9 @@ func _on_table(on: Table, want: Vector3, any_way := false) -> void:
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z)),
 			Rect2(-_reaches(b, Vector3.LEFT), -_reaches(b, Vector3.FORWARD), 0, 0).expand(Vector2(_reaches(b, Vector3.RIGHT), _reaches(b, Vector3.BACK)))])
+		if sticks_out:
+			ways[-1][2] = on.mine(Vector2(want.x, want.z))
+			ways[-1][3] = ways[-1][2]
 	for k in (600 if laying.is_turned() else 150):               # turned as you want it, further off rather than another way round
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
