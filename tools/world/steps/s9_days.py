@@ -33,12 +33,12 @@ def smooth_circle(deg):
     a = np.radians(np.asarray(deg, 'f8')); return np.degrees(np.arctan2(smooth(np.sin(a)), smooth(np.cos(a)))) % 360
 
 
-def from_step(P, seed=0, years=1):
-    """Days of the weather step, {name: (365, years)}. Its rain falls in one piece around an hour (the same sentences as hours() there), so a start and a length say it all."""
+def from_step(places, seed=0, years=1):
+    """Days of the weather step, one {name: (365, years)} for each place. Its rain falls in one piece around an hour (the same sentences as hours() there), so a start and a length say it all. Many places at once are quicker."""
     from steps.s5_days import Days, course
-    w = P['_world']
+    w = places[0]['_world']
     if getattr(w, 'days_', None) is None or w.days_.seed != int(seed): w.days_ = Days(w, seed, sky=(getattr(w, 'weather', None) or {}).get('sky'))
-    o = {k: np.asarray(v[0], 'f8') for k, v in w.days_.at([P['lat']], [P['lon']], years).items() if np.ndim(v) == 2}; h = np.arange(24) + .5; coast, cold, loud = o['coast'] > .5, o['mean'] < 2, o['thunder'] > .5; at = np.zeros(365 * years)
+    o = {k: np.asarray(v, 'f8') for k, v in w.days_.at([P['lat'] for P in places], [P['lon'] for P in places], years).items() if np.ndim(v) == 2}; h = np.arange(24) + .5; coast, cold, loud = o['coast'] > .5, o['mean'] < 2, o['thunder'] > .5; at = np.zeros(o['rain'].shape)
     for m, name in ((~loud & ~cold, 'rain'), (~loud & cold, 'snow'), (loud & coast, 'thunder coast'), (loud & ~coast, 'thunder inland')): q = np.cumsum(course(name, h)); at[m] = np.interp(o['hour'][m] * q[-1], q, h)
     n = np.clip(o['rain'] / (np.where(loud, 7., 1.1 + 4 * o['shower'] ** 2) * np.where(cold, .5, 1.)), .8, 20); d = dict(rain0=o['rain'], high=o['high'], low=o['low'], cloud=o['cloud'], wind=o['wind'], wind_from=o['wind_from'], dew_point=o['dew'], rain_from=np.clip(at - n / 2, 0, 24 - n), rain_hours=n, thunder=o['thunder'], foggy=o['fog'], dusty=o['dust'])
-    return {k: v.reshape(years, 365).T for k, v in d.items()}
+    return [{k: v[i].reshape(years, 365).T for k, v in d.items()} for i in range(len(places))]
