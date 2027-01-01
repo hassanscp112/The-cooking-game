@@ -127,7 +127,7 @@ func _say(all: Array) -> void:
 			_now(t, o, s[2], s[3], s[4], clampf(s[5], 0.0, 60.0))
 
 
-## for a friend who comes late. What is on the skin of a part of an animal tells whoever keeps the crusts, see Grill.pack()
+## for a friend who comes late. What is on the skin of a part of an animal comes with its crust, see LimbCare.pack()
 func pack() -> Dictionary:
 	var out := {}
 	for it in kitchen.items:
@@ -139,6 +139,6 @@ func pack() -> Dictionary:
 func unpack(w: Dictionary) -> void:
 	for id: Variant in w:
 		var o := kitchen.thing(id) as Food
-		if o and w[id] is Array and w[id].size() == 5:
-			o.glazed = w[id]
+		if o and w[id] is Array and w[id].size() == 4 and w[id][0] is Color and w[id][1] is PackedFloat32Array and w[id][1].size() == 6 and w[id][2] is Basis:
+			o.glazed = w[id].duplicate()
 			o._show_glaze()

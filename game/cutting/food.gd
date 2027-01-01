@@ -854,6 +854,15 @@ func set_bars(all: Array) -> void:
 	_show_bars()
 
 
+## and what one has to tell set_bars() for them to stay as they are
+func bars() -> Array:
+	return barred.map(func(m: Array) -> Array:
+		var side: Vector4 = m[0]
+		var way: Vector4 = m[1]
+		var across := Vector3(way.x, way.y, way.z)
+		return [form * Vector3(side.x, side.y, side.z), form * across, way.w + across.dot(mid), side.w])
+
+
 func _show_bars() -> void:
 	var side := PackedVector4Array()
 	var way := PackedVector4Array()

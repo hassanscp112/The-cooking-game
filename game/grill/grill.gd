@@ -108,6 +108,66 @@ func iron() -> Grate:
 	return f.irons.get(grate.id) as Grate if f and grate and is_instance_valid(grate) else null
 
 
+# ---------------------------------------------------------------- the friends
+
+const TELL := 1.1                # seconds: then the host tells how brown one of the things on the grate is, place by place
+var _tell := 0.0
+var _told := 0
+
+
+## the lines of the bars stay on what they burnt into, wherever that went since
+func pack() -> Dictionary:
+	var bars := {}
+	for it in kitchen.items:
+		if it is Food and (it as Food).barred:
+			bars[it.id] = (it as Food).barred.duplicate(true)
+	return {bars = bars, glaze = glaze.pack()}
+
+
+func unpack(w: Dictionary) -> void:
+	for id: Variant in w.get("bars", {}):
+		var o := kitchen.thing(id) as Food if id is int else null
+		var all: Variant = w.bars[id]
+		if o and all is Array and all.size() <= 2 and all.all(func(m: Variant) -> bool: return m is Array and m.size() == 2 and m[0] is Vector4 and m[1] is Vector4 and m[0].is_finite() and m[1].is_finite()):
+			o.barred = all.duplicate(true)
+			o._show_bars()
+	glaze.unpack(w.get("glaze", {}))
+
+
+func _tell_crusts(g: Grate, dt: float) -> void:
+	_tell += dt
+	if _tell < TELL or not kitchen.host() or not kitchen.linked() or multiplayer.get_peers().is_empty():
+		return
+	_tell = 0.0
+	if g.t.bits.is_empty():
+		return
+	_told = (_told + 1) % g.t.bits.size()
+	var id: int = g.t.bits[_told].id
+	var l := kitchen.thing(id) as Limb
+	var s: Skillet.Sear = frying().sears.get(id)
+	if l and l.crust.touched:
+		_say_crust.rpc(id, l.crust.pack(), l.seared)
+	elif l == null and s:
+		_say_sides.rpc(id, s.brown, s.wet)
+
+
+@rpc("authority", "unreliable_ordered", "call_remote", 5)
+func _say_crust(id: int, b: PackedByteArray, faces: PackedFloat32Array) -> void:
+	var l := kitchen.thing(id) as Limb
+	if l and Array(faces).all(func(x: float) -> bool: return is_finite(x)):
+		l.crust.unpack(b)
+		l.take_seared(faces)
+
+
+## everybody works it out alike, but who came in the middle of it, or whose machine stood still for a moment, is behind for ever
+@rpc("authority", "unreliable_ordered", "call_remote", 5)
+func _say_sides(id: int, brown: PackedFloat32Array, wet: PackedFloat32Array) -> void:
+	var s: Skillet.Sear = frying().sears.get(id)
+	if s and brown.size() == 6 and wet.size() == 6 and Array(brown + wet).all(func(x: float) -> bool: return is_finite(x)):
+		s.brown = brown
+		s.wet = wet
+
+
 # ---------------------------------------------------------------- every frame
 
 var _stood := Transform3D()
@@ -120,6 +180,7 @@ func _process(dt: float) -> void:
 		frying().carried(grate)
 	if g:
 		_drips(g, dt)
+		_tell_crusts(g, dt)
 	fire.frame(dt)
 
 

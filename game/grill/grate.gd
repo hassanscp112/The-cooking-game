@@ -190,7 +190,9 @@ func _line(b: Tumble.Bit, o: Item, hot: float, inv: Transform3D, dt: float) -> v
 	var f := o as Food
 	var turn := (inv * f.global_transform).basis.orthonormalized()
 	var face := (turn.inverse() * Vector3.DOWN).normalized()
-	var mine: Array = marks.get_or_add(b.id, [])
+	if not marks.has(b.id):                                  # it was here before, or is a piece of something that was: its lines stay
+		marks[b.id] = f.bars()
+	var mine: Array = marks[b.id]
 	var m: Array = []
 	for x: Array in mine:
 		if (x[0] as Vector3).dot(face) > 0.8:
