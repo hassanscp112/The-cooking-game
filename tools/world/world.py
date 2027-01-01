@@ -41,6 +41,7 @@ LAYERS = {
     'tide':       (3, 'f', (), 'f2', 'm', 'between low and high water at spring tide'),
     'wind':       (4, 'c', (12, 2), 'f4', 'm/s', 'wind near the ground, to the east and to the north'),
     'wind_up':    (4, 'c', (12, 2, 2), 'f4', 'm/s', 'wind at 1500 m (850 hPa) and at 3000 m (700 hPa), to the east and to the north; it carries the water'),
+    'wind_top':   (4, 'c', (12, 2), 'f4', 'm/s', 'wind at 12 km (200 hPa), to the east and to the north; great tropical storms need it to agree with the wind below'),
     'pressure':   (4, 'c', (12,), 'f4', 'hPa', 'pressure at the height of the sea'),
     'air':        (4, 'c', (12,), 'f4', 'C', 'heat of the air 2 m above ground, brought down to the height of the sea (6.0 C a km)'),
     'rain_rough': (4, 'c', (12,), 'f4', 'mm a month', 'rain as the winds\' step sees it'),
