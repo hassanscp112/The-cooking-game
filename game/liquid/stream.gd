@@ -47,6 +47,7 @@ func _init() -> void:
 	mat.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
 	mat.render_priority = 110
 	material_override = mat
+	layers = Item.IN_A_POT                                   # not lit by the coals under the pot it falls into
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	top_level = true
