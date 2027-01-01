@@ -26,7 +26,7 @@ YEARS = 6e6         # a: how long rivers work on the mountains
 START = .3          # share of the mountains' height that stands when rivers begin; the rest rises while they cut
 CUT = 10.           # km: how long a dam a river of 1 m3/s has cut through by now; grows with the root of the water
 OPEN = 1.25         # open water gives off so many times what Oudin's formula says for plants
-HUMID = 12.         # mm a year that run off even the driest land on the average of millions of years: deserts were green again and again, and their dead valleys are from then
+HUMID = 25.         # mm a year that run off even the driest land on the average of millions of years: deserts were green again and again, and their dead valleys are from then
 LOW_SEA = -110.     # m: the sea in an ice age
 FLOOD = 60.         # root of the m3/s that put all of a flat cell of 20 km under water
 WETTER = 4.         # so many times more water reached closed basins in the wettest times: the salt flats of today
@@ -113,6 +113,15 @@ def piece(b, r0, r1, c0, c1):
     col = np.arange(c0, c1) % W; return {n: (a[r0:r1][:, col] if isinstance(a, np.ndarray) and a.ndim == 2 else a[r0:r1] if n == 'ew' else a) for n, a in b.items()}
 
 
+def ragged(old, cell, seed):
+    """The ground of `old` on a grid twice as fine (cell km), with a coast that is not made of squares: bays and headlands of 60 km down to single cells, strong where the coast is high and rocky, weak where it is low and waves straighten it."""
+    sh = (old.h, old.w); z, wet = old.z.reshape(sh), old.wet.reshape(sh) > 0; L = (~wet).astype('f4'); p = bigger(L, 2); near = bigger(gf(L, .8), 2); full = bigger(z, 2)
+    up, down = bigger(gf(np.maximum(z, 1) * L, .8), 2) / np.maximum(near, 1e-3), bigger(gf(np.minimum(z, -1) * (1 - L), .8), 2) / np.maximum(1 - near, 1e-3)
+    q = .5 * p + .5 * near + noise(p.shape, cell, seed, (70, 25, 10), 1.) * (.1 + .28 * np.clip(up / 200, 0, 1)) - .5; band = (near > .02) & (near < .98)          # q above 0: land
+    new = np.where(q > 0, np.maximum(up * np.clip(.35 + 1.3 * q, 0, 1), 1), np.minimum(down * np.clip(-2 * q, .05, 1), -1)); same = np.where(q > 0, p > .999, p < .001)
+    return np.where(band & ~same, new, full).astype('f4')
+
+
 def build(b, seed=1, plan=((1, 12, .45), (2, 9, .35), (4, 5, .2)), log=print, rim=False):
     """Lets rivers work on the bag `b`. plan: (how much finer than grid f, steps, share of the time). rim: the piece ends in the middle of land. Gives the Ground in its finest grid."""
     raw, base, cell = b['raw'], b['base'], b['cell']; many = lambda a, k: np.repeat(np.repeat(a, k, 0), k, 1); t0 = time.time(); g = None
@@ -121,7 +130,7 @@ def build(b, seed=1, plan=((1, 12, .45), (2, 9, .35), (4, 5, .2)), log=print, ri
     for k, steps, share in plan:
         cm = cell * 1000 / k; yrs = YEARS * share / steps; rk = bigger(raw, k); band = carve.bands(rk, cm, seed + 7, wide=max(14e3, 2.5 * cm)) if k < 4 else bigger(band, 2)
         KK = K * 10 ** (HARDER * (1 - 2 * np.clip(bigger(b['hard'], k) + band * bigger(folds, k), 0, 1)))
-        if g is not None: z = bigger(g.z.reshape(g.h, g.w), 2) + noise(rk.shape, cell / k, seed + k, (30, 12), 12.) * (rk > 0)
+        if g is not None: z = ragged(g, cell / k, seed + 3 * k); z += noise(rk.shape, cell / k, seed + k, (30, 12), 12.) * np.clip(z / 20, 0, 1)
         old = g; edge = None
         if rim: edge = np.zeros(rk.shape, bool); edge[:2] = edge[-2:] = True; edge[:, :2] = edge[:, -2:] = True
         g = carve.Ground(z, bigger(rising + b['up'], k), KK, bigger(np.hypot(b['run'], HUMID), k) / 1000, bigger(b['dry'], k) / 1000, cm, np.repeat(b['ew'] * 1000 / k, k), steep=steepest(cm), cutk=CUT, seed=seed, rim=edge,
@@ -175,7 +184,7 @@ def after(g, b, k, age, seed, log=print):
     """Ice ages over the carved ground g, rivers on the shelf while the sea is low, the sea comes back, deltas grow into it, water of today."""
     sh = (g.h, g.w); z, till = iced(g, b, k, age, seed); g.z = z.astype('f4').ravel().copy(); g.laid = g.laid + till.ravel(); g.room[:] = 0; old = g.wet.copy()
     g.zero, g.years, g.lift = LOW_SEA, 0., np.zeros_like(g.lift)
-    for i in range(3): g.water(1, quick=i > 0); g.step(5e4, look=False)
+    for i in range(3): g.step(5e4)
     g.zero, g.shelf, g.keep = 0., (1., 1.5e-4), .6; g.wet = carve.shores(g.z, old | g.wet, 0., g.h); before = g.z.copy(); g.water(1, quick=True); g.step(8e3, float_up=False, look=False); g.new = np.where(g.ends > 0, g.z - before, 0) * (before <= 0); g.water(3)
     return g
 
