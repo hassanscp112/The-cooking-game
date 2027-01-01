@@ -20,6 +20,7 @@ DAY = 86400.
 
 FRICTION = 1 / (20. * DAY)     # 1/s    how fast a current dies when nothing drives it (more in the narrow cells near the poles)
 SIDE = (3.e4, 2., 1.)         # m2/s, -, -   friction between currents side by side (eddies): makes the strong currents along the east sides of continents as narrow as the cells can hold; less near the poles, by this power of cos(latitude); how freely water slides along a coast (0 it sticks, 1 freely)
+EDGE = 1.e4                      # m      eddies push the water along the steep edges of the continents, shallow water on its right (left in the south): how strongly, as a length (Holloway 1992; Eby and Holloway 1994 took 3 to 12 km)
 FLOOR = 1e-3                   # m/s    friction at the sea floor: drag of .003 times the .3 m/s of tides and eddies; divided by the depth it is small in the deep and holds shallow seas fast
 WAIST = (4., 5.)               # -, degrees   so much more of it close to the equator, where the turning of the Earth doesn't hold the flow (Edwards and others 1998); how far from it
 INERTIA = 5.                   # -      water is made this much more sluggish, so that longer steps are possible; the mean does not change
@@ -345,6 +346,7 @@ class Sea:
         self.group = np.clip(2 ** np.ceil(np.log2(np.maximum(5.5e4 / self.dx, 1))), 1, 64).astype('i8')
         for a in ('ax', 'ay'): setattr(self, a, getattr(self, a).astype('f8'))
         self.kh = ALONG * (1 + SHELF[0] * np.exp(-self.depth / SHELF[1]))
+        self.NX, self.NY = self.edge()
         shp = (n, l, self.m); self.T, self.S, self.U, self.V, self.W, self.P, self.GX, self.GY, self.T2, self.S2, self.FX, self.FY, self.wk = (np.zeros(shp) for _ in range(13))
         self.eta = np.zeros((n, self.m)); self.hmix = np.zeros((n, self.m)); self.div = np.zeros((n, self.m))
         # the sea's height: matrix, one cell of every basin held fast
@@ -368,10 +370,20 @@ class Sea:
         q = np.zeros(len(cells)); q[first] = np.maximum(np.abs(A.diagonal()[first]), 1.); A = A + diags(q)
         self.lu = splu(A.tocsc(), permc_spec='MMD_AT_PLUS_A', options=dict(SymmetricMode=True), diag_pivot_thresh=.01)
 
+    def edge(self):
+        """Where the eddies would bring the water, if nothing else drove it: round every basin along the slope of its floor. Friction pulls the currents to that flow instead of to rest. -> the push at every face"""
+        d = self.depth; east = lambda a: np.roll(a, -1, 1); north = lambda a: np.concatenate([a[1:], a[-1:] * 0])
+        c = np.stack([d, east(d), north(d), north(east(d))]); flow = -(self.fv * EDGE ** 2)[:, None] * c.mean(0) * (c.min(0) > 0)                                  # m3/s between a corner and the coast
+        su, sv = ((a * DZ[None, :, None]).sum(1) for a in (self.ax > 0, self.ay > 0)); south = np.concatenate([flow[:1] * 0, flow[:-1]])
+        u = np.clip(-(flow - south) / self.dy / np.maximum(su, 50), -.3, .3) * (su > 0); v = np.clip((flow - np.roll(flow, 1, 1)) / np.maximum(self.dxv, 1e4)[:, None] / np.maximum(sv, 50), -.3, .3) * (sv > 0)
+        U, V = (np.where(o > 0, a[:, None], 0.) for o, a in ((self.ax, u), (self.ay, v))); zero = np.zeros(U.shape); X, Y = np.zeros(U.shape), np.zeros(U.shape); two = np.zeros((self.n, self.m)); self.eu, self.ev = u, v
+        push(zero, U, V, two, two, self.ax, self.ay, self.K, self.dx, self.dy, self.fu, self.fv, self.ru, self.rv, self.mu, self.mv, two, self.top, 1., 2., 1., SIDE[0] * np.cos(self.phi) ** SIDE[1], SIDE[2], zero.copy(), X, Y)
+        return self.ru[:, None] * U - X, self.rv[:, None] * V - Y
+
     def flow(self, tx, ty):
         """One step of the currents. tx, ty: push of the wind in N/m2."""
         press(self.T, self.S, self.K, self.P, DZ)
-        push(self.P, self.U, self.V, tx, ty, self.ax, self.ay, self.K, self.dx, self.dy, self.fu, self.fv, self.ru, self.rv, self.mu, self.mv, self.hmix, self.top, PUSH[1], PUSH[2], PUSH[0], SIDE[0] * np.cos(self.phi) ** SIDE[1], SIDE[2], self.wk, self.GX, self.GY)
+        push(self.P, self.U, self.V, tx, ty, self.ax, self.ay, self.K, self.dx, self.dy, self.fu, self.fv, self.ru, self.rv, self.mu, self.mv, self.hmix, self.top, PUSH[1], PUSH[2], PUSH[0], SIDE[0] * np.cos(self.phi) ** SIDE[1], SIDE[2], self.wk, self.GX, self.GY); self.GX += self.NX; self.GY += self.NY
         turn(self.GX, self.GY, self.U, self.V, self.ax, self.ay, self.fu, self.fv, self.ru, self.rv)
         gather(self.U, self.V, self.ax, self.ay, self.dxv, self.dy, DZ, self.div)
         e = np.zeros(self.n * self.m); e[self.cells] = self.lu.solve(-self.div.ravel()[self.cells]); self.eta = e.reshape(self.n, self.m)
