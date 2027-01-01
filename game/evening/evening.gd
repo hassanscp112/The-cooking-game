@@ -45,7 +45,7 @@ var slips := {}                                                   # traveler -> 
 var coins := 0                                                    # in the jar
 var today := {meals = 0, coins = 0}
 var last := {}                                                    # the dish the door had last time
-var pages := []                                                   # the notebook: [{key, name, dish, by, day}], the oldest first. notebook/ shows it
+var pages := []                                                   # the notebook: [{key, name, dish, by, day, ate}], the oldest first. ate: see Meal.ate(). notebook/ shows it
 var recent: Array[String] = []                                    # wishes somebody had not long ago
 var papers := Papers.new()
 var purse := Purse.new()
@@ -416,6 +416,12 @@ func judge(n: int, bowl: Item) -> Dictionary:
 	if dish and s.by == "door" and v.eats != "spits":
 		last = Meal.short(dish)
 	_all(_verdict, [n, v.line, v.coins, v.face, v.eats, page])
+	var how := LOVED if v.asked and v.good else ALL_RIGHT if v.asked or v.good else NOT_LIKED
+	if not page:                                             # a new one begins with this one
+		counts(dish, how)
+	var again := page_of(s.get("page_asked", ""))            # they came back for that dish, and it may have been a little different this time
+	if again and again.key != Meal.key(dish) and Meal.near(dish, again.dish) == "":
+		_all(_counted, [again.key, how])
 	judged.emit(n, dish, v)
 	return v
 
@@ -507,7 +513,7 @@ func _worth_a_page(dish: Dictionary, v: Dictionary, by: String) -> Dictionary:
 	var key := Meal.key(dish)
 	if pages.any(func(p: Dictionary) -> bool: return p.key == key) or slips.values().any(func(s: Dictionary) -> bool: return s.get("page", {}).get("key", "") == key):
 		return {}
-	return {key = key, name = Meal.name_for(dish, pages.map(func(p: Dictionary) -> String: return p.name)), dish = Meal.short(dish), by = by, day = Day.number}
+	return {key = key, name = Meal.name_for(dish, pages.map(func(p: Dictionary) -> String: return p.name)), dish = Meal.short(dish), by = by, day = Day.number, ate = [1, 0, 0]}
 
 
 func _into_book(page: Dictionary) -> void:
@@ -518,6 +524,39 @@ func _into_book(page: Dictionary) -> void:
 	if not kitchen.host():                                   # a friend takes it home too
 		Saved.bring_home(page)
 	pages_changed.emit()
+
+
+const LOVED := 0
+const ALL_RIGHT := 1
+const NOT_LIKED := 2
+
+
+## Somebody has eaten this: when the book has a page of it, it is counted there, also when it went wrong this time. Only the host asks
+func counts(dish: Dictionary, how: int) -> void:
+	if dish and _page_or_soon(Meal.key(dish)):
+		_all(_counted, [Meal.key(dish), how])
+
+
+## a page of the book, or one that somebody is only just about to be happy about
+func _page_or_soon(key: String) -> Dictionary:
+	var p := page_of(key)
+	for s: Dictionary in slips.values() if p.is_empty() else []:
+		if s.get("page", {}).get("key", "") == key:
+			return s.page
+	return p
+
+
+@rpc("authority", "reliable")
+func _counted(key: String, how: int) -> void:
+	var p := _page_or_soon(key)
+	if p.is_empty() or how not in [LOVED, ALL_RIGHT, NOT_LIKED]:
+		return
+	p.ate = Meal.ate(p).duplicate()
+	p.ate[how] += 1
+	if page_of(key):
+		if not kitchen.host():
+			Saved.bring_home(p, true)
+		pages_changed.emit()
 
 
 ## any cook may give a dish another name

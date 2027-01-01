@@ -8,6 +8,7 @@ extends "res://tests/play.gd"
 ##   thing I          says where the loose one is. empty: lets go                        rename NAME   the newest page
 ##   back KIND        a traveler comes back for the newest dish in the book          need asked   its slip is here, with the drawing
 ##   child KIND WISH  somebody comes whose slip is a child's, see Kids.ALL
+##   liked N         one more has eaten the first dish of the book: 0 loved it, 1 all right, 2 didn't like it (the host says so)
 ##   flag NAME        and on another device: after NAME
 ##   eve WORD         one line about the whole evening, to compare the devices
 
@@ -170,6 +171,8 @@ func _do(c: String) -> void:
 			var e := _evening()
 			if e.pages:
 				e.rename(e.pages[-1].key, " ".join(w.slice(1)))
+		"liked":                                            # somebody more has eaten the first dish of the book
+			_evening()._all(_evening()._counted, [_evening().pages[0].key, int(w[1])])
 		"eve":
 			var e := _evening()
 			var slips := e.slips.keys()
@@ -177,8 +180,8 @@ func _do(c: String) -> void:
 			var owned := e.gifts.owned.duplicate()
 			owned.sort()
 			print("EVE %s " % w[1], JSON.stringify({coins = e.coins, tag = e.purse.shown, today = e.today, heaps = e.purse.heaps.keys(), slips = slips, owned = owned, slots = e.gifts.slots.map(func(s: Dictionary) -> String: return "%s %s %s" % [s.id, s.paid, s.how] if s else "-"),
-				pages = e.pages.map(func(p: Dictionary) -> String: return "%s: %s" % [p.key, p.name]), asked = _asked, drew = _drew, dark = e.dark, day = Day.number, on = e.on, crates = ",".join((k.get_node("Pantry") as Pantry)._here)}, "", true))
+				pages = e.pages.map(func(p: Dictionary) -> String: return "%s: %s" % [p.key, p.name]), ate = e.pages.map(Meal.ate), asked = _asked, drew = _drew, dark = e.dark, day = Day.number, on = e.on, crates = ",".join((k.get_node("Pantry") as Pantry)._here)}, "", true))
 			var home := Saved._from_friends()
-			print("HOME ", JSON.stringify(home.map(func(p: Dictionary) -> String: return p.name)))
+			print("HOME ", JSON.stringify(home.map(func(p: Dictionary) -> String: return "%s %s" % [p.name, Meal.ate(p)])))
 		_:
 			await super(c)

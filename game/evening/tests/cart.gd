@@ -17,7 +17,7 @@ func tests() -> Array[Callable]:
 	e.on = true
 	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _each_its_own, _ten, _makes_room, _into_the_rail, _a_child, _a_family] + ([] if Clearing.FIRE.z < 0.0 else [_the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family]) + [_pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _each_its_own, _ten, _makes_room, _into_the_rail, _a_child, _a_family] + ([] if Clearing.FIRE.z < 0.0 else [_the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family]) + [_pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _how_they_liked_it, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -569,6 +569,50 @@ func _the_notebook() -> void:
 	check("and takes it home once, with its last name", home.size() == 1 and home[0].name == "Better" and Saved.from_friends().is_empty(), home)
 	e.pages_changed.disconnect(count)
 	e.pages.clear()
+
+
+## every time somebody eats a dish out of the book, its page knows what they thought of it
+func _how_they_liked_it() -> void:
+	fresh()
+	e.pages.clear()
+	var n := await come("nest", {want = {heat = Worth.WARM}})
+	var b := bowl_at(2, 0.2, Places.front("bowls"))
+	soup(b)
+	var v := e.judge(n, b)
+	check("the first one loves it", v.asked and v.good and e.pages.is_empty() and Meal.ate(e.slips[n].page) == [1, 0, 0], v)
+	n = await come("lantern", {want = {heat = Worth.WARM}})
+	e.judge(n, b)
+	check("another one before the page is in the book", e._all_pages().size() == 1 and e._all_pages()[0].ate == [2, 0, 0], e._all_pages())
+	for m: int in e.slips:
+		if e.slips[m].has("page"):
+			e._into_book(e.slips[m].page)
+			e.slips[m].erase("page")
+	var told := [0]
+	var count := func() -> void: told[0] += 1
+	e.pages_changed.connect(count)
+	e.slips[n].want = {has = ["beef"]}
+	e.judge(n, b)
+	check("good, but not what they asked for: all right", e.pages[0].ate == [2, 1, 0] and told[0] == 1, [e.pages[0], told])
+	soup(b)
+	l.brews[b.id].melted["~salt"] = 25.0
+	e.judge(n, b)
+	check("the same one much too salty: not liked", e.pages[0].ate == [2, 1, 1] and Meal.hearts(e.pages[0]) == 3.0, e.pages[0])
+	soup(b, {cream = 40.0})
+	e.slips[n].want = {has = ["pumpkin"]}
+	e.judge(n, b)
+	check("another dish doesn't count there", e.pages.size() == 1 and e.pages[0].ate == [2, 1, 1], e.pages)
+	e.slips[n].want = {like = e.pages[0].dish}
+	e.slips[n].page_asked = e.pages[0].key
+	e.judge(n, b)
+	check("they came back for it, and a bit different it is a page of its own, but the old one knows too", e.slips[n].has("page") and e.pages[0].ate == [3, 1, 1], e.pages[0])
+	check("and it is saved", e.to_keep().pages[0].ate == [3, 1, 1])
+	e.pages = [{key = e.pages[0].key, name = "Old", dish = e.pages[0].dish, by = "nest", day = 1}]
+	e._counted(e.pages[0].key, Evening.NOT_LIKED)
+	check("a page from an older save goes on from the one who loved it", e.pages[0].ate == [1, 0, 1], e.pages[0])
+	e._counted("no such dish", 0)
+	e.pages_changed.disconnect(count)
+	e.pages.clear()
+	e.recent.clear()
 
 
 ## somebody loved a dish, and comes back for it another day
