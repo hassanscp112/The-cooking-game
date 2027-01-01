@@ -4,7 +4,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_lay, _turn, _brush, _brush_limb, _on_a_board, _words]
+	return [_lay, _turn, _brush, _brush_limb, _on_a_board, _words, _rub]
 
 
 func grill() -> Grill:
@@ -194,7 +194,8 @@ func _words() -> void:
 	var hud := main.hud as Hud
 	var m := Morsels.at(k)
 	var o := steak("meat", 0.024)
-	await lies(o, mid())
+	var board := k.items.filter(func(i: Item) -> bool: return i.kind == "serving_board" and i.id == Grill.FIRST + 6)[0] as Item      # away from the fire, or that decides
+	await lies(o, board.global_position + Vector3.UP * 0.05)
 	await at_grill(o.global_position)
 	await wait(0.6)
 	print("  raw: '", hud._word, "'")
@@ -219,3 +220,26 @@ func _words() -> void:
 	m.tell(leg, {done = 0.3, brown = 0.5, black = 0.0, how = "spit", heat = 60.0})
 	check("one leg still raw: the whole lamb says so", Names.inside(whole) == "raw inside" and Names.inside(leg) == "raw inside", [leg.kind, Names.inside(whole), Names.inside(leg)])
 	check("bread and carrots have no such word", not Steaks.has_inside("carrot") and not Steaks.has_inside("bread") and Steaks.has_inside("carp_open") and Steaks.has_inside("lamb_rack"), "")
+
+
+## spices out of their bowl, by hand: take it, hold it over the meat, and they lie on it and count
+func _rub() -> void:
+	var o := steak("short_ribs", 0.06)
+	await at_grill(mid())
+	await lies(o, mid() + Vector3.UP * 0.05)
+	var bowl := thing("rub_bowl")
+	await at_grill(bowl.global_position, -0.2)
+	await aim(bowl.global_position + Vector3.UP * 0.035)
+	print("  over the bowl: ", f.over, " '", f.job, "' ", main.hud._word)
+	await click()
+	await wait(0.8)
+	check("takes the spices", f.hand().held == bowl, f.hand().held)
+	await at_grill(o.global_transform * o.heart() + Vector3.UP * 0.02)
+	check("over the meat they can be strewn", f.job == "strew", [f.job, main.hud._word])
+	await hold(3.0)
+	var m := Morsels.at(k).of(o)
+	var grams := float(m.rubbed.get("meat_rub", 0.0))
+	print("   rubbed ", m.rubbed, " of ", o.mass * 1000.0, " g, seen ", o.dusted)
+	check("held, they fall on it and lie there", grams > 1.0 and o.dusted.a > 0.1, [grams, o.dusted])
+	k.release(f.hand())
+	k.vanish(o)
