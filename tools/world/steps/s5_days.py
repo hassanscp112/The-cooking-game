@@ -89,7 +89,7 @@ class Days:
         cl = expit(np.interp(share('cloud'), _c, _a) + SHARP * unit(a=(zr, .8), b=(Z['veil'], .6))); cl = np.where(wet, np.maximum(cl, .55), cl)
         go = np.clip(1.3 * (-.334 + .14 * storm - .112 * (temp - temp.mean(1, keepdims=True)) / 10 + .15 * g('sea') + .04 * np.ptp(s.month('t', r, c), 1)[:, None] / 10), -.55, .5); swing = g('swing', .5); own = np.clip(.5 / swing, .05, .4); za = go * zr + np.sqrt(1 - go ** 2) * unit(a=(Z['air'], np.sqrt(1 - own)), b=(Z['season'], .2), c=(Z['here'], np.sqrt(own))); mean = temp + swing * za
         span = np.clip(1 + .62 * (share('cloud') - cl) + np.minimum(.12 + .05 * swing, .45) * unit(a=(Z['damp'], .7), b=(Z['here'], -.5)), .25, 2.2) * g('range'); low, high = mean - span / 2, mean + span / 2
-        dry = np.maximum(temp - g('dew'), .5) * np.exp(-.38 * zr + .30 * Z['damp'] - .5 * (.38 ** 2 + .30 ** 2)); dew = np.minimum(mean - dry, low + 1.)
+        gap = np.maximum(temp - g('dew'), .5); sp = np.minimum(3.05 * (1 - np.exp(-gap / 9)) / gap, .33); dry = gap * np.maximum(1 + sp * unit(a=(zr, -.45), b=(za, np.clip(.05 * (gap - 2.5), 0, .6)), c=(Z['damp'], .75)), .15) ** 2 / (1 + sp * sp); dew = np.minimum(mean - dry, low + 1.)      # how far the dew point lies below: moves by half of itself where it is damp, by 5 C in deserts, more on hot days and less with rain (1,600 stations)
         # wind: the month's mean wind and a gust from the side on which the storm passes
         U, V = (s.V[:, h, j, i].T @ Y for h in (0, 1)); gust = 1.5 + .72 * 5 * storm; stir = np.exp(.16 * np.minimum(storm, 1.6) * zr); a, b = U + gust * Z['east'] * stir, V + gust * Z['north'] * stir; G = np.hypot(a, b); m2 = U ** 2 + V ** 2 + 2 * gust ** 2; k = np.clip(.68 + .22 * storm, .7, 1.05); strong = (G / np.sqrt(m2)) ** k * g('speed', .8) * (1.03 + .08 * k) * np.exp(.24 * Z['local'] - .029); zw = ndtri(np.clip(1 - np.exp(-G ** 2 / m2), 1e-4, 1 - 1e-4))
         # fog, thunder, dust, snowstorm: on so many days, and on those that suit them
@@ -121,13 +121,16 @@ def days(w, lat, lon, seed=1):
     o = w.days_.at(lat, lon); return {k: v[0] for k, v in o.items()}
 
 
+DEW = ((-.25, -.5, -.65, .05, .5, .5, .35, 0., -.25), (.3, .35, .7, .85, -.25, -1.3, -.85, .05, .3))                         # C: dew point of an hour against the day's: damp land (least at dawn, when dew has fallen) and dry land (least in the afternoon, when dry air comes down); 80 stations of the Americas, the others are alike
+
+
 def course(name, h):
     """A value of COURSE at hour h (array), gently"""
     a = np.array(COURSE[name]); return np.interp((np.asarray(h, 'f8') - 1.5) % 24, np.arange(9) * 3., np.append(a, a[0]))
 
 
 def hours(y, d, k=None):
-    """How day d of the year y goes: 24 values each. temp, cloud, wind, rain (mm in the hour), snow, fog, dust, thunder (0 to 1, how strong), sun (height, -1 to 1), by the sun's clock"""
+    """How day d of the year y goes: 24 values each. temp, dew, cloud, wind, rain (mm in the hour), snow, fog, dust, thunder (0 to 1, how strong), sun (height, -1 to 1), by the sun's clock"""
     g = (lambda n, i=d: y[n][i % len(y['rain'])]) if k is None else (lambda n, i=d: y[n][k][i % y['rain'].shape[1]]); h = np.arange(24) + .5; lat = np.radians(float(y['lat'] if k is None else y['lat'][k])); dec = .4093 * np.sin(2 * np.pi * (d % 365 - 79.5) / 365); up = np.sin(lat) * np.sin(dec) - np.cos(lat) * np.cos(dec) * np.cos(h * np.pi / 12)
     L = float(g('light')); rise, top = 12 - L / 2, 12 + min(L, 20) * .2; low, high, next_, before = g('low'), g('high'), g('low', d + 1), g('high', d - 1); set_ = 12 + L / 2
     if L < 1 or L > 23: rise, set_, top = 4., 18., 14.5
@@ -137,4 +140,5 @@ def hours(y, d, k=None):
     # rain falls in one piece: showers short and mostly in the afternoon, rain of a wide storm long and at any hour
     name = ('thunder coast' if coast else 'thunder inland') if thunder else ('snow' if cold else 'rain'); q = np.cumsum(course(name, h)); at = float(np.interp(g('hour') * q[-1], q, h)); rate = 7. if thunder else (1.1 + 4. * g('shower') ** 2) * (.5 if cold else 1); n = np.clip(rain / rate, .8, 20); x = np.clip(1 - np.abs((h - at + 12) % 24 - 12) / (n / 2 + .5), 0, 1) ** .7
     o['rain'] = rain * x / max(x.sum(), 1e-6); o['snow'] = o['rain'] * (g('snow') / rain if rain > 0 else 0); o['cloud'] = np.maximum(o['cloud'], np.minimum(.98, 1.6 * np.clip(1 - np.abs((h - at + 12) % 24 - 12) / (n / 2 + 2.5), 0, 1)) * (rain > .5)); o['thunder'] = np.where(x > 0, x, 0) * thunder
+    wide = float(np.clip((g('mean') - g('dew') - 4) / 8, 0, 1)); o['dew'] = np.minimum(g('dew') + (1 - wide) * np.interp((h - 1.5) % 24, np.arange(9) * 3., DEW[0]) + wide * np.interp((h - 1.5) % 24, np.arange(9) * 3., DEW[1]), temp)
     f = course('fog cold' if cold and not coast else 'fog sea' if coast else 'fog inland', h); o['fog'] = np.clip((f - (.55 if coast else .75)) / .9, 0, 1) * bool(g('fog')); o['dust'] = np.clip(course('dust', h) / 1.9, 0, 1) * bool(g('dust')); o['cloud'] = np.maximum(o['cloud'], o['fog'] * .9); return o
