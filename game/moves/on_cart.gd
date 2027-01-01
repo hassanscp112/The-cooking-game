@@ -237,6 +237,81 @@ func put(piece: String, to: Transform3D, stood := {}) -> void:
 	h.home = to
 
 
+## It wasn't there and comes now, or comes back: this is its first place. See evening/kits.gd
+func comes(piece: String) -> void:
+	_first.erase(piece)
+	line(piece)
+
+
+## The host: it has just come with these things on it (`own`), and somebody has put something else where it belongs. It goes to the nearest free place. If there
+## is none, small things make room
+func finds_room(piece: String, own: Array) -> void:
+	var at: Transform3D = line(piece).at
+	_with(piece, own, FAR_OFF)                               # as long as it stands there, what stands in its place isn't taken for its own
+	var to := at
+	var taken := may_stand(piece, at) != "" or in_the_way(piece, at).any(func(it: Item) -> bool: return it.global_position.distance_to(it.home.origin) > 0.04)      # its old neighbours stand close to it
+	if taken:
+		to = _nearest(piece, at)
+	lift(piece)
+	var moved := _room(piece, to) if taken else {}
+	for a: Array in _aside:                                  # at once, or the pot pushes them off the table first
+		(a[0] as Item).freeze = true
+		(a[0] as Item).collision_layer = 0
+		(a[0] as Item).collision_mask = 0
+	_has_come(piece, to, moved, own)
+	if (moved or to != at) and kitchen.linked() and multiplayer.get_peers():
+		_say_come.rpc(piece, to.origin.x, to.origin.z, to.basis.get_euler().y, moved, PackedInt32Array(own.map(func(it: Item) -> int: return it.id)))
+
+
+const FAR_OFF := Vector3(40, 0, 0)
+
+
+## the piece itself, and what came on it, so much further
+func _with(piece: String, own: Array, by: Vector3) -> void:
+	stands(piece, (line(piece).at as Transform3D).translated(by))
+	for it: Item in own:
+		it.global_position += by
+		it._goal = it.global_transform
+		it.home.origin += by
+		for p: Array in kitchen._laid:
+			if p[1] == it.id:
+				p[2] = it.home
+
+
+func _nearest(piece: String, at: Transform3D) -> Transform3D:
+	var some := at
+	for ring in range(1, 30):
+		for i in ring * 6:
+			var v := Vector2.from_angle(TAU * i / (ring * 6.0) + ring) * ring * EVERY
+			var to := at.translated(Vector3(v.x, 0, v.y))
+			if may_stand(piece, to) == "":
+				if in_the_way(piece, to).is_empty():
+					return to
+				if some == at:
+					some = to
+	return some
+
+
+## it stands far off still, see finds_room()
+func _has_come(piece: String, to: Transform3D, moved: Dictionary, own: Array) -> void:
+	var inv := (line(piece).at as Transform3D).affine_inverse()
+	var stood := {}
+	for it: Item in own:
+		if not it.shelved:
+			stood[it] = inv * it.global_transform
+	lift(piece)
+	put(piece, to, stood)
+	_at_home(moved)
+
+
+@rpc("authority", "reliable")
+func _say_come(piece: String, x: float, z: float, turn: float, moved: Dictionary, own: PackedInt32Array) -> void:
+	if piece in ALL and here(piece) and is_finite(x + z + turn):
+		var its := Array(own).map(kitchen.thing).filter(func(it: Item) -> bool: return it != null and it.holders.is_empty())
+		_with(piece, its, FAR_OFF)
+		_has_come(piece, _flat(piece, Vector2(x, z), turn), moved, its)
+
+
 ## Its cook sets it down here. Things that lie there go to the nearest free place, and what belongs there belongs somewhere else from now on
 func set_down(h: Shift) -> void:
 	var to := h.on_ground(h.global_transform)

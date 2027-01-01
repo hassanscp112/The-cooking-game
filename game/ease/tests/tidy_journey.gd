@@ -22,7 +22,7 @@ func _tidied() -> void:
 	await wait(2.0)
 	var idle := k.items.filter(func(it: Item) -> bool: return Homeward.at(k)._astray(it) != null)
 	check("nothing is out of place yet", idle.is_empty(), idle.map(func(it: Item) -> Array: return [it.kind, it.id, it.global_position, it.home.origin]))
-	var all: Array = [k.thing(3), k.thing(6), k.thing(29), k.thing(31), k.thing(7)].filter(func(it: Item) -> bool: return it != null and it.holders.is_empty() and not k.ask("pours", it))
+	var all: Array = [k.thing(3), k.thing(6), k.thing(29), k.thing(30), k.thing(31), k.thing(7)].filter(func(it: Item) -> bool: return it != null and it.holders.is_empty() and not k.ask("pours", it))
 	for i in all.size():
 		var it: Item = all[i]
 		it.shelve(false)
