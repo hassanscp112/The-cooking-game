@@ -62,6 +62,29 @@ func both(what: String, v: Variant) -> void:
 		gold_mat.set_shader_parameter(what, v)
 
 
+## `f`: the water's own movement, it says where it comes up. `hard` 0..1, `level`: metres, how high the water stands in there, -1: none
+func boils(f: Flow, hard: float, level: float) -> void:
+	hard = lerpf(float(_set.get("boil", 0.0)), hard, 0.12)
+	if hard < 0.004:
+		hard = 0.0
+	both("boil", hard)
+	both("level", snappedf(level, 0.0002))
+	if hard > 0.0:
+		_clock += get_process_delta_time()
+		if f:
+			both("wells", PackedVector4Array(f.wells.slice(0, 4)))
+		elif _clock > 0.5:                                       # steam alone: now here, now there
+			_clock = 0.0
+			var w := PackedVector4Array()
+			for i in 4:
+				var a := randf() * TAU
+				w.append(Vector4(cos(a), sin(a), 0.0, 0.0) * sqrt(randf()) * 0.8 + Vector4(0, 0, randf_range(0.5, 1.2), randf_range(0.15, 0.25)))
+			both("wells", w)
+
+
+var _clock := 0.0
+
+
 static func picture(look: int) -> Texture2D:
 	return load("res://grains/%s.png" % ["grains", "round", "grains", "chickpeas"][look])
 

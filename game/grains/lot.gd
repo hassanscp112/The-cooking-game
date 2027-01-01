@@ -53,6 +53,15 @@ func grains() -> float:
 	return g
 
 
+## the room it would take with no air in it, millilitres
+func solid() -> float:
+	var v := drunk
+	for k: String in parts:
+		if not k.begins_with("~"):
+			v += parts[k] / (1.42 if Grain.line(k).get("drinks", 0.0) > 0.0 else 1.05)
+	return v
+
+
 ## what it could still drink until it is done, grams
 func thirst() -> float:
 	var g := 0.0
@@ -265,7 +274,7 @@ func steep() -> float:
 	s = lerpf(s, 0.80 + 0.90 * starch - 0.36 * loose, smoothstep(0.25, 0.9, done))
 	s = lerpf(s, 1.7, clampf(l.g * 1.9, 0.0, 1.0) * (1.0 - 0.4 * smoothstep(0.3, 1.0, done)))      # minced meat holds together
 	s = lerpf(s, 0.35, smoothstep(1.35, 1.9, done))
-	s = lerpf(s, 0.10, sunk)
+	s = lerpf(s, 0.015, sunk)                                # in water it lies flat
 	return lerpf(s, 14.0, stands * stands)
 
 

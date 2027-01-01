@@ -178,8 +178,8 @@ func opened(it: Item, q: float) -> void:
 
 
 ## somebody else's hot food steams too: ask every frame
-func steams_there(place: Vector3, wide: float, much: float) -> void:
-	_guests.append([place, wide, much])
+func steams_there(place: Vector3, wide: float, much: float, cards := 0, smoke := 0.0) -> void:
+	_guests.append([place, wide, much, cards if cards else 9 if wide > 0.1 else 4, smoke])
 
 
 var _guests := []
@@ -520,7 +520,7 @@ func fire_under(it: Item) -> float:
 ## Liquids asks: water stands higher where rice lies in it
 func displaces(v: Item) -> Vector2:
 	var l: Lot = lots.get(v.id)
-	return Vector2(l.heap.ml * 0.60, l.heap.high_at(0, 0)) if l and not l.empty() else Vector2.ZERO
+	return Vector2(minf(l.solid(), l.heap.ml * 0.92), l.heap.high_at(0, 0)) if l and not l.empty() else Vector2.ZERO      # water runs between raw grains, soft ones lie close
 
 
 func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
@@ -546,7 +546,10 @@ func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
 		if _bedded.has(it.id):
 			_bedded.erase(it.id)
 			if _soup.tops.has(it.id):
-				_soup.tops[it.id].mat.set_shader_parameter("bed", 0.0)
+				_soup.tops[it.id].bed = 0.0
+				_soup.tops[it.id].dancing = {}
+				_soup.tops[it.id].own_steam = false
+				_soup.tops[it.id].slow = 0.0
 		return
 	if _swirls.has(it.id):
 		_swirls[it.id] -= dt
@@ -599,11 +602,9 @@ func _show(it: Item, l: Lot, dt: float, far: float) -> void:
 	if l.heap.changed or _fresh[it.id] < 0.2 or (_beat + it.id) % 20 == 0:
 		v.dress(l)
 		v.both("holes", snappedf(GrainCooking.holes(l, _soup.brews[it.id].amount() if _soup and _soup.brews.has(it.id) else 0.0), 0.05))
-	_under_water(it, l)
+	_under_water(it, l, v)
 	_on_crust(it.id, l.heap.deep_at(l.heap.rim.x * 0.3, 0) + 0.001 if not _dives(it, l) else 0.0)
-	var s := GrainCooking.steams(l)
-	if s > 0.05 and not shut(it) and not (_soup and _soup.wet(it)):
-		_hot.append([it.global_transform * Vector3(0, l.heap.high_at(0, 0), 0), l.heap.rim.x * 0.8, s * 0.8])
+	_steams(it, l)
 	v.show_lot(l, dt, far)
 	var b: Balls = balls.get(it.id)
 	var dives := _dives(it, l)                               # a moment later it swims, then no heap stands there in between
@@ -613,6 +614,19 @@ func _show(it: Item, l: Lot, dt: float, far: float) -> void:
 	v.top.position.y = -b.r * 0.7 if b and b.visible and b.most > 0 else 0.0
 	if b and b.visible and not b.rolling() and (l.heap.awake > 0.0 or b.n == 0 or _fresh[it.id] < 0.3 or b.browned()) and (_beat + it.id) % (2 if far < 1.6 else 5) == 0:
 		b.lies_on(_slides(it, l, dt))
+
+
+## what rises from it: steam, and smoke when it burns
+func _steams(it: Item, l: Lot) -> void:
+	if l.heat < 50.0 or shut(it):
+		return
+	var at_ := it.global_transform * Vector3(0, l.heap.high_at(0, 0), 0)
+	var hard: float = _soup.tops[it.id].boil if _soup and _soup.wet(it) and _soup.tops.has(it.id) else 0.0
+	var s := maxf(GrainCooking.steams(l) * (0.9 if fire_under(it) > 0.05 else 0.7), smoothstep(50.0, 100.0, l.heat) * 0.35 + hard * 0.3 if hard > 0.0 or _soup and _soup.wet(it) else 0.0)
+	if s > 0.05:
+		_hot.append([at_, l.heap.rim.x * 0.8, s, 7 if l.heap.rim.x > 0.09 else 3])
+	if GrainCooking.smokes(l) > 0.05 and fire_under(it) > 0.05:
+		_hot.append([at_, l.heap.rim.x * 0.6, GrainCooking.smokes(l), 4, 1.0])
 
 
 # ---------------------------------------------------------------- each for itself
@@ -725,20 +739,28 @@ func _on_crust(id: int, deep: float) -> void:
 
 
 ## the water over it shows it: rice on the bottom, not copper
-func _under_water(it: Item, l: Lot) -> void:
-	if _soup == null or not _soup.tops.has(it.id) or not _soup.wet(it):
+## The water over it, in it and round it: where it boils the heap heaves, some grains are thrown about, and bubbles come up through it
+func _under_water(it: Item, l: Lot, v: HeapView) -> void:
+	var top: Surface = _soup.tops.get(it.id) if _soup else null
+	if top == null or _dives(it, l) or not _soup.wet(it) and not _bedded.has(it.id):
+		v.boils(null, _dry_steam(it, l), -1.0)
 		return
-	var top: Surface = _soup.tops[it.id]
-	if _dives(it, l):
-		return
-	var over := top.high - it.global_position.y - l.heap.high_at(l.heap.rim.x * 0.4, 0)
-	top.mat.set_shader_parameter("bed", clampf(over, 0.002, 0.3))
-	if not _bedded.has(it.id):
-		_bedded[it.id] = true
-		top.mat.set_shader_parameter("grains", HeapView.picture(Grain.line(l.kind()).look))
-	var g := Grain.line(l.kind())
-	var c := (g.raw as Color).lerp(g.done, clampf(l.done, 0.0, 1.0))
-	top.mat.set_shader_parameter("bed_colour", Color(minf(c.r * 1.25, 1.0), c.g, c.b * 0.9) if g.look == 3 else c)      # or the blue water makes them green
+	_bedded[it.id] = true
+	top.own_steam = true
+	var water: bool = top.visible and _soup.wet(it)
+	var level := top.high - it.global_position.y if water and it.global_basis.y.y > 0.98 else -1.0
+	var heap := l.heap.high_at(l.heap.rim.x * 0.4, 0)
+	var hard := top.boil if water else 0.0
+	top.bed = maxf(0.0, heap - level) if water else 0.0
+	top.slow = 0.25 + 0.35 * smoothstep(0.004, -0.008, level - heap) if water else 0.0
+	var food := l.kind()
+	top.dancing = {food = food, done = l.done, n = 190.0 * hard * smoothstep(-0.006, 0.004, level - heap)} if hard > 0.05 and Grain.line(food).look < 2 and l.heap.ml > 30.0 else {}
+	v.boils(top.flow, maxf(hard * (1.0 - 0.5 * smoothstep(0.0, 0.03, level - heap)), _dry_steam(it, l)), level)
+
+
+## the water is gone and steam still finds its way through it
+func _dry_steam(it: Item, l: Lot) -> float:
+	return 0.16 * GrainCooking.steams(l) * smoothstep(0.1, 0.4, fire_under(it)) * (1.0 - smoothstep(6.0, 16.0, l.secs)) if l.boiled and l.heat > 90.0 and not l.heap.skin else 0.0
 
 
 var _bedded := {}                # vessel ids whose water knows there is rice in it

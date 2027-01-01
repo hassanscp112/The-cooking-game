@@ -71,14 +71,16 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 			left.append(b)
 	_all = left
 	_mm.visible_instance_count = _all.size()
+	if top.slow > 0.0:                                       # a skin of starch
+		c = c.lerp(Color(0.98, 0.95, 0.88), 0.75)
 	var t := top.global_transform
 	for i in _all.size():
 		var b: Array = _all[i]
 		var e: float = b[1] / b[2]
 		var s: float = b[3] * smoothstep(0.0, 0.35, e) * (1.0 + 0.12 * e)
 		var p: Vector2 = b[0]
-		var at := t * Vector3(p.x, 0.004 + top.high_at(p, flow), p.y)
-		var w := s * top.wide
+		var at := t * Vector3(p.x, 0.004 + top.high_at(p, flow) + top.bed / top.wide, p.y)
+		var w := s * top.wide * (1.0 + 1.6 * minf(top.slow * 2.0, 1.0))        # between grains they are fat
 		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(w, w * (0.75 + 0.35 * e), w)), at))
 		c.a = smoothstep(0.0022, 0.0050, w)
 		_mm.set_instance_color(i, c)

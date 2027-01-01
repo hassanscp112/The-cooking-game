@@ -946,17 +946,19 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 	else:
 		top.light(dt + slept)
 	var f := top.flow
-	var boil := boils(v) if f and ml > 200.0 else 0.0
+	var boil := boils(v) if f and (ml > 200.0 or ml > 20.0 and stands > ml + 200.0) else 0.0      # between rice and noodles it boils to the last spoonful
 	if f and HotIron.dry_part(b) < ml * 0.1:                 # hot oil only bubbles round what fries in it
 		boil = iron.in_oil(v)
 	elif f:
 		boil = maxf(boil, iron.wild(v))
+	var lid: bool = (boil > 0.01 or b.heat > 45.0) and kitchen.ask("shuts", v)
 	if boil > 0.01:
 		var slow := smoothstep(0.35, 0.8, b.thick())         # thick soup plops
-		sounds.keep("simmer", v.id, top.global_position, (0.25 + 0.5 * boil) * (1.0 - 0.8 * slow), 0.92 + 0.12 * boil)
-		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil * (1.0 - slow), 0.95)
-		sounds.keep("glop", v.id, top.global_position, 0.7 * boil * slow, 0.8)
-	if b.heat > 45.0:
+		var loud := 0.55 if lid else 1.0                     # under a lid it only mumbles
+		sounds.keep("simmer", v.id, top.global_position, (0.25 + 0.5 * boil) * (1.0 - 0.8 * slow) * loud, (0.92 + 0.12 * boil) * (0.84 if lid else 1.0))
+		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil * (1.0 - slow) * loud, 0.80 if lid else 0.95)
+		sounds.keep("glop", v.id, top.global_position, 0.7 * boil * slow * loud, 0.8)
+	if b.heat > 45.0 and not lid and not top.own_steam:      # a lid lets it out at its edge, see dolma/lid_talk.gd
 		var strong := smoothstep(45.0, 100.0, b.heat)
 		if h.spout != Vector3.INF:                             # it comes out of the spout
 			hot.append([v.global_transform * h.spout, 0.012, strong * 0.8])
@@ -979,7 +981,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 		top.alive = clampf(f.busy * 0.5 + boil * 0.8, 0.0, 1.0)
 	owed = minf(owed, 0.12)                                  # back in sight: it goes on from where it was
 	if f and (boil > 0.01 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0):
-		_bubbles_of(v).frame(top, f, boil, f.shown, f.thick, owed)
+		_bubbles_of(v).frame(top, f, boil, f.shown, maxf(f.thick, top.slow), owed)
 	top.boil = boil
 	top.show_brew(b, owed)
 	bits.swim(v, b, owed, boil)

@@ -30,6 +30,9 @@ uniform float toast = 0.0;               // and all the rest: dry grains that so
 uniform vec3 cake = vec3(0.1, 0.05, 0.0);   // turned over in one piece: how wide it is, how high its top is, and how much that is so
 uniform float cut = 0.0;                 // 1: somebody has taken some of the cake, its top is as high as the pictures say
 uniform float soft = 0.0;                // 1: cooked. Soft grains lie close and shade each other less
+uniform vec4 wells[4];                   // where the boiling water comes up: x, y, how hard, how wide, seen from the middle, 1 is the wall. The same as in soup.gdshader
+uniform float boil = 0.0;                // how hard it boils: there the heap is lifted and its grains are thrown about
+uniform float level = -1.0;              // metres, how high the water stands in the vessel: what is under it or just over it is wet
 varying vec2 at;
 varying float high;
 varying vec2 uv_;
@@ -42,6 +45,17 @@ float wide_at(float y) {
 		}
 	}
 	return wall[walls - 1].x;
+}
+
+// how hard it comes up here, and which way the grains are pushed
+vec3 comes_up(vec2 q) {
+	vec3 all = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 d = q - wells[i].xy;
+		float much = clamp(wells[i].z, 0.0, 1.6) * exp(-dot(d, d) / (wells[i].w * wells[i].w * 1.6 + 0.002));
+		all += vec3(d / (length(d) + 0.05) * much, much);
+	}
+	return all;
 }
 
 void vertex() {
@@ -78,6 +92,16 @@ void vertex() {
 		vec3 m = normalize(vec3(-gx, 2.0 * e * field, -gz));
 		NORMAL = normalize(mix(NORMAL, t < 0.60 || t >= 0.84 ? mix(n, m, cut) : n, cake.z));
 	}
+	if (boil > 0.005 && cake.z < 0.01) {
+		vec2 q = at / wall[walls - 1].x;
+		const float S = 0.06;
+		float up0 = comes_up(q).z;
+		float shakes = 0.72 + 0.28 * sin(TIME * 13.0 + q.x * 5.0 + q.y * 3.0);
+		float inner = 1.0 - smoothstep(0.86, 1.0, length(q));
+		h += boil * inner * (0.0110 * min(up0, 1.3) * shakes + 0.0010 * sin(TIME * 8.3 + q.x * 11.0) * sin(TIME * 6.7 + q.y * 9.0));
+		vec2 g_ = vec2(comes_up(q + vec2(S, 0.0)).z, comes_up(q + vec2(0.0, S)).z) - up0;
+		NORMAL = normalize(NORMAL - vec3(g_.x, 0.0, g_.y) / (S * wall[walls - 1].x) * 0.0110 * boil * inner);
+	}
 	high = h;
 	leans = NORMAL;
 	VERTEX = vec3(at.x, h, at.y);
@@ -93,6 +117,21 @@ void fragment() {
 		u = vec2(atan(at.y, at.x) * cake.x, high) / tile;
 	}
 	vec4 g = texture(grains, u);
+	float jumps = 0.0;
+	if (boil > 0.005 && solid < 0.5) {                     // the grains are carried off from where it comes up, and new ones come after them: two pictures take turns, grain by grain
+		vec3 up = comes_up(at / wall[walls - 1].x);
+		jumps = boil * min(up.z, 1.0);
+		vec2 v = (up.xy * 0.040 + 0.0035 * vec2(sin(TIME * 5.1 + at.y * 90.0), sin(TIME * 4.3 + at.x * 80.0))) * boil;
+		float one = fract(TIME * 1.3);
+		float two = fract(one + 0.5);
+		vec2 u1 = (at - v * (one - 0.5)) / tile;
+		vec2 u2 = (at - v * (two - 0.5)) / tile + vec2(0.37, 0.61);
+		vec4 g1 = texture(grains, u1);
+		vec4 g2 = texture(grains, u2);
+		bool first = fract(g1.g * 17.3) > abs(one * 2.0 - 1.0);
+		u = first ? u1 : u2;
+		g = first ? g1 : g2;
+	}
 	float deep = cake.z > 0.5 ? mix(solid * 0.03, texture(heights, uv_).g, cut) : texture(heights, uv_).g;
 	if (deep < 0.0004 + 0.0042 * (1.0 - g.b)) {              // at its edge it thins out grain by grain
 		discard;
@@ -115,7 +154,7 @@ void fragment() {
 	s = mix(s, 0.86 + 0.07 * sin(at.x * 61.0 + 2.0 * sin(at.y * 43.0)) * sin(at.y * 57.0 + 1.3), fine);
 	s = mix(s, 0.5 * s + 0.36, step(share.r, who) * share.g * 0.6);
 	s = mix(s, 0.66 + 0.30 * s, solid);                    // pressed flat by the pot
-	c *= mix(vec3(0.22), vec3(0.62, 0.55, 0.43), soft) + mix(vec3(0.86), vec3(0.44, 0.50, 0.58), soft) * s;
+	c *= mix(vec3(0.34), vec3(0.80, 0.74, 0.64), soft) + mix(vec3(0.80), vec3(0.32, 0.37, 0.44), soft) * s;
 	float brown = cake.z > 0.5 && cut > 0.5 ? 0.0 : tint.a < 0.34 ? 0.0 : tint.a * (0.80 + 0.36 * own);      // a little of it lies on top in pieces, see crust.gdshader
 	brown = max(brown, toast * (0.62 + 0.72 * own));       // no two grains lay on the iron equally long
 	if (solid > 0.5) {                                     // golden here, brown there, and paler down its side
@@ -133,11 +172,15 @@ void fragment() {
 		vec2 k = fract(sin(vec2(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)))) * 43758.5);
 		float r = 0.0036 * step(fract(k.x * 7.7), holes * 0.62) * (0.7 + 0.6 * k.y);
 		float d = length(q - i - 0.3 - 0.4 * k) * 0.023;
+		r *= 1.0 + 0.35 * boil * sin(TIME * (6.0 + 5.0 * k.x) + k.y * 40.0);      // as long as steam comes through they open and shut
 		c *= 1.0 - 0.80 * (1.0 - smoothstep(r * 0.55, r * 1.25 + 0.0001, d));
 	}
 	c = browned(c, brown, own);
 	ALBEDO = c;
-	float wet = clamp(max(shine, tint.b * 0.6 + red * 0.25), 0.0, 1.0);
+	float soaked = smoothstep(level + 0.0045, level - 0.0005, high) * step(0.0, level);
+	soaked = max(soaked, min(jumps * 1.2, 1.0) * step(0.0, level));      // where it comes up it is wet as well
+	ALBEDO *= mix(1.0, 0.80, soaked);
+	float wet = clamp(max(max(shine, soaked), tint.b * 0.6 + red * 0.25), 0.0, 1.0);
 	SPECULAR = 0.12 + 0.35 * wet;
 	ROUGHNESS = mix(0.85, 0.34, wet);
 	float e = 1.0 / 256.0;
