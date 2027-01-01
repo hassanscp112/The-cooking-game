@@ -40,7 +40,7 @@ MORE = {
 FOODS |= MORE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
 NEAR = {'carrot': 68, 'onion': 88, 'mushroom': 80, 'potato': 66, 'beetroot': 80, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 146, 'lemon': 108, 'chili': 30,
-        'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120, 'egg': 84, 'dihn': 120,
+        'pumpkin': 122, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100, 'salt_cellar': 120, 'egg': 124, 'dihn': 120,
         'lamb': 120, 'chicken': 130, 'meat': 130, 'bone': 96, 'tail_fat': 90, 'sausage': 320, 'liver': 130, 'chicken_fillet': 130, 'beef_shank': 160, 'lamb_shank': 150}
 BALLS = ('tomato', 'lemon', 'potato', 'egg')
 TIPPED = ('onion', 'beetroot')                                # round too, but one end runs out to a tip
@@ -354,6 +354,8 @@ def tiles(more=False):
             c = c * (1 - pink) + np.array([198, 184, 160.]) * pink
         if name == 'lemon':                                    # beside the real one in its own light the picture is too light and too cold
             c = c * [.90, .80, .68]
+        if name == 'egg':
+            c = c * .91
         c = np.pad(np.asarray(c, float) / 255, ((2, 2), (2, 2), (0, 0)), 'edge')
         if not free:
             pages.append(np.zeros((256, 256, 3)))
