@@ -52,7 +52,12 @@ static func can(it: Item) -> bool:
 
 ## it gets smaller bite by bite, in the hand as well as on a plate: nobody takes it whole. A kebab, an egg, a steak, a leg
 static func shrinks(o: Item) -> bool:
-	return o.has_method("eaten_to") or o is Food and o.by_bites() or _piled(o)
+	return _knows(o) or _piled(o)
+
+
+## it does its own biting
+static func _knows(o: Item) -> bool:
+	return o.has_method("eaten_to") or o is Food and o.by_bites()
 
 
 ## `how`: another way than the usual one, for a bowl without anything wet in it
@@ -198,7 +203,7 @@ static func less(it: Item, share: float) -> void:
 ## and it looks the same on every device
 static func bite_off(it: Item, share: float) -> void:
 	less(it, share)
-	if shrinks(it) and not _piled(it) or of(it).how != "bite":
+	if _knows(it) or of(it).how != "bite":
 		return
 	if not it.has_meta("whole"):
 		it.set_meta("whole", it.skin.mesh)

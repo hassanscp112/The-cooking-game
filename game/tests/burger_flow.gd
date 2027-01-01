@@ -108,6 +108,9 @@ func _takes() -> void:
 	await wait(0.6)
 	check("and the next lies there already", first_of("cheese_slices") != null and first_of("cheese_slices") != one)
 	await at(func() -> Vector3: return crate("cheese_slices").global_transform * Vector3(0, 0.016, -0.054), 1.4)      # on the wood of its board, as with every crate
+	for i in 20:                                             # the pantry looks at one crate after the other
+		if is_instance_valid(one) and not one.shelved:
+			await wait(0.1)
 	check("and it goes back", hold() == null and (not is_instance_valid(one) or one.is_queued_for_deletion() or one.shelved), [hold(), f.job])
 
 
