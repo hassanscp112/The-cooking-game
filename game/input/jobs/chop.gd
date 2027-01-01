@@ -898,7 +898,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if not _pressed:
 		go = Vector3.ZERO
 	_down = _phase >= 0.2 and _phase <= 0.8
-	var first := _leaving(go, dt, PUSH * 1.5, 1.8, false)         # one hard push along the blade and not to and fro: away with all of it
+	var first := _leaving(go, dt, PUSH * 1.15, 1.8, false)         # one hard push along the blade and not to and fro: away with all of it
 	if first:
 		return _away_with(first, dt)
 	_rate = lerpf(_rate, go.length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))

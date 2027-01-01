@@ -35,6 +35,7 @@ const STAY := 0.24               # seconds you press on food that doesn't lie on
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
 const QUICKLY := 0.18            # seconds from chop to chop, if you are far ahead of the knife
 const NEXT := 0.16               # metres from the end of one food to the next one the knife still goes on to by itself
+const ROUND := 0.95              # radians: no further the tip points to the left, if the food can't be turned. Rather a slanting cut
 const NOD := 0.24                # radians: no further the tip hangs, however high the knife is
 const DRAWN := -0.036            # a chop is no hammer's blow: up here the knife is drawn back so far,
 const FORTH := 0.010             # and going down it slides forward to here
@@ -105,6 +106,7 @@ var _past := 0.0
 var _mean := Vector3.ZERO          # which way you have gone just now, older movement fades
 var _to := Vector3.ZERO            # the way you went before, and how long ago you turned round, seconds
 var _turned := 9.0
+var _rub_way := Vector3.ZERO       # and it goes to and fro along this line
 var _rubs := 0.0                   # so many times you have turned round just now
 var _along := 0.0                  # quick strokes to and fro drive the knife steadily this way
 var _stroked := 0.0              # a finger on its way towards you, heights of the picture. -1: this stroke has counted
@@ -257,8 +259,9 @@ func _choose(food: Food) -> void:
 	var long := food.long_way()
 	var off := _off_ahead(ahead, long)
 	if long.length() > 1.3 and not (_heavy(food) and off > STRAIGHT):
-		if off > 1.50:                                           # neither way is quite square then: the one that is nearer to it
-			off = 1.50 if off - 1.50 < PI - 0.80 - off else -0.80
+		var most := ROUND if blade() == "knife" and (_lies_off(food, ahead) == 0.0 or _hemmed_in(food)) else 1.50      # it stays as it lies then, and a hand that came round it from the side would look broken
+		if off > most:                                           # neither way is quite square then: the one that is nearer to it
+			off = most if off - most < PI - 0.80 - off else -0.80
 		_blade = ahead.rotated(Vector3.UP, off)
 	_past_others(food, 0.26 if long.length() > 1.3 else 1.0)
 
@@ -367,6 +370,8 @@ func _feel_under(food: Food) -> void:
 func _lay_across(food: Food) -> void:
 	_round = 0.0
 	_round_t = 9.0
+	if _then_chop:
+		return
 	var ahead := _ahead_there(food)
 	var off := _lies_off(food, ahead)
 	if off == 0.0:
@@ -752,12 +757,12 @@ func _show_line(prey: Array[Food]) -> void:
 
 # ---------------------------------------------------------------- cutting
 
-func begin(on: Item, at: Vector3) -> void:
+func begin(on: Item, at: Vector3, from_heap := false) -> void:
 	_aim = at
 	_pressed = true
 	_way = 0.0
 	_by_self = 0.0
-	_then_chop = false
+	_then_chop = from_heap
 	_push = 0.0
 	_slide = 0.0
 	_past = 0.0
@@ -791,7 +796,9 @@ func begin(on: Item, at: Vector3) -> void:
 
 ## chop.gd has found a thick piece of it: that is sliced too, and then all of it is chopped on
 func slice_on(from: HandJob, food: Food) -> void:
-	_root = -1
+	_root = food.root                                            # the knife stays as it lies in the hand, and the piece as it lies in the heap
+	_last = _now()
+	_blade = from._blade
 	_food = null
 	_state = OVER
 	_high = from._high
@@ -805,10 +812,9 @@ func slice_on(from: HandJob, food: Food) -> void:
 	var span := food.span(n)
 	var s := at.dot(n)
 	var c := food.global_transform * food.heart()
-	begin(food, c + n * ((span.x + 0.012 if absf(s - span.x) < absf(s - span.y) else span.y - 0.012) - c.dot(n)))
+	begin(food, c + n * ((span.x + 0.012 if absf(s - span.x) < absf(s - span.y) else span.y - 0.012) - c.dot(n)), true)
 	_owes = false
 	_at = at
-	_then_chop = true
 
 
 func help() -> Item:
@@ -1177,6 +1183,7 @@ func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true
 		if _mean.normalized().dot(_to) < -0.3:
 			_turned = 0.0
 			_rubs += 1.0
+			_rub_way = _to
 		_to = _mean.normalized()
 	if not _pressed and _later <= 0.0 or not is_instance_valid(_food) or _food.on_body or blade() != "knife":
 		_later = 0.0
@@ -1196,7 +1203,8 @@ func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true
 		var away := signf(along.dot(f.cook.facing() * Vector3.FORWARD)) * _push
 		if not past and _past > FAR_PAST and away > 0.5 * absf(_slide) and not _rubbing() and _nothing_there(n * out) and not _more_that_way(n * out):
 			past = _sweeper().pot_that_way(_at, along * _push + n * _slide, 0.45) != null      # half of it is still whole, but you are plainly on your way to a pot
-		if past or not _rubbing() and (away > much and away > straight * absf(_slide) or -away > much and -away > 2.5 * absf(_slide)):
+		var rubs := _rubbing() and absf(_to.dot(_rub_way)) > 0.5      # from rubbing to and fro straight into a push away: that is meant
+		if past or not rubs and (away > much and away > straight * absf(_slide) or -away > much and -away > 2.5 * absf(_slide)):
 			_later = LATER
 			_sent = along * _push + n * _slide
 	if _state == FALL or _down or _later <= 0.0:                     # first the blade has to come up again. You may have let go by then

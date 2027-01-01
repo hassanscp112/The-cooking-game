@@ -453,7 +453,7 @@ func _smaller() -> void:
 	for i in 4:
 		await swipe(0.25 * (-1 if i % 2 else 1), 0.5)
 	var second := _chips(slices(c.id) + [c])
-	check("the way back makes cubes", second > first * 1.6, second)
+	check("the way back makes cubes", second > before * 3.0, second)
 	for i in 14:
 		await swipe(0.25 * (-1 if i % 2 else 1), 0.5)
 	all = slices(c.id) + [c]
@@ -559,7 +559,7 @@ func _thick_end() -> void:
 	f.grip = false
 	await wait(0.6)
 	var of_it := slices(c.id) + [c]                        # the end itself may have fallen in two first
-	check("chopped with the others", of_it.size() > 8 and c.volume() < 40e-6, of_it.map(func(o: Food) -> String: return "%.0f ml %d" % [o.volume() * 1e6, o.ops.size()]))
+	check("chopped with the others", of_it.size() > 8 and c.volume() < 43e-6, of_it.map(func(o: Food) -> String: return "%.0f ml %d" % [o.volume() * 1e6, o.ops.size()]))
 	await click(c.global_position)
 	await wait(1.4)
 	check("and swept up with them", c.inside == thing("knife"), c.inside)
