@@ -94,12 +94,18 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v if v in _st.vessels(held.kind.trim_prefix(Stock.BAG)) and _st.belongs_in(held.kind) else null
 
 
-## and an empty crate, for what is in the basket
+## and an empty crate, for what is in the basket. Or the butter's pot, which is one too, for a full one in the hand
 func fits_place(held: Item, hit: Dictionary) -> bool:
-	if held or hit.is_empty() or not hit.collider is Pantry.Crate or hit.collider.left > 0 or not _finds():
+	if hit.is_empty() or held and not held.kind.begins_with(Stock.BAG) or not _finds():
 		return false
+	var c := _st.pantry().crate_of(hit.collider) if _st.pantry() else null
+	if c == null or c.left > 0 and not held:
+		return false
+	var fits_in := func(kind: String) -> bool: return kind.trim_prefix(Stock.BAG) == c.kind and _st.belongs_in(kind) == c
+	if held:
+		return not Stock.is_open(held) and fits_in.call(held.kind)
 	var t := _trug()
-	return t != null and f.other().held == null and t.things.any(func(e: Dictionary) -> bool: return e.kind == hit.collider.kind) and _st.belongs_in(hit.collider.kind) != null
+	return t != null and f.other().held == null and t.things.any(func(e: Dictionary) -> bool: return fits_in.call(e.kind))
 
 
 func begin(_o: Item, _at: Vector3) -> void:
@@ -254,8 +260,8 @@ func _turns() -> void:
 ## Held over the jar, tipped over by so much, its mouth right above the other one. The hand stays on its own side of it
 func _tips(h: Hand, much: float, high := 0.0) -> Transform3D:
 	var v := _to as Item
-	var box := v.skin.get_aabb()
-	var top := v.global_transform * Vector3(box.get_center().x, box.end.y, box.get_center().z)
+	var box := v.skin.get_aabb() if v else AABB(Vector3.ZERO, Vector3.UP * (_to as Pantry.Crate).half.y * 2.0)
+	var top := _to.global_transform * Vector3(box.get_center().x, box.end.y, box.get_center().z)
 	var b := Basis(f.cook.facing().z, TIPPED * much * h.side) * _turn
 	var mesh: AABB = Gather.model(_kind).mesh.get_aabb()
 	var lip := Vector3(mesh.get_center().x, mesh.end.y, mesh.get_center().z)

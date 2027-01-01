@@ -84,6 +84,13 @@ static func _cards() -> void:
 			Cards.all["bag_" + id] = c.duplicate()
 		elif Foods.has(id):
 			_as_ware(id)
+		elif Cards.all.has(id):                              # an egg: no food yet for a knife
+			var it: Dictionary = Cards.all[id].duplicate()
+			it.erase("own")
+			it.erase("goes_in")
+			it.called = Names.said(id)
+			it.trug = true
+			Cards.all[kind] = it
 	for c: Array in Worth.CUTS:
 		if Cards.all.has(c[0]) and not Cards.all.has("ware_" + c[0]):
 			_as_ware(c[0])
@@ -117,6 +124,8 @@ func has(id: String) -> bool:
 		return false
 	if not w.has("gift"):
 		var p := kitchen.get_node_or_null("Pantry") as Pantry
+		if w.has("station"):                                 # its place is at a station. Where nothing runs out it is always full there
+			return not Stock.counts or p != null and p.other(id) != null
 		return p != null and (p.has(id) or w.has("thing") and not Pantry.lines().has(id) and not kitchen.of(w.thing).is_empty())
 	return w.gift in g.owned or g.slot_of(w.gift) >= g.BY_ROAD or g.everything and Gifts.big(Worth.gift(w.gift))
 

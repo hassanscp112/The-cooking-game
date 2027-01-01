@@ -68,6 +68,7 @@ var stood: Array[String] = []                # which crate stands at which of th
 
 var kitchen: Kitchen
 var crates: Array[Crate] = []
+var others: Array[Crate] = []                # those that belong to another part and run out: the eggs' nest, the butter's pot, see pan/store.gd
 var _next := FIRST
 var _empty := false                          # the crates that come now have nothing in them
 var _here := PackedStringArray()             # the ingredients the cooks have, in the order of lines()
@@ -264,6 +265,7 @@ func gets(kind: String, n: int) -> void:
 	if c == null or not c.counted or not kitchen.host() or n == 0:
 		return
 	if c.heap:
+		n = mini(n, c.room())
 		_tell(c, n, 0, _real(c) if c.left + n > 0 else -1)
 		return
 	for i in c.places.size():                                # each has its own place
@@ -375,6 +377,25 @@ func crate(kind: String) -> Crate:
 	for c in crates:
 		if c.kind == kind:
 			return c
+	return other(kind)
+
+
+## one of them begins to count. A saved game may have said already how many are in it
+func joins(c: Crate) -> void:
+	others.append(c)
+	if _later.has(c.kind):
+		c.left = clampi(_later[c.kind], 0, c.left + c.room())
+		_later.erase(c.kind)
+		c.settle()
+
+
+var _later := {}
+
+
+func other(kind: String) -> Crate:
+	for c in others:
+		if c.kind == kind:
+			return c
 	return null
 
 
@@ -408,6 +429,7 @@ func set_out(way: Callable) -> void:
 	var had := _here
 	_set_up(PackedStringArray())
 	stood.clear()
+	_later.clear()
 	on_road = way
 	Stock.counts = way.is_valid()
 	Stock.empty.clear()
@@ -528,6 +550,8 @@ func _physics_process(dt: float) -> void:
 	if not kitchen.host():
 		return
 	var ask := step % ASKS == 0
+	for c in others if ask else []:
+		_look_in(c)
 	for n in crates.size():
 		var c := crates[n]
 		if c.counted:
@@ -582,7 +606,7 @@ func crate_of(what: Object) -> Crate:
 	if what is Crate:
 		return what
 	if what is Item and what.shelved:
-		for c in crates:
+		for c: Crate in crates + others:
 			if what.id in c.ids:
 				return c
 	return null
@@ -710,7 +734,7 @@ func pack() -> Dictionary:
 ## what the cart's save remembers of it, also for another version of the game
 func keep() -> Dictionary:
 	var left_ := {}
-	for c in crates:
+	for c: Crate in crates + others:
 		if c.counted:
 			left_[c.kind] = c.left
 	return {left = left_} if left_ else {}
@@ -720,6 +744,8 @@ func kept(w: Dictionary) -> void:
 	for kind: String in w.get("left", {}):
 		if crate(kind):
 			gets(kind, clampi(int(w.left[kind]), 0, crate(kind).left + crate(kind).room()) - crate(kind).left)
+		else:
+			_later[kind] = int(w.left[kind])
 
 
 func unpack(w: Dictionary) -> void:
@@ -766,7 +792,7 @@ func tidy() -> void:
 
 ## nobody has cut it yet
 static func whole(it: Item) -> bool:
-	return it is Food and it.cuts == 0 and it.root == it.id
+	return it is Food and it.cuts == 0 and it.root == it.id or it is EggShell and not it.cracked or it is ButterLump and it.left == 1.0
 
 
 ## Somebody forgot one on the ground, and it is gone in a moment: on a journey it lies in its crate again, for it was paid

@@ -40,6 +40,11 @@ static func place(it: Item, from: Vector3, outline: Array) -> Variant:
 				if c.kind == it.kind and c.room() > 0 and c.global_position.distance_to(from) < FAR:
 					return c.global_transform * Transform3D(Basis(Vector3.UP, it.global_basis.get_euler().y), Vector3(0, 0.17, 0))
 			return null
+	elif Stock.counts and Pantry.whole(it):                  # an egg
+		var nest := (k.get_node("Pantry") as Pantry).other(it.kind) if k.has_node("Pantry") else null
+		if nest and nest.room() > 0 and nest.global_position.distance_to(from) < FAR:
+			return nest.global_transform * nest.heap.at[nest.left].translated(Vector3.UP * 0.02)
+		return null
 	elif born or it.id >= 36200 and it.id < 37000:      # a basket of the shop's
 		return null
 	if to.origin.distance_to(from) > FAR:

@@ -276,7 +276,8 @@ func unpack(w: Dictionary) -> void:
 
 
 func _shelve_late(i: int, ids: Array) -> void:
-	stores[i].unpack(ids)
+	if is_inside_tree():                                     # the kitchen may have been cleared meanwhile
+		stores[i].unpack(ids)
 
 
 var _late := {}                  # how it lies in the pans, for things that are still being made

@@ -229,6 +229,8 @@ func belongs_in(kind: String) -> Node3D:
 		var c := pantry().crate(kind) if pantry() else null
 		return c if c and c.room() > int(_way.get(kind, 0)) else null
 	var id := kind.trim_prefix(BAG)
+	if place(id) is Pantry.Crate:                            # a pot of butter, into the one beside the pan
+		return place(id) if room(id) >= much(kind) * HALF else null
 	var best: Item = null
 	for it in vessels(id):
 		if it.holders.is_empty() and it.carrier == null and (best == null or left(it) / full(it) < left(best) / full(best)):
@@ -358,14 +360,23 @@ func _pours(dt: float) -> void:
 		if kitchen.host():                                   # a part of it at a time: one sees it rise
 			while o[3] < STEPS and (o[0] <= POURS * (1.0 - (o[3] + 1.0) / STEPS) or it == null):
 				o[3] += 1
-				gets(o[1], much(BAG + o[1]) / STEPS)
+				var all := much(BAG + o[1])
+				gets(o[1], all / STEPS if not o[2] is Pantry.Crate else floorf(all * o[3] / STEPS) - floorf(all * (o[3] - 1) / STEPS))
 		if it == null or o[0] < -1.5:
 			if it and kitchen.host():                        # whoever had it let go of it: nobody needs an empty bag
 				kitchen.vanish(it, true)
 			if it == null or o[0] < -4.0:
 				_open.erase(id)
-		elif o[0] > 0.0 and is_instance_valid(o[2]):
+		elif o[0] > 0.0 and is_instance_valid(o[2]) and o[2] is Item:
 			_trickles(it, o[2], o[1], dt)
+		elif o[0] > 0.0 and is_instance_valid(o[2]) and floori(o[0] / POURS * STEPS) != floori((o[0] + dt) / POURS * STEPS):
+			_slides(it, o[1], o[2])
+
+
+## Something soft comes in lumps
+func _slides(it: Item, food: String, to: Pantry.Crate) -> void:
+	var at_ := Transform3D(Basis.from_euler(Vector3(randf(), randf() * TAU, randf())), it.global_transform * mouth(it))
+	Toss.at(kitchen).go(food, at_, func() -> Variant: return to.places[0] if is_instance_valid(to) else null, 0.0, Sfx.play.bind("wet", to.global_position, 0.35, randf_range(0.9, 1.1)))
 
 
 ## Everybody sees and hears it, as it falls anywhere else in the kitchen

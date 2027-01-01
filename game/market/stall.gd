@@ -203,7 +203,7 @@ func sells(id: String) -> bool:
 ## a place for one of its wares. What nobody sells here, or has a model yet, is left out
 func _opens(place: String, spot: Node3D, spots: Array[Vector2]) -> void:
 	var id := food(place)
-	if Worth.ware(id).get("shop", "") != shop or not Cards.all.has("ware_" + id) or not Worth.ware(id).has("gift") and not Pantry.lines().has(id):
+	if Worth.ware(id).get("shop", "") != shop or not Cards.all.has("ware_" + id) or not Worth.ware(id).has("gift") and not Worth.ware(id).has("station") and not Pantry.lines().has(id):
 		return
 	var s := Shelf.make(place, id, root, spot.global_transform.orthonormalized() if spot else Transform3D(), _top(place, spot) if spot else Transform3D())
 	shelves[place] = s

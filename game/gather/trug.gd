@@ -70,8 +70,8 @@ func pace() -> Vector3:                                      # it hangs or stand
 
 ## may this thing go in?
 static func likes(it: Item, k: Kitchen) -> bool:
-	if it.card.get("trug", false):                           # its card says so: a fish
-		return true
+	if it.card.has("trug"):                                  # its card says so: a fish does, a spoonful of butter doesn't
+		return it.card.trug
 	if not it.card.get("food", false) or it.is_vessel() or it is Dough:
 		return false
 	if it is Food and (it.cuts > 0 or it.root != it.id):
