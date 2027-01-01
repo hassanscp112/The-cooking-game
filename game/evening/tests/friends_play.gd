@@ -86,6 +86,10 @@ func _place(w: PackedStringArray) -> Vector3:
 	return Vector3(i, 0, float(w[3]))
 
 
+static func _xyz(p: Vector3) -> Array:
+	return [snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)]
+
+
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	if w.is_empty():
@@ -112,14 +116,28 @@ func _do(c: String) -> void:
 			k.thing(Gifts.FIRST).global_position = y.place(w[1]).origin + Vector3.UP * 0.02
 			while not w[1] in y.owned:
 				await get_tree().process_frame
+		"elsewhere":                                         # salt and a bowl where the coals belong, and both tables that come later get another place. On the host
+			var m := k.get_node("Moves") as Moves
+			m.cart.send("tray", Transform3D(Basis(), Places.on_counter("pot").origin))
+			var b: Item = k.of("bowl")[0]
+			b.global_position = Places.on_counter("basket").origin + Vector3.UP * 0.004
+			for s: Array in [["stoves", Vector2(-2.6, -12.0), 0.3], ["cutting", Vector2(1.9, -11.6), 2.6]]:
+				m.goes(s[0], Moves.flat(s[1], s[2]))
+				m._say_place.rpc(s[0], s[1].x, s[1].y, s[2])
 		"lying":
 			var all := {}
+			var where := {}
+			var cart := (k.get_node("Moves") as Moves).cart
+			for p: String in OnCart.ALL:
+				if cart.here(p):
+					where[p] = _xyz(cart.line(p).at.origin)
 			for it in k.items:
 				if (it.id < 7000 or it.id >= 39500 and it.id < 39900) and not it is Food and it.kind != "walnut" and it.global_position.y > -10.0:
 					var at := it.global_position if it is Trug else it.home.origin
+					where[str(it.id)] = _xyz(it.global_position)
 					all[str(it.id)] = [it.kind] + [at.x, at.y, at.z].map(func(x: float) -> String: return "%.2f" % x)
 			var l: Liquids = k.get_node("Liquids")
-			print("LYING %s " % w[1], JSON.stringify({things = all, tables = k.tables.map(func(t: Table) -> String: return t.spot), coals = l.embers.beds.map(func(b: Node3D) -> bool: return b.visible), rest = ToolRest.alone,
+			print("LYING %s " % w[1], JSON.stringify({things = all, where = where, tables = k.tables.map(func(t: Table) -> String: return t.spot), coals = l.embers.beds.map(func(b: Node3D) -> bool: return b.visible), rest = ToolRest.alone,
 				laid = k._laid.map(func(p: Array) -> int: return p[1]), full = l.brews.keys().filter(func(id: int) -> bool: return k.thing(id) != null and l.brews[id].amount() > 50.0).map(func(id: int) -> Array: return [id, l.brews[id].parts.keys()])}, "", true))
 		"calm":
 			(k.get_node("Guests") as Guests).coming = true

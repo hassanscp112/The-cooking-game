@@ -877,6 +877,11 @@ func pack() -> Dictionary:
 	return {on = on, dark = dark, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages(), side = side.pack()}
 
 
+func unpack_first(w: Dictionary) -> void:
+	if w.has("gifts"):
+		gifts.unpack_first(w.gifts)
+
+
 func unpack(w: Dictionary) -> void:
 	on = w.get("on", on)
 	dark = w.get("dark", false)

@@ -1,6 +1,6 @@
 extends "res://evening/tests/save.gd"
-## A new cart begins with very little, and everything else comes one by one (evening/kits.gd). In three parts that can run side by side:
-##   PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      or journey, saves
+## A new cart begins with very little, and everything else comes one by one (evening/kits.gd). In four parts that can run side by side:
+##   PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      or journey, saves, moved
 
 var ENDLESS := [0, 5, 11]                                    # board, ladle, knife and three bowls
 const FULL := ["cutting", "stoves"]
@@ -14,6 +14,8 @@ func tests() -> Array[Callable]:
 	var part := OS.get_environment("PART")
 	if part == "journey":
 		return [_journey_first, _journey_steps, _journey_goes_on, _clean_up]
+	if part == "moved":
+		return [_table_moved_before, _table_moved_between, _in_its_place, _in_its_place_again, _in_its_place_on_the_road, _clean_up]
 	if part == "saves":
 		return [_older_save, _older_journey, _both_carts, _kitchen_before_kits, _full, _clean_up]
 	return [_first_morning, _wishes, _friends_knife, _steps, _all_there, _clean_up]
@@ -360,3 +362,172 @@ func _full() -> void:
 	await _begin(true)
 	await wait(0.5)
 	check("a full cart: everything", BRINGS.values().all(func(a: Array) -> bool: return a.all(func(i: int) -> bool: return _lying().has(i))) and _pieces().size() == 5 and y.next_one() == "cushions", [_lying(), _pieces(), y.next_one()])
+
+
+# ------------------------------------------------------------ players have put things elsewhere before these come, see moves/
+
+## is this over its table, and nothing in something else? `ids`: what has just come
+func _lies_well(what: String, ids: Array, spot := "") -> void:
+	for n: int in ids:
+		var it := k.thing(n)
+		if it == null:
+			check("%s: %d is there" % [what, n], false)
+			continue
+		var p := it.global_position
+		var on := k.tables.filter(func(t: Table) -> bool: return t.gap(Vector2(p.x, p.z)) <= 0.0)
+		check("%s: %s %d lies on %s" % [what, it.kind, n, spot if spot else "the cart"], p.y > Kitchen.TOP - 0.02 and p.y < Kitchen.TOP + 0.3 and on.any(func(t: Table) -> bool: return t.spot == spot), [p, on.map(func(t: Table) -> String: return t.spot)])
+
+
+func _nothing_in_another(what: String) -> void:
+	var on: OnCart = (k.get_node("Moves") as Moves).cart
+	var bad := []
+	for a: String in OnCart.ALL:
+		for b: String in OnCart.ALL:
+			if a < b and on.here(a) and on.here(b) and not Geometry2D.intersect_polygons(on._on_table(a, on.line(a).at), on._on_table(b, on.line(b).at)).is_empty():
+				bad.append([a, b])
+	for it in k.items:
+		if it.shelved or it.holders or it.inside or it is Haul or it is Food or it is Trug or it.kind in ["walnut", "ladle"] or it.global_position.y < 0.9 or it.global_position.y > 1.6:
+			continue
+		for o in k.items:
+			if o.id > it.id and not (o.shelved or o.holders or o.inside or o is Haul or o is Food or o is Trug or o.kind == "ladle") and it.global_position.distance_to(o.global_position) < (it.wide() + o.wide()) * 0.45 and it.home.origin.distance_to(o.home.origin) > 0.12 and not o in k.riders(it) and not it in k.riders(o):
+				bad.append([it.kind, it.id, o.kind, o.id, it.global_position, o.global_position])
+	check("%s: nothing stands in something else" % what, bad.is_empty(), bad)
+
+
+func _everywhere() -> Dictionary:
+	var on: OnCart = (k.get_node("Moves") as Moves).cart
+	var out := {}
+	for p: String in OnCart.ALL:
+		if on.here(p):
+			out[p] = (on.line(p).at as Transform3D).origin.snappedf(0.01)
+	for i: int in _lying():
+		out[i] = k.thing(i).global_position.snappedf(0.02)
+	return out
+
+
+func _same_for_all(what: String) -> void:
+	var has := _everywhere()
+	k.become(bytes_to_var(var_to_bytes(k.whole())))
+	await wait(0.3)
+	_alike("%s: a friend sees the same" % what, has)
+	Saved.write({game = Saved.game(), cart = e.to_keep(), whole = k.whole()})
+	main.to_front()
+	await wait(0.3)
+	await start_again()
+	g.crowd.on = false
+	await wait(0.3)
+	_alike("%s: and it stays so when one goes on" % what, has)
+	Saved.write({game = "older", cart = e.to_keep(), whole = {}})
+	var pieces := has.keys().filter(func(p: Variant) -> bool: return p is String)
+	main.to_front()
+	await wait(0.2)
+	await start_again()
+	g.crowd.on = false
+	await wait(0.3)
+	var now := _everywhere()
+	check("%s: in another version of the game the coals and rests stand there too" % what, pieces.all(func(p: String) -> bool: return now.has(p) and now[p].distance_to(has[p]) < 0.03), [has, now])
+
+
+func _alike(what: String, has: Dictionary) -> void:
+	var now := _everywhere()
+	var off := has.keys().filter(func(i: Variant) -> bool: return not now.has(i) or now[i].distance_to(has[i]) > 0.05)
+	check(what, off.is_empty() and now.size() == has.size(), off.map(func(i: Variant) -> Array: return [i, has[i], now.get(i)]))
+
+
+func _table_moved_before() -> void:
+	await _begin(false)
+	await wait(0.5)
+	var m := k.get_node("Moves") as Moves
+	m.goes("stoves", Moves.flat(Vector2(-2.6, -12.0), 0.3))      # something else stood where they belong, so this is kept free for them, see Moves._keep_room
+	m.goes("cutting", Moves.flat(Vector2(1.9, -11.6), 2.6))
+	await _sets_up("second_pot")
+	await _sets_up("second_board")
+	await wait(1.0)
+	_lies_well("a table elsewhere", [6012, 3], "stoves")
+	_lies_well("a table elsewhere", [6011, 6004, 6005, 4, 6], "cutting")
+	check("its pot stands on its coals", l.embers.under(k.thing(6012)) > 0.5 and k.thing(6012).global_position.distance_to(m.cart.line("pot_2").at.origin) < 0.12, [k.thing(6012).global_position, m.cart.line("pot_2")])
+	check("and the knives lie in their rest", k.thing(6004).shelved and k.thing(6004).global_position.distance_to(m.cart.line("rest_2").at.origin) < 0.3, [k.thing(6004).global_position, m.cart.line("rest_2")])
+	_nothing_in_another("a table elsewhere")
+	await _same_for_all("a table elsewhere")
+
+
+func _table_moved_between() -> void:
+	await _begin(false)
+	await wait(0.5)
+	var m := k.get_node("Moves") as Moves
+	await _sets_up("pan")                                    # brings the stoves, and then they are carried away
+	m.goes("stoves", Moves.flat(Vector2(-2.6, -12.0), 0.3))
+	await wait(0.3)
+	await _sets_up("second_pot")
+	await wait(1.0)
+	_lies_well("carried away before its pot came", [6012, 3], "stoves")
+	check("the pot stands on its coals there", l.embers.under(k.thing(6012)) > 0.5, k.thing(6012).global_position)
+	m.goes("stoves", Moves.first("stoves"))
+	await wait(0.5)
+	_lies_well("and carried back", [6012, 3], "stoves")
+	check("the pot stands on its coals here too", l.embers.under(k.thing(6012)) > 0.5 and m.cart.line("pot_2").at.origin.distance_to(Places.on_counter("pot_2").origin) < 0.01, [k.thing(6012).global_position, m.cart.line("pot_2")])
+	_nothing_in_another("and carried back")
+	await _same_for_all("and carried back")
+
+
+## on a cart as empty as this the salt stands where the coals belong, the board where the jug does, and a bowl in the basket's place
+func _in_its_place() -> void:
+	await _begin(false)
+	await wait(0.5)
+	var m := k.get_node("Moves") as Moves
+	m.cart.put("tray", Transform3D(Basis(), Places.on_counter("pot").origin + Vector3(0.05, 0, 0)))
+	m.cart.put("rest", Transform3D(Basis(), Places.on_counter("rest").origin + Vector3(0.25, 0, 0.0)))
+	_puts(k.thing(0), Places.on_counter("jug").origin + Vector3(0.02, 0.004, 0.10))
+	_puts(k.thing(ENDLESS[3]), Places.on_counter("basket").origin + Vector3.UP * 0.004)
+	_puts(k.thing(ENDLESS[4]), Places.on_counter("pot").origin + Vector3(-0.15, 0.004, 0.05))
+	_puts(k.thing(ENDLESS[5]), Places.on_counter("tray_1").origin + Vector3.UP * 0.004)
+	await wait(0.5)
+	for id: String in ["coals", "cream", "bread", "blades", "tray"]:
+		await _sets_up(id)
+		await wait(1.0)
+		_nothing_in_another(id)
+	_lies_well("its place is taken", [0, 1, 2, 8, 9, 10, 7, 6001, 6002, 6003, 11, 39860] + ENDLESS.slice(3))
+	check("the pot stands on its coals", l.embers.under(k.thing(1)) > 0.5, [k.thing(1).global_position, m.cart.line("pot")])
+	check("the pot is as good as full", l.brews[1].amount() > 6000.0, l.brews[1].amount())
+	check("the loaves are in their basket", [9, 10].all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(k.thing(8).global_position) < k.thing(8).wide()), k.thing(8).global_position)
+	check("the knives are in the rest, wherever that is", [6001, 6002, 6003, 11].all(func(i: int) -> bool: return k.thing(i).shelved and k.thing(i).global_position.distance_to(m.cart.line("rest").at.origin) < 0.3))
+	await _same_for_all("its place is taken")
+
+
+## the tray is there first, and only then the coals: two things want the free place
+func _in_its_place_again() -> void:
+	await _begin(false)
+	await wait(0.5)
+	var m := k.get_node("Moves") as Moves
+	m.cart.put("tray", Transform3D(Basis(), Places.on_counter("pot").origin))
+	for id: String in ["bread", "tray", "blades", "coals", "cream"]:
+		await _sets_up(id)
+		await wait(1.0)
+		_nothing_in_another(id)
+	_lies_well("two want the free place", [0, 1, 2, 8, 9, 10, 7, 6001, 6002, 6003, 11, 39860] + ENDLESS.slice(3))
+	check("the pot stands on its coals", l.embers.under(k.thing(1)) > 0.5, [k.thing(1).global_position, m.cart.line("pot")])
+	var salt := k.thing(39712)
+	check("the salt still belongs on its tray", salt.home.origin.distance_to(m.cart.line("tray").at.origin) < 0.2, [salt.home.origin, m.cart.line("tray").at.origin])
+	await _same_for_all("two want the free place")
+
+
+func _puts(it: Item, to: Vector3) -> void:
+	it.global_position = to
+	it._goal = it.global_transform
+	it.reset_physics_interpolation()
+
+
+func _in_its_place_on_the_road() -> void:
+	await _begin(false, true)
+	_burns()
+	await wait(0.5)
+	var j := _journey()
+	_puts(k.thing(0), j.stand * (j._lies()[3] as Transform3D).origin + Vector3(0, 0.01, 0))
+	_puts(k.thing(11), j.stand * (j._lies()[6] as Transform3D).origin + Vector3(0, 0.01, 0))
+	await wait(0.3)
+	for id: String in ["jug", "blades", "tray"]:
+		await _sets_up(id)
+		await wait(1.0)
+		_nothing_in_another(id)
+	for n: int in [0, 3, 6, 7, 39860, 6001, 6002, 6003, 6004, 6005]:
+		check("%s %d lies on the cart" % [k.thing(n).kind, n], Journey._aboard(k.thing(n).global_position) and k.thing(n).global_position.y > 0.9, k.thing(n).global_position)
