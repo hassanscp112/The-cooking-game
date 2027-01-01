@@ -10,10 +10,10 @@ extends "res://input/jobs/cut.gd"
 
 enum { PUSH_IN, CHOP, SWING }
 
-const QUICK := 0.155             # seconds from chop to chop
+const QUICK := 0.175             # seconds from chop to chop
 const ROLL := 0.34               # radians: no further the handle goes up
 const COARSE := 0.15             # as fast as you like, no coarser than this part of a slice
-const DRIVE := 0.60              # how much of your own speed the knife goes along with
+const DRIVE := 0.66              # how much of your own speed the knife goes along with
 const MANY := 60                 # so many at once, the others wait
 const MUCH := 300.0e-6           # and no more than this, cubic metres: more is a mountain nobody can chop
 const STACK := 640.0e-6          # slabs of beef or cheese lie flat on each other, two or three at a time: those are more
@@ -89,6 +89,21 @@ func _long_edge() -> float:
 
 
 # ---------------------------------------------------------------- which ones
+
+func _init() -> void:
+	spot = 0.42                                                  # nearer to the handle than a slice is cut: round its tip the hand has less far to go up and down
+	heelward = 0.079
+	tipward = 0.109
+
+
+## A slice lies flat and has no long way of its own: the knife waits over them pointing away from you, as it will chop
+func _choose(food: Food) -> void:
+	var was := _blade
+	super._choose(food)
+	if _blade != was:
+		_blade = _ahead_there(food)
+		_past_others(food, 1.0)
+
 
 ## the slices that lie together here, one next to the other, of whatever they are
 func _gather(first: Food, most := INF) -> Array[Food]:
@@ -964,7 +979,7 @@ func _go_to(dt: float, n: Vector3) -> void:
 
 ## the higher the handle has to go the longer it takes
 func _tempo() -> float:
-	return clampf(5.6 * sqrt((_pile_high() * 0.8 + ROCK) / HASTE), QUICK, 0.23)
+	return clampf(5.8 * sqrt((_pile_high() * 0.8 + ROCK) / HASTE), QUICK, 0.24)
 
 
 ## One beat of the knife: down through all of it, up again. The tip stays low, the handle does the work

@@ -313,7 +313,7 @@ func _at_the_edge() -> void:
 	await swipe(-0.9, 2.6)
 	f.grip = false
 	await wait(1.2)
-	check("cut", all().size() > 6, all().size())
+	check("cut", all().size() > 5, all().size())
 	check("nothing is off the board", beyond() < 0.01, "%.3f" % beyond())
 
 

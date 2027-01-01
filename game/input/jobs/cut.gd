@@ -33,16 +33,18 @@ const LATER := 0.45              # a push still counts for so many seconds, if t
 const STRAIGHT := 0.20           # radians a long food may lie off before it is turned round for you
 const STAY := 0.24               # seconds you press on food that doesn't lie on a board before it is cut right there: a click takes it
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
-const QUICKLY := 0.165           # seconds from chop to chop, if you are far ahead of the knife
+const QUICKLY := 0.18            # seconds from chop to chop, if you are far ahead of the knife
 const NEXT := 0.16               # metres from the end of one food to the next one the knife still goes on to by itself
 const NOD := 0.24                # radians: no further the tip hangs, however high the knife is
 const DRAWN := -0.036            # a chop is no hammer's blow: up here the knife is drawn back so far,
 const FORTH := 0.010             # and going down it slides forward to here
 const HASTE := 24.0              # metres a second, each second: no hand turns a knife round faster than that
+const GOES_DOWN := 0.42          # this part of the beat it takes to go down, and that one to come up: one flowing motion, which never
+const COMES_UP := 0.50           # drops in a blink and then waits at the top
 const FINGERS := 0.045           # the fingertips of the left hand keep so far from the blade
 
 # the hand that swings it. The cleaver has numbers of its own, see cleave.gd
-var beat := 0.24                 # seconds from chop to chop, if you don't hurry it
+var beat := 0.245                # seconds from chop to chop, if you don't hurry it
 var hop := 0.007                 # how high it goes over the food between two chops
 var spot := 0.55                 # the place of the cut along the edge, 0 heel .. 1 tip
 var heelward := 0.100              # so far from there the blade reaches, towards the handle
@@ -67,6 +69,9 @@ var _at := Vector3.ZERO          # the place of the cut: under this point of the
 var _want := Vector3.ZERO        # where the player wants it
 var _state := OVER
 var _high := 1.1                 # height of the edge
+var _fall := HASTE               # how hard the hand pushes the knife down and lifts it, metres a second, each second: see _pace()
+var _lift := HASTE
+var _falls := 1.3                # and how fast it gets on its way down
 var _v := 0.0                    # how fast it goes up
 var _top := 1.0                  # of the food under the edge
 var _floor := 1.0                # what it lies on
@@ -107,7 +112,6 @@ var _later := 0.0                # you have pushed away: that still counts for s
 var _down := false               # chop.gd: the edge is in the pile
 var _sent := Vector3.ZERO        # and it was that way
 var _round := 0.0                # the food turns by this much, together with the knife, before the first chop
-var _round_blade := 0.0         # and the knife by this much
 var _round_t := 9.0
 var _lay_from := Transform3D()
 var _lay_to := Transform3D()
@@ -362,29 +366,58 @@ func _feel_under(food: Food) -> void:
 ## it stays as it lies, and what is almost as wide as long is then simply cut the other way. Only if it is still whole or almost
 func _lay_across(food: Food) -> void:
 	_round = 0.0
-	_round_blade = 0.0
 	_round_t = 9.0
-	if blade() != "knife" or food.on_body or food.long_way().length() < 1.3 or food.volume() > 900.0e-6:
-		return
 	var ahead := _ahead_there(food)
-	var off := _off_ahead(ahead, food.long_way())
-	if off < STRAIGHT:
+	var off := _lies_off(food, ahead)
+	if off == 0.0:
 		return
+	if _hemmed_in(food):
+		if food.long_way().length() < 1.6:
+			_blade = ahead
+			_find_place(food)
+		return
+	var to := _knife_then(food, ahead, off)
+	_round = to - off if to == 0.0 else PI + to - off
+	_blade = ahead.rotated(Vector3.UP, to)                       # the knife waits there, and the food turns under it
+	_round_t = 0.0
+
+
+## how far it lies off from square under your knife, radians. 0: it stays as it is
+func _lies_off(food: Food, ahead: Vector3) -> float:
+	if blade() != "knife" or food.on_body or food.long_way().length() < 1.3 or food.volume() > 900.0e-6:
+		return 0.0
+	var off := _off_ahead(ahead, food.long_way())
+	return off if off >= STRAIGHT else 0.0
+
+
+## something stands so close to it that it can't be turned
+func _hemmed_in(food: Food) -> bool:
 	var c := food.global_transform * food.heart()
 	for it in f.cook.kitchen.items:
 		if it != food and it.holders.is_empty() and it.inside == null and it.kind != "board" and absf(it.global_position.y - c.y) < 0.10 \
 				and _flat(it.global_position - c).length() < food.reach() + minf(it.wide(), 0.12) and not _makes_way(it, food):
-			if food.long_way().length() < 1.6:
-				_blade = ahead
-				_find_place(food)
-			return
-	var to := 0.0 if off < PI / 2 - 0.25 else -0.50               # whichever way round is shorter
-	var end := _flat(_aim - c)
+			return true
+	return false
+
+
+## how the knife points once it is turned, radians from straight away from you: whichever way round is shorter
+func _knife_then(food: Food, ahead: Vector3, off: float) -> float:
+	var end := _flat(_aim - food.global_transform * food.heart())
 	if absf(off - PI / 2) < 0.90 and end.length() > food.reach() * 0.25:      # it points at you, and you pressed on one end: the knife starts at the right end then, the rest lies under your left hand
-		to = 0.0 if end.rotated(Vector3.UP, -off).dot(ahead.cross(Vector3.UP)) > 0.0 else -0.50
-	_round = to - off if to == 0.0 else PI + to - off
-	_round_blade = to - ahead.signed_angle_to(_blade, Vector3.UP)
-	_round_t = 0.0
+		return 0.0 if end.rotated(Vector3.UP, -off).dot(ahead.cross(Vector3.UP)) > 0.0 else -0.50
+	return 0.0 if off < PI / 2 - 0.25 else -0.50
+
+
+## Waiting over something that will be turned, the knife is held as it will cut. Your arm never goes round the food
+func _waiting_pose(food: Food) -> Transform3D:
+	var line := _blade
+	var ahead := _ahead_there(food)
+	var off := _lies_off(food, ahead)
+	if off != 0.0 and (not _hemmed_in(food) or food.long_way().length() < 1.6):
+		_blade = ahead if _hemmed_in(food) else ahead.rotated(Vector3.UP, _knife_then(food, ahead, off))
+	var t := _pose()
+	_blade = line
+	return t
 
 
 func _makes_way(it: Item, food: Food) -> bool:
@@ -409,11 +442,10 @@ func _pull_in(first: Food) -> void:
 	for it in f.cook.kitchen.items:
 		if it is Food and it != first and it.holders.is_empty() and it.inside == null and _flat(it.global_position - board.global_position).length() < 0.36 and absf(it.global_position.y - first.global_position.y) < 0.10:
 			there.append(it.rim())
-	var blade := _blade.rotated(Vector3.UP, _round_blade)
-	var mid := (end * first.heart()).dot(blade)
-	var go: Variant = _room_for_it(first, _round, board, blade, mid, there, 0)
+	var mid := (end * first.heart()).dot(_blade)
+	var go: Variant = _room_for_it(first, _round, board, _blade, mid, there, 0)
 	if go == null:                                               # no room beside the others: they make way then
-		go = _room_for_it(first, _round, board, blade, mid, [there[0]] as Array[PackedVector2Array], 0)
+		go = _room_for_it(first, _round, board, _blade, mid, [there[0]] as Array[PackedVector2Array], 0)
 	if go != null and (go as Vector3).length() > 0.004:
 		_drawn = go
 		_round_t = 0.0
@@ -503,7 +535,6 @@ func _turning(dt: float) -> bool:
 	_food.global_transform = _between(_food, _lay_from, _lay_to, was + much)
 	_food.reset_physics_interpolation()
 	var to := _food.global_transform * _food.heart()
-	_blade = _blade.rotated(Vector3.UP, _round_blade * much)
 	_at = to + b * (_at - c)
 	_want = to + b * (_want - c)
 	return true
@@ -711,7 +742,7 @@ func hover(dt: float) -> Variant:
 	_stroke = DRAWN if blade() == "knife" else 0.0
 	_high = _top + ready
 	_show_line(_prey())
-	return _pose()
+	return _waiting_pose(food)
 
 
 func _show_line(prey: Array[Food]) -> void:
@@ -888,8 +919,7 @@ func _plan(first: Food) -> void:
 	if board == null:
 		return
 	var wood: float = board.global_position.y + board.card.tray.y
-	var blade := _blade.rotated(Vector3.UP, _round_blade)
-	var n := blade.cross(Vector3.UP)
+	var n := _blade.cross(Vector3.UP)
 	var end := _moved(first, _round, _drawn)
 	var c := end * first.heart()
 	var there: Array[PackedVector2Array] = [_outline(first, end)]
@@ -910,7 +940,7 @@ func _plan(first: Food) -> void:
 				ring.append(Vector2(it.global_position.x, it.global_position.z) + Vector2.from_angle(TAU * k / 8.0) * it.wide())
 			there.append(ring)
 	others.sort_custom(func(p: Food, q: Food) -> bool: return (p.global_position - c).dot(n) > (q.global_position - c).dot(n))
-	var mid := c.dot(blade)
+	var mid := c.dot(_blade)
 	for o in others:
 		there.append(_outline(o, o.global_transform))
 	for i in others.size():
@@ -918,9 +948,9 @@ func _plan(first: Food) -> void:
 		var own := there.size() - others.size() + i
 		var turn := 0.0
 		if o.long_way().length() > 1.3:
-			var off := wrapf(blade.signed_angle_to(o.long_way().normalized().cross(Vector3.UP), Vector3.UP), -PI / 2, PI / 2)
+			var off := wrapf(_blade.signed_angle_to(o.long_way().normalized().cross(Vector3.UP), Vector3.UP), -PI / 2, PI / 2)
 			turn = -off if absf(off) > 0.45 else 0.0
-		var go: Variant = _room_for_it(o, turn, board, blade, mid, there, own)
+		var go: Variant = _room_for_it(o, turn, board, _blade, mid, there, own)
 		if go == null or turn == 0.0 and (go as Vector3).length() < 0.006:
 			continue
 		there[own] = _outline(o, _moved(o, turn, go))
@@ -1301,8 +1331,8 @@ func _run(dt: float) -> void:
 		FALL:
 			_cuts().mean_it(_under, _blade.cross(Vector3.UP) * _way, _blade.cross(Vector3.UP), _at)
 			if _high > _top:
-				_v = maxf(_v - (HASTE * dt if blade() == "knife" else pull / maxf(dt, 0.002)), -drop * (1.0 + 0.4 * _haste))
-				_high = maxf(_top - 0.0005, _high + _v * minf(dt, 0.034))
+				_v = maxf(_v - (_fall * dt if blade() == "knife" else pull / maxf(dt, 0.002)), -minf(drop * (1.0 + 0.4 * _haste), _falls if blade() == "knife" else INF))
+				_high = maxf(_top - (0.003 if blade() == "knife" else 0.0005), _high + _v * minf(dt, 0.034))
 			else:
 				_sink(dt)
 			if _high <= _floor + 0.0005:
@@ -1318,7 +1348,7 @@ func _run(dt: float) -> void:
 			var knife := blade() == "knife"
 			var goal := maxf(_top + hop, _bite_top + 0.004)
 			if knife:                                            # it slows down in time, and is just high enough
-				_v = minf(_v + HASTE * dt, sqrt(2.0 * HASTE * maxf(0.00004, goal - _high)))
+				_v = minf(_v + _lift * dt, sqrt(2.0 * _lift * maxf(0.00004, goal - _high)))
 			else:
 				_v = minf(_v + pull / maxf(dt, 0.002) * 0.6, rise * (1.0 + 0.5 * _haste))
 			var up := smoothstep(0.35, 0.9, (_high - _floor) / maxf(0.01, _bite_top - _floor))
@@ -1337,7 +1367,17 @@ func _run(dt: float) -> void:
 func _seconds() -> float:
 	if blade() != "knife":
 		return beat
-	return lerpf(beat, maxf(QUICKLY, 3.4 * sqrt((_top + hop - _floor) / HASTE)), _haste)      # through something tall it takes longer
+	var tall := sqrt(maxf(0.0, _top + hop - _floor) / HASTE)
+	return lerpf(maxf(beat, 4.3 * tall), maxf(QUICKLY, 3.7 * tall), _haste)      # through something tall it takes longer
+
+
+## The whole beat is the motion: as gently as it can be and still be in time. Down it leans in and goes through evenly, up it starts and ends softly
+func _pace() -> void:
+	var t := _seconds()
+	var h := maxf(0.008, _top + hop - _floor)
+	_falls = 1.35 * h / (GOES_DOWN * t)
+	_fall = minf(HASTE, _falls * _falls / (0.70 * h))
+	_lift = minf(HASTE, 4.0 * h / pow(COMES_UP * t, 2.0))
 
 
 func _start(prey: Array[Food]) -> void:
@@ -1351,6 +1391,7 @@ func _start(prey: Array[Food]) -> void:
 	_saw = 0.0
 	_v = 0.0
 	_bite_top = _top
+	_pace()
 	_made = _cuts().made
 	_draw = DRAW
 	if prey:                                                     # wider than the blade is long: longer strokes, until it has been everywhere
@@ -1477,8 +1518,10 @@ func _sink(dt: float) -> void:
 			speed *= lerpf(1.0, 0.6, tall)
 	speed = minf(speed * (1.0 + 0.35 * _haste), push * (1.0 + 0.35 * _haste))
 	if not t.saw and blade() == "knife":
+		speed = minf(speed, maxf(_falls * lerpf(0.75, 1.10, smoothstep(0.0, 0.024, _high - _floor)), 0.20))      # round its tip the handle comes down faster at the end than the edge does
+	if not t.saw and blade() == "knife":
 		_slip(dt)
-	_v = maxf(-speed, _v - (HASTE * dt if blade() == "knife" else pull / maxf(dt, 0.002))) if -_v < speed else minf(-speed, _v + pull / maxf(dt, 0.002))
+	_v = maxf(-speed, _v - (_fall * dt if blade() == "knife" else pull / maxf(dt, 0.002))) if -_v < speed else minf(-speed, _v + pull / maxf(dt, 0.002))
 	_high = maxf(_floor, _high + _v * minf(dt, 0.034))
 
 
