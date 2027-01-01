@@ -156,6 +156,47 @@ func _process(_dt: float) -> void:
 			_shut(id)
 
 
+const RIM := 2.5                    # so many seconds after the last cut nothing slides or rolls over the edge of its board
+const TUMBLE := 0.4                 # a slice has so long to tip over. After that it doesn't roll about
+var _rims := {}                     # number -> [board, seconds left, seconds since its own last cut]
+
+## What was just cut stays on its board: where its side reaches the edge, it stops, as if the wood were a little rough there.
+## Whoever wants it off the board pushes it off later
+func _stay_on_board(piece: Food) -> void:
+	for id: int in _rims:
+		_rims[id][1] = RIM
+	for it in kitchen.items:
+		if it.kind == "board" and it.holders.is_empty():
+			var q := it.global_transform.affine_inverse() * (piece.global_transform * piece.heart())
+			if absf(q.x) < it.card.tray.x and absf(q.z) < it.card.tray.z and q.y > 0.0 and q.y < 0.25:
+				_rims[piece.id] = [it, RIM, 0.0]
+
+
+func _physics_process(dt: float) -> void:
+	for id: int in _rims.keys():
+		var r: Array = _rims[id]
+		r[1] -= dt
+		r[2] += dt
+		var piece := kitchen.thing(id) as Food
+		if r[1] <= 0.0 or piece == null or not is_instance_valid(r[0]) or piece.holders or piece.inside or piece.carrier or not piece.mine():
+			_rims.erase(id)
+			continue
+		if piece.freeze:
+			continue
+		var board: Item = r[0]
+		for i: int in [0, 2]:
+			var out := board.global_basis[i].normalized()
+			var mid := board.global_position.dot(out)
+			var span := piece.span(out)
+			var fast := piece.linear_velocity.dot(out)
+			if span.y - mid > board.card.tray[i] - 0.003 and fast > 0.0 or mid - span.x > board.card.tray[i] - 0.003 and fast < 0.0:
+				piece.linear_velocity -= out * fast * minf(1.0, 40.0 * dt)
+				piece.angular_velocity *= exp(-6.0 * dt)
+		if r[2] > TUMBLE and absf(piece.linear_velocity.y) < 0.03:
+			piece.linear_velocity *= exp(-8.0 * dt)
+			piece.angular_velocity *= exp(-8.0 * dt)
+
+
 func _touch(knife: Item) -> void:
 	_tool = knife.kind
 	var e := edge_of(knife)
@@ -750,6 +791,8 @@ func _finish(s: Slit) -> void:
 		_fall(food, piece, s.dir if not over else -s.dir)
 	_part_ways(food)
 	_part_ways(piece)
+	_stay_on_board(food)
+	_stay_on_board(piece)
 	_knock(food, s.place)
 	last = Time.get_ticks_msec()
 	made += 1

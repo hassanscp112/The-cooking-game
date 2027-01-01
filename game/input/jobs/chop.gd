@@ -707,12 +707,12 @@ func _begin_pass(dir: float) -> void:
 ## the end of the heap: the knife comes back across what it has cut. Every second time the hands scrape it together first
 func _next_pass() -> void:
 	_passes += 1
+	_thick = _left_over()
+	if _thick:
+		return
 	_ahead_now = _way_through()
 	if _passes % 2:
 		_swing()
-		return
-	_thick = _left_over()
-	if _thick:
 		return
 	_take_more()
 	var next := _coarser()

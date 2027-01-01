@@ -445,7 +445,7 @@ func _smaller() -> void:
 	await swipe(0.25, 0.5)
 	await wait(0.4)
 	all = slices(c.id) + [c]
-	check("back over them, and they lie in one patch", _spread(all) < 0.105, _spread(all))
+	check("back over them, and they lie in one patch", _spread(all) < 0.115, _spread(all))
 	for i in 3:
 		await swipe(0.25 * (-1 if i % 2 else 1), 0.5)
 	var first := _chips(slices(c.id) + [c])

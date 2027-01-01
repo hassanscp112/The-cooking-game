@@ -153,6 +153,8 @@ func _process(_dt: float) -> void:
 					near = minf(near, Vector2(p.x - c.x, p.z - c.z).length() - o.reach())
 				if near > 0.05:
 					alone[o.id] = alone.get(o.id, 0.0) + by
+					if say and by > 0.0015:
+						print("   ALONE %d %s %.0f ml by %.4f job %s %s v %s w %s %s lies %s" % [o.id, o.kind, o.volume() * 1e6, by, f._job.get_script().resource_path.get_file() if f._job else "-", f._job.get("_doing") if f._job else "", o.linear_velocity, o.angular_velocity.length(), "frozen" if o.freeze else "free", o.lies])
 		_was[o.id] = [c, o.cuts + o.ops.size()]
 		if say and not _gone.has(o.id) and not on(o, 0.02) and o.inside == null and o.holders.is_empty():
 			_gone[o.id] = true
@@ -263,12 +265,15 @@ func _quick() -> void:
 	await look(there(0.10, 0.0))
 	f.grip = true
 	await wait(0.6)
-	for i in 24:
+	for i in 34:
 		await swipe(-0.6 if i % 2 == 0 else 0.6, 0.45)
 	f.grip = false
 	await wait(1.5)
 	check("both are cut", uncut().is_empty(), uncut())
 	check("small", thickest() < 0.03, "%.3f" % thickest())
+	if say:
+		for o: Food in all():
+			print("   %d%s %.0f ml thin %.3f ops %d cuts %d lies %s at %.3f %.3f" % [o.id, "*" if o.root == o.id else "", o.volume() * 1e6, o.thin(), o.ops.size(), o.cuts, o.lies, o.global_position.x - board.global_position.x, o.global_position.z - board.global_position.z])
 	check("nothing is off the board", beyond() < 0.0, "%.3f" % beyond())
 	check("nothing moves by itself", by_itself() < 0.02, "%.3f" % by_itself())
 	print("   patch ", patch(), " pieces ", all().size())
