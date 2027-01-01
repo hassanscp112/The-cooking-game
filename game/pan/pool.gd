@@ -57,9 +57,13 @@ func _init(t: Tumble) -> void:
 		from = to
 
 
-## hammered iron is never quite flat. Only a little, or a spoonful of oil lies on it in spots like a leopard's
+## hammered iron is never quite flat: a spoonful of oil lies on it in bays and tongues. The same line as in iron.gdshaderinc
 static func _floor(t: Tumble, x: float, z: float) -> Vector3:
-	return Vector3(x, t.ground(sqrt(x * x + z * z)).x + 0.00006 * (sin(x * 95.0 + 1.3) * sin(z * 88.0) + 0.6 * sin(x * 53.0 - z * 61.0)), z)
+	return Vector3(x, t.ground(sqrt(x * x + z * z)).x + uneven(x, z), z)
+
+
+static func uneven(x: float, z: float) -> float:
+	return 0.00030 * sin(x * 41.0 + 1.3 + 1.4 * sin(z * 23.0)) * sin(z * 37.0 + 0.4) + 0.00021 * sin(x * 67.0 - z * 58.0 + 2.0) + 0.00008 * sin(x * 131.0 + 2.2 * sin(z * 87.0))
 
 
 static func _net(t: Tumble) -> ArrayMesh:
