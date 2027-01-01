@@ -9,6 +9,7 @@ const WIDE := 4950.0
 var land: Land
 var waves := Waves.new()
 var stir := Stir.new()
+var glass: Skyglass
 var _cells := 128
 var _finest := 0.4
 var _rings := 8
@@ -33,6 +34,9 @@ func _ready() -> void:
 	waves.feed(m)
 	stir.feed(m)
 	add_child(stir)
+	glass = Skyglass.new(land)
+	add_child(glass)
+	glass.feed(m)
 	for r in _rings:                                          # every ring is four pieces, so that what lies behind one's back is left out
 		for q in 4:
 			var n := MeshInstance3D.new()

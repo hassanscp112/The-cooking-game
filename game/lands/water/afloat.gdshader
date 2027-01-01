@@ -1,6 +1,7 @@
 // Whatever floats or swims: lit like the land, wet and dark where the sea has just been. COLOR: r how open it lies, g the second stuff or paint, b weed under the waterline, a: 0 rope, 0.5 the glass of a lamp.
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_back;
+stencil_mode write, 2;                                         // no water here: see below.gdshader
 
 #include "../light.gdshaderinc"
 uniform sampler2D stuff : filter_nearest_mipmap, repeat_enable, hint_default_white;      // wood, or a skin

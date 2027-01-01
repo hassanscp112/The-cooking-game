@@ -31,8 +31,10 @@ var _spume: MultiMeshInstance3D
 var _lamp: Node3D
 var _log: Floater
 var _whale: MeshInstance3D
+var _deep: MeshInstance3D                                    # the same whale, as one sees it through the water
 var _breath: MeshInstance3D
 var _dive := {t = 40.0, at = Vector2(60, -70), way = 0.6, round = 0}
+var _night := 0.0
 var _now := {}
 var _deck: ShaderMaterial
 var _rain: ShaderMaterial
@@ -202,6 +204,9 @@ func _floats() -> void:
 	boat.add_child(_lamp)
 	add_child(boat)
 	sea.hulls.append(boat)
+	var wet_part := _mesh_of("skiff", "hull_below")            # the same boat once more, for what one sees of it through the water
+	boat.add_child(wet_part)
+	_under("hull_below", "res://assets/scans/wood.png", Vector3(0.75, 0.80, 0.70))
 	_log = Floater.new(sea, 5.4, 0.6)
 	_log.name = "log"
 	_log.sinks = 0.10
@@ -210,6 +215,108 @@ func _floats() -> void:
 	_log.yaw = 2.1
 	_log.add_child(_mesh_of("log", "boat"))
 	add_child(_log)
+
+
+func _under(paint: String, skin: String, tint: Vector3) -> ShaderMaterial:
+	var m := land.mat(paint)
+	m.render_priority = 5                                    # after the spray, before the ink
+	m.set_shader_parameter("stuff", load(skin))
+	m.set_shader_parameter("tint", tint)
+	_sunk.append(m)
+	return m
+
+
+const FISH := 66
+const SHOALS := 3
+var _fish: MultiMesh
+var _school := []                                            # each: where, which way, its own number
+var _sunk: Array[ShaderMaterial] = []
+## fish in three shoals. They keep near the boat, closer when its lamp burns, and scatter from a whale or a boat that comes fast
+func _shoals() -> void:
+	var v := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var uv2 := PackedVector2Array()
+	var t := PackedInt32Array()
+	var thick: Array = [[0.26, 0.004, 0.008], [0.16, 0.036, 0.060], [0.02, 0.046, 0.074], [-0.14, 0.026, 0.042], [-0.24, 0.007, 0.014]]      # along, half as wide, half as high
+	for i in thick.size():
+		for j in 6:
+			var a := TAU * j / 6.0
+			v.append(Vector3(thick[i][0], sin(a) * thick[i][2], cos(a) * thick[i][1]))
+			nn.append(Vector3(0, sin(a), cos(a)).normalized())
+			uv2.append(Vector2.ZERO)
+	for i in thick.size() - 1:
+		for j in 6:
+			var a := i * 6 + j
+			var b := i * 6 + (j + 1) % 6
+			t.append_array([a, b, a + 6, b, b + 6, a + 6])
+	for s: float in [-1.0, 1.0]:                             # the tail stands upright: from above it is only a line
+		var k := v.size()
+		for p: Vector3 in [Vector3(-0.22, 0, 0), Vector3(-0.35, 0.08, 0), Vector3(-0.31, 0, 0), Vector3(-0.35, -0.08, 0)]:
+			v.append(p)
+			nn.append(Vector3(0, 0.5, s).normalized())
+			uv2.append(Vector2.ZERO)
+		t.append_array([k, k + 1, k + 2, k, k + 2, k + 3] if s > 0.0 else [k, k + 2, k + 1, k, k + 3, k + 2])
+	for i in 7:                                              # the light it leaves behind at night, lying flat
+		for s: float in [-1.0, 1.0]:
+			v.append(Vector3(-0.30 - i * 0.22, 0.0, s * 0.045 * (1.0 + i * 0.25)))
+			nn.append(Vector3.UP)
+			uv2.append(Vector2(0.02 + i / 6.2, 0.0))
+	var k := v.size() - 14
+	for i in 6:
+		var a := k + i * 2
+		t.append_array([a, a + 2, a + 1, a + 1, a + 2, a + 3, a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_INDEX] = t
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_fish = MultiMesh.new()
+	_fish.transform_format = MultiMesh.TRANSFORM_3D
+	_fish.use_custom_data = true
+	_fish.mesh = mesh
+	_fish.instance_count = FISH
+	_fish.custom_aabb = AABB(Vector3(-6000, -400, -6000), Vector3(12000, 3600, 12000))
+	var g := RandomNumberGenerator.new()
+	g.seed = 21
+	for i in FISH:
+		_fish.set_instance_custom_data(i, Color(g.randf(), g.randf(), g.randf(), 0))
+		_school.append([Vector3(boat.still.x + g.randf_range(-9, 9), -1.6, boat.still.y + g.randf_range(-9, 9)), g.randf() * TAU, g.randf(), g.randf()])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = _fish
+	n.material_override = _under("fish", "res://assets/scans/ash.png", Vector3(1.5, 1.9, 1.9))
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.layers = 2
+	add_child(n)
+	land.mat("fish").set_shader_parameter("wags", 0.07)
+
+
+func _swim(dt: float) -> void:
+	var c := sea.waves.clock
+	var home := boat.still
+	var fast := smoothstep(1.5, 3.5, absf(boat.going))
+	var whale := Vector2(_whale.position.x, _whale.position.z) if _whale.visible or _deep.visible else Vector2.INF
+	for i in FISH:
+		var f: Array = _school[i]
+		var s := i % SHOALS
+		var p: Vector2 = Vector2(f[0].x, f[0].z)
+		var ring: float = lerpf(7.0 + 5.0 * s, 2.6 + 1.1 * s, lit) * (1.0 + 0.5 * fast)
+		var turn: float = (c * (0.16 + 0.05 * s) * (1.0 if s != 1 else -1.0)) + s * 2.1 - (f[2] - 0.5) * 1.5
+		var goal: Vector2 = home + Vector2.from_angle(turn) * (ring + (f[3] - 0.5) * 2.6) + Vector2(sin(c * 0.31 + s), cos(c * 0.27 + s * 2.0)) * 1.5
+		if p.distance_to(home) > 60.0:                       # out of sight: it is another fish by now
+			p = home + Vector2.from_angle(f[2] * TAU) * 30.0
+		var way: Vector2 = (goal - p).limit_length(2.5)
+		if whale != Vector2.INF and p.distance_to(whale) < 9.0:
+			way = (p - whale).normalized() * 5.0
+		var want: float = way.angle() if way.length() > 0.15 else float(f[1])
+		f[1] = f[1] + clampf(wrapf(want - f[1], -PI, PI), -4.0 * dt, 4.0 * dt)
+		var v: float = 0.35 + way.length() * 0.9
+		p += Vector2.from_angle(f[1]) * v * dt
+		var y: float = sea.waves.height(p, 0.0, 14.0) - 0.7 - 1.5 * f[2] - 0.5 * s
+		f[0] = Vector3(p.x, y, p.y)
+		_fish.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -f[1]).scaled(Vector3.ONE * (0.75 + 0.7 * f[3])), f[0]))
 
 
 func _alive() -> void:
@@ -239,6 +346,11 @@ func _alive() -> void:
 	m.set_shader_parameter("shines", 1.0)
 	_whale.visible = false
 	add_child(_whale)
+	_deep = _mesh_of("whale", "whale_below")
+	_deep.visible = false
+	add_child(_deep)
+	_under("whale_below", "res://assets/scans/ash.png", Vector3(1.0, 1.25, 1.25))
+	_shoals()
 	_breath = _put(_cards(26, 8), "breath", 2)
 	land.mat("breath").set_shader_parameter("sheet", load(land.path("spray.png")))
 	sea.waves.feed(land.mat("breath"))
@@ -262,6 +374,7 @@ func _swims(dt: float) -> void:
 		t = _dive.t
 	var on: bool = t < UP_EACH * BREATHS and not _now.is_empty() and sea.waves.now.wind < 16.0
 	_whale.visible = on
+	_deep.visible = on
 	if not on:
 		return
 	var n := int(t / UP_EACH)
@@ -273,6 +386,7 @@ func _swims(dt: float) -> void:
 	var tip := cos(clampf(f / 6.5, 0.0, 1.0) * PI) * (0.17 if last else 0.09)       # head up first, then down
 	var y := sea.waves.height(p, 0.0, 14.0) - 2.0 + up * (3.4 if last else 2.7)
 	_whale.transform = Transform3D(Basis(Vector3.UP, -_dive.way) * Basis(Vector3.BACK, tip), Vector3(p.x, y, p.y))
+	_deep.transform = _whale.transform
 	if f >= 1.5 and _dive.get("breath", -1) != _dive.round * 10 + n:
 		_dive.breath = _dive.round * 10 + n
 		var hole := p + ahead * 5.2
@@ -308,6 +422,7 @@ func _clouds() -> void:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.layers = 2
 	add_child(n)
+	sea.glass.shows(n)
 	_roof = land.mat("overcast")
 	_roof.render_priority = -96
 	var r := MeshInstance3D.new()
@@ -319,6 +434,7 @@ func _clouds() -> void:
 	r.layers = 2
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(r)
+	sea.glass.shows(r)
 
 
 ## the furthest cloud first, or a far one would be drawn over a near one
@@ -367,6 +483,7 @@ func hour(now: Dictionary) -> void:
 		return
 	_now = now
 	var night: float = clampf(now.stars * 1.3, 0.0, 1.0)
+	_night = night
 	lit = maxf(smoothstep(0.62, 0.36, (now.sun as Vector3).y), smoothstep(0.75, 1.0, closed()) * 0.6)
 	land.mat("boat").set_shader_parameter("lamp", Vector3(1.25, 0.82, 0.38) * lit)
 	_deck.set_shader_parameter("cloud", now.cloud)
@@ -394,6 +511,16 @@ func hour(now: Dictionary) -> void:
 func _process(dt: float) -> void:
 	_gone += dt
 	_swims(dt)
+	_swim(dt)
+	var level := sea.waves.height(boat.still, 0.0, 5.0)
+	for m in _sunk:
+		m.set_shader_parameter("clock", sea.waves.clock)
+		m.set_shader_parameter("level", level)
+		m.set_shader_parameter("glimmer", _night)
+	land.mat("fish").set_shader_parameter("moves", 0.8)
+	land.mat("whale_below").set_shader_parameter("moves", 1.0)
+	land.mat("whale_below").set_shader_parameter("level", sea.waves.height(Vector2(_deep.position.x, _deep.position.z), 0.0, 14.0))
+	land.mat("hull_below").set_shader_parameter("moves", smoothstep(0.3, 3.0, absf(boat.going)))
 	if sounds:
 		_sounds()
 	_spume.visible = sea.waves.now.wind > 6.0

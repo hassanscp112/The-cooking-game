@@ -17,6 +17,10 @@ uniform float glitter = 1.0;
 uniform float glimmer = 0.0;                                  // sea fire: at night foam lights up by itself, as real water full of tiny living things does
 uniform float raining = 0.0;                                  // 0 to 1: rings, and a sea beaten flat and dull
 
+uniform sampler2D skyglass : source_color, filter_linear, repeat_disable, hint_default_black;      // the real sky (skyglass.gd)
+uniform mat3 glass_way = mat3(1.0);
+uniform vec3 glass_wide = vec3(1.0, 1.0, 0.0);                // z 0: there is none
+uniform float painted = 1.0;                                  // 1: laid on in a few clear tones with the marks of a brush, 0: smooth as in a photograph
 uniform float weed = 0.0;                                     // rafts of drifting weed: 0 none, 1 many
 uniform vec4 dry[12];                                         // hulls: there is no water inside them. Three rows each: from the land's places to the hull's own, where it goes from -1 to 1 along and across, and from 0 (keel) to 1 (rim)
 uniform int hulls = 0;
@@ -92,12 +96,43 @@ float weed_at(vec2 p, float dot_) {
 	return step(1.0 - on * 0.62, n) * smoothstep(2.5, 0.6, dot_);
 }
 
+/// x in so many clear tones. Their edges are not lines but brush marks (hair: 0 to 1 from a picture of strokes); far away, where no mark can be seen, it goes over softly
+float toned(float x, float many_, float hair, float dot__) {
+	float y = x * many_;
+	float f = fract(y);
+	float edge = mix(hair, 0.5, smoothstep(0.5, 2.2, dot__));
+	float soft = 0.05 + 0.4 * smoothstep(0.2, 2.0, dot__);
+	return mix(x, (floor(y) + smoothstep(edge - soft, edge + soft, f)) / many_, painted);
+}
+
+/// the net of foam: 0 to 1, where c (how much of it there is) is higher than 1 - this, it is white. y: its grain, z: the finest grain
+vec3 lace(vec2 q, float c, float lod, float close) {
+	float a = textureLod(foam_map, q * 0.19, max(lod - 2.4, 0.0)).r;
+	float b = textureLod(foam_map, q * 0.057, max(lod - 4.1, 0.0)).g;
+	float n = mix(b, a, smoothstep(0.10, 0.60, c));
+	float fine = 0.5;
+	if (close > 0.0) {
+		fine = textureLod(foam_map, q * 0.83 + 0.31, max(lod - 0.3, 0.0)).r;
+		n = mix(n, n * 0.72 + fine * 0.28, close);
+	}
+	return vec3(n, a, fine);
+}
+
 vec3 sky_in(vec3 way) {
 	float to_sun = max(dot(way, sun_to), 0.0);
 	vec3 c = mix(air + air_glow * pow(to_sun, 4.0), top, pow(clamp(way.y / 0.8, 0.0, 1.0), 0.55));
 	float heap = textureLod(drifting, way.xz / (way.y + 0.22) * 0.16 + clouds.zw * 0.2, 0.0).r;
 	float there = smoothstep(0.78 - cover * 0.6, 0.98 - cover * 0.6, heap) * smoothstep(0.02, 0.25, way.y);
-	return mix(c, mix(under, cloud, 0.35 + 0.3 * to_sun), there * 0.8);
+	c = mix(c, mix(under, cloud, 0.35 + 0.3 * to_sun), there * 0.8);
+	if (glass_wide.z > 0.5) {
+		vec3 v = transpose(glass_way) * way;
+		vec2 q = v.xy / max(-v.z, 0.01) / glass_wide.xy;
+		float in_ = smoothstep(1.0, 0.85, max(abs(q.x), abs(q.y))) * step(0.05, -v.z);
+		if (in_ > 0.0) {
+			c = mix(c, textureLod(skyglass, vec2(0.5 + q.x * 0.5, 0.5 - q.y * 0.5), 0.0).rgb, in_);
+		}
+	}
+	return c;
 }
 
 /// ripples the wind draws on the waves, in three sizes, each only as long as it is bigger than a dot
@@ -158,6 +193,7 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	float lost_;
 	vec2 lean = ripple(p, dot_, gust, lost_) + rings(at.xz, dot_) + stirred_lean(p);
 	float churned = stirred(p).y;
+	vec3 calm = normalize(face - vec3(lean.x, 0.0, lean.y) * mix(1.0, 0.45, painted * smoothstep(3.0, 8.0, wind)));      // what the big strokes follow
 	face = normalize(face - vec3(lean.x, 0.0, lean.y));
 	float rough = sqrt(lost * lost + lost_ * lost_) + 0.012;
 	float free = sun_free(at, max(at.y, 0.0));
@@ -198,24 +234,29 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 
 	// ------------------------------------------------ into it
 	vec3 light = from_sky(face) + from_sun(vec3(0.0, 1.0, 0.0), free);
+	vec2 strokes = vec2(across + bend * 0.4, along * 3.2 - clock * 0.5);      // the brush goes along the crests
+	float hair = textureLod(foam_map, strokes * 0.018, max(log2(dot_ * 0.058 * 256.0), 0.0)).a * 0.6 + textureLod(foam_map, strokes * 0.055 + 0.3, max(log2(dot_ * 0.18 * 256.0), 0.0)).a * 0.4;
+	hair = clamp((hair - 0.5) * 2.2 + 0.5, 0.06, 0.94);
 	float stands = clamp(high / max(tense * 26.0, 0.3), -1.0, 1.0);      // -1 in a hollow, 1 on a crest: down there one sees less sky
-	light *= 1.0 + 0.22 * stands;
 	float down = max(-look.y, 0.0);
-	vec3 body = deep * light * (0.80 + 0.35 * down);
-	float crest = smoothstep(-0.2, 1.0, high / max(tense * 14.0, 0.25));
 	vec2 flat_look = normalize(look.xz + 1e-5);
-	float behind = pow(max(dot(flat_look, normalize(sun_to.xz + 1e-5)), 0.0), 2.0) * smoothstep(0.85, 0.08, sun_to.y);
+	float crest = smoothstep(-0.2, 1.0, high / max(tense * 14.0, 0.25));
 	float steep = smoothstep(0.02, 0.42, -dot(face.xz, flat_look));      // the side that looks towards the eye
-	body += through * (sun_light * free * behind * 0.80 + light * 0.24) * crest * steep;
-	body += through * light * 0.10 * crest;
-	body = mix(body, airy * light, clamp(old * 0.55 * seen + fresh * 0.25, 0.0, 0.7));
+	float behind = pow(max(dot(flat_look, normalize(sun_to.xz + 1e-5)), 0.0), 2.0) * smoothstep(0.85, 0.08, sun_to.y);
+	float lit_ = toned(clamp(0.5 + 0.5 * stands + (face.y - 0.97) * 1.5, 0.0, 1.0), 4.0, hair, dot_);      // how light the body of the wave is: four tones from the hollow to the crest
+	vec3 body = deep * light * (0.62 + 0.62 * lit_ + 0.35 * down);
+	float glows = toned(clamp(crest * steep, 0.0, 1.0), 3.0, hair, dot_);
+	body += through * (sun_light * free * (behind * 0.85 + 0.10) + light * 0.26) * glows;
+	body += through * light * 0.10 * toned(crest, 3.0, hair, dot_);
+	float milk = clamp(old * 0.55 * seen + fresh * 0.25, 0.0, 0.7);
+	body = mix(body, airy * light, toned(milk / 0.7, 4.0, hair, dot_) * 0.7);
 
 	// ------------------------------------------------ what it mirrors
-	vec3 back = reflect(look, face);
+	vec3 back = reflect(look, calm);
 	back.y = abs(back.y) + rough * 0.45;                          // of a rough sea far away one sees mostly the sides that lean this way, and they mirror the higher sky
 	back = normalize(back);
-	float graze = pow(1.0 - clamp(max(dot(-look, face), 0.0) + rough * 0.75, 0.0, 1.0), 5.0);
-	float much = 0.02 + 0.98 * graze;
+	float graze = pow(1.0 - clamp(max(dot(-look, calm), 0.0) + rough * 0.75, 0.0, 1.0), 5.0);
+	float much = 0.02 + 0.98 * toned(graze, 5.0, hair, dot_);
 	vec3 col = mix(body, sky_in(back) * (1.0 + 0.16 * min(stands, 0.0)), much);
 
 	// ------------------------------------------------ the sun's way over it: single lights that come and go, each as big as a dot of the picture
@@ -225,7 +266,9 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 	float share = exp(-dot(off, off) / (2.0 * wide * wide)) * glitter * smoothstep(-0.02, 0.05, sun_to.y);
 	if (share > 0.01) {
 		float thin = max(narrow, 0.02);
-		vec2 cell = floor(at.xz * exp2(floor(log2(0.9 / thin))));
+		float turn = floor(atan(flat_look.y, flat_look.x) * 2.5465 + 0.5) / 2.5465;
+		vec2 ahead = vec2(cos(turn), sin(turn));
+		vec2 cell = floor(vec2(dot(at.xz, ahead) * 1.6, dot(at.xz, vec2(-ahead.y, ahead.x)) * mix(1.0, 0.22, painted)) * exp2(floor(log2(0.9 / thin))));      // short level strokes, as a brush sets them
 		float t = clock * 3.1 + rnd(cell) * 7.0;
 		float lucky = rnd(cell + floor(t) * vec2(17.0, 31.0));
 		float strong = 0.05 + 0.95 * pow(1.0 - max(dot(half_, -look), 0.0), 3.0);
@@ -251,19 +294,19 @@ vec4 open_water(vec2 p, vec3 at, vec3 eye) {
 		vec2 q = p - wind_to * clock * wind * 0.012;
 		q += (vec2(textureLod(foam_map, q.yx * 0.045 + clock * 0.004, 0.0).a, textureLod(foam_map, q * 0.045 + 0.5, 0.0).a) - 0.5) * 3.0;
 		float lod = log2(max(dot_ * 256.0, 1.0));
-		float a = textureLod(foam_map, q * 0.19, max(lod - 2.4, 0.0)).r;
-		float b = textureLod(foam_map, q * 0.057, max(lod - 4.1, 0.0)).g;
-		float n = mix(b, a, smoothstep(0.10, 0.60, c));
 		float close = smoothstep(0.12, 0.025, dot_);
-		float fine = 0.5;
-		if (close > 0.0) {
-			fine = textureLod(foam_map, q * 0.83 + 0.31, max(lod - 0.3, 0.0)).r;
-			n = mix(n, n * 0.62 + fine * 0.38, close);
-		}
+		vec3 net = lace(q, c, lod, close);
+		float a = net.y;
+		float fine = net.z;
 		float soft = clamp(dot_ * 0.30, 0.04, 1.2);
 		float blur = smoothstep(0.7, 3.0, dot_);
-		on = smoothstep(1.0 - c - soft * 0.5, 1.0 - c + soft * 0.5, mix(n, 0.5, blur * 0.65)) * mix(1.0, c + 0.15, blur);
-		on = floor(clamp(on, 0.0, 1.0) * 5.0 + 0.5) / 5.0;
+		on = smoothstep(1.0 - c - soft * 0.5, 1.0 - c + soft * 0.5, mix(net.x, 0.5, blur * 0.65)) * mix(1.0, c + 0.15, blur);
+		on = floor(clamp(on, 0.0, 1.0) * 3.0 + 0.5) / 3.0;
+		if (painted > 0.0 && blur < 0.5) {                          // foam lies on top of the water: a little under it lies its shadow, as painters draw it
+			vec2 shade = (sun_to.xz / max(sun_to.y, 0.35) + look.xz / max(down, 0.30)) * 0.16;
+			float under_it = step(1.0 - c, lace(q + shade, c, lod, close).x) * (1.0 - on);
+			col *= 1.0 - 0.38 * painted * under_it * (1.0 - blur * 2.0);
+		}
 		vec3 up_ = normalize(face + vec3(0.0, 0.5, 0.0));
 		vec3 white = foam_tint * (from_sky(up_) + from_sun(up_, free) * 0.9 + from_fire(at, up_)) * mix(0.74, 1.05, a) * mix(1.0, 0.78 + 0.40 * fine, close) * mix(0.80, 1.0, smoothstep(0.2, 0.8, c));
 		col = mix(col, white, on * 0.93);
