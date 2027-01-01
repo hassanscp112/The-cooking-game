@@ -13,7 +13,7 @@ var _dir := ""
 
 func tests() -> Array[Callable]:
 	super()
-	return [_basket, _a_bag_in_the_hand, _what_is_full_stays, _an_empty_crate, _walks_away, _is_saved, _endless, _empty_bags]
+	return [_basket, _a_bag_in_the_hand, _what_is_full_stays, _an_empty_crate, _walks_away, _is_saved, _endless, _empty_bags, _at_the_grill]
 
 
 func _begins(journey := true) -> void:
@@ -228,6 +228,26 @@ func _endless() -> void:
 
 
 ## poured out, they are empty, and look like themselves
+## the barbecue's spices and its sauce get less, too. The trader has more of them
+func _at_the_grill() -> void:
+	await _begins()
+	check("nobody sells them to a camp without a grill", not m.has("rub_bowl") and not m.has("bbq_pot"), [m.has("rub_bowl"), m.has("bbq_pot")])
+	y().give(Worth.gift("grill"), PackedInt32Array())
+	await wait(1.0)
+	check("with one the trader does", m.has("rub_bowl") and m.has("bbq_pot") and "rub_bowl" in Worth.for_sale("trader"), [m.has("rub_bowl"), m.has("bbq_pot")])
+	for id: String in ["rub_bowl", "bbq_pot"]:
+		var it := st.place(id) as Item
+		check("%s: it runs out" % id, Stock.runs_out(it) and absf(st.left(it) - Worth.ware(id).lot) < 1.0, [st.left(it), Worth.ware(id).lot])
+		st._sets(it, 0.0)
+		await wait(0.3)
+		_fill({"bag_" + id: 1})
+		await _before([id])
+		check("   it says what R does", main.hud._backs == "Unload the basket", main.hud._backs)
+		await _presses()
+		await wait(1.0)
+		check("   full again", absf(st.left(it) - Worth.ware(id).lot) < 1.0 and in_b().is_empty(), [st.left(it), in_b()])
+
+
 func _empty_bags() -> void:
 	await _begins()
 	for id: String in ["rice", "oil", "lentils", "charcoal"]:

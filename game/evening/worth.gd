@@ -154,6 +154,7 @@ const WARES := {
 	cardamom = {shop = "trader", price = 2, lot = 120.0, thing = "cardamom", says = "A bowl of cardamom"}, cinnamon = {shop = "trader", price = 2, lot = 150.0, thing = "cinnamon", says = "A bowl of cinnamon"},
 	noomi = {shop = "trader", price = 2, lot = 240.0, thing = "noomi", says = "A bowl of dried limes"}, sumac_bowl = {shop = "trader", price = 2, lot = 150.0, thing = "sumac_bowl", says = "A bowl of sumac"},
 	tahini_jug = {shop = "trader", price = 3, lot = 270.0, thing = "tahini_jug", says = "A jug of tahini"}, yogurt_jug = {shop = "trader", price = 2, lot = 270.0, thing = "yogurt_jug", says = "A jug of yogurt"},
+	rub_bowl = {shop = "trader", price = 2, lot = 200.0, thing = "rub_bowl", says = "A bowl of spice rub"}, bbq_pot = {shop = "trader", price = 3, lot = 620.0, thing = "bbq_pot", says = "A crock of barbecue sauce"},
 	tomahawk = {shop = "trader", price = 4, lot = 1, meat = true, says = "A tomahawk steak"}, short_ribs = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of short ribs"},
 	brisket = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of brisket"}, lamb_rack = {shop = "trader", price = 5, lot = 1, meat = true, says = "A rack of lamb"},
 	turkey_drum = {shop = "trader", price = 3, lot = 1, meat = true, says = "A turkey leg"}, quail = {shop = "trader", price = 3, lot = 1, meat = true, says = "A quail"},

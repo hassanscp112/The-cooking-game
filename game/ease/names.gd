@@ -7,7 +7,7 @@ class_name Names
 const OTHER := {
 	haul = "", shift = "", pinch = "", pot_weight = "Weight", pan = "Small pan", frypan = "Frying pan", basin = "Meat basin",
 	bigpot = "Copper pot", bigladle = "Big ladle", big_tray = "Big tray", wide_pot = "Wide pot", cauldron = "Cauldron",
-	dihn = "Butter", noomi = "Dried lime", quri = "Teapot", glass = "Tea glass", brand = "Burning stick", fan = "Coal fan",
+	mortar_box = "Mortar spices", dihn = "Butter", noomi = "Dried lime", quri = "Teapot", glass = "Tea glass", brand = "Burning stick", fan = "Coal fan",
 	pin = "Rolling pin", peel = "Oven peel", roll_board = "Rolling board", rolls = "Dolma", noodle_sticks = "Chopsticks",
 	aubergine_flesh = "Aubergine", black_olives = "Black olives", bun_bottom = "Bun", bun_top = "Bun", carp_open = "Opened carp",
 	falafel_crumb = "Crumb", loaf_1 = "Bread", loaf_2 = "Bread", loaf = "Bread", slices = "Sliced meat", shavings = "Shaved meat",
