@@ -526,6 +526,16 @@ func can_show() -> bool:
 
 
 var _show_t := 0.0
+var _lacks_t := 0
+var _lacks_now := false
+
+
+## are you where the camp's missing things are sold? Asked about once a second
+func _lacks() -> bool:
+	if Time.get_ticks_msec() > _lacks_t:
+		_lacks_t = Time.get_ticks_msec() + 900
+		_lacks_now = not ShoppingList.needs(kitchen).is_empty()
+	return _lacks_now
 
 
 func put_away() -> void:
@@ -603,6 +613,8 @@ func hands(full: bool, done: Dictionary, throws := true, adds := false, puts := 
 		for w: Array in [["many", "Add one, hold for more"]] if adds else [["put", "Put down"], ["wheel", "Turn"], ["hurl", "Throw"], ["back", "Put away"]]:
 			if not done.has(w[0]) and (puts or w[0] != "put") and (throws or w[0] in ["put", "many", "wheel"]) and (turns or w[0] != "wheel") and float(_told.get(w[0], 0.0)) < 40.0:
 				now.append(w)
+	elif not done.has("list") and float(_told.get("list", 0.0)) < 40.0 and _lacks():
+		now.append(["list", "Shopping list"])
 	elif can_show() and not done.has("show") and float(_told.get("show", 0.0)) < 40.0:
 		now.append(["show", "Show a friend"])
 	if now != _tell:
@@ -628,7 +640,11 @@ func _draw_tell() -> void:
 		_aim.draw_string_outline(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
 		_aim.draw_string(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
 		if PadInput.on:
-			PadMarks.draw(_aim, {put = "left" if kitchen.flat and kitchen.flat.hand().number == 1 else "right", many = "right", hurl = "throw", wheel = "turn", back = "away", show = "show"}[what], Vector2(x - 36.0, y))
+			PadMarks.draw(_aim, {put = "left" if kitchen.flat and kitchen.flat.hand().number == 1 else "right", many = "right", hurl = "throw", wheel = "turn", back = "away", show = "show", list = "orders"}[what], Vector2(x - 36.0, y))
+			y -= 48.0
+			continue
+		if what == "list":
+			_keycap(_aim, Rect2(x - 68.0, y - 15.0, 55.0, 30.0), "Tab")
 			y -= 48.0
 			continue
 		if what == "back":
@@ -654,7 +670,7 @@ func _draw_tell_thumb() -> void:
 	var at := Vector2(size.x * 0.5, size.y - 25.0)
 	if w[0] == "wheel":                                      # the outermost one: over it
 		at = Vector2(clampf(b.x, _safe.position.x + long * 0.5 + 20.0, _safe.end.x - long * 0.5 - 20.0), b.y - jump_wide() - 20.0)
-	elif w[0] == "show":                                     # under it
+	elif w[0] in ["show", "list"]:                           # under it
 		at = Vector2(minf(b.x, _safe.end.x - long * 0.5 - 20.0), b.y + MENU * _size() + 34.0)
 	elif w[0] != "many":                                     # beside it, towards the middle
 		at = b + Vector2((jump_wide() + 18.0 + long * 0.5) * (1.0 if Settings.now.left else -1.0), 10.0)
@@ -671,7 +687,7 @@ func _thumb_word() -> Array:
 
 
 func _button_of(what: String) -> Vector2:
-	return throw_at() if what == "hurl" else turn_at() if what == "wheel" else show_at() if what == "show" else away_at()
+	return orders_at() if what == "list" else throw_at() if what == "hurl" else turn_at() if what == "wheel" else show_at() if what == "show" else away_at()
 
 
 func button_at(p: Vector2) -> String:
@@ -746,7 +762,7 @@ func _draw_glass() -> void:
 		_ring(s, w, d)
 		Marks.round_arrows(_glass, s, w * 0.50, Color(CHALK, d))
 	if glow and glow[0] != "many":
-		_glass.draw_arc(_button_of(glow[0]), MENU * _size() + 1.0 if glow[0] == "show" else w + 1.0, 0, TAU, 40, Color(CARROT, 0.45 + 0.55 * beat), 5.0)
+		_glass.draw_arc(_button_of(glow[0]), MENU * _size() + 1.0 if glow[0] in ["show", "list"] else w + 1.0, 0, TAU, 40, Color(CARROT, 0.45 + 0.55 * beat), 5.0)
 	var m := _menu_at()
 	var k := _size()
 	var o := 0.95 if _order_t > 0.0 or orders.on else 0.45

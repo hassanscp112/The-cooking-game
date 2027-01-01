@@ -2,6 +2,7 @@ class_name OrderFan
 extends Control
 ## All the slips in the rail before your eyes at once, from wherever you are, as they stand there from left to right.
 ## A key held, or tapped once to keep them there (Hud.orders); on a phone a button. Only those who still wait.
+## In the village the list of what the camp runs out of comes with them, see stock/shopping_list.gd.
 
 const TAP := 0.25                # seconds: shorter than this and they stay
 const MOST := 5                  # in one row
@@ -13,6 +14,7 @@ var _since := 0.0
 var _in := 0.0
 var _cards := {}                 # traveler -> Paper
 var _none := Label.new()
+var list := ShoppingList.new()
 
 
 func _init() -> void:
@@ -23,6 +25,7 @@ func _init() -> void:
 	_none.mouse_filter = MOUSE_FILTER_IGNORE
 	_none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_none)
+	add_child(list)
 
 
 ## the key goes down, or up
@@ -74,6 +77,7 @@ func _process(dt: float) -> void:
 	if e:
 		e.papers.spread = on
 	if not visible or e == null:
+		list.visible = false
 		return
 	var who := waiting()
 	for n: int in _cards.keys():
@@ -90,11 +94,15 @@ func _process(dt: float) -> void:
 			_cards[n] = p
 		_cards[n].sign_it(e.sign_of(n))
 	_lay(who)
+	list.kitchen = kitchen
+	list.lay(size, 1.0 - pow(1.0 - _in, 3.0), dt)
+	_none.visible = who.is_empty() and not list.visible
+	if on and list.visible and kitchen.flat:
+		kitchen.flat.done.list = true
 
 
 func _lay(who: Array) -> void:
 	var come := 1.0 - pow(1.0 - _in, 3.0)
-	_none.visible = who.is_empty()
 	_none.position = Vector2(0, lerpf(-60.0, 40.0, come))
 	_none.size = Vector2(size.x, 40)
 	var rows := 1 if who.size() <= MOST else 2

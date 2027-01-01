@@ -504,6 +504,12 @@ func _do(c: String) -> void:
 		"shown":                                            # shown LABEL: who shows what here
 			var sh := Showing.at(main.kitchen)
 			print("SHOWN %s %s" % [w[1], " ".join(_sorted(sh.all.keys()).map(func(c: int) -> String: return "%d:%s:%s" % [main.kitchen.cooks[c].seat, sh.all[c].kind, sh.all[c].word.replace(" ", "_")]))])
+		"stock":                                            # stock onion 2: so many are in that crate, on a journey
+			(main.kitchen.get_node("Pantry") as Pantry).gets(w[1], int(w[2]) - (main.kitchen.get_node("Pantry") as Pantry).left(w[1]))
+		"brings":                                           # brings garlic oil: the cart has crates and jars for these
+			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"needs":                                            # what is on the list here
+			print("NEEDS ", ShoppingList.needs(main.kitchen))
 		"orders":                                           # all of them before my eyes, and away again
 			main.hud.orders.turn()
 		"scorch":                                           # scorch NAME TO: it gets darker, up to there, a little every moment
