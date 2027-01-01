@@ -300,6 +300,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/mortar_two.sh                                      # three players at one mortar with two pestles, one comes late
     godot res://tests/mortar_play.tscn -- OUT_DIR "start; stand; mortar chickpea 60; wait 1; pound 20; into stone_mortar; shot a"   # as play.tscn, with words for the mortar (top of its file)
     godot --headless --fixed-fps 60 res://tests/tools.tscn   # the three knives: changing them, limbs off an animal, sheets off a big piece, hollow food
+    godot --headless res://tests/scripts.tscn                # can every script still be read? After every join, half a minute
     godot --headless --fixed-fps 60 res://tests/behaves.tscn -- pan pot dry skewer embers oven plate     # every food, also one that is new today, on every station: does something happen to it? Words choose stations and foods. A quarter of an hour for all
     xvfb-run -a godot --rendering-method gl_compatibility --fixed-fps 60 res://tests/cook_play.tscn -- OUT "near; try tomato sliced 0.6 8 0,20,40"     # pictures of a food while it cooks, more words in tests/cook_play.gd
     godot --headless --fixed-fps 60 res://tests/foods.tscn   # foods the knife does something of its own to: garlic is smashed

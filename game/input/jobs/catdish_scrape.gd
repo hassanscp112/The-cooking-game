@@ -3,7 +3,7 @@ extends "res://input/jobs/pour_soup.gd"
 ## is in there, soup, rice, noodles and bones alike. A click does all of it. Keep pressing and let go, and the rest stays.
 ## A knife or a board full of peels: tip.gd. What was mashed: mortar_tip.gd. A skewer: catdish_strip.gd. One thing in the hand simply falls in.
 
-const LEANS := 2.1               # radians in the end, for what has walls
+const TILTS := 2.1               # radians in the end, for what has walls
 const FLAT := 1.0                # and for a plate or a tray
 const MOST := 5.0                # seconds, should something not want to come out
 const AFTER := 0.22              # so long it stays tipped when the last bit has fallen
@@ -77,7 +77,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		_stop += dt
 		_tip = 0.0
 	else:
-		_tip = minf(_tip + dt * 3.2 * smoothstep(0.12, 0.45, _t), FLAT if _is_flat(it) and not _flows(it) else LEANS)
+		_tip = minf(_tip + dt * 3.2 * smoothstep(0.12, 0.45, _t), FLAT if _is_flat(it) and not _flows(it) else TILTS)
 		var l := k.get_node_or_null("Liquids") as Liquids
 		if l:
 			l.hurry(it, 0.25)
