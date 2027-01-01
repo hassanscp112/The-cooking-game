@@ -17,27 +17,26 @@ GROUND = dict(
     z_bare=0.02, z_grass=0.06, z_forest=1.2,                                # m, roughness
     ch_land=1.25,        # heat goes this much better than the plain log law says
     unstable=0.64, dtheta=1.5,                                              # SPEEDY's: warm ground helps the exchange by this share, fully at so many K
-    stable=3.0, stable_min=0.06,                                            # cold ground chokes it: 1 / (1 + stable * Richardson number)
+    stable=3.0, stable_min=0.06, stable_sea=3.0,                            # cold ground chokes it: 1 / (1 + stable * Richardson number)
     hill=1.0,            # drag of hills too small for the grid: 0.001 * hill * (height spread / 200 m)
     rs=70.0,             # s/m, how hard leaves hold back their water
     bucket_bare=80.0, bucket_forest=250.0,                                  # mm of water the roots can reach
     dry=0.6,             # below this share of the bucket the water comes up more slowly
     soil_heat=2.5e6, skin_heat=1.0e5, ice_heat=4.0e5,                       # J/m2/K
     k_soil=7.0, k_snow=0.30, snow_dense=250.0, k_ice=2.2, ice_thick=2.0,    # W/m2/K, W/m/K, kg/m3, W/m/K, m
-    a_desert=0.33, a_grass=0.19, a_forest=0.12, a_snow=0.72, a_snow_forest=0.33, a_sea=0.07, a_ice=0.60,
+    sprout=(0.15, 0.5), woods=(0.5, 1.0),   # rain of a year as share of what the sun could dry up: from the first grass to a full cover, and from the first trees to a full forest (arid, half dry, moist in the United Nations' classes)
+    a_desert=0.36, a_grass=0.19, a_forest=0.12, a_snow=0.72, a_snow_forest=0.33, a_sea=0.07, a_ice=0.60,
     snow_full=15.0,      # mm of water at which half the ground is white
+    stirred=1.0,         # over water the lowest air is one stirred layer, so heat stops flowing when both are as warm at the same height. 0: SPEEDY's guess, which leaves the air 400 m up 2.5 K too warm
     smooth=1.0,          # how much the finest waves of the mountains are taken away
 )
 # Numbers of the free air: what the model leaves out (0 switches a law off).
 FREE = dict(
-    wall=0.0,            # mountains count higher than their mean by so many spreads (std of the height inside a cell): a narrow range is still a wall
-    block=0.0,           # air caught below the tops of rough land loses speed: 1/s = block * 2e-5 * wind * share of the layer below the tops
-    tops=1.5,            # the tops, in spreads
-    wave=0.0,            # waves over mountains carry drag up to where they break: stress = wave * 4e-6 * rho * N * U * h2, h = 2 spreads, at most .7 U / N
-    stir=2.0, fill=0.7,  # tall clouds after Betts and Miller (Frierson 2007): in so many hours they bring the column to the warmth of rising wet air, filled to this share with water. They rain only where there is more than that. 0: SPEEDY's own
-    mix=0.1,             # share of the air around that a rising cloud takes in on each km: dry air kills it
-    thin=0.0, full=0.0,  # tall clouds die in dry air: no cloud below this relative humidity of the air between 1.5 and 5 km, full strength above that one
-    lift=0.0,            # tall clouds stir the wind: share of the cloud's mass flux
+    stir=2.0, fill=0.7,  # tall clouds after Betts and Miller (Frierson 2007): in so many hours they bring the column to the warmth of rising wet air, filled with water to the share `fill` at the ground. They rain only where there is more than that. 0: SPEEDY's own
+    sea_old=0.0, land_old=0.0, # share of SPEEDY's own tall clouds beside these, 0 to 1, over water and over land
+    coast=0.0, slope=0.0,# K, head start of the air that feeds tall clouds: where land and water share a cell (the sea breeze of every day lifts it), and where hills too small for the grid do (full at 400 m of spread)
+    mix=0.05,            # share of the air around that a rising cloud takes in on each km: dry air kills it
+    knead=0.0,           # hours in which low clouds even out the wind between the lowest kilometre and the one above it, wherever such clouds can rise (0: never). SPEEDY leaves this out, so its trade winds blow too hard at 1500 m
     calm=6.0, calm_order=4.0, calm_div=2.4, calm_div_order=4.0,               # hours in which the finest waves fade, and how steeply less the longer ones (4: with the 8th power of the wave number)
     high=0.05,            # 1 / days, pull of the high air (above 12 km) to the warmth of ozone air; the model's own ozone is too crude there
 )
@@ -88,7 +87,7 @@ class Air:
         z = G.to(up); self.land = f = np.clip(G.to(land > 0), 0, 1); f[f < .02] = 0; f[f > .98] = 1; self.lake = np.where(f > 0, np.minimum(G.to(land == 2) / np.maximum(f, .02), 1), 0)
         self.spread = np.sqrt(np.maximum(G.to(up ** 2) - z ** 2, 0))
         n = np.arange(h.modal_shape[1]); k = np.exp(-g['smooth'] * (n * (n + 1) / (T * (T + 1))) ** 2) * (n <= T)
-        self.orog = np.asarray(h.to_nodal(h.to_modal(jnp.asarray(z + a['wall'] * self.spread)) * k)); self.orog_true = z
+        self.orog = np.asarray(h.to_nodal(h.to_modal(jnp.asarray(z)) * k)); self.orog_true = z
         open_sea = np.maximum(G.to(np.broadcast_to(land == 0, height.shape)), 1e-6)
         self.sst = G.to(sst) + 273.15; self.ice = np.clip(G.to(ice), 0, 1)
         self._build(physics or {}, layers)
@@ -138,11 +137,11 @@ class Air:
                 rho = c.p0 * ps / (c.rd * near); f = terrain.fmask; ci = jnp.clip(forcing.sice_am, 0, 1)
                 lg = jnp.log(z / our['rough']); cd = .16 / lg ** 2 + 1e-3 * g['hill'] * our['hill'] / 200; ch = .16 / (lg * (lg + 2.3)) * g['ch_land']
 
-                def floor(ts, base, k, heat, alb, cd, ch, wet, rs, lat, white=None):
+                def floor(ts, base, k, heat, alb, cd, ch, wet, rs, lat, white=None, water=0.):
                     d = ts - stir; ri = -c.grav * z * d / (ta[-1] * V2)
-                    fh = jnp.where(d > 0, 1 + g['unstable'] * jnp.minimum(d, g['dtheta']) / g['dtheta'], jnp.maximum(1 / (1 + g['stable'] * jnp.maximum(ri, 0)), g['stable_min']))
+                    fh = jnp.where(d > 0, 1 + g['unstable'] * jnp.minimum(d, g['dtheta']) / g['dtheta'], jnp.maximum(1 / (1 + (g['stable_sea'] if water else g['stable']) * jnp.maximum(ri, 0)), g['stable_min']))
                     fm = jnp.where(d > 0, fh, jnp.sqrt(fh)); x = rho * ch * V * fh; b = wet / (1 + rs * ch * V * fh)
-                    q0 = get_qsat(ts, ps, 1.0) / 1000; air = jnp.where(d > 0, near, jnp.minimum(near, stir))
+                    q0 = get_qsat(ts, ps, 1.0) / 1000; air = water * stir + (1 - water) * jnp.where(d > 0, near, jnp.minimum(near, stir))
                     sh = x * c.cpd * (ts - air); ev = x * b * (q0 - qa); up = em * SB * ts ** 4; melt = jnp.zeros_like(ts)
                     if heat:
                         dq = get_qsat(ts + 1, ps, 1.0) / 1000 - q0; A = heat / dts + k + 4 * up / ts + x * (c.cpd + lat * b * dq)
@@ -151,26 +150,28 @@ class Air:
                         sh = sh + x * c.cpd * dT; ev = ev + x * b * dq * dT; up = up + 4 * up / ts * dT; ts = ts + dT
                     return dict(ts=ts, sh=sh, ev=ev, lh=lat * ev, up=up, down=k * (ts - base), drag=rho * cd * V * fm, fm=fm, melt=melt, stir=d > 0)
 
-                sea = floor(forcing.sea_surface_temperature, 0., 0., 0, g['a_sea'], g['cd_sea'], g['ch_sea'], 1., 0., LV)
+                sea = floor(forcing.sea_surface_temperature, 0., 0., 0, g['a_sea'], g['cd_sea'], g['ch_sea'], 1., 0., LV, water=g['stirred'])
                 ice = floor(our['ice'], 271.35, g['k_ice'] / g['ice_thick'], g['ice_heat'], g['a_ice'], g['cd_ice'], g['ch_ice'], 1., 0., LS, 1.)
                 lnd = floor(our['skin'], our['soil'], our['pass'], g['skin_heat'], our['alb'], cd, ch, our['wet'], g['rs'] * (1 - our['white']), LV, our['white'])
                 mix = lambda a, b, d: f * a + (1 - f) * (ci * b + (1 - ci) * d); m = {k: mix(lnd[k], ice[k], sea[k]) for k in ('ts', 'sh', 'ev', 'lh', 'up', 'drag')}
                 sf = data.surface_flux.copy(ustr=-m['drag'] * u, vstr=-m['drag'] * v, shf=m['sh'], evap=m['ev'] * 1000, rlus=m['up'], tsfc=m['ts'], tskin=m['ts'], u0=u, v0=v, t0=near, q0=qa * 1000,
                                             hfluxn=sun * (1 - data.mod_radcon.albsfc) + sky - m['up'] - m['sh'] - m['lh'])
                 out = st._diagnostics_from_data(diagnostics, data.copy(surface_flux=sf))
-                # wind at 10 m: what the log law leaves of the wind in the middle of the lowest layer, for every floor by itself (over land at an open place, as weather stations stand)
-                r = lambda z0, t: jnp.log(10 / z0) / jnp.log(z / z0) * t['fm'] ** .5; rl, ri, rs = r(.03, lnd), r(1e-3, ice), r(1e-4, sea); w10 = mix(rl, ri, rs)
+                # wind at 10 m: what the log law leaves of the wind in the middle of the lowest layer, for every floor by itself. Over land first down to 40 m over what grows there, from there over an open place, as weather stations stand (so do the weather services)
+                r = lambda z0, t: jnp.log(10 / z0) / jnp.log(z / z0) * t['fm'] ** .5; zo = jnp.minimum(our['rough'], .03); rl = jnp.log(40 / our['rough']) / lg * jnp.log(10 / zo) / jnp.log(40 / zo) * lnd['fm'] ** .5; ri, rs = r(1e-3, ice), r(1e-4, sea); w10 = mix(rl, ri, rs)
                 t2 = lambda t: t['ts'] + .6 * (jnp.where(t['stir'], near, jnp.minimum(near, stir)) - t['ts'])
-                out['ground'] = dict(skin=lnd['ts'], ice=ice['ts'], down=lnd['down'], ev=lnd['ev'], melt=lnd['melt'], u10=w10 * u, v10=w10 * v, t2=mix(t2(lnd), t2(ice), t2(sea)), t2l=t2(lnd),
-                                     uL=rl * u, vL=rl * v, uI=ri * u, vI=ri * v, uS=rs * u, vS=rs * v, tL=t2(lnd), tI=t2(ice), tS=t2(sea),
-                                     lw=sky - m['up'], lhf=m['lh'], sw=data.shortwave_rad.rsns, olr=data.longwave_rad.ftop, swt=data.shortwave_rad.ftop, cloud=data.shortwave_rad.cloudc, rain=(data.convection.precnv + data.condensation.precls) / 1000, dew=jnp.maximum(sun * (1 - our['alb']) + sky - lnd['up'], 0) / LV, sun=sun, drag=m['drag'], sh=m['sh'], evall=m['ev'])
+                tw = forcing.sea_surface_temperature; t2s = t2(sea) * (1 - g['stirred']) + g['stirred'] * (tw + .65 * (stir - tw))
+                fallen = (data.convection.precnv + data.condensation.precls) / 1000
+                out['ground'] = dict(skin=lnd['ts'], ice=ice['ts'], down=lnd['down'], ev=lnd['ev'], melt=lnd['melt'], u10=w10 * u, v10=w10 * v, t2=mix(t2(lnd), t2(ice), t2s), t2l=t2(lnd), chill=jnp.maximum(stir - lnd['ts'], 0), stir=stir,
+                                     uL=rl * u, vL=rl * v, uI=ri * u, vI=ri * v, uS=rs * u, vS=rs * v, tL=t2(lnd), tI=t2(ice), tS=t2s,
+                                     lw=sky - m['up'], lhf=m['lh'], sw=data.shortwave_rad.rsns, olr=data.longwave_rad.ftop, swt=data.shortwave_rad.ftop, cloud=data.shortwave_rad.cloudc, rain=fallen, dew=jnp.maximum(sun * (1 - our['alb']) + sky - lnd['up'], 0) / LV, sun=sun, drag=m['drag'], sh=m['sh'], evall=m['ev'])
                 rps = 1 / ps; gs, gc = sc.grdsig[-1], sc.grdscp[-1]; low = lambda x: jnp.zeros_like(ta).at[-1].set(x)
                 return PhysicsTendency(low(-m['drag'] * u * rps * gs), low(-m['drag'] * v * rps * gs), low(m['sh'] * rps * gc), low(m['ev'] * rps * gs)), out
 
         def tall_clouds(T, q, gz, p, dp):
             """Betts and Miller's clouds, made for few layers: a parcel rises from the lowest layer, keeps its moist static energy and mixes with the air it passes.
             Gives K/s, kg/kg/s, rain kg/m2/s, which layers a raining cloud fills."""
-            sat = lambda t, pr: jnp.minimum(.622 * 611.2 * jnp.exp(17.67 * (t - 273.15) / (t - 29.65)) / jnp.maximum(pr, 2e3), .2); L, cp = c.alhc, c.cpd; n = T.shape[0]; h = cp * T + gz + L * q; hp, wp = h[-1], q[-1]; up = [T[-1]]
+            full = a['fill']; sat = lambda t, pr: jnp.minimum(.622 * 611.2 * jnp.exp(17.67 * (t - 273.15) / (t - 29.65)) / jnp.maximum(pr, 2e3), .2); L, cp = c.alhc, c.cpd; n = T.shape[0]; h = cp * T + gz + L * q; hp, wp = h[-1], q[-1]; up = [T[-1]]
             for k in range(n - 2, -1, -1):
                 e = jnp.clip(a['mix'] * 1e-3 * (gz[k] - gz[k + 1]) / c.grav, 0, .9); hp = hp + e * (h[k] - hp); wp = wp + e * (q[k] - wp); t = T[k]
                 for _ in range(4): s = sat(t, p[k]); slope = s * 17.67 * 243.5 / (t - 29.65) ** 2; t = jnp.clip(t - (cp * t + gz[k] + L * s - hp) / (cp + L * slope), 150., 330.)
@@ -178,22 +179,26 @@ class Air:
             up = jnp.stack(up[::-1]); gain = jnp.cumsum(((up - T) * jnp.log((p + dp / 2) / jnp.maximum(p - dp / 2, 1.))).at[-1].set(0)[::-1], 0)[::-1]; free = jnp.asarray(sigma)[:, None, None] > .15
             good = free & (up > T) & (gain > 0); good = good.at[-1].set(False); top = jnp.where(good.any(0), jnp.argmax(good, 0), n); level = jnp.arange(n)[:, None, None]
             def bring(top):
-                inside = (level >= top) * dp; whole = jnp.maximum(inside.sum(0), 1.); dT, dq = (up - T) / (a['stir'] * 3600), (a['fill'] * sat(up, p) - q) / (a['stir'] * 3600); return inside > 0, dT, dq, (inside * dT).sum(0) / whole, (inside * dq).sum(0) / whole, whole
-            on, dT, dq, mT, mq, whole = bring(top); rains = (mq < 0) & (mT > 0) & (top < n); dTd, dqd = on * (dT + (-L / cp * mq - mT)), on * dq; rain = jnp.where(rains, -mq * whole / c.grav, 0)
-            on2, dT, dq, mT, mq, _ = bring(jnp.maximum(top, a_low)); calm = (top < n) & ~rains; return jnp.where(rains, dTd, 0) + jnp.where(calm, on2 * (dT - mT), 0), jnp.where(rains, dqd, 0) + jnp.where(calm, on2 * (dq - mq), 0), rain, rains & on
+                inside = (level >= top) * dp; whole = jnp.maximum(inside.sum(0), 1.); dT, dq = (up - T) / (a['stir'] * 3600), (full * sat(up, p) - q) / (a['stir'] * 3600); return inside > 0, dT, dq, (inside * dT).sum(0) / whole, (inside * dq).sum(0) / whole, whole
+            on, dT, dq, mT, mq, whole = bring(top); rains = (mq < 0) & (mT > 0) & (top < n); above = on & (level < n - 1); share = whole / jnp.maximum((above * dp).sum(0), 1.)          # what the rain sets free beyond that warms the cloud, never the air it came from
+            dTd, dqd = on * dT + above * share * (-L / cp * mq - mT), on * dq; rain = jnp.where(rains, -mq * whole / c.grav, 0)
+            on2, dT, dq, mT, mq, whole = bring(jnp.maximum(top, a_low)); calm = (top < n) & ~rains; return jnp.where(rains, dTd, 0) + jnp.where(calm, on2 * (dT - mT), 0), jnp.where(rains, dqd, 0) + jnp.where(calm, on2 * (dq - mq), 0), rain, rains & on
         a_low = int(np.argmax(sigma > .65))                                         # clouds that don't rain reach only this high
 
         class Cloud(st.SpeedyConvection):
+            def augment_probe_forcing(self, forcing): return forcing.copy(slim_properties={k: jnp.ones(shape) for k in KEYS})
+
             def __call__(self, state, diagnostics, forcing, terrain):
-                if a['stir'] > 0:
-                    ps = state.normalized_surface_pressure * c.p0; dT, dq, rain, on = tall_clouds(state.temperature, state.specific_humidity, state.geopotential, jnp.asarray(sigma)[:, None, None] * ps, jnp.asarray(dsig)[:, None, None] * ps)
-                    conv = self._build_data(diagnostics).convection; out = dict(diagnostics); out['_convection'] = conv.copy(se=c.cpd * state.temperature + state.geopotential, precnv=rain * 1000, cbmf=rain / .012, qdif=rain * 0, iptop=jnp.where(on.any(0), jnp.argmax(on, 0) + 1, len(sigma) + 1))
-                    return PhysicsTendency(0 * state.u_wind, 0 * state.v_wind, dT, dq), out
+                if a['coast'] or a['slope']:
+                    lift = a['coast'] * 4 * terrain.fmask * (1 - terrain.fmask) + a['slope'] * jnp.clip(forcing.slim_properties['hill'] / 400, 0, 1); se = c.cpd * state.temperature + state.geopotential
+                    state = state.copy(temperature=state.temperature.at[-1].add(lift))
                 go, out = super().__call__(state, diagnostics, forcing, terrain)
-                if a['full'] <= 0: return go, out
-                mid = jnp.asarray(((sigma > .45) & (sigma < .88)) * dsig)[:, None, None]; x = jnp.clip(((out['_humidity'].rh * mid).sum(0) / mid.sum() - a['thin']) / (a['full'] - a['thin']), 0, 1)
-                conv = out['_convection']; out['_convection'] = conv.copy(cbmf=conv.cbmf * x, precnv=conv.precnv * x, qdif=conv.qdif * x, iptop=jnp.where(x > .02, conv.iptop, len(sigma) + 1))
-                return PhysicsTendency(go.u_wind * x, go.v_wind * x, go.temperature * x, go.specific_humidity * x), out
+                if a['coast'] or a['slope']: out['_convection'] = out['_convection'].copy(se=se)
+                if a['stir'] > 0 and a['sea_old'] * a['land_old'] < 1:
+                    ps = state.normalized_surface_pressure * c.p0; dT, dq, rain, on = tall_clouds(state.temperature, state.specific_humidity, state.geopotential, jnp.asarray(sigma)[:, None, None] * ps, jnp.asarray(dsig)[:, None, None] * ps)
+                    conv, o = out['_convection'], a['sea_old'] * (1 - terrain.fmask) + a['land_old'] * terrain.fmask; s = 1 - o; top = jnp.where(on.any(0), jnp.argmax(on, 0) + 1, len(sigma) + 1); top = jnp.where(o >= 1, conv.iptop, jnp.where(o > 0, jnp.minimum(top, conv.iptop), top))
+                    out['_convection'] = conv.copy(precnv=s * rain * 1000 + o * conv.precnv, cbmf=s * rain / .012 + o * conv.cbmf, qdif=o * conv.qdif, iptop=top); return PhysicsTendency(go.u_wind, go.v_wind, s * dT + o * go.temperature, s * dq + o * go.specific_humidity), out
+                return go, out
 
         class Free(st.SpeedyTermBase):
             name: ClassVar[str] = 'free_air'
@@ -202,26 +207,14 @@ class Air:
             def augment_probe_forcing(self, forcing): return forcing.copy(slim_properties={k: jnp.ones(shape) for k in KEYS})
 
             def __call__(self, state, diagnostics, forcing, terrain):
-                our = forcing.slim_properties; conv = diagnostics['_convection']; u, v, T = state.u_wind, state.v_wind, state.temperature; ps = state.normalized_surface_pressure
-                sig, thick = jnp.asarray(sigma)[:, None, None], jnp.asarray(dsig)[:, None, None]; h = our['hill']; speed = jnp.sqrt(u * u + v * v + 1e-6); du = dv = jnp.zeros_like(u); dT = jnp.zeros_like(T)
-                # tops of rough land
-                z = state.geopotential / c.grav - terrain.orog; edge = jnp.concatenate([(z[1:] + z[:-1]) / 2, 0 * z[:1]]); roof = jnp.concatenate([2 * z[:1] - edge[:1], edge[:-1]])
-                rate = a['block'] * 2e-5 * speed * jnp.clip((a['tops'] * h - edge) / (roof - edge), 0, 1); rate = rate / (1 + rate * dts); du, dv = du - rate * u, dv - rate * v
-                # waves over mountains
-                th = T * sig ** -c.akap; rho = c.p0 * ps * sig / (c.rd * T); dz = z[:-1] - z[1:]; N = jnp.sqrt(jnp.clip(c.grav * (th[:-1] - th[1:]) / dz / ((th[:-1] + th[1:]) / 2), 2e-5, 1e-3))
-                lu, lv = (u[-2:] * thick[-2:]).sum(0) / thick[-2:].sum(0), (v[-2:] * thick[-2:]).sum(0) / thick[-2:].sum(0); low = jnp.sqrt(lu * lu + lv * lv + 1e-4); eu, ev = lu / low, lv / low
-                along = jnp.maximum(u * eu + v * ev, 0); K = a['wave'] * 4e-6; tau = K * rho[-1] * N[-1] * low * jnp.minimum(4 * h * h, .5 * (low / N[-1]) ** 2); pull = [jnp.zeros_like(tau)] * len(sigma)
-                for k in range(len(sigma) - 2, -1, -1):                      # from the lower layers up
-                    n = N[max(k - 1, 0)]; most = K * .5 * rho[k] * along[k] ** 3 / n; new = jnp.minimum(tau, most) if k < len(sigma) - 2 else tau
-                    if k == 0: new = 0 * new
-                    pull[k] = jnp.minimum((tau - new) * c.grav / (c.p0 * ps * dsig[k]), .5 * along[k] / dts); tau = new
-                pull = jnp.stack(pull); du, dv = du - pull * eu, dv - pull * ev
-                # tall clouds stir
-                top = jnp.clip(conv.iptop, 1, len(sigma)) - 1; inside = (jnp.arange(len(sigma))[:, None, None] >= top) * thick; whole = inside.sum(0); rate = a['lift'] * conv.cbmf * c.grav / (c.p0 * ps * whole); rate = jnp.where(conv.iptop <= len(sigma), rate, 0); rate = rate / (1 + rate * dts)
-                du, dv = (d + (inside > 0) * rate * ((inside * w).sum(0) / whole - w) for d, w in ((du, u), (dv, v)))
+                our = forcing.slim_properties; u, v, T = state.u_wind, state.v_wind, state.temperature; du = dv = jnp.zeros_like(u); dT = jnp.zeros_like(T)
+                # low clouds even out the wind of the two lowest layers
+                if a['knead'] > 0:
+                    q = state.specific_humidity; can = c.cpd * (T[-1] - T[-2]) + state.geopotential[-1] - state.geopotential[-2] + c.alhc * (q[-1] - diagnostics['_humidity'].qsat[-2] / 1000) > 0; rate = can / (a['knead'] * 3600); m1, m2 = dsig[-1] / (dsig[-1] + dsig[-2]), dsig[-2] / (dsig[-1] + dsig[-2])
+                    du = du.at[-1].add(rate * m2 * (u[-2] - u[-1])).at[-2].add(rate * m1 * (u[-1] - u[-2])); dv = dv.at[-1].add(rate * m2 * (v[-2] - v[-1])).at[-2].add(rate * m1 * (v[-1] - v[-2]))
                 # the high air
                 for k in range(3): dT = dT.at[k].add(a['high'] / 86400 * (our[f'high{k}'] - T[k]))
-                out = dict(diagnostics); out['free'] = dict(wave=(pull * thick).sum(0) * c.p0 * ps / c.grav); return PhysicsTendency(du, dv, dT, jnp.zeros_like(T)), out
+                return PhysicsTendency(du, dv, dT, jnp.zeros_like(T)), diagnostics
 
         terms = [st.SpeedyFlags(), st.SpeedyForcing(mod_radcon_params=p.mod_radcon), st.SpeedyHumidity(), Cloud(convection_params=p.convection), st.SpeedyLargeScaleCondensation(condensation_params=p.condensation),
                  st.SpeedyClouds(sw_params=p.shortwave_radiation), st.SpeedyShortwaveRadiation(sw_params=p.shortwave_radiation, mod_radcon_params=p.mod_radcon), st.SpeedyDownwardLongwaveRadiation(mod_radcon_params=p.mod_radcon),
@@ -278,7 +271,7 @@ class Air:
         """Air at rest and a ground guessed from latitude and height alone."""
         import jax.numpy as jnp
         lat = np.broadcast_to(self.grid.lat, self.land.shape); guess = 28 - 45 * np.sin(np.radians(lat)) ** 2 - .006 * self.orog_true; warm = np.clip((guess + 6) / 10, 0, 1)
-        G = ground or dict(skin=guess + 273.15, soil=guess + 273.15, ice=np.minimum(guess, -2) + 273.15, snow=np.where(guess < -12, 400., 0.), water=60 + 60 * warm, tree=.4 * warm, grass=.4 * warm)
+        G = ground or dict(skin=guess + 273.15, soil=guess + 273.15, ice=np.minimum(guess, -2) + 273.15, snow=np.where(guess < -12, 400., 0.), water=40 + 0 * warm, tree=0 * warm, grass=0 * warm)      # every world begins bare; plants come where rain falls. Begun green, the Sahara keeps itself green
         s = self.model.initial_state(random_seed=seed); h = self.coords.horizontal; weigh = np.diff(self.grid.sin) / (2 * self.grid.m); one = h.to_modal(jnp.ones(self.land.shape))
         mean = (np.asarray(self.model.dycore.to_physics_state(s).normalized_surface_pressure) * 1000 * weigh).sum(); want = (AIR * np.exp(-np.maximum(self.orog, 0) / 7900) * weigh).sum(); s.log_surface_pressure = s.log_surface_pressure + one * np.log(want / mean)
         return (s, self.model.initial_physics_carry(), {k: jnp.asarray(np.array(a), 'f4') for k, a in G.items()})
@@ -286,7 +279,7 @@ class Air:
     def plants(self, carry, rain, dew, warmth, keep=0.):
         """Once a year: rain and dew (what the sun could send up), mm in the year; warmth, degree-days above 5 C. What grows there?"""
         import jax.numpy as jnp
-        m = rain / np.maximum(dew, 50.); tree = .9 * np.clip((m - .5) / .5, 0, 1) * np.clip((warmth - 350) / 500, 0, 1); grass = np.clip((m - .08) / .35, 0, 1) * np.clip((warmth - 30) / 200, 0, 1) * (1 - tree)
+        g = self.g; m = rain / np.maximum(dew, 50.); tree = .9 * np.clip((m - g['woods'][0]) / (g['woods'][1] - g['woods'][0]), 0, 1) * np.clip((warmth - 350) / 500, 0, 1); grass = np.clip((m - g['sprout'][0]) / (g['sprout'][1] - g['sprout'][0]), 0, 1) * np.clip((warmth - 30) / 200, 0, 1) * (1 - tree)
         G = dict(carry[2]); new = {'tree': tree, 'grass': np.minimum(grass, 1 - tree)}
         for k in new: G[k] = jnp.asarray(keep * np.asarray(G[k]) + (1 - keep) * new[k], 'f4')
         return carry[:2] + (G,)
