@@ -26,6 +26,7 @@ YEARS = 6e6         # a: how long rivers work on the mountains
 START = .3          # share of the mountains' height that stands when rivers begin; the rest rises while they cut
 CUT = 10.           # km: how long a dam a river of 1 m3/s has cut through by now; grows with the root of the water
 OPEN = 1.25         # open water gives off so many times what Oudin's formula says for plants
+HUMID = 12.         # mm a year that run off even the driest land on the average of millions of years: deserts were green again and again, and their dead valleys are from then
 LOW_SEA = -110.     # m: the sea in an ice age
 FLOOD = 60.         # root of the m3/s that put all of a flat cell of 20 km under water
 WETTER = 4.         # so many times more water reached closed basins in the wettest times: the salt flats of today
@@ -77,7 +78,7 @@ def bare(w):
     """Everything the carving needs, on grid f, in one bag that can be cut into pieces."""
     raw = w.get('raw').astype('f4'); run, dry = wetness(w); has = lambda n, other: w.get(n).astype('f4') if w.has(n) else np.broadcast_to(np.float32(other), raw.shape)
     base = w.get('base').astype('f4') if w.has('base') else np.where(raw > 0, np.minimum(raw, gf(np.maximum(raw, 0), 15) * .5), raw)
-    b = dict(raw=raw, run=run, dry=dry, up=has('uplift', 0) * 1e-6, hard=has('hard', .5), rock=has('rock', 0), base=base, sea=ocean(w, raw).astype('f4'), lat=np.repeat(lats(H)[:, None], W, 1).astype('f4')); cell, ew = w.cell()
+    b = dict(raw=raw, run=run, dry=dry, up=has('uplift', 0) * 1e-6, hard=has('hard', .5), rock=has('rock', 0), base=np.minimum(base, raw), sea=ocean(w, raw).astype('f4'), lat=np.repeat(lats(H)[:, None], W, 1).astype('f4')); cell, ew = w.cell()
     return b | dict(cell=cell, ew=np.maximum(ew, .2 * cell))
 
 
@@ -123,7 +124,7 @@ def build(b, seed=1, plan=((1, 12, .45), (2, 9, .35), (4, 5, .2)), log=print, ri
         if g is not None: z = bigger(g.z.reshape(g.h, g.w), 2) + noise(rk.shape, cell / k, seed + k, (30, 12), 12.) * (rk > 0)
         old = g; edge = None
         if rim: edge = np.zeros(rk.shape, bool); edge[:2] = edge[-2:] = True; edge[:, :2] = edge[:, -2:] = True
-        g = carve.Ground(z, bigger(rising + b['up'], k), KK, bigger(b['run'], k) / 1000, bigger(b['dry'], k) / 1000, cm, np.repeat(b['ew'] * 1000 / k, k), steep=steepest(cm), cutk=CUT, seed=seed, rim=edge,
+        g = carve.Ground(z, bigger(rising + b['up'], k), KK, bigger(np.hypot(b['run'], HUMID), k) / 1000, bigger(b['dry'], k) / 1000, cm, np.repeat(b['ew'] * 1000 / k, k), steep=steepest(cm), cutk=CUT, seed=seed, rim=edge,
                          wet=many(b['sea'], k) > 0 if old is None else many(old.wet.reshape(old.h, old.w), 2))
         if old is not None: g.years = old.years; g.laid = bigger(old.laid.reshape(old.h, old.w), 2).ravel()
         for i in range(steps):
@@ -131,6 +132,7 @@ def build(b, seed=1, plan=((1, 12, .45), (2, 9, .35), (4, 5, .2)), log=print, ri
             if i == 0: g.water(3 if old is None else 1)
             g.step(yrs, look=i > 0)
         log(f'  rivers on {cm / 1000:.0f} km cells: {steps} steps of {yrs / 1e3:.0f},000 years, {time.time() - t0:.0f} s so far', flush=True)
+    g.run = bigger(b['run'], k).ravel() / 1000                            # from here on the rain of today
     return g
 
 
@@ -228,7 +230,8 @@ def carve_world(w, b, log, k=4, seed=1, only=None):
         return out
     from scipy.ndimage import distance_transform_edt as edt
     def ground(i):                                                        # the sea floor of a box runs softly into that around it
-        r0, r1, c0, c1 = boxes[i]; mine = np.pad(own[r0:r1][:, np.arange(c0, c1) % W] == i, 1); mine[0] |= r0 == 0; mine[-1] |= r1 == H; f = bigger(np.clip(edt(mine)[1:-1, 1:-1] / 6, 0, 1), k); a = g[i].z.reshape(f.shape); o = sea[r0 * k:r1 * k][:, np.arange(c0 * k, c1 * k) % (W * k)]
+        r0, r1, c0, c1 = boxes[i]; mine = np.pad(own[r0:r1][:, np.arange(c0, c1) % W] == i, ((0, 0), (8, 8)), mode='wrap') if c1 - c0 == W else np.pad(own[r0:r1][:, np.arange(c0, c1) % W] == i, ((0, 0), (8, 8)))
+        mine = np.pad(mine, ((8, 8), (0, 0))); mine[:8] = mine[8] & (r0 == 0); mine[-8:] = mine[-9] & (r1 == H); f = bigger(np.clip((edt(mine)[8:-8, 8:-8] - 1) / 6, 0, 1), k); a = g[i].z.reshape(f.shape); o = sea[r0 * k:r1 * k][:, np.arange(c0 * k, c1 * k) % (W * k)]
         return np.where((a < 0) & (o < 0), a * f + o * (1 - f), a)
     sea = bigger(b['raw'], k); z = smaller(paste(ground, sea.copy()), k); now, lie, age = ice_times(w, b, z); log(f'  ice ages: {time.time() - t0:.0f} s', flush=True)
     each(lambda i: after(g[i], piece(b, *boxes[i]), k, piece(age, *boxes[i]), seed + i)); log(f'  ice has dug, the sea fell and rose: {time.time() - t0:.0f} s', flush=True)
@@ -236,7 +239,7 @@ def carve_world(w, b, log, k=4, seed=1, only=None):
         r0, r1, c0, c1 = boxes[i]; d = g[i].down; n = (c1 - c0) * k; return np.where(d < 0, -1, (d // n + r0 * k) * (W * k) + (d % n + c0 * k) % (W * k)).astype('i4')
     blank = lambda kind, v=0: np.full((H * k, W * k), v, kind); b_ = b; z = paste(ground, sea.copy()); wet = paste(lambda i: g[i].ends, blank('u1', 1)) > 0; q = paste(lambda i: g[i].q, blank('f4')); down = paste(index, blank('i4', -1)).ravel()
     level = paste(lambda i: g[i].level, blank('f4', -1e9)); sink = paste(lambda i: g[i].sink, blank('u1')) > 0; mm = 1e-3 / 31.557; area = np.repeat(np.repeat(w.area(), k) / k ** 2, W * k)
-    flow.open_rings(down, z.ravel()); pits = np.nonzero((sink & ~wet).ravel())[0]; loss = many(np.maximum(b['dry'] + b['run'], 0)).ravel() * area * mm; stand, pan = flow.closed_lakes(z.ravel(), pits, q.ravel().astype('f8'), loss, WETTER, H * k, area, flow.gather(area * ~wet.ravel(), down, flow.from_ends(down))); stand = stand.reshape(z.shape); pan = pan.reshape(z.shape) > 0
+    flow.open_rings(down, z.ravel()); pits = np.nonzero((sink & ~wet).ravel())[0]; loss = many(np.maximum(b['dry'] + b['run'], 0)).ravel() * area * mm; flow.dry_up(z.reshape(-1), level.reshape(-1), (sink | wet).ravel(), q.ravel(), loss, H * k); stand, pan = flow.closed_lakes(z.ravel(), pits, q.ravel().astype('f8'), loss, WETTER, H * k, area, flow.gather(area * ~wet.ravel(), down, flow.from_ends(down))); stand = stand.reshape(z.shape); pan = pan.reshape(z.shape) > 0
     salt = stand > z; fresh = (level > z + 3) & ~sink & ~wet & ~pan; seas = smaller(wet.astype('f4'), k) >= .5; part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, flow.from_ends(down)).astype('f4').reshape(z.shape)
     net, fl = flow.coarser(down, q.ravel(), seas.ravel(), H * k, k)
     f = dict(z=np.where(seas, part(np.where(wet, z, 0)) / np.maximum(1 - part(dry_), 1e-6), part(np.where(wet, 0, z)) / share), low=np.where(seas, b['raw'], smaller(np.where(wet, 1e5, z), k, 'min')), high=np.where(seas, 0, smaller(np.where(wet, -1e5, z), k, 'max')), sea=seas, down=net, q=fl,

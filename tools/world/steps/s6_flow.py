@@ -216,6 +216,25 @@ def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., q
 
 
 @njit(cache=True, nogil=True)
+def dry_up(z, level, sink, q, loss, hh, fill=30., deep=3.):
+    """Small hollows in dry lands that count as open (see `least` in settle) but get less water than the sun takes: no lake stands in them. Floods and sand fill them, by `fill` m at most.
+    loss: m3/s a cell of open water loses. Writes into z and level."""
+    n = len(z); w = n // hh; seen = np.zeros(n, np.uint8); cells = np.empty(n, np.int32)
+    for s in range(n):
+        if seen[s] or sink[s] or level[s] <= z[s] + deep: continue
+        m = 1; i = 0; cells[0] = s; seen[s] = 1; top = level[s]; gone = 0.; gets = 0.
+        while i < m:
+            c = cells[i]; i += 1; gone += loss[c]; gets = max(gets, q[c]); r, x = c // w, c % w
+            for k in range(8):
+                rr = r + DY[k]
+                if rr < 0 or rr >= hh: continue
+                o = rr * w + (x + DX[k]) % w
+                if not seen[o] and not sink[o] and level[o] == top and level[o] > z[o]: seen[o] = 1; cells[m] = o; m += 1
+        if gets >= gone: continue
+        for i in range(m): c = cells[i]; z[c] = min(top, z[c] + fill); level[c] = z[c]
+
+
+@njit(cache=True, nogil=True)
 def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=.012, high=15.):
     """Fills every closed basin from its bottom until the sun takes as much as the rivers bring. q: m3/s that arrive at the pit, loss: m3/s a cell of open water loses, area: km2 of a cell,
     catch: km2 that drain to it; hollows with less than `least` are nothing special. Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground no more than

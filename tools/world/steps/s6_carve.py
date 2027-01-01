@@ -179,9 +179,9 @@ class Ground:
         return s.wet if s.rim is None else (s.wet | s.rim).astype('u1')
 
     def water(s, rounds=3, quick=False):
-        from s6_flow import settle
+        from s6_flow import settle, LEAST
         k = 1 / 3.1557e7; own = s.run * s.area * k; dry = np.maximum(s.thirst + s.run, 0) * s.area * k; known = np.where(s.z > s.zero, s.room, 0)
-        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven, quick)
+        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven, quick, LEAST * 1e6)
 
     def step(s, years, rounds=5, float_up=True, look=True):
         if look: s.water(quick=True)
