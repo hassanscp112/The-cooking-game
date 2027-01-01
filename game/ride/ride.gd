@@ -20,6 +20,7 @@ const UP := 0.95                 # seconds until you sit on it
 const REACH := 2.3               # so near one has to stand
 const NEAR_HOME := 3.6           # left no further than this from its place, it takes the last steps by itself
 const SLOW := 2.4                # at this speed one jumps off. Faster, and it stops first
+const LIES := 0.08               # seconds until the reins on a standing horse are drawn again: it only breathes
 const TELL := 0.10               # seconds between two pieces of news
 const ROUND := [0.04, 0.09, 0.16, 0.25, 0.36, 0.50]      # so much sharper or wider it tries to get round something, one through metres
 const SADDLE := Vector3(0, 1.425, 0.10)          # where one sits, in the skeleton at rest,
@@ -55,6 +56,8 @@ var saddled := false             # it wears its saddle: a traveler brings it, se
 var _leather: Array[MeshInstance3D] = []
 var _reins := Cords.new()
 var _held := 0.0                 # 1: the rider has the reins, 0: they lie on its back
+var _lie := 0.0                  # seconds since the reins were drawn,
+var _lay_at := Vector3.INF       # and where the horse was then
 var _pulls := [0.0, 0.0]         # how far each hand is at the belly, right and left
 var _v_then := 0.0
 var _bob := 0.0
@@ -763,6 +766,11 @@ func _draw_reins(dt: float) -> void:
 		return
 	var c: Cook = kitchen.cooks.get(rider)
 	_held = move_toward(_held, 1.0 if c and _up.get("t", 0.0) > UP * 0.9 else 0.0, dt / 0.35)
+	_lie += dt
+	if _held == 0.0 and horse.position == _lay_at and _lie < LIES:
+		return
+	_lie = 0.0
+	_lay_at = horse.position
 	var lines: Array = []
 	var ends: Array[Vector3] = []
 	for side: float in [-1.0, 1.0]:
