@@ -30,6 +30,7 @@ static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: fl
 	l.sunk = smoothstep(0.25, 0.6, water / maxf(l.heap.ml, 1.0))
 	if l.sunk > 0.1:
 		l.heap.awake = maxf(l.heap.awake, 0.3)
+		l.heap.level((1.0 - exp(-dt * 2.6)) * l.sunk)
 	var thirst := l.thirst()
 	var weight := maxf(l.grams() + l.drunk, 40.0)
 	if water > DRY:

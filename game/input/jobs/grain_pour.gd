@@ -10,6 +10,8 @@ var _g: Grains
 var _own := -1.0
 var _waits := 0.0
 var _rests := 0.0
+var _runs := false
+var _full := 0.0                 # so much was in it at the start
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -47,6 +49,8 @@ func begin(on: Item, at: Vector3) -> void:
 	super.begin(on, at)
 	_own = -1.0
 	_rests = 0.0
+	_runs = false
+	_full = _g.ml(f.hand().held)
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -65,7 +69,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		if drag.y < -0.0005:                                     # pushed up: then it waits there
 			_rests = 0.8
 		_rests -= dt
-		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1) + (dt * 0.75 if _t > 0.35 and _rests <= 0.0 and helped() else 0.0), 0.0, most)
+		_runs = _runs or _g.ml(it) < _full - 3.0                  # quickly to where it begins to run, and calmly from there
+		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1) + (dt * (0.75 if _runs else 1.9) if _t > (0.35 if _runs else 0.18) and _rests <= 0.0 and helped() else 0.0), 0.0, most)
 	_g.aim(it, _on)
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.14, dt)
 	return _over(_shown.x)

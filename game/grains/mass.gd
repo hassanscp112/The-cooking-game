@@ -412,6 +412,42 @@ func blend(at: Vector2, wide: float, much: float, pushes := Vector2.ZERO) -> voi
 	awake = maxf(awake, 0.5)
 
 
+var _flat := 0.0
+
+
+## Grains under water sink down flat, as if somebody shook the bowl. `part` 0..1: how far, this time
+func level(part: float) -> void:
+	if ml < 0.5:
+		return
+	var all := 0.0
+	for i in N * N:
+		if _inside[i] == 1:
+			all += h[i] - low[i]
+	for step in 4:                                           # the height where all of it has room, a little nearer every time
+		var has := 0.0
+		var n := 0
+		for i in N * N:
+			if _inside[i] == 1 and low[i] < _flat:
+				has += _flat - low[i]
+				n += 1
+		if n < 4:
+			_flat = low[N * N / 2 + N / 2] + cell
+		else:
+			_flat += (all - has) / n
+			if absf(all - has) < 0.0005 * n:
+				break
+	var off := 0.0
+	for i in N * N:
+		if _inside[i] == 1:
+			off = maxf(off, absf(maxf(_flat, low[i]) - h[i]))
+	if off < 0.0008:
+		return
+	for i in N * N:
+		if _inside[i] == 1:
+			h[i] = lerpf(h[i], maxf(_flat, low[i]), part)
+	changed = true
+
+
 ## all of it mixed: 1 the same everywhere, 0 layers
 func evenness() -> float:
 	if plain or ml < 0.5:

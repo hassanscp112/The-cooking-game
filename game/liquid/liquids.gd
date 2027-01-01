@@ -1232,6 +1232,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var across: Vector3 = edge[2]
 	s.folds = b.folds()
 	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds), tops[v.id].murk if tops.has(v.id) else 340.0)      # tea lets the light through
+	s.mat.set_shader_parameter("chalk", smoothstep(0.72, 0.84, b.pure().b) * smoothstep(0.12, 0.42, b.cloud()))
 	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
 	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
 	var balls := _mostly_balls(b)

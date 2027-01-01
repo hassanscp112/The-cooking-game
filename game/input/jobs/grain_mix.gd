@@ -24,6 +24,20 @@ func motion() -> String:
 	return "round"
 
 
+func says() -> String:
+	if _g == null or not is_instance_valid(f.over) or not _g.washing(f.over):
+		return ""
+	var more := _g.tells(f.over)
+	if f.over.card.get("packs", false):                      # a pot is there to cook in: what matters is the water, and a click takes it to the fire
+		return "%s, %s" % [Names.of(f.over), more] if more else ""
+	return "Wash the %s" % Names.said(_g.lot(f.over).kind()).to_lower() + (", " + more if more and more != "enough water" else "")
+
+
+func tells() -> String:
+	var says_ := _g.tells(_on) if is_instance_valid(_on) and _g.washing(_on) else ""
+	return says_ if says_ != "enough water" else ""
+
+
 func alone(t: float) -> Vector2:
 	return rounds(t, 0.40, 1.7)
 

@@ -98,7 +98,7 @@ func tells(it: Item) -> String:
 	var b: Brew = _soup.brews.get(it.id)
 	var water := b.amount() if b else 0.0
 	if not it.card.get("packs", false) and fire_under(it) < 0.02:      # a bowl to wash it in
-		return "" if water < l.grams() * 0.4 or l.done > 0.3 or l.grains() < l.grams() * 0.8 else "cloudy" if l.starch > GrainCooking.DUSTY else "clean"
+		return "" if not washing(it) else "little water" if not covered(it) else "clean" if l.starch <= GrainCooking.DUSTY else "milky, pour it off" if milky(it) > 0.75 else "enough water"
 	var s := GrainCooking.says(l, water, shut(it))
 	return s if s else GrainCooking.says_water(l, water)
 
@@ -405,6 +405,24 @@ func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> 
 	turned.emit(it, way.length())
 
 
+## how white the water in it is from washing: at 1 it takes no more, then it must go
+func milky(it: Item) -> float:
+	var b: Brew = _soup.brews.get(it.id) if _soup else null
+	return float(b.parts.get("starch", 0.0)) / maxf(b.amount(), 1.0) / 0.095 if b else 0.0
+
+
+## raw grains and enough water on them, not over a fire: that is washing
+func washing(it: Item) -> bool:
+	var l := lot(it)
+	return l != null and not l.empty() and _soup != null and _soup.wet(it) and l.done < 0.3 and l.grains() > l.grams() * 0.8 and fire_under(it) < 0.02
+
+
+## does water stand over what lies in it?
+func covered(it: Item) -> bool:
+	var l := lot(it)
+	return l != null and _soup != null and _soup.wet(it) and _soup.brews[it.id].amount() + l.solid() > l.heap.ml * 1.06
+
+
 ## a hand goes round in rice and water: the starch comes off in white clouds. Milky water takes no more, clear water does
 func _washes(it: Item, l: Lot, where: Vector2, way: Vector2, len: float) -> void:
 	var b: Brew = _soup.brews[it.id]
@@ -415,10 +433,9 @@ func _washes(it: Item, l: Lot, where: Vector2, way: Vector2, len: float) -> void
 		_swirls[it.id] = 0.15
 	if l.done > 0.4 or l.grains() < 5.0:
 		return
-	var milky := float(b.parts.get("starch", 0.0)) / maxf(b.amount(), 1.0)
-	var off := l.starch * (1.0 - exp(-len * 6.0)) * clampf(1.0 - milky / 0.055, 0.0, 1.0)
+	var off := l.starch * (1.0 - exp(-len * 6.0)) * clampf((1.0 - milky(it)) * 1.6, 0.0, 1.0)
+	var ml := off * l.grains() * 0.26 * (0.35 + 0.65 * l.starch)
 	l.starch = maxf(0.0, l.starch - off)
-	var ml := off * l.grains() * 0.22
 	_soup.turn(it, "water", "starch", ml)
 	if f and off > 0.002:
 		var white := Color(0.97, 0.94, 0.86)
@@ -426,6 +443,8 @@ func _washes(it: Item, l: Lot, where: Vector2, way: Vector2, len: float) -> void
 		for k in 2:                                          # and all of it gets cloudy
 			f.drop(Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.2, 0.9), _rng.randf_range(0.35, 0.60), white, clampf(off * 16.0, 0.12, 0.55))
 		f.goal = b.colour()
+	if f and milky(it) > 0.15:                               # and stirred it is soon the same everywhere
+		f.drop(Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.1, 0.8), 0.55, b.colour(), 0.22)
 
 
 var _swirls := {}                # vessel id -> seconds until the hand is out of the water

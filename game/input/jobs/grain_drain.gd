@@ -22,7 +22,8 @@ func motion() -> String:
 
 func says() -> String:
 	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
-	return "Pour the water off" if l and l.wet(f.hand().held) else ""
+	var g := _g.lot(f.hand().held) if _g and f.hand().held else null
+	return "Pour the water off" if l and l.wet(f.hand().held) else "Throw the %s away" % Names.said(g.kind()).to_lower() if g and not g.empty() else ""
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
