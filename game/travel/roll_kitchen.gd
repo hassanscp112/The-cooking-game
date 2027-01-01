@@ -21,16 +21,16 @@ func here() -> Transform3D:
 	return t.train.stands()
 
 
-## Where it goes from here: 1 to the hook of the first cart, -1 home, 0 nowhere
+## Where it goes from here: 1 to the hook of the first cart, -1 home, 0 nowhere. The sign on the first cart decides, also half way (sign.gd)
 func goal() -> int:
 	var r := t.train
 	if not r.two() or Travel.moving or t.rolls.on:
 		return 0
 	if on:
-		return -1 if homeward() else 0 if t.home() else 1
+		return -1 if not t.packing else 0 if t.home() else 1
 	if r.hooked:
-		return -1 if absf(t.s - r.hooked_at) > GONE and Vector2(here().origin.x, here().origin.z).length() < NEAR else 0
-	return 0 if t.home() or r.cart().high > 0.0 or r.came_back else 1
+		return -1 if not t.packing and absf(t.s - r.hooked_at) > GONE and Vector2(here().origin.x, here().origin.z).length() < NEAR else 0
+	return 0 if not t.packing or t.home() or r.cart().high > 0.0 or r.came_back else 1
 
 
 ## it is on its way home
@@ -39,7 +39,7 @@ func homeward() -> bool:
 
 
 func there() -> Transform3D:
-	if goal() < 0 or homeward():
+	if goal() < 0 or goal() == 0 and homeward():
 		return KitchenComes.NEW
 	if _for != [t.s, t.way]:
 		_for = [t.s, t.way]

@@ -72,6 +72,8 @@ func _do(line: String) -> void:
 		"lay":                                                   # lay poles cart: at once, as if by hand
 			var it := _gear(t, w[1])
 			t.act("means", [w[2] == "cart"])
+			if t.packing != (w[2] == "cart"):
+				t.act("sign", [w[2] == "cart"])
 			t.act("lay", [it.id, w[2], 0.0, Vector2(t._free_place().x, t._free_place().y) if w[2] == "stand" and not t.home() and t._free_place().is_finite() else Vector2.INF])
 		"steer":
 			await _steer(t, Array(w.slice(1)).filter(func(x: String) -> bool: return x != "fast").map(func(x: String) -> Vector2: return Vector2(float(x.get_slice(",", 0)), float(x.get_slice(",", 1)))), "fast" in w)
@@ -81,6 +83,8 @@ func _do(line: String) -> void:
 			t.poles.lay("cart")
 			t.pot.hang("cart")
 			t._ever = true
+			t.packing = true
+			t.board.jump(true)
 			t.s = 40.0
 			t.way = TravelWay.straight(Vector2(float(w[1]), float(w[2])), Vector2(float(w[3]), float(w[4])), 38.0, Travel.HORSE + 3.0, 40.0)
 			t.coach.way = null
@@ -117,6 +121,10 @@ func _hold(t: Travel, what: String, much: float) -> void:
 	var tr := t.train
 	var n := 0
 	while f.state == FlatHands.WORK:                          # still letting go of what was before
+		await tick
+	var road := what in ["pack", "harness", "down", "pair"] or what == "kitchen" and not tr.hooked and not tr.roll.homeward()      # the sign on the cart, sign.gd
+	if t.packing != road:
+		t.act("sign", [road])
 		await tick
 	while n < 900 and not (f._job is EasyJob and f._job.get_script().resource_path.ends_with(file) and f._job.why_not() == ""):
 		n += 1

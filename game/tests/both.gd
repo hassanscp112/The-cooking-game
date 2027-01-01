@@ -19,6 +19,7 @@ func say_(name_: String) -> void:
 
 
 func roof_(down := true, from := Vector2(0.4, 1.9)) -> void:
+	await turn_(down)
 	c.stride = Stride.new()
 	c.place = from
 	c.stride.feet = Clearing.high(c.place)
@@ -33,6 +34,7 @@ func roof_(down := true, from := Vector2(0.4, 1.9)) -> void:
 
 
 func pair_() -> void:
+	await turn_(true)
 	var n := 0
 	while not (r_()._here and t.harnessed()) and n < 40 * fps():
 		n += 1
@@ -68,6 +70,7 @@ func down_() -> void:
 
 
 func hook_() -> void:
+	await turn_(true)
 	var n := 0
 	while r_().roll.plan == null and not r_().roll.none and n < 900:
 		n += 1
@@ -586,7 +589,6 @@ func _stands_beside(all_: Array) -> void:
 ## both carts and both horses ready, the first cart so far along its way
 func ready_(at := Travel.START) -> void:
 	_packed(at)
-	t.packing = true
 	await secs(0.4)
 
 
@@ -616,7 +618,6 @@ func pairs() -> void:
 		t.hitched = false
 		t.reins = false
 		r_().let_out()
-		t.packing = true
 		r_().cart().high = 0.0
 		var b := t.cart.global_transform * Vector3(from.x, 0, from.y)
 		c.place = Vector2(b.x, b.z)
@@ -631,6 +632,7 @@ func stays_here() -> void:
 	await roof_()
 	await go_to(2.6, -2.4, t.cart.on_shaft(1.6, -1.0))
 	await pair_()
+	await turn_(false)
 	await go_to(2.3, -1.7, r_().traces[0].grip(0.0))
 	await see(r_().traces[0].grip(0.0))
 	await secs(0.2)
@@ -652,6 +654,7 @@ func stays_here() -> void:
 
 ## Home again with both: the kitchen first, then the first cart, the roof up, poles and pot
 func home2_() -> void:
+	await turn_(false)
 	var n := 0
 	while r_().roll.plan == null and not r_().roll.none and n < 900:
 		n += 1
@@ -676,6 +679,7 @@ func home2_() -> void:
 
 
 func rolls_home_() -> void:
+	await turn_(false)
 	var n := 0
 	while t.rolls.plan == null and not t.rolls.none and n < 900:
 		n += 1
@@ -732,6 +736,7 @@ func ways_back2() -> void:
 		if OS.has_environment("AT") and str(at[0]) != str(_ats(OS.get_environment("AT"))):
 			continue
 		await at_place(at[0], at[1])
+		await turn_(false)
 		await down_()
 		r_().hooked_at = t.s - 5.0
 		var n := 0

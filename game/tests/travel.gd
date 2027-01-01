@@ -248,6 +248,13 @@ func _minds(was: Dictionary) -> void:
 			longest[in_] = [snappedf(d, 0.01), "right" if h.side > 0.0 else "left", snappedf(f._job.t, 0.01) if f._job is EasyJob else 0.0]
 
 
+## The sign on the cart says ROAD or CAMP from now on, as if a friend had turned it: nothing can be packed or set up without that. By hand: tests/by_accident.gd
+func turn_(road: bool) -> void:
+	if t.packing != road:
+		t.act("sign", [road])
+		await frames(3)
+
+
 func leg_() -> Vector3:
 	var best := Vector3.INF
 	for i in 3:
@@ -387,6 +394,8 @@ func _packed(at: float) -> void:
 	t.poles.open = 0.0
 	t.pot.hang("cart")
 	t._ever = true
+	t.packing = true
+	t.board.jump(true)
 	t.hitched = true
 	t.reins = true
 	t.shaft = 1.0
