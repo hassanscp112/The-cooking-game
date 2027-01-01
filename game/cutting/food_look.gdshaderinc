@@ -238,6 +238,9 @@ vec3 egg_inside(vec3 p) {
 #endif
 
 #include "res://cutting/rooms.gdshaderinc"
+#ifdef MEAT
+#include "res://meats/meat.gdshaderinc"
+#endif
 
 vec3 inside(vec3 p) {
 #ifdef YOLK
@@ -305,7 +308,11 @@ vec3 beef_done(vec3 p, vec3 raw, float cut) {
 void fragment() {
 	vec3 c;
 	float shine = wet;
-#ifdef LOAF
+#ifdef MEAT
+	shine = max(shine, UV.x < -0.5 ? juice : gloss);
+	float under_skin;
+	c = meat_look(place, normalize(way), UV, cooked, over, shine, under_skin);
+#elif defined(LOAF)
 	vec3 skin_way = normalize(way);
 	if (UV.x < -0.5) {
 		c = bread_inside(place, shine);
@@ -332,6 +339,7 @@ void fragment() {
 #ifdef DICED
 	c = chip_colour(c, step(-0.5, UV.x), number);
 #endif
+#ifndef MEAT
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	if (fibres > 0.0) {
 		done = mix(done, beef_done(place, c, UV.x < -0.5 ? 1.0 : 0.0), fibres);
@@ -346,6 +354,7 @@ void fragment() {
 	c = mix(c, c * vec3(1.05, 0.80, 0.72) + vec3(0.035, 0.012, 0.010), (1.0 - much) * smoothstep(-0.032, -0.004, roast.b - roast.a) * smoothstep(0.004, 0.02, roast.b));      // still pink
 #endif
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), much);
+#endif
 	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
 	if (bone_from.w > 0.0 && UV.x < -0.5) {
 		vec3 run = bone_to - bone_from.xyz;
@@ -366,9 +375,17 @@ void fragment() {
 #else
 		vec3 spot = floor(place * 480.0) / 480.0;             // it browns in blotches and specks, a cube on its edges first, a skin blackens in blisters
 		vec3 w = spot * vec3(330.0, 350.0, 310.0) + 1.7 * sin(spot.zxy * vec3(210.0, 190.0, 230.0));
+#ifdef MEAT
+		float blotch = 0.75 * (0.60 * soft_noise(spot * 64.0 + 3.0) + 0.28 * soft_noise(spot * 185.0) + 0.12 * soft_noise(spot * 430.0) - 0.5) + 0.35 * (0.20 - dot(c, vec3(0.3, 0.5, 0.2)));      // large and small, never a pattern. Lean meat before fat
+#else
 		float blotch = 0.18 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0));
+#endif
 		vec3 e = abs((place - middle - box_mid) * sides) / box_half;
 		float rim = UV.x < -0.5 ? smoothstep(0.55, 1.0, max(min(e.x, e.y), min(max(e.x, e.y), e.z))) : 0.0;
+#ifdef MEAT
+		vec3 most = max(brown_from, brown_to);                // sliced after it was seared: a line of crust goes round the slice
+		b = max(b, max(most.x, max(most.y, most.z)) * (1.0 - smoothstep(0.0004, 0.0022, under_skin)) * step(UV.x, -0.5));
+#endif
 		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75) + 0.22 * rim) * smoothstep(0.03, 0.40, b);
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
 		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;

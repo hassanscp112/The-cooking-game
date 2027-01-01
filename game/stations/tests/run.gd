@@ -3,7 +3,7 @@ extends Node
 ## Do things lie on them where they lay on the plain table, does what one sees fit what is solid, can feet get in, do the lanterns burn at the
 ## right time, and what does it all cost.
 
-const MOST := 7600                                            # triangles for all seven of them, agreed with the hands thread
+const MOST := 9300                                            # triangles for all of them: 7600 agreed with the hands thread, and the butcher's stall
 var bad := 0
 
 
@@ -50,6 +50,11 @@ func _top(t: Table, seen: TriangleMesh) -> void:
 		for iz in 13:
 			var q := Vector2(lerpf(-0.71, 0.71, ix / 24.0), lerpf(-0.35, 0.35, iz / 12.0))
 			var want := t.top
+			if t.spot == "meats":                             # the stall's
+				var step := (q.y + t.half.y) / 0.2867
+				if absf(step - roundf(step)) < 0.1:
+					continue
+				want += 0.130 * int(step)
 			if t.spot == "end_right":                         # the pantry's steps
 				var step := int((q.y + t.half.y) / 0.236)
 				if absf(q.y + t.half.y - roundf((q.y + t.half.y) / 0.236) * 0.236) < 0.02 or absf(q.x) > 0.70:
@@ -113,8 +118,8 @@ func _hollow(t: Table) -> void:
 
 func _lamps(main: Main) -> void:
 	var lamps := main.kitchen.find_children("Lamp", "OmniLight3D", true, false)
-	for h: Array in [[12.0, 0, 0], [18.2, 1, 6], [22.0, 7, 7], [3.0, 7, 7], [8.0, 0, 0]]:
+	for h: Array in [[12.0, 0, 0], [18.2, 1, 7], [22.0, 8, 8], [3.0, 8, 8], [8.0, 0, 0]]:
 		main.kitchen.get_node("Day").set_to(h[0])
 		await get_tree().create_timer(0.3).timeout
 		var on := lamps.filter(func(l: OmniLight3D) -> bool: return l.visible and l.light_energy > 0.05).size()
-		_says(lamps.size() == 7 and on >= h[1] and on <= h[2], "at %.2f %d of %d lanterns burn" % [h[0], on, lamps.size()])
+		_says(lamps.size() == 8 and on >= h[1] and on <= h[2], "at %.2f %d of %d lanterns burn" % [h[0], on, lamps.size()])

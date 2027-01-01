@@ -73,6 +73,18 @@ const ALL := {
 	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5},
 	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
 	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
+	# ---- the other meats, see meats/ and animals/
+	brisket = {tastes = {savoury = 8.0}, raw = {savoury = 2.0}, falls = 1.6, secs = 100.0, lasts = 4.0, fat = 18.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup"},
+	short_ribs = {tastes = {savoury = 8.5}, raw = {savoury = 2.0}, falls = 1.7, secs = 105.0, lasts = 5.0, fat = 24.0, wet = 40.0, risky = true, fills = 2.0, stews = "soup"},
+	beef_shank = {tastes = {savoury = 9.0}, raw = {savoury = 2.0}, falls = 1.6, secs = 105.0, lasts = 5.0, fat = 10.0, wet = 50.0, risky = true, fills = 2.0, gives = 0.8, stews = "soup"},      # its marrow goes into the soup
+	lamb_shank = {tastes = {savoury = 8.5, fragrant = 1.0}, raw = {savoury = 2.0}, falls = 1.5, secs = 95.0, lasts = 5.0, fat = 14.0, wet = 48.0, risky = true, fills = 2.0, gives = 0.7, stews = "soup"},
+	liver = {tastes = {savoury = 7.0, sweet = 1.0, bitter = 0.4}, raw = {savoury = 3.0, bitter = 0.5}, over = {savoury = 5.0, bitter = 4.0}, secs = 40.0, lasts = 1.7, fat = 4.0, wet = 60.0, risky = true, fills = 2.0, stews = "soup"},      # quickly, or it turns bitter
+	turkey = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 75.0, lasts = 1.7, fat = 4.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
+	quail = {tastes = {savoury = 6.5, fragrant = 0.5}, raw = {savoury = 1.0}, falls = 1.7, secs = 45.0, lasts = 1.7, fat = 8.0, wet = 50.0, risky = true, fills = 2.0, stews = "soup"},
+	venison = {tastes = {savoury = 9.0, fragrant = 1.5}, raw = {savoury = 2.5}, falls = 1.7, secs = 80.0, lasts = 2.2, fat = 3.0, wet = 50.0, risky = true, fills = 2.0, stews = "soup"},      # lean: it dries out sooner
+	camel = {tastes = {savoury = 8.0, sweet = 1.0}, raw = {savoury = 2.0}, falls = 1.7, secs = 100.0, lasts = 4.0, fat = 10.0, wet = 48.0, risky = true, fills = 2.0, stews = "soup"},
+	sausage = {tastes = {savoury = 7.5, salt = 1.3, spicy = 1.2, fragrant = 2.5}, raw = {savoury = 2.0, salt = 1.3, spicy = 1.5, fragrant = 2.0}, secs = 55.0, lasts = 2.6, fat = 22.0, wet = 45.0, risky = true, fills = 2.2, stews = "soup"},      # fresh, of beef and lamb
+	pastirma = {tastes = {savoury = 11.0, salt = 3.2, spicy = 2.5, fragrant = 6.0}, secs = 40.0, lasts = 5.0, fat = 10.0, wet = 25.0, fills = 2.0, fresh = true, stews = "soup"},      # beef, salted, pressed and dried under a crust of fenugreek and paprika
 	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0},
 	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, falls = 1.05, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4, stews = "soup"},
 	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6, stews = "soup"},
