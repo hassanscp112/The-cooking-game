@@ -35,6 +35,14 @@ func _do(line: String) -> void:
 				await super._do("brown 1")
 				_fry()._report()
 				await super._do("wait 0.05")
+		"grain":                                             # grain KIND GRAMS HEAT OIL SECONDS,SECONDS ... [still]: loose things in the pan, a spoon goes round in them
+			await _grain(w[1], float(w[2]), float(w[3]), float(w[4]), w[5], w.size() > 6)
+		"many":                                              # many KIND N: so many whole ones fall into the pan
+			var on := OnStation.new(k)
+			for i in int(w[2]):
+				var o := on.pieces(w[1], "whole")[0]
+				on._drop(o, InPan.pan(k).global_position + Vector3(0.06 * cos(i * 2.4), 0.05, 0.06 * sin(i * 2.4)) * Vector3(sqrt((i + 1.0) / float(w[2])), 1.0, sqrt((i + 1.0) / float(w[2]))))
+				await super._do("wait 0.12")
 		"clean":                                             # an empty pan, all food in it gone
 			_clean()
 		"try":                                               # try KIND HOW [HEAT] [OIL] [SECONDS,SECONDS ...]: HOW is whole, sliced, half or chopped. One picture after each
@@ -89,7 +97,7 @@ func _try(kind: String, how: String, heat: float, oil: float, at: String) -> voi
 	i.heat = heat
 	if oil > 0.0:
 		k.get_node("Liquids").fill(pan, {oil = oil}, 20.0)
-	var f := k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(0.0, Kitchen.TOP + 0.6, -0.1)))
+	var f := OnStation.new(k).pieces(kind, "whole")[0]
 	if not f is Food:
 		f.set_boss(k.me())
 		f.global_position = pan.global_position + Vector3.UP * 0.08
@@ -121,6 +129,37 @@ func _try(kind: String, how: String, heat: float, oil: float, at: String) -> voi
 				print("PIECE %d limp %.2f worn %s ringed %s box %s turn %.2f dice %s fine %s" % [o.id, o.limp, o.worn, o.ringed, o.box()[0], (o.box()[1] as Basis)[o.sags].y, o.dice != null, o._fine])
 		print("TRY %s %s %s heat %.2f fat %.1f juice %.1f sauce %.1f in pan %d | %s" % [kind, how, t, i.heat, i.fat(), i.juice, i.sauce, i.t.bits.size(),
 				" ".join(i.t.bits.slice(0, 2).map(func(b: Tumble.Bit) -> String: return "d%.2f b%.2f gone %.2f melted %.2f" % [_fry().sears[b.id].done, _fry().sears[b.id].average(), _fry().sears[b.id].gone, _fry().sears[b.id].melted]))])
+
+
+func _grain(kind: String, grams: float, heat: float, oil: float, at: String, still: bool) -> void:
+	var k := main.kitchen
+	_clean()
+	await super._do("wait 0.1")
+	var pan := InPan.pan(k)
+	var i: Skillet = _fry().irons[pan.id]
+	var g := Grains.at(k)
+	i.heat = heat
+	if oil > 0.0:
+		k.get_node("Liquids").fill(pan, {oil = oil}, 20.0)
+	g.give(pan, Lot.handful({kind: grams}), Vector2.ZERO, 0.08)
+	await super._do("wait 1.0")
+	var was := 0.0
+	for t in at.split(","):
+		for n in int(float(t) - was):
+			i.heat = heat
+			for q in 4:
+				g._cooks(0.25)
+			for q in 0 if still else 6:
+				var a := (n * 6 + q) * 0.9
+				var r := 0.05 * absf(sin(n * 1.7 + q))
+				g.stir(pan, Vector2(cos(a), sin(a)) * r, 0.045, 0.3, Vector2(-sin(a), cos(a)) * 0.045)
+			await super._do("wait 0.05")
+		was = float(t)
+		await super._do("wait 0.2")
+		await super._do("shot %s_%03d%s" % [kind, int(t), "_still" if still else ""])
+		var l := g.lot(pan)
+		print("TRY %s %s heat %.2f: %.0f g, done %.2f crust %.2f toast %.2f drunk %.1f oil %.1f at %.0f degrees, in the pan %s" % [kind, t, i.heat, l.grams(), l.done, l.crust, l.toast, l.drunk, l.oil, l.heat, i.brew.parts if i.brew else {}])
+	g.lot(pan).clear()
 
 
 func _at(station: String, kinds: String, how: String, at: String) -> void:

@@ -36,7 +36,8 @@ func pot() -> Item:
 
 ## One food as the knife leaves it, high up in the air: whole, half, sliced, cubes or chopped. No more than `most` pieces
 func pieces(kind: String, how: String, most := 5) -> Array[Item]:
-	var f := k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(0.0, Kitchen.TOP + 0.6, -0.1)))
+	var up := Transform3D(Basis(), Vector3(0.0, Kitchen.TOP + 0.6, -0.1))
+	var f := k.make(kind, k.new_id(), up) if kind != "noodles" else Noodles.make(k, up, {grams = 140.0})
 	var out: Array[Item] = [f]
 	if f is Food and how != "whole" and (f as Food).lump:
 		var some: Array[Food] = []
