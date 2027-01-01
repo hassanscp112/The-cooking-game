@@ -32,6 +32,11 @@ func far() -> float:
 	return 16.0
 
 
+## To the hook for the road, home for the camp: RollKitchen.goal() says which
+func allowed() -> bool:
+	return not on or _done or _travel() != null and _travel().packing == (_way > 0)
+
+
 func part() -> float:
 	var r := _roll()
 	if r == null:

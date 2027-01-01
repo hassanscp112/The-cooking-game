@@ -97,6 +97,19 @@ static func short(d: Dictionary) -> Dictionary:
 	return out
 
 
+## Who has eaten the dish of this page so far: [loved it, found it all right, didn't like it]. One loved it, or there would be no page; an
+## older save knows nothing more than that
+static func ate(page: Dictionary) -> Array:
+	var a: Variant = page.get("ate")
+	return a if a is Array and a.size() == 3 else [1, 0, 0]
+
+
+## what they think of it, all together: 0 to 5 hearts, in halves. Who found it all right counts half
+static func hearts(page: Dictionary) -> float:
+	var a := ate(page)
+	return snappedf(5.0 * (a[0] + a[1] * 0.5) / maxf(a[0] + a[1] + a[2], 1.0), 0.5)
+
+
 ## is there anything in it at all that one could call a dish?
 static func real(d: Dictionary) -> bool:
 	return foods(d).size() >= 1

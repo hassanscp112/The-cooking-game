@@ -5,6 +5,7 @@ extends "res://tests/drive.gd"
 
 
 func pack_(from := Vector2(0.9, -2.6)) -> void:
+	await turn_(true)
 	c.stride = Stride.new()
 	c.place = from
 	c.stride.feet = Clearing.high(c.place)
@@ -17,6 +18,7 @@ func pack_(from := Vector2(0.9, -2.6)) -> void:
 
 
 func harness_() -> void:
+	await turn_(true)
 	var n := 0
 	while not t.ready_for_it() and n < 30 * fps():
 		n += 1
@@ -143,6 +145,7 @@ func out_by_keys(turn: float) -> void:
 
 
 func sets_up_() -> void:
+	await turn_(false)
 	check("there is a place for the tripod", t._free_place().is_finite(), [t._free_place(), t._pose.affine_inverse() * t.spot()])
 	print("cook ", c.place, " cart ", t._pose.origin, " way ", t._pose.basis.x, " poles ", t.poles.global_position)
 	var at_ := t.poles.global_transform * Vector3(0, 1.1, 0) if t.home() else t.spot() + Vector3.UP
@@ -156,6 +159,7 @@ func sets_up_() -> void:
 
 ## Let go on the way, and go on
 func lets_go() -> void:
+	await turn_(true)
 	c.place = Vector2(0.9, -2.6)
 	await secs(0.3)
 	await hold(leg_(), func() -> bool: return f._job and f._job.get("_do") == TripodJob.BRING and f._job.get("_st") > 0.5)
@@ -172,6 +176,7 @@ func lets_go() -> void:
 
 ## short presses: one for each knock
 func presses() -> void:
+	await turn_(true)
 	c.place = Vector2(0.9, -2.6)
 	await secs(0.3)
 	await see(leg_())
@@ -184,6 +189,7 @@ func presses() -> void:
 
 func home_() -> void:
 	await presses()
+	await turn_(false)
 	await see(t.poles.global_transform * Vector3(0, 1.1, 0))
 	await frames(3)
 	why_()
@@ -200,6 +206,7 @@ func harness_only() -> void:
 
 
 func why() -> void:
+	await turn_(false)
 	t.poles.lay("cart")
 	t.pot.hang("cart")
 	t._ever = true
@@ -228,6 +235,7 @@ func roll(on: bool) -> void:
 
 ## through your own eyes: pack, harness
 func film_pack() -> void:
+	await turn_(true)
 	c.place = Vector2(1.6, -3.0)
 	await see(leg_(), 0.8)
 	roll(true)
@@ -241,6 +249,7 @@ func film_pack() -> void:
 
 ## all in one: pack, harness, up onto the bench, out by the gate
 func film_start() -> void:
+	await turn_(true)
 	c.place = Vector2(1.6, -3.0)
 	await see(leg_(), 0.8)
 	roll(true)
@@ -335,9 +344,11 @@ func _gone(at: Vector2, dir: Vector2) -> void:
 	await frames(2)
 	f.hop = false
 	await secs(1.5)
+	await turn_(false)
 
 
 func rolls_in_() -> void:
+	await turn_(false)
 	var n := 0
 	while t.rolls.plan == null and not t.rolls.none and n < 600:
 		n += 1
@@ -435,6 +446,7 @@ func changes_mind() -> void:
 	await pack_()
 	await harness_()
 	var tip := func() -> Vector3: return (t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(1.6, 0, 0.36 * signf(from_cart(c.head).z))
+	await turn_(false)
 	await see(tip.call())
 	await secs(0.2)
 	check("it can be let out again", job_() == "a_travel_undo.gd", [job_(), how()])
@@ -447,6 +459,7 @@ func changes_mind() -> void:
 	while t.rolls.plan == null and n < 600:
 		n += 1
 		await get_tree().process_frame
+	await turn_(false)
 	var home := await hold(t.base() * Vector3(0, 0.8, 0), func() -> bool: return t.home(), 20.0)
 	check("home", home > 0.0, home)
 	await secs(9.0)
@@ -455,7 +468,8 @@ func changes_mind() -> void:
 	await see(tip.call())
 	await secs(0.2)
 	print("AGAIN ", job_(), " ", what(), " calls ", t._calls)
+	await turn_(true)
 	var again := await hold(tip.call(), func() -> bool: return t._calls == 1 or t.harnessed(), 3.0)
-	check("and the horse comes again when it is called", again >= 0.0 and again < 0.5, [again, t.wanted, t.packing])
+	check("and the horse comes again as soon as the sign says ROAD", again >= 0.0 and again < 0.5, [again, t.wanted, t.packing])
 	check("a friend may let it out, too, when all is ready", t._may_hitch(2, false) == t.hitched)
 	await harness_()

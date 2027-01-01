@@ -442,6 +442,22 @@ func _do(c: String) -> void:
 		"home":                                             # what I hold goes back to its place
 			f.back = true
 			await get_tree().process_frame
+		"tidied":                                           # the line on the slate is pressed. tidied WORD: how the kitchen is, for two to compare
+			if w.size() == 1:
+				main.hud.tidy.emit()
+			else:
+				var tk := main.kitchen
+				var fires: Array = (tk.get_node("Fire") as Fire).hearths.filter(func(q: Variant) -> bool: return is_instance_valid(q)).map(func(q: Variant) -> float: return q.flame)
+				print("TIDIED %s lid %.3f bowl %.3f day %d hour %.2f flame %.2f held %d things %d" % [w[1], thing("lid").global_position.distance_to(thing("lid").home.origin), thing("bowl#1").global_position.distance_to(thing("bowl#1").home.origin),
+					tk.get_node("Day").number, tk.get_node("Day").hour, fires.max(), int(f.hand().held != null), tk.items.size()])
+		"low":                                              # every fire has burnt down, and it is the evening of the third day
+			main.kitchen.get_node("Day").set_to(19.0, 3)
+			main.kitchen.get_node("Day")._tell()
+			for q: Variant in (main.kitchen.get_node("Fire") as Fire).hearths:
+				if is_instance_valid(q):
+					q.flame = 0.35
+					q.embers = 0.35
+					q.wood.clear()
 		"own":                                              # own NAME: it is in my hand
 			var it := thing(w[1])
 			var h := f.hand()

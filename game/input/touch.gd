@@ -3,7 +3,7 @@ extends Node
 ## Fingers. Touch a thing and it is in your hand; touch a place and it stands there. Or drag it over.
 ## Keep the finger on what fits the thing you hold, and the finger does the work: pull, circle, push.
 ## The stick at the lower left walks, and sprints when you push it out over its ring. The arrow at the lower right jumps.
-## The button over it throws what you hold to the middle of the picture. It is there while you hold something.
+## The button over it throws what you hold to the middle of the picture. It is there while you hold something. The one beside that turns it.
 ## Dragging anywhere else looks around.
 
 const TAP := 0.28                # seconds
@@ -18,6 +18,7 @@ var _hand := -1
 var _walk := -1
 var _look := -1
 var _hurl := -1
+var _spin := -1
 var _from := Vector2.ZERO        # where the looking finger came down
 var _at := Vector2.ZERO
 var _since := 0.0
@@ -47,7 +48,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			flat.walk = d.limit_length(1.0) if d.length() > 0.15 else Vector2.ZERO
 			flat.sprint = d.length() > (1.10 if flat.sprint else 1.30)
 			hud.stick(flat.walk * (1.35 if flat.sprint else 1.0))
-		elif e.index == _look and flat.working():                     # a second finger turns the tool
+		elif e.index == _look and (flat.working() or _hand >= 0 and flat.state == FlatHands.OUT):      # a second finger turns the tool, or what is about to be put down
 			flat.turn += e.relative.x / view.size.y * TURN
 		elif e.index == _look and _hand < 0 and _pulls(e.position):   # the rod in the hand: back over the shoulder with it
 			_hand = _look
@@ -80,6 +81,11 @@ func _down(i: int, p: Vector2) -> void:
 		flat.by_finger = false                                       # it goes to the middle of the picture
 		flat.hurl = true
 		hud.thrown()
+		return
+	if hud.can_turn() and p.distance_to(hud.turn_at()) < hud.jump_wide() * 1.15:
+		_spin = i
+		flat.turning = true
+		hud.turn_down = true
 		return
 	if hud.can_put_away() and p.distance_to(hud.away_at()) < hud.jump_wide() * 0.95:
 		flat.back = true
@@ -129,6 +135,10 @@ func _up(i: int) -> void:
 	elif i == _hurl:
 		_hurl = -1
 		flat.hurl = false
+	elif i == _spin:
+		_spin = -1
+		flat.turning = false
+		hud.turn_down = false
 	elif i == _look:
 		_look = -1
 		if _since < TAP and _far < STILL and (flat.hand().held or _mate or _shy):   # a tap with something in the hand: put it there, or throw it
@@ -139,7 +149,7 @@ func _up(i: int) -> void:
 func _process(dt: float) -> void:
 	if flat == null or not used:
 		return
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and maxi(maxi(_hand, _hurl), maxi(_walk, _look)) < 0 and _tap == 0:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and maxi(maxi(maxi(_hand, _hurl), maxi(_walk, _look)), _spin) < 0 and _tap == 0:
 		used = false                                                 # a laptop with a touchscreen: the mouse has it again
 		return
 	_since += dt
@@ -169,11 +179,14 @@ func forget() -> void:
 	_walk = -1
 	_look = -1
 	_hurl = -1
+	_spin = -1
 	_tap = 0
+	hud.turn_down = false
 	_new = false
 	if flat:
 		flat.grip = false
 		flat.hurl = false
+		flat.turning = false
 		flat.walk = Vector2.ZERO
 		flat.sprint = false
 	hud.stick(Vector2.ZERO)
