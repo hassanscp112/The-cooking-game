@@ -14,6 +14,7 @@ const STEP := 0.12                           # each part looks at the fire this 
 const TELL := 0.25
 const JUDGE := 0.5
 const THICK := 0.088                         # metres: a part thicker than this still gets done in the same time, a whole back is no log of wood
+const PATIENT := 0.2                         # A large one gets more out of a gentle fire than what is small: golden after 6 minutes, not after 10
 const TURN := Basis(Vector3.UP, PI)
 
 var kitchen: Kitchen
@@ -583,10 +584,11 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 	var heats := PackedFloat32Array()
 	heats.resize(RoastCrust.ALONG)
 	var bar := s.to_local(a.global_position).y
+	var more := pow(minf(Turner.glows(s.fire), 1.0), -PATIENT) if a.card.has("two") else 1.0
 	for j in range(0, RoastCrust.ALONG, 2):
 		var p := s.to_local(at_ * n.edge(j, down))
 		p.y = minf(p.y, bar - 0.105)           # what is thin hangs higher over the embers, but the hot air rises round it: neck and tail don't stay pale
-		heats[j] = sqrt(s.rises(p))       # hot air fills the place between the embers and all of it: a thin loin is not left out
+		heats[j] = sqrt(s.rises(p)) * more       # hot air fills the place between the embers and all of it: a thin loin is not left out
 	for j in range(1, RoastCrust.ALONG, 2):
 		heats[j] = (heats[j - 1] + heats[mini(j + 1, RoastCrust.ALONG - 2)]) * 0.5
 	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a, maxf(1.0, n.most / THICK), (s.axle.global_basis.z * at_.basis).normalized())
