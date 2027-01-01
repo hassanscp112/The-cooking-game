@@ -24,6 +24,7 @@ K = 2.2e-6          # 1/a: how fast 1 m3 of water a year on rock of middling har
 HARDER = 1.0        # powers of ten between hard = 0 or 1 and the middle
 YEARS = 6e6         # a: how long rivers work on the mountains
 START = .3          # share of the mountains' height that stands when rivers begin; the rest rises while they cut
+HIGHEST = (1.12, 250.)   # no ground stands higher than the unworn mountains around it times this and m more: frost, ice and slides take what rises further
 CUT = 10.           # km: how long a dam a river of 1 m3/s has cut through by now; grows with the root of the water
 OPEN = 1.25         # open water gives off so many times what Oudin's formula says for plants
 HUMID = 25.         # mm a year that run off even the driest land on the average of millions of years: deserts were green again and again, and their dead valleys are from then
@@ -127,13 +128,14 @@ def build(b, seed=1, plan=((1, 12, .45), (2, 9, .35), (4, 5, .2)), log=print, ri
     raw, base, cell = b['raw'], b['base'], b['cell']; many = lambda a, k: np.repeat(np.repeat(a, k, 0), k, 1); t0 = time.time(); g = None
     start = np.where(raw > 0, np.clip(base + START * (raw - base), 1, None), raw); rising = np.maximum(raw - start, 0) / (YEARS * .75); tall = np.clip(gf(np.maximum(raw, 0), 2) / 1500, 0, 1)
     z = start + noise(raw.shape, cell, seed, (400, 160, 60), 25.) * (raw > 0); folds = np.where((b['rock'] == 2) | (b['rock'] == 0), .28, np.where(b['rock'] == 1, .08, .14)) * tall
+    from scipy.ndimage import maximum_filter; n = int(60 / cell) | 1; highest = gf(maximum_filter(np.maximum(raw, 0), n, mode=wrap), n / 3) * HIGHEST[0] + HIGHEST[1]
     for k, steps, share in plan:
         cm = cell * 1000 / k; yrs = YEARS * share / steps; rk = bigger(raw, k); band = carve.bands(rk, cm, seed + 7, wide=max(14e3, 2.5 * cm)) if k < 4 else bigger(band, 2)
         KK = K * 10 ** (HARDER * (1 - 2 * np.clip(bigger(b['hard'], k) + band * bigger(folds, k), 0, 1)))
         if g is not None: z = ragged(g, cell / k, seed + 3 * k); z += noise(rk.shape, cell / k, seed + k, (30, 12), 12.) * np.clip(z / 20, 0, 1)
         old = g; edge = None
         if rim: edge = np.zeros(rk.shape, bool); edge[:2] = edge[-2:] = True; edge[:, :2] = edge[:, -2:] = True
-        g = carve.Ground(z, bigger(rising + b['up'], k), KK, bigger(np.hypot(b['run'], HUMID), k) / 1000, bigger(b['dry'], k) / 1000, cm, np.repeat(b['ew'] * 1000 / k, k), steep=steepest(cm), cutk=CUT, seed=seed, rim=edge,
+        g = carve.Ground(z, bigger(rising + b['up'], k), KK, bigger(np.hypot(b['run'], HUMID), k) / 1000, bigger(b['dry'], k) / 1000, cm, np.repeat(b['ew'] * 1000 / k, k), steep=steepest(cm), cutk=CUT, seed=seed, rim=edge, top=bigger(highest, k),
                          wet=many(b['sea'], k) > 0 if old is None else many(old.wet.reshape(old.h, old.w), 2))
         if old is not None: g.years = old.years; g.laid = bigger(old.laid.reshape(old.h, old.w), 2).ravel()
         for i in range(steps):
@@ -157,7 +159,7 @@ def iced(g, b, k, age, seed, **kw):
     if age['H'].max() < 20: return z, np.zeros_like(z)
     rough = noise(sh, b['cell'] / k, seed + 31, (45, 20, 9), .6); soft = np.minimum((g.K.reshape(sh) / K) ** .5, 2)
     new, laid = ice_.scour(z, {n: bigger(a, k) for n, a in age.items()}, soft, rough, g.ns, g.ew, LOW_SEA, **kw)
-    up = carve.rebound(z - new, g.ns, g.ew.mean()); new = new + up; new = np.where((z <= 0) & (new > -2) & (laid < 100), -2, new); return new.astype('f4'), laid             # what was sea stays sea, but for the biggest moraines
+    up = carve.rebound(z - new, g.ns, g.ew.mean()); new = new + up; new = np.where((z <= 0) & (new > -2) & (laid < 100), -2, new); new = np.minimum(new, np.maximum(g.top.reshape(sh), z)); return new.astype('f4'), laid             # what was sea stays sea, but for the biggest moraines
 
 
 def steepest(cell): return min(.43 * (2000 / cell) ** .62, .7)        # how steep ground gets on the whole between two cells so far apart (99.9 % of the real mountains of the west)
