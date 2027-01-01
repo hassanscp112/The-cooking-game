@@ -5,8 +5,8 @@ extends Tripod
 ## packed or taken along, and nothing of it is hidden.
 ## Hassan, 2027-01-01: "the camp one where the logs are have the soup, and the one in the kitchen should be empty so the chef can cook whatever he wants".
 
-const BIG := 39805               # the number of its pot, after the cooks' own: so it is the second one for START in liquid/liquids.gd
-const LADLE := 39806
+const BIG := 39806               # the number of its pot, after the cooks' own: so it is the second one for START in liquid/liquids.gd
+const LADLE := 39807
 const KEEPS := 0.30              # so much fire this pot gets: it just stirs, hardly anything of it boils away and nothing burns. The travelers see to their fire themselves
 
 var _paints: Array[ShaderMaterial] = []
