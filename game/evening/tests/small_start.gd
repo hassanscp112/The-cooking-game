@@ -302,7 +302,7 @@ func _journey_goes_on() -> void:
 		check("all of it still on the cart", [3, 7, 39860, 6001, 6002, 6003].all(func(i: int) -> bool: return k.thing(i) and Journey._aboard(k.thing(i).global_position)), [3, 7, 39860, 6001, 6002, 6003].map(func(i: int) -> Variant: return k.thing(i).global_position if k.thing(i) else null))
 	await _begin(false)
 	await wait(0.3)
-	check("and the endless game begins with little again", _lying().size() == ENDLESS.size() + 6 and _spots() == ["end_right"], [_lying(), _spots()])
+	check("and the endless game begins with little again", _lying().size() == ENDLESS.size() + 8 and _spots() == ["end_right"], [_lying(), _spots()])
 
 
 # ------------------------------------------------------------ older saves
