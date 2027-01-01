@@ -76,6 +76,22 @@ func act(w: PackedStringArray) -> void:
 			var v := view.view.get_viewport_rid()
 			print("SHOT %s at %s: %d draws, %d triangles" % [w[1], cam.global_position.round(), RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 					RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+		"pops":                                              # pops METRES N NAME: the camera stays, what the lands are sorted and fetched for goes on N times by METRES; see pops.py
+			DirAccess.make_dir_recursive_absolute(to.path_join(w[3]))
+			Throng.whole = true                                 # the picture's edge has nothing to do with it
+			for i in int(w[2]) + 1:
+				LandEye.ahead = -Vector3(cam.global_basis.z.x, 0, cam.global_basis.z.z).normalized() * float(w[1]) * i
+				for k in 40:
+					await get_tree().process_frame
+				RenderingServer.render_loop_enabled = true
+				for k in 2:
+					await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false
+				view.view.get_texture().get_image().save_png(to.path_join("%s/%03d.png" % [w[3], i]))
+				if i == int(w[2]) / 2:
+					get_viewport().get_texture().get_image().save_png(to.path_join("%s.png" % w[3]))
+			LandEye.ahead = Vector3.ZERO
+			Throng.whole = false
 		"fly":
 			RenderingServer.render_loop_enabled = true
 			var from := cam.global_transform

@@ -1,0 +1,138 @@
+"""Nothing in the real lands changes at once any more, in a COPY of game/, after forward.py, clash.py, bend_lands.py and centre_lands.py: soft_lands.py GAME_COPY
+   Today a square of 512 m appears in one frame and the far ground under it vanishes, and a tree's fine shape is exchanged for its plainer one in one frame. Here both are drawn for a
+   while and every dot of the small picture shows one of the two, more and more of the new one. What counts is how far away it is, not the time, so standing still nothing changes."""
+import glob, os, re, sys
+G = sys.argv[1]
+INC = '#include "res://lands/soft.gdshaderinc"\n'
+open(G + '/lands/soft.gdshaderinc', 'w').write('''// Whoever gives way and whoever takes its place ask the same question with the same distance, so every dot has exactly one of them. See Throng and Country.
+#ifndef SOFT
+#define SOFT
+#include "res://lands/planet.gdshaderinc"
+#ifndef CENTRE
+global uniform vec3 world_eye;                                 // who all this is sorted for
+global uniform sampler2D world_rings : filter_nearest, repeat_disable;      // each square of the map: between which distances its own things end and the far land begins
+global uniform vec3 world_shift;                               // from the engine's places to the map's
+#endif
+instance uniform vec4 soft_band = vec4(-2.0, -1.0, 1e8, 1e9);       // this fineness begins from x to y metres and ends from z to w
+instance uniform vec2 soft_kind = vec2(1.0, 0.0);                   // x 1: distances count on the map, 0: through the air. y 1: it is the far land, which makes room, -1: something big
+instance uniform vec2 soft_home = vec2(0.0);                     // the middle of the land something big belongs to: walls come as a whole, by how far that is
+uniform vec2 soft_ring = vec2(1e8, 1e9);                            // all things of this square end here
+
+bool kept(vec3 p, vec2 at) {
+	float flat_ = distance(p.xz, world_eye.xz);
+	float d = soft_kind.x > 0.5 ? flat_ : distance(p, world_eye);
+	if (soft_kind.y > 0.5) {
+		vec2 r = texelFetch(world_rings, clamp(ivec2(floor((p.xz + world_shift.xz) / 512.0)) + 8, ivec2(0), ivec2(15)), 0).rg;
+		if (dots(at, 1.0 - smoothstep(r.x, r.y, flat_), true)) {
+			return false;
+		}
+	} else if (soft_kind.y < -0.5 || soft_home.x != 0.0 && max(abs(p.x + world_shift.x - soft_home.x), abs(p.z + world_shift.z - soft_home.y)) > 256.0) {
+		vec2 off = max(abs(world_eye.xz + world_shift.xz - soft_home) - 256.0, vec2(0.0));
+		if (!dots(at, 1.0 - smoothstep(490.0, 605.0, length(off)), true)) {
+			return false;
+		}
+	} else if (flat_ > soft_ring.x && !dots(at, 1.0 - smoothstep(soft_ring.x, soft_ring.y, flat_), true)) {
+		return false;
+	}
+	if (d > soft_band.z && !dots(at, 1.0 - smoothstep(soft_band.z, soft_band.w, d), true)) {
+		return false;
+	}
+	return d >= soft_band.y || !dots(at, 1.0 - smoothstep(soft_band.x, soft_band.y, d), true);
+}
+#endif
+''')
+n, skipped = 0, []
+for f in sorted(glob.glob(G + '/lands/**/*.gdshader*', recursive=True)):
+    if f.endswith('.uid') or 'planet.gdshaderinc' in f or 'soft.gdshaderinc' in f: continue
+    t = open(f).read(); m = re.search(r'^void fragment\(\)\s*\{\n', t, re.M)
+    if not m or 'kept(' in t: continue
+    if re.search(r'\bPOSITION\b\s*=', re.sub(r'//[^\n]*', '', t)) or f.endswith('sky.gdshader'): skipped.append(os.path.relpath(f, G + '/lands')); continue
+    t = t[:m.end()] + '\tif (!kept((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy)) {\n\t\tdiscard;\n\t}\n' + t[m.end():]
+    a = t.index('#include') if '#include' in t else None; assert a is not None, f
+    t = t[:a] + INC + t[a:]; open(f, 'w').write(t); n += 1
+p = G + '/project.godot'; t = open(p).read()
+if 'world_rings' not in t:
+    add = 'world_eye={\n"type": "vec3",\n"value": Vector3(0, 0, 0)\n}\nworld_shift={\n"type": "vec3",\n"value": Vector3(0, 0, 0)\n}\nworld_rings={\n"type": "sampler2D",\n"value": ""\n}\n'
+    t = t.replace('[shader_globals]\n\n', '[shader_globals]\n\n' + add); open(p, 'w').write(t)
+def change(f, *pairs):
+    f = G + '/' + f; t = open(f).read()
+    for a, b in pairs:
+        if b in t: continue
+        assert t.count(a) == 1, (f, t.count(a), a); t = t.replace(a, b)
+    open(f, 'w').write(t)
+# crowds: the squares near a border between two finenesses are in both
+change('lands/throng.gd',
+ ('static var whole := false', 'static var soft := true\nvar _soft: Array[float] = []                                # so many metres before its end each fineness begins to give way\nstatic var whole := false'),
+ ('\t_until = told.until\n', '\t_until = told.until\n\tfor u: float in _until:\n\t\t_soft.append(clampf(u * 0.22, 1.5, 60.0) if soft else 0.001)\n'),
+ ('\t_cells = all.cells\n', '\t_cells = all.cells\n\tvar level_ := -1\n'),
+ ('\t\tvar pieces := []\n', '\t\tvar pieces := []\n\t\tlevel_ += 1\n\t\tvar band := Vector4(-2.0, -1.0, _until[level_] - _soft[level_], _until[level_])\n\t\tif level_:\n\t\t\tband.x = _until[level_ - 1] - _soft[level_ - 1]\n\t\t\tband.y = _until[level_ - 1]\n'),
+ ('\t\t\tadd_child(n)\n\t\t\tpieces.append([n, mm])', '\t\t\tadd_child(n)\n\t\t\tn.set_instance_shader_parameter("soft_band", band)\n\t\t\tn.set_instance_shader_parameter("soft_kind", Vector2(1.0 if _cell > 0.0 else 0.0, 1.0 if gives_way else 0.0))\n\t\t\tpieces.append([n, mm])'),
+ ('''				if near < _until[i]:
+					got[i].append(k)
+					break
+''', '''				if near < _until[i]:
+					got[i].append(k)
+					var end_ := (near + _cell * 1.42) if _cell > 0.0 else near + 2.0 * float(c[1])
+					if end_ < _until[i] - _soft[i]:
+						break
+'''),
+ ('return i if high < _until[i] else -1', 'return i if high + _cell * 1.42 < _until[i] - _soft[i] else -1'))
+# squares: the far land stays under a square until all of it has come close enough
+change('lands/country.gd',
+ ('func _make_room(at: Vector2i, room: bool) -> void:\n', '''static var rings_of := [Vector2(470.0, 590.0), Vector2(190.0, 310.0)]      # a whole land, a border
+var _rings: Image
+var _ring_pic: ImageTexture
+
+
+func _ring(at: Vector2i) -> Vector2:
+	return rings_of[0] if plots.get(at) is Stay else rings_of[1]
+
+
+## tells the shaders which squares are up, and hides the far land where it is wholly hidden anyway
+func _tell(eye: Vector3) -> void:
+	if _rings == null:
+		_rings = Image.create(16, 16, false, Image.FORMAT_RGF)
+		_ring_pic = ImageTexture.create_from_image(_rings)
+		RenderingServer.global_shader_parameter_set("world_rings", _ring_pic)
+	_rings.fill(Color(-2.0, -1.0, 0.0))
+	for p: Plot in plots.values():
+		if p.there:
+			var r := _ring(p.square)
+			_rings.set_pixel(p.square.x + 8, p.square.y + 8, Color(r.x, r.y, 0.0))
+			var mid := (Vector2(p.square) + Vector2(0.5, 0.5)) * SQUARE
+			var far := ((Vector2(eye.x, eye.z) - mid).abs() + Vector2.ONE * SQUARE * 0.5).length()
+			var hidden := far < r.x - 10.0
+			for c in crowds:
+				if c.gives_way and c.without.has(p.square) != hidden:
+					if hidden:
+						c.without[p.square] = true
+					else:
+						c.without.erase(p.square)
+					c._at = Vector3.INF
+			if _far.has(p.square) and hidden:
+				_far[p.square][0].visible = false
+				_far[p.square][1].visible = false
+	_ring_pic.update(_rings)
+
+
+func _make_room(at: Vector2i, room: bool) -> void:
+	if room:
+		_seen = Vector3.INF
+		return
+'''),
+ ('_far[at][0].visible = near and not up', '_far[at][0].visible = near'),
+ ('_far[at][1].visible = not near and not up\n', '_far[at][1].visible = not near\n\t\t_tell(eye)\n'),
+ ('\tvar eye := cam.global_position\n\tvar next: Plot = null', '\tvar eye := cam.global_position\n\tRenderingServer.global_shader_parameter_set("world_eye", eye + LandEye.zero)\n\tRenderingServer.global_shader_parameter_set("world_shift", -LandEye.zero)\n\tvar next: Plot = null'))
+t = open(G + '/lands/country.gd').read(); t = t.replace('visible = near and not up', 'visible = near').replace('_far[at][1].visible = not near\n', '_far[at][1].visible = ((Vector2(eye.x, eye.z) - (Vector2(at) + Vector2(0.5, 0.5)) * SQUARE).abs() + Vector2.ONE * SQUARE * 0.5).length() > 760.0      # the finer and the plainer far land, both on the way from one to the other\n'); t = t.replace('\t\t\tvar up: bool = plots.has(at) and plots[at].there\n', ''); open(G + '/lands/country.gd', 'w').write(t)
+change('lands/realm.gd', ('\t\tadd_child(n)\n\t\t_far.get_or_add', '\t\tadd_child(n)\n\t\tfor one: MeshInstance3D in [n] + n.get_children():\n\t\t\tone.set_instance_shader_parameter("soft_kind", Vector2(1.0, 1.0))\n\t\t\tone.set_instance_shader_parameter("soft_band", Vector4(-2.0, -1.0, 780.0, 900.0) if w[0] == "far0" else Vector4(780.0, 900.0, 1e8, 1e9))\n\t\t_far.get_or_add'))
+change('lands/stay.gd', ("\t\tr._light_up(which, r._hour))\n", """\t\tr._light_up(which, r._hour)
+\t\tfor m in land._all:
+\t\t\tm.set_shader_parameter("soft_ring", Country.rings_of[0])
+\t\tfor g: GeometryInstance3D in land.find_children("*", "GeometryInstance3D", true, false):
+\t\t\tg.set_instance_shader_parameter("soft_home", Vector2(land.place.x, land.place.z))
+\t\tfor g in land.get_children():                       # walls and rocks one sees from far off: the far land has nothing that could stand for them, so they reach beyond the ring
+\t\t\tif g is MultiMeshInstance3D or g is MeshInstance3D and g.mesh and g.mesh.get_aabb().size.y > 18.0 and g.material_override != land._mats.get("near"):
+\t\t\t\tg.set_instance_shader_parameter("soft_kind", Vector2(1.0, -1.0)))
+"""))
+change('lands/border.gd', ("* Country.SQUARE)\n\treturn mine[what]", "* Country.SQUARE)\n\t\tmine[what].set_shader_parameter(\"soft_ring\", Country.rings_of[1])\n\treturn mine[what]"))
+print(n, 'paints give way softly; left alone:', ' '.join(skipped))
