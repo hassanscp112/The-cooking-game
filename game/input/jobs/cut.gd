@@ -133,7 +133,7 @@ func alone(_t: float) -> Vector2:
 		if _by_self == 0.0:
 			var most := 0.0
 			for food in _around():
-				if _mine_to_cut(food) and not _cuts().heap.slice(food) and absf(food.low() - _floor) < 0.05:
+				if _mine_to_cut(food) and not _cuts().heap.slice(food) and _level_with(food):
 					most += food.volume() * clampf(((food.global_transform * food.heart()).dot(n) - s) / 0.05, -1.0, 1.0)
 			_by_self = signf(most) if most != 0.0 else 1.0
 		if not _more_that_way(n * _by_self):
@@ -571,7 +571,7 @@ func _prey() -> Array[Food]:
 	var b := _at.dot(_blade)
 	for food in _around():
 		var span := food.span(n)
-		if s < span.x or s > span.y or absf(food.low() - _floor) > 0.05 or food.left_alone() or food.volume() < Food.LEAST:
+		if s < span.x or s > span.y or not _level_with(food) or food.left_alone() or food.volume() < Food.LEAST:
 			continue
 		var over := food.span(_blade)
 		if over.y < b - long * spot or over.x > b + long * (1.0 - spot):
@@ -600,6 +600,12 @@ func _around() -> Array[Food]:
 					and absf(it.global_position.x - _at.x) < 0.45 and absf(it.global_position.z - _at.z) < 0.45:
 				_near.append(it)
 	return _near.filter(func(o: Food) -> bool: return o.holders.is_empty() and o.inside == null and o.carrier == null) as Array[Food] if is_instance_valid(_food) and _food.on_body == null else [_food] as Array[Food]
+
+
+## does it lie where the knife works? The tail of a big fish hangs down over the edge of the board
+func _level_with(food: Food) -> bool:
+	var by := food.low() - _floor
+	return by < 0.05 and by > (-0.16 if food.reach() > 0.20 else -0.05)
 
 
 ## work for this tool, and nobody is just laying it somewhere else
@@ -1074,7 +1080,7 @@ func _not_past(p: Vector3) -> Vector3:
 	var n := _blade.cross(Vector3.UP)
 	var all := _food.span(n)
 	for food in _around():
-		if _mine_to_cut(food) and not (_cuts().heap.slice(food) and _fresh(food)) and absf(food.low() - _floor) < 0.05:
+		if _mine_to_cut(food) and not (_cuts().heap.slice(food) and _fresh(food)) and _level_with(food):
 			var span := food.span(n)
 			all = Vector2(minf(all.x, span.x), maxf(all.y, span.y))
 	var s := p.dot(n)
@@ -1182,7 +1188,7 @@ func _over_slices(go: Vector3) -> Food:
 	var span := _food.span(n)
 	var far := BACK if span.y - span.x < 0.035 else BACK * 2.0
 	if _more_that_way(n * signf((_food.global_position - near.global_position).dot(n))):      # not all of it is cut yet
-		far = BACK * 3.5
+		far = BACK * 2.5
 	return near if _state != FALL and _back > far else null
 
 
@@ -1191,7 +1197,7 @@ func _more_that_way(way: Vector3) -> bool:
 	var s := _at.dot(way)
 	var b := _at.dot(_blade)
 	for food in _around():
-		if not _mine_to_cut(food) or _cuts().heap.slice(food) or _cuts().heap.stub(food) or absf(food.low() - _floor) > 0.05:
+		if not _mine_to_cut(food) or _cuts().heap.slice(food) or _cuts().heap.stub(food) or not _level_with(food):
 			continue
 		var over := food.span(_blade)
 		if food.span(way).y - s > SLICE * 2.0 and over.y > b - heelward - 0.08 and over.x < b + tipward + 0.08:
@@ -1343,7 +1349,7 @@ func _no_further(s: float, to: float, n: Vector3) -> float:
 func _reached(food: Food) -> bool:
 	var over := food.span(_blade)
 	var b := _at.dot(_blade)
-	return over.y > b - heelward and over.x < b + tipward and absf(food.low() - _floor) < 0.05
+	return over.y > b - heelward and over.x < b + tipward and _level_with(food)
 
 
 ## where the blade has to be along itself, to get at everything here. Where nothing is left it goes to meet the next one on your way
@@ -1358,7 +1364,7 @@ func _along_blade(to: Vector3, n: Vector3) -> float:
 	var next := Vector2.ZERO
 	var far := NEXT
 	for food in _around():
-		if food != _food and (not _mine_to_cut(food) or _cuts().heap.slice(food) and _fresh(food)) or absf(food.low() - _floor) > 0.05:
+		if food != _food and (not _mine_to_cut(food) or _cuts().heap.slice(food) and _fresh(food)) or not _level_with(food):
 			continue
 		var span := food.span(n)
 		var over := food.span(_blade)

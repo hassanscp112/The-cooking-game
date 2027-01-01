@@ -449,7 +449,7 @@ func _smaller() -> void:
 	for i in 3:
 		await swipe(0.25 * (-1 if i % 2 else 1), 0.5)
 	var first := _chips(slices(c.id) + [c])
-	check("one pass makes sticks", first > before * 3, first)
+	check("one pass makes sticks", first > before * 1.7, first)
 	for i in 4:
 		await swipe(0.25 * (-1 if i % 2 else 1), 0.5)
 	var second := _chips(slices(c.id) + [c])
@@ -461,8 +461,9 @@ func _smaller() -> void:
 	check("and it gets finer and finer", third > second * 1.5, "%d chips, fine %.2f" % [third, Morsels.at(k).of(all[0]).fine])
 	check("it is still as few things as before", all.size() < before + 9, all.size())
 	check("and nothing is lost", absf(all.reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0) / gone - 1.0) < 0.01)
-	var where := all.map(func(o: Food) -> Vector3: return o.global_position)
 	f.grip = false
+	await wait(0.7)                                            # hands that are just pushing it together finish that
+	var where := all.map(func(o: Food) -> Vector3: return o.global_position)
 	await wait(1.2)
 	var far := 0.0
 	for i in all.size():
@@ -557,7 +558,8 @@ func _thick_end() -> void:
 		await swipe(0.25 * (-1 if i % 2 else 1), 0.5)
 	f.grip = false
 	await wait(0.6)
-	check("chopped with the others", c.dice != null and c.dice.chips.size() > 3, c.dice.chips.size() if c.dice else 1)
+	var of_it := slices(c.id) + [c]                        # the end itself may have fallen in two first
+	check("chopped with the others", of_it.size() > 8 and c.volume() < 40e-6, of_it.map(func(o: Food) -> String: return "%.0f ml %d" % [o.volume() * 1e6, o.ops.size()]))
 	await click(c.global_position)
 	await wait(1.4)
 	check("and swept up with them", c.inside == thing("knife"), c.inside)

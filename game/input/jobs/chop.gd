@@ -154,7 +154,7 @@ func _coarser() -> Food:
 	var least := mine - 3.0
 	for o: Food in f.cook.kitchen.every(Food):
 		if o in _pile or _times(o) > least or not _belongs(o, _mine(o)) or _flat(o.global_position - _mid).length() > 0.42 \
-				or absf(o.low() - _floor) > 0.05 or _wood(o) != _wood(_pile[0]) or f.cook.kitchen.vessel_at(o.global_position, o):
+				or not _level_with(o) or _wood(o) != _wood(_pile[0]) or f.cook.kitchen.vessel_at(o.global_position, o):
 			continue
 		if best == null or _times(o) < _times(best) or _times(o) == _times(best) and _flat(o.global_position - _mid).length() < _flat(best.global_position - _mid).length():
 			best = o
@@ -170,7 +170,7 @@ func _left_over() -> Food:
 	var best: Food = null
 	for o: Food in f.cook.kitchen.every(Food):
 		if not o in _pile and o.cuts + int(o.root != o.id) > 0 and _mine(o) and takes(o) and not _belongs(o, true) and o.holders.is_empty() and o.inside == null and o.carrier == null and o.on_body == null \
-				and absf(o.low() - _floor) < 0.05 and _wood(o) == _wood(_pile[0]) and (best == null or o.volume() > best.volume()):
+				and _level_with(o) and _wood(o) == _wood(_pile[0]) and (best == null or o.volume() > best.volume()):
 			best = o
 	return best
 
@@ -190,7 +190,7 @@ func _take_more() -> void:
 	for o: Food in f.cook.kitchen.every(Food):
 		if much >= MUCH or _pile.size() >= MANY:
 			return
-		if o in _pile or not _belongs(o, _mine(o)) or much + o.volume() > MUCH * 1.1 or absf(o.low() - _floor) > 0.05 or f.cook.kitchen.vessel_at(o.global_position, o):
+		if o in _pile or not _belongs(o, _mine(o)) or much + o.volume() > MUCH * 1.1 or not _level_with(o) or f.cook.kitchen.vessel_at(o.global_position, o):
 			continue
 		var c := o.global_transform * o.heart()
 		var gap := INF

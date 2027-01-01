@@ -15,7 +15,7 @@ var alone := {}                            # number -> how far it has moved by i
 var _watch := false
 var say := false
 var _gone := {}
-const BONES := ["bone", "chicken_bone", "pomegranate_rind"]
+const BONES := ["bone", "chicken_bone", "pomegranate_rind"]      # not for this knife, and what is bigger than a board
 
 
 func _ready() -> void:
@@ -374,7 +374,7 @@ func _each() -> void:
 	var some := OS.get_environment("KIND").split(",", false)
 	for kind: String in Foods.ALL:
 		var t: Dictionary = Foods.ALL[kind]
-		if some and kind not in some or not some and (t.get("never") or kind in BONES):
+		if some and kind not in some or not some and (t.get("never") or kind in BONES or kind.contains("_ribs")):
 			continue
 		clear()
 		await wait(0.2)
