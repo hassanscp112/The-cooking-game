@@ -10,7 +10,7 @@ const PLACES := AROUND * ALONG
 const DEEPEST := 0.12                        # metres, the most that is told and painted
 const SLOW := 0.27                           # so much slower than a slice of meat its skin browns: there is a whole animal behind it that keeps it cool
 const SEARS := 0.42                         # what a knife uncovered is sooner brown, but not black while the skin beside it is still golden
-const IN := 0.00056                          # metres a second the heat goes in, at full heat
+const IN := 0.00084                          # metres a second the heat goes in, at full heat
 const TIRES := 14.0                          # and slower the deeper it is
 const BASTED := Vector2(0.38, 0.62)          # golden so far, then its own fat runs over it and it takes its time: what is ahead waits for the rest
 const BASTES := 0.72                         # so much of the heat still counts then
@@ -18,6 +18,7 @@ const SPREADS := 0.85                        # so much of the heat of a place it
 const FULL := 0.055                          # millilitres on a square centimetre: thicker nothing stays on it
 const AIR := 0.14                            # the hot air round it: of the heat below, so much reaches every side
 
+const THROUGH := 0.80                        # where a neighbour sits on it no fire reaches the skin, but the heat comes there through the meat: so far, of what it has round about
 const ENDS := 0.72                           # what looks along the bar never turns to the embers, but it is always beside them: a broad tail gets golden as well
 
 static var haste := 1.0                      # for tests: the fire works so many times faster
@@ -107,6 +108,7 @@ var touched := false                         # has it ever been over a fire?
 var hot := 0.0                               # the most heat any place of it got just now
 var _heat := PackedFloat32Array()
 var _spreads := PackedFloat32Array()
+var _shut := PackedByteArray()               # 1: a neighbour still sits on this place
 var _image: Image
 var _picture: ImageTexture
 
@@ -118,6 +120,7 @@ func _init() -> void:
 	coat.resize(PLACES)
 	_heat.resize(PLACES)
 	_spreads.resize(PLACES)
+	_shut.resize(PLACES)
 	wet.fill(0.55)
 
 
@@ -145,6 +148,7 @@ func cook(net: Spots, dt: float, heats: PackedFloat32Array, down: Vector3, bare:
 		var i := j * AROUND
 		for k in AROUND:
 			var c := net.cover[i]
+			_shut[i] = 0
 			var seen := clampf(net.face[i].dot(down) * 0.8 + 0.25, 0.0, 1.0) + AIR      # the same as Heat.seen
 			seen = maxf(seen, absf(net.face[i].dot(bar)) * ENDS)
 			if c >= 0:
@@ -152,6 +156,7 @@ func cook(net: Spots, dt: float, heats: PackedFloat32Array, down: Vector3, bare:
 					open[c] = bare.call(c)
 				if not open[c]:
 					seen = AIR * 0.5
+					_shut[i] = 1
 			var x := h * seen
 			hot = maxf(hot, x)
 			_heat[i] = x
@@ -169,9 +174,12 @@ func cook(net: Spots, dt: float, heats: PackedFloat32Array, down: Vector3, bare:
 
 
 ## The same with hot air and hot clay all round, as in the oven: `heats` says for every place how hot it is there. `browns`: how fast its skin browns, beside
-## how fast it does over embers
-func bake(heats: PackedFloat32Array, dt: float, inwards: float, browns: float) -> void:
+## how fast it does over embers. `shut`: 1 where a neighbour still sits on it
+func bake(heats: PackedFloat32Array, dt: float, inwards: float, browns: float, shut := PackedByteArray()) -> void:
 	dt *= haste
+	_shut.fill(0)
+	if shut.size() == PLACES:
+		_shut = shut
 	hot = 0.0
 	for i in PLACES:
 		_heat[i] = heats[i]
@@ -240,6 +248,32 @@ func _spread(dt: float, inwards: float) -> void:
 		var d := deep[i]
 		deep[i] = minf(DEEPEST, d + IN * inwards * maxf(0.0, x - 0.03) * dt / (1.0 + d * TIRES))
 		_spreads[i] = x * lerpf(1.0, BASTES, smoothstep(BASTED.x, BASTED.y, brown[i]))
+	if _shut.has(1):
+		_through()
+
+
+## Where a leg sits on its body it gets done from round about: else it stayed raw there for ever, however long it turned, and who cut it off had raw meat
+func _through() -> void:
+	var all := 0.0
+	var n := 0
+	for i in PLACES:
+		if _shut[i] == 0:
+			all += deep[i]
+			n += 1
+	if n == 0:
+		return
+	all /= n
+	for j in ALONG:
+		var row := 0.0
+		var m := 0
+		for i in range(j * AROUND, (j + 1) * AROUND):
+			if _shut[i] == 0:
+				row += deep[i]
+				m += 1
+		var least := THROUGH * (row / m if m > AROUND / 4 else all)
+		for i in range(j * AROUND, (j + 1) * AROUND):
+			if _shut[i]:
+				deep[i] = maxf(deep[i], least)
 
 
 ## how done the meat is at this place: 0 raw, 1 just right, more when it got too much
@@ -250,7 +284,7 @@ func done_at(net: Spots, p: Vector3) -> float:
 
 ## the heat has gone in so far, and this place lies so deep
 static func _done(far: float, under: float) -> float:
-	return pow(far / under, 1.5) if far < under else minf(1.0, far / 0.004) + clampf((far - under - 0.050) / 0.06, 0.0, 0.7)
+	return pow(far / under, 1.5) if far < under else minf(1.0, far / 0.004) + clampf((far - under - 0.075) / 0.06, 0.0, 0.7)
 
 
 ## the whole part: three places under every second one of the skin
