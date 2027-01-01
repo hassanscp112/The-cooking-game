@@ -31,7 +31,6 @@ func _init() -> void:
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	custom_aabb = AABB(Vector3(-4, 0, -4), Vector3(8, 4, 8))
 
 
 func froth(p: Vector2, n: int, spread: float) -> void:
@@ -74,6 +73,8 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 	if top.slow > 0.0:                                       # a skin of starch
 		c = c.lerp(Color(0.98, 0.95, 0.88), 0.75)
 	var t := top.global_transform
+	if _all:
+		Around.box(self, t.origin - Vector3.ONE * top.wide, t.origin + Vector3.ONE * top.wide, 0.1)
 	for i in _all.size():
 		var b: Array = _all[i]
 		var e: float = b[1] / b[2]

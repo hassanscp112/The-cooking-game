@@ -894,6 +894,7 @@ func top_of(v: Item) -> Surface:
 		var big := Hollow.of(v).brim.x > 0.06
 		var s := Surface.new(big)
 		s.mat.set_shader_parameter("pot", LOOK.get(v.kind, v.card.get("look", LOOK.bowl)))
+		s.mat.set_shader_parameter("wall", 0.12 if v.kind == "pot" else 0.26 if big else 0.16)      # bright tin, dark iron, wood
 		if v.card.has("own_top"):                            # a glass looks different from a bowl of soup
 			s.mat.shader = load(v.card.own_top)
 			s.visibility_range_end = 3.2                         # small, and seen through the side anyway
@@ -960,6 +961,8 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 		sounds.keep("glop", v.id, top.global_position, 0.7 * boil * slow * loud, 0.8)
 	if b.heat > 45.0 and not lid and not top.own_steam:      # a lid lets it out at its edge, see dolma/lid_talk.gd
 		var strong := smoothstep(45.0, 100.0, b.heat)
+		if f:                                                  # a pot that only stands there hot gives off a thin thread, rolling soup a cloud, resting oil next to nothing
+			strong *= lerpf(0.42 if HotIron.dry_part(b) >= ml * 0.1 else 0.10, 1.0, smoothstep(0.0, 0.4, boil))
 		if h.spout != Vector3.INF:                             # it comes out of the spout
 			hot.append([v.global_transform * h.spout, 0.012, strong * 0.8])
 		else:
@@ -981,8 +984,8 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 		top.alive = clampf(f.busy * 0.5 + boil * 0.8, 0.0, 1.0)
 	owed = minf(owed, 0.12)                                  # back in sight: it goes on from where it was
 	if f and (boil > 0.01 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0):
-		_bubbles_of(v).frame(top, f, boil, f.shown, maxf(f.thick, top.slow), owed)
-	top.boil = boil
+		_bubbles_of(v).frame(top, f, shows(boil), f.shown, maxf(f.thick, top.slow), owed)
+	top.boil = shows(boil)
 	top.show_brew(b, owed)
 	bits.swim(v, b, owed, boil)
 
@@ -1083,10 +1086,12 @@ func _bubbles_of(v: Item) -> Bubbles:
 func _roll(f: Flow, boil: float, dt: float) -> void:
 	for i in Flow.WELLS - 1:
 		var w := f.wells[i]
-		w.z = move_toward(w.z, 0.0, dt * 0.9)
-		if w.z <= 0.01 and boil > 0.05 and _rng.randf() < dt * 3.0 * boil:
+		var calm := 1.0 - smoothstep(0.45, 0.8, boil)         # a gentle boil goes on and on in the same place, a hard one is here and there
+		w.z = move_toward(w.z, 0.0, dt * lerpf(0.9, 0.10, calm))
+		if w.z <= lerpf(0.01, 0.35 * boil, calm) and boil > 0.05 and _rng.randf() < dt * lerpf(3.0 * boil, 2.5, calm):
 			var p := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * 0.72
-			w = Vector4(p.x, p.y, _rng.randf_range(0.9, 2.2) * boil, _rng.randf_range(0.16, 0.30))
+			p = p.lerp(Vector2.from_angle(i * 2.4 + 0.7) * (0.50 + 0.10 * i), 0.8 * calm)
+			w = Vector4(p.x, p.y, _rng.randf_range(0.9, lerpf(2.2, 1.5, calm)) * boil, _rng.randf_range(0.16, 0.30))
 		f.wells[i] = w
 	var l := f.wells[Flow.WELLS - 1]                       # the last one is where a stream goes in
 	l.z = move_toward(l.z, 0.0, dt * 9.0)
@@ -1118,6 +1123,11 @@ func fire_under(v: Item) -> float:
 ## how hard it boils, 0..1: hot enough, and fire under it
 func boils(v: Item) -> float:
 	return smoothstep(84.0, 99.0, brews[v.id].heat) * float(_rolls.get(v.id, 0.0)) if brews.has(v.id) else 0.0
+
+
+## a soup that only simmers is no dead one: there is more to see of a gentle boil than there is of it
+static func shows(boil: float) -> float:
+	return pow(boil, 0.55)
 
 
 func _warm(v: Item, b: Brew, dt: float) -> void:
