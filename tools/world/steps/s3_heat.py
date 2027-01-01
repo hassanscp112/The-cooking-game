@@ -9,7 +9,7 @@ How it works, in short:
  6. Tides (s3_tide.py): the pull of moon and sun on the real shape of the sea.
 Without wind (first round) a plain wind by latitude is used, later the one of step 4. If step 4 has rain (rain_rough), it makes the sea fresh or salt; else the rain is a guess out of damp, meeting winds and storms.
 Sizes of all knobs stand at the head of the three files, each with its meaning; they were set on the Americas only."""
-import os, sys, time
+import heapq, os, sys, time
 import numpy as np
 from numba import njit, prange
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24,6 +24,7 @@ FREEZE = -1.8                  # C        sea water freezes
 NEW_ICE = .5                   # m        thickness of new ice
 TOUCH = 250.                   # W/m2K    heat that water gives to the ice above it
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
+CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
 THICK = 4.                     # m        ice as thick as this does not let itself be pushed together any more
 ICE_HEAT = 917 * 3.34e5        # J/m3
 
@@ -36,6 +37,25 @@ def plain_wind(land, n):
         v = -np.sign(b) * (4 * np.exp(-((a - 13) / 9) ** 2) * np.minimum(a / 6, 1) - 1. * np.exp(-((a - 48) / 10) ** 2) + 1.5 * np.exp(-((a - 73) / 9) ** 2))
         out[m, 0] = (u * winter)[:, None]; out[m, 1] = (v * winter)[:, None]
     return out * np.where(land > .5, .5, 1)
+
+
+@njit(cache=True)
+def mouths(h):
+    """For every cell of land the cell of sea (below 0) where its water ends. The ground is filled from the sea upwards, lowest places first (Barnes and others 2014)."""
+    n, m = h.shape; end = np.full(n * m, -1, np.int64); heap = [(np.float32(0.), np.int64(0))]; heap.pop()
+    for j in range(n):
+        for i in range(m):
+            if h[j, i] < 0:
+                end[j * m + i] = j * m + i
+                for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                    if 0 <= j + dj < n and h[j + dj, (i + di) % m] >= 0: heapq.heappush(heap, (np.float32(-1.), np.int64(j * m + i))); break
+    while len(heap):
+        z, c = heapq.heappop(heap); j, i = divmod(c, m)
+        for dj in (-1, 0, 1):
+            for di in (-1, 0, 1):
+                a = j + dj; b = (i + di) % m
+                if 0 <= a < n and end[a * m + b] < 0: end[a * m + b] = end[c]; heapq.heappush(heap, (max(h[a, b], z), np.int64(a * m + b)))
+    return np.maximum(end, 0)
 
 
 @njit(parallel=True, fastmath=True, error_model='numpy', cache=True)
@@ -73,15 +93,19 @@ class Both:
         self.w, self.n, self.tell = w, n, tell; height, land = w.get('height'), w.get('land'); self.sea = S = s3_sea.Sea(height, land, n)
         self.wet = S.wet; dry = ~S.wet; up = south(to_c(np.maximum(height, 0) * (land > 0)), n); self.air = s3_air.Air(dry, up * dry, n)
         self.wind = south(w.get('wind'), n) if w.has('wind') else plain_wind(dry, n)
+        if w.has('wind'): q = to_c(land == 0) ** 2 + 1e-9; self.wind = np.where(S.wet, south(w.get('wind') * q, n) / south(q, n), self.wind)              # the sea feels the wind over water, not the one among hills
         self.rain = south(w.get('rain_rough'), n) / (MONTHS[:, None, None]) if w.has('rain_rough') and w.has('wind') else None
         self.A, self.V = np.zeros((n, 2 * n)), np.zeros((n, 2 * n)); self.area = S.area[:, None] * np.ones((1, 2 * n)); self.day = 0.
         phi = np.degrees(S.phi); self.lat = phi[:, None]; top = np.interp(np.abs(phi), [0, 10, 20, 30, 40, 50, 60, 70, 90], [27.5, 27.5, 25.5, 21.5, 15.5, 8.5, 3, -1, -1.7])        # a first guess
         S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], 1.5 + (top[:, None, None] - 1.5) * np.exp(-S.z[None, :, None] / (180 + 330 * np.exp(-((np.abs(phi) - 28) / 13) ** 2))[:, None, None]), 0)
-        a = np.abs(phi); cap = .7 * np.exp(-((a - 25) / 12) ** 2) - 1.1 / (1 + np.exp(-(a - 52) / 5))                            # salt at the start: much sun and little rain at 25 degrees, a fresh cover on the cold seas
+        a = np.abs(phi); cap = .7 * np.exp(-((a - 25) / 12) ** 2) - CAP / (1 + np.exp(-(a - 52) / 5))                            # salt at the start: much sun and little rain at 25 degrees, a fresh cover on the cold seas
         S.S[:] = np.where(S.T != 0, cap[:, None, None] * np.exp(-S.z / 250.)[None, :, None] - .1, 0); self.A[:] = self.wet * (a > 74)[:, None] * .9; self.V[:] = self.A * 1.5
-        # where the rivers of every land cell end: the nearest sea, spread over a few cells
+        # where the rivers of every land cell end
         from scipy.ndimage import distance_transform_edt, gaussian_filter
-        p = n // 2; q = distance_transform_edt(np.pad(dry, ((0, 0), (p, p)), mode='wrap'), return_distances=False, return_indices=True); self.to = (q[0][:, p:-p] * 2 * n + (q[1][:, p:-p] - p) % (2 * n)).ravel()
+        from scipy.sparse import coo_matrix
+        p = n // 2; q = distance_transform_edt(np.pad(dry, ((0, 0), (p, p)), mode='wrap'), return_distances=False, return_indices=True); near = (q[0][:, p:-p] * 2 * n + (q[1][:, p:-p] - p) % (2 * n)).ravel()
+        h = np.where(land == 0, -1., height)[::-1].astype('f4'); k = h.shape[0] // n; end = mouths(h); Y, X = np.divmod(np.arange(h.size), h.shape[1]); a_ = Y // k * 2 * n + X // k; Y, X = np.divmod(end, h.shape[1]); z_ = near[Y // k * 2 * n + X // k]
+        k = (h.ravel() >= 0) & dry.ravel()[a_]; self.rivers = coo_matrix((np.ones(k.sum()), (z_[k], a_[k])), (dry.size, dry.size)).tocsr(); self.rivers = self.rivers.multiply(1 / np.maximum(np.asarray(self.rivers.sum(0)), 1)).tocsr()
         self.smooth = lambda a: gaussian_filter(a, 2., mode=('nearest', 'wrap')); self.near = np.maximum(self.smooth(self.wet * 1.), .05)
         self.keeps = np.minimum(S.depth / 60., 1); self.gasmean = []; self.pools = S.pool; self.poolarea = np.maximum(np.bincount(S.pool.ravel(), self.area.ravel()), 1)
 
@@ -93,7 +117,7 @@ class Both:
             if len(self.gasmean) > 365: a.gas = np.clip(a.gas + .012 * (a.warm - np.mean(self.gasmean[-365:])), -60, 60)
             # fresh water: what falls is what rose
             E = np.where(wet, (1 - self.A) * np.maximum(a.lh, 0), 0) / s3_air.LV; El = np.where(wet, 0, a.ev) / s3_air.LV; r = a.rain / 86400; r = r * ((E + El) * self.area).sum() / (r * self.area).sum()
-            run = np.bincount(self.to, ((r - El) * ~wet * self.area).ravel(), wet.size).reshape(wet.shape) / self.area; run = self.smooth(run) / self.near * wet; run *= ((r - El) * ~wet * self.area).sum() / ((run * self.area).sum() or 1)
+            run = (self.rivers @ ((r - El) * ~wet * self.area).ravel()).reshape(wet.shape) / self.area; run = self.smooth(run) / self.near * wet; run *= ((r - El) * ~wet * self.area).sum() / ((run * self.area).sum() or 1)
             fw = (E - r - run) * wet; fw -= (np.bincount(self.pools.ravel(), (fw * self.area).ravel()) / self.poolarea)[self.pools] * wet; self.fresh = 35. * fw / 1000
         A, V = self.A, self.V
         # heat under the ice, freezing and melting
@@ -131,8 +155,10 @@ def spread(a, wet):
 
 
 def run(w):
+    import s3_tide
+    t = time.time(); tide, _ = s3_tide.tides(w.get('height'), w.get('land')); w.put('tide', tide); print(f'tides {time.time() - t:.0f} s, up to {tide.max():.1f} m', flush=True)
     b = Both(w); o = b.run(YEARS, KEEP, every=5)
-    w.put('sst', spread(o['sst'], b.wet)); w.put('ice', np.clip(spread(o['ice'], b.wet), 0, 1)); w.put('current', spread(np.stack([o['u'], o['v']], 1), b.wet)); return b, o
+    w.put('sst', spread(o['sst'], b.wet)); w.put('ice', np.clip(spread(o['ice'], b.wet), 0, 1)); w.put('current', spread(np.stack([o['u'], o['v']], 1), b.wet)); w.tell('sky', sky()); return b, o
 
 
 if __name__ == '__main__': run(World(sys.argv[1] if len(sys.argv) > 1 else 'earth', use=sys.argv[2] if len(sys.argv) > 2 else 'real'))
