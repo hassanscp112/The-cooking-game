@@ -245,6 +245,10 @@ func _onto_the_cart() -> void:
 	await pull(func() -> bool: return j.shelved(), 3.0, "r7_shelf", [0.5, 0.8])
 	check("no hand came right before the eyes", eyes > 0.30, eyes)
 	check("and no arm, also on the way to the cart", sleeve > 0.14, sleeve)      # a sleeve is 6 cm thick and the picture begins at 6: nearer, one sees into it
+	for b: Array in OpenCart.BARS:                           # it hangs from the irons under the table, and its bars end before the table's own strips
+		for m: float in OpenCart.HELD + [1.0]:
+			var q: Vector2 = OpenCart.SHELF + b[0].lerp(b[1], m) - Vector2(OpenCart.PARKED.origin.x, OpenCart.PARKED.origin.z)
+			check("the shelf's bar lies under the table there", q.y < OpenCart.TAIL.x - 0.02 and q.y > OpenCart.FOOT.z + 0.036 and q.x < -OpenCart.HALF.x - 0.07 and q.x > -OpenCart.HALF.x - 0.01 - 2.0 * OpenCart.TAIL.y, q)
 	check("the shelf is on: all of the roof is there", j.roofed() and j.shelved() and j.parts().is_empty() and j._outlines.is_empty(), [j.roof, j.stands])
 
 

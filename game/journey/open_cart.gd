@@ -15,6 +15,10 @@ const PARKED := Transform3D(Basis.IDENTITY, Vector3(0, 0, EDGE - HALF.y))
 const TAIL := Vector2(0.62, 0.34)            # half of the back board: along it, and how far it reaches out
 const PROP := Vector2(0.45, 0.068)           # where the back board's props hang from it: so far out, and so far below its middle
 const FOOT := Vector3(-HALF.x - 0.012, 0.592, 0.40)      # and where they stand when it lies open: on a block at a post under the end of the bed, left and right
+const SHELF := Vector2(-HALF.x - 0.59, 0.57)  # the middle of the shelf that comes with the cloth roof, in the world: beside the table at the back, see JourneyRoof.shelf
+const UNDER := 0.106                         # so far under the table's top its two bars lie,
+const BARS: Array[Array] = [[Vector2(0.45, 0.108), Vector2(0.45, -0.42)], [Vector2(-0.43, 0.108), Vector2(0.10, -0.42)]]      # from where to where, x and z from its middle
+const HELD: Array[float] = [0.735, 0.945]     # and where along them the irons are that carry them
 const WHEEL := 0.42                          # half as high as a wheel
 const AXLES := 1.05
 const TRACK := 0.60                          # the wheels run under the edge of the bed, so that legs can hang over it
@@ -63,6 +67,7 @@ func _init() -> void:
 	g.box(Vector3(HALF.x - 0.15, 0.87, 0), Vector3(0.07, 0.07, 0.06), 0.26)      # under its front a block with a bolt: round that the shafts turn
 	g.metal.rod(Vector3(HALF.x - 0.10, 0.92, 0), Vector3(HALF.x, 0.92, 0), 0.012, 0.8, 7)
 	g.metal.rod(Vector3(HALF.x, 0.925, 0), Vector3(HALF.x, 0.715, 0), 0.011, 0.8, 7)
+	JourneyRoof.irons(g.metal)
 	g.show_on(self, "Bed")
 	for i in 4:
 		var w := Node3D.new()
@@ -98,6 +103,17 @@ func _init() -> void:
 		q.metal.rod(Vector3(-PROP.y, PROP.x, z - 0.034), Vector3(-PROP.y, PROP.x, z + 0.034), 0.009, 0.9, 7)
 		for d: float in [-0.030, 0.030]:
 			q.metal.box(Vector3(-PROP.y + 0.008, PROP.x, z + d), Vector3(0.016, 0.018, 0.0035), 0.85)
+	for b: Array in BARS:                                    # two irons for each bar of the shelf: it is pushed in under the table, and hangs from it
+		var way := Vector3(0, b[1].x - b[0].x, b[1].y - b[0].y).normalized()
+		q.metal.on = Transform3D(Basis(way.cross(Vector3.RIGHT), Vector3.RIGHT, -way).orthonormalized())
+		for k in HELD:
+			var p: Vector2 = SHELF + b[0].lerp(b[1], k)
+			q.metal.on.origin = Vector3(0, -(p.x + HALF.x + 0.04), p.y - PARKED.origin.z)
+			var low := 0.03 - UNDER
+			q.metal.box(Vector3(0, low - 0.003, 0), Vector3(0.0275, 0.004, 0.014), 0.9)
+			for s: float in [-1.0, 1.0]:
+				q.metal.box(Vector3(s * 0.0245, (low - 0.03) * 0.5, 0), Vector3(0.0035, (-0.03 - low) * 0.5 + 0.003, 0.014), 0.85)
+	q.metal.on = Transform3D()
 	q.show_on(tail)
 	add_child(tail)
 	var legs := Node3D.new()                                 # the props: open they stand on the blocks under the bed, and when the board goes up they hang down flat behind it

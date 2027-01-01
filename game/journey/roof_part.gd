@@ -93,7 +93,7 @@ func _on_leg(side: float, s: float, high: float, arm: Vector3) -> Transform3D:
 
 ## under the edge that looks to you, on both arms
 func _under(side: float, s: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI) * Basis(Vector3.BACK, PI) * Basis(Vector3.RIGHT, 0.10), Vector3(side * s * 0.21, 0.026, 0.13 * s))
+	return Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI) * Basis(Vector3.BACK, PI) * Basis(Vector3.RIGHT, 0.10), Vector3(side * s * 0.21, JourneyRoof.BOARD - 0.049, 0.132 * s))
 
 
 func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
