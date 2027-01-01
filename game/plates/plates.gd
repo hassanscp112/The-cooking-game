@@ -12,7 +12,9 @@ var kitchen: Kitchen
 
 
 func _ready() -> void:
+	set_physics_process(false)
 	lay()
+	kitchen.left.connect(_falls)
 
 
 func lay() -> void:
@@ -32,6 +34,31 @@ func home(i: int) -> Transform3D:
 	if Journey.on and j:
 		at = j.place_of(FIRST, at).translated(Vector3.UP * UP * i) if j._lies().has(FIRST) else at
 	return at * Transform3D(Basis(Vector3.UP, i * 2.1), Vector3(0.0015 * sin(i * 2.4), 0, 0.0015 * cos(i * 2.4)))
+
+
+var _falling: Array = []         # [what, the plate, seconds]: out of the pan or off the turner, over a plate somebody holds
+
+
+## A plate in a hand pushes nothing, so what falls onto it would fall through: it is caught, and lies there from then on
+func _falls(o: Item, _from: Item, into: Item) -> void:
+	if is_one(into) and into.holders and fits_on(into, o):
+		_falling.append([o, into, 0.0])
+		set_physics_process(true)
+
+
+func _physics_process(dt: float) -> void:
+	for f: Array in _falling.duplicate():
+		f[2] += dt
+		var o: Variant = f[0]
+		var v: Variant = f[1]
+		if not is_instance_valid(o) or not is_instance_valid(v) or o.inside or o.holders or v.holders.is_empty() or f[2] > 1.5:
+			_falling.erase(f)
+			continue
+		var p: Vector3 = v.global_transform.affine_inverse() * o.global_position
+		if p.y < 0.035:
+			_falling.erase(f)
+			(kitchen.get_node("Cuts").heap as Heap).lay(v, o, place_on(v, o, v.global_basis.inverse() * o.global_basis, o.global_position), [], 0.004)
+	set_physics_process(not _falling.is_empty())
 
 
 ## a plate food is served on
