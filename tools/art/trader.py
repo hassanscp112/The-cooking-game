@@ -1,8 +1,9 @@
 """The two carts with goods, after Hassan's picture of 2027-01-01: open boxes in rows, each tilted towards whoever buys, on a low frame of beams with one pair of
 spoked wheels.   python tools/art/trader.py SCANS_DIR game/trader/art
-  Small, Small_Wheel      the trader's: two rows of five, two long shafts somebody walks between, legs, and planks behind for the scale
+  Small, Disc_small      the trader's: two rows of five, two long shafts somebody walks between, legs, and planks behind for the scale
   Foot, Scale             that scale: a beam on a foot, a brass plate for the goods and a little brass bowl for the coins. Zero of Scale is where it turns
-  Big, Big_Wheel          the farmer's: two tiers on each side, seven boxes long, two shafts for a horse
+  Big, Disc_big          the farmer's: two tiers on each side, seven boxes long, two shafts for a horse
+(Not "Small_Wheel": the engine makes a wheel of its own out of everything called so.)
 Writes trader.glb, painted with game/wood/barrow.png, and brass.png for the scale's plates. Metres, Y up. Zero is the ground under the axle, and -Z is where it goes.
 The boxes are the game's own crates (Pantry._box) and what is in them is real. Where they stand and all other measures stand at the top of game/trader/goods_cart.gd
 too: change both. Nothing on it may form a cross: an uneven number of spokes, and no post over a beam."""
@@ -98,7 +99,7 @@ for i in range(n):                                                              
 m.put(glb, 'Small')
 d = Mesh()
 wheel(d, R - .002, .050, .022, 9, 30, (.075, .050))
-d.put(glb, 'Small_Wheel')
+d.put(glb, 'Disc_small')
 
 # ------------------------------------------------------------------ its scale. The beam lies over the post: a T, and nothing stands up over it
 f = Mesh()
@@ -108,12 +109,13 @@ for e in (1, -1):
 f.put(glb, 'Foot')
 s = Mesh()
 PLATE, BOWL = -.190, .205                                                          # along the beam from where it turns
-bar(s, [(0, -.004, PLATE - .02), (0, .004, PLATE + .03), (0, .006, 0), (0, .004, BOWL - .03), (0, -.004, BOWL + .02)], [(.010, .007, .3), (.012, .011, .2), (.016, .015, .1), (.012, .011, .2), (.010, .007, .3)], BEAMS[0], shade=1.05)
+bar(s, [(0, -.012, PLATE - .03), (0, -.011, PLATE + .165), (0, .004, PLATE + .172), (0, .006, 0), (0, .004, BOWL - .082), (0, -.011, BOWL - .075), (0, -.012, BOWL + .02)], [(.010, .007, .3), (.012, .008, .2), (.014, .012, .2), (.016, .015, .1), (.014, .012, .2), (.012, .008, .2), (.010, .007, .3)], BEAMS[0], shade=1.05)
 s.put(glb, 'Scale')
 
 
 def dish(m, z, y, prof, sides=18, shade=1.0):
     """prof: (radius, height) from the middle inside over the rim to the middle below"""
+    wide = max(q[0] for q in prof)
     for (r0, h0), (r1, h1) in zip(prof, prof[1:]):
         for k in range(sides):
             a, b = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
@@ -121,7 +123,7 @@ def dish(m, z, y, prof, sides=18, shade=1.0):
             c = (a + b) / 2
             n_ = np.array([(h0 - h1) * math.cos(c), r1 - r0, (h0 - h1) * math.sin(c)])
             away = n_ if np.linalg.norm(n_) > 1e-9 else np.array([0, 1., 0])
-            uv = [((q[0]) * 2.2 + .5, (q[2] - z) * 2.2 + .5) for q in p]
+            uv = [(q[0] * .49 / wide + .5, (q[2] - z) * .49 / wide + .5) for q in p]      # the whole picture once over it
             sh = [shade * (.82 if r_ < .03 else 1.) for r_ in (r0, r1, r1, r0)]
             m.face(p, uv, sh, away)
 
@@ -130,7 +132,14 @@ b = Mesh()
 dish(b, PLATE, .010, [(0, .004), (.150, .004), (.166, .009), (.172, .014), (.176, .012), (.168, .003), (.150, -.002), (0, -.002)])
 dish(b, BOWL, .010, [(0, .004), (.046, .004), (.068, .014), (.082, .034), (.086, .033), (.072, .010), (.048, -.002), (0, -.002)])
 b.put(glb, 'Brass')
-Image.fromarray((np.clip(scans.small(scans.grade(scans.read(os.path.join(SCANS, 'brass_dull')), .9, .80, (1.16, .98, .66)), 64), 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'brass.png'))
+K = 96
+brass = scans.small(scans.grade(scans.read(os.path.join(SCANS, 'brass_dull')), .80, .50, (1.14, .96, .70)), K)
+gx, gz = np.meshgrid((np.arange(K) + .5) / K * 2 - 1, (np.arange(K) + .5) / K * 2 - 1)
+far, round_ = np.hypot(gx, gz), np.arctan2(gz, gx)                                 # beaten round and round from the middle, worn bright at the rim, dark in the groove before it
+dents = np.cos(round_ * np.maximum(6, np.round(far * 9) * 6) + np.round(far * 9) * 1.7) * np.cos((far * 9 - np.round(far * 9)) * math.pi)
+shine = np.exp(-((np.abs(np.angle(np.exp(1j * (round_ + 2.2)))) / .55) ** 2)) * np.exp(-((far - .55) / .22) ** 2)      # where the sky lies in it
+light = .84 + .06 * dents + .55 * shine + .34 * np.exp(-((far - .965) / .030) ** 2) - .26 * np.exp(-((far - .865) / .035) ** 2) - .10 * np.exp(-(far / .22) ** 2)
+Image.fromarray((np.clip((.25 * brass + .75 * brass.mean((0, 1))) * light[..., None] * 1.25, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'brass.png'))
 
 # ------------------------------------------------------------------ the big one
 R, WHEEL = .560, .835
@@ -170,5 +179,5 @@ bar(m, [(-.720, BED + .034, Z0 - .050), (.720, BED + .034, Z0 - .050)], [(.030, 
 m.put(glb, 'Big')
 d = Mesh()
 wheel(d, R - .002, .066, .030, 9, 36, (.110, .078))
-d.put(glb, 'Big_Wheel')
+d.put(glb, 'Disc_big')
 glb.save(os.path.join(OUT, 'trader.glb'))
