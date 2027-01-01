@@ -17,7 +17,7 @@ func _ready() -> void:
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	get_tree().node_added.connect(func(n: Node) -> void:       # things are drawn lower than they lie, so they are looked for there, too
 		if n is GeometryInstance3D and n != view.ink:
-			n.extra_cull_margin = 200.0)
+			n.extra_cull_margin = maxf(n.extra_cull_margin, 200.0))      # the sky has more, and without it it is left out from some places
 	var a := OS.get_cmdline_user_args()
 	to = a[0]
 	add_child(view)

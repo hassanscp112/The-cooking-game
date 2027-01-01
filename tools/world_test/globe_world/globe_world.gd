@@ -6,6 +6,8 @@ extends Node
 ##   fly SECONDS EAST SOUTH UP TURN PITCH (so much further by then)   shot NAME   frames N   say TEXT   tell TEXT (and where on the map)
 ##   pops METRES N NAME (the camera stays, what the land is drawn for goes on N times by METRES: every dot that changes is something popping: pops.py counts them)
 
+signal grown                                                  # ready to be looked at (speed/speed.gd)
+
 const DATA := "res://tests/globe/"
 const LEAF := 32.0                                            # the smallest square
 const TOP := 8192.0
@@ -38,6 +40,7 @@ var used := {ground = 0, sea = 0, tree = 0, near = 0}
 var trees: MultiMesh
 var models: MultiMesh
 var out := ""
+var by_hand := false                                          # somebody else says what to do
 var tells := ""
 var counts := ""
 var counted := 0.0
@@ -97,6 +100,9 @@ func _ready() -> void:
 	told.add_theme_constant_override("outline_size", 6)
 	told.position = Vector2(16, 12)
 	add_child(told)
+	if by_hand:
+		grown.emit()
+		return
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
 	await _do(a[1])
@@ -225,7 +231,7 @@ func _plant() -> void:
 			await RenderingServer.frame_post_draw
 		var img := sv.get_texture().get_image()
 		img.convert(Image.FORMAT_RGBA8)
-		if pass_ == 0:
+		if pass_ == 0 and out:
 			img.save_png(out + "/../trees.png")
 		img.generate_mipmaps()
 		sheets.append(ImageTexture.create_from_image(img))
