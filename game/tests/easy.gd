@@ -2,6 +2,7 @@ extends "res://tests/beginner.gd"
 ## How easy is it, for somebody who was never told how?
 ##   godot --headless --fixed-fps 60 res://tests/easy.tscn [-- _take_it _over_it _press]
 ## _take_it, _over_it: how far beside the middle of a thing you may look, in degrees, so that a press still means it. Under 2 one has to aim, over 3 nobody thinks about it.
+## _board_waits: a full board doesn't shoot out to a bowl the look only sweeps across.
 ## _press: a short click does something, and so does holding without moving, for the things one does all the time. TELL=1 says more. PART=0/3: every third.
 
 const RINGS := [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
@@ -13,7 +14,7 @@ var _root := -1
 
 
 func tests() -> Array[Callable]:
-	return [_take_it, _over_it, _press]
+	return [_take_it, _over_it, _press, _board_waits]
 
 
 func liquids() -> Liquids:
@@ -195,6 +196,47 @@ func stream() -> Vector3:
 
 func sliced(root: int) -> int:
 	return k.items.filter(func(i: Item) -> bool: return i is Food and i.root == root).size()
+
+
+## With food on the board in both hands: a glance across a bowl moves nothing, a look that rests there holds the board ready over it
+func _board_waits() -> void:
+	await fresh()
+	var board := thing("board")
+	var bowl: Item = k.items.filter(func(i: Item) -> bool: return i.kind == "bowl" and i.cargo.is_empty() and not i.inside)[0]
+	loose(board)
+	board.global_transform = Transform3D(Basis(), Vector3(c.place.x + 0.6, 1.3, c.place.y))
+	var food := thing("carrot")
+	loose(food)
+	food.global_transform = Transform3D(Basis(), board.global_position + Vector3.UP * 0.05)
+	await wait(0.05)
+	check("the board is in my hands", await give(board), f.hand().held)
+	k.claim(food)
+	food.global_transform = board.global_transform * Transform3D(Basis(), Vector3(0, float(board.card.tray.y) + 0.03, 0))
+	await wait(0.5)
+	check("and the carrot lies on it", food in board.cargo, board.cargo)
+	await stand(bowl.global_position.x, bowl.global_position.z - 0.75, bowl.global_position)
+	var aside := bowl.global_position + Vector3(0.9, 0.9, 0.0)
+	f.look_to(aside)
+	await wait(0.8)
+	var out := func() -> float:                                                # metres in front of my chest
+		var d := board.global_position - Vector3(c.place.x, 0, c.place.y)
+		return Vector2(d.x, d.z).length()
+	var rest: float = out.call()
+	var far := rest
+	for i in 10:                                                              # 0.17 s on the way across it
+		f.look_to(bowl.global_position)
+		await get_tree().process_frame
+		far = maxf(far, out.call())
+	var meant := f.job
+	f.look_to(aside)
+	for i in 30:
+		await get_tree().process_frame
+		far = maxf(far, out.call())
+	check("a glance across the bowl doesn't throw the board out", far - rest < 0.05, [rest, far, meant])
+	f.look_to(bowl.global_position)
+	await wait(1.0)
+	check("a look that rests on it holds the board ready", out.call() > rest + 0.05, [rest, out.call(), f.job])
+	await fresh()
 
 
 ## What a click and a plain hold bring about. Both have to do something, for everything one does all the time

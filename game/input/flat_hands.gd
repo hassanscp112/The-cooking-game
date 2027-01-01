@@ -22,6 +22,7 @@ const LOW := 0.55                # what lies lower than this over the ground is 
 const ARM := 1.75                # so near a friend can be shoved, or handed something
 const WAITS := 0.28              # seconds you hold still until the hands go on by themselves: longer than any click
 const WAITS_AGAIN := 0.55        # and after a movement of your own
+const RESTS := 0.25              # seconds your look rests on a bowl before both arms go out to it with a board or a pot
 const SHAKES := 0.05             # heights of the picture a second: slower than this nobody means it
 const CATCH := 0.62              # so near a thing has to fly past an empty hand
 
@@ -120,6 +121,8 @@ var _ring := Vector2.ZERO        # where the ladle is in the pot
 var _soft := Vector2.ZERO        # as it is shown: a mouse moves in little steps, a hand doesn't
 var _soft_v := Vector2.ZERO
 var _posing := false             # the job holds the thing ready, right where the work will be
+var _eyed := 0                   # what you look at, and how long your look has rested on it, seconds
+var _rested := 0.0
 var _after := Vector3.INF        # what you were working on a moment ago
 var _after_near := 0.5
 var _after_low := 0.0
@@ -310,7 +313,7 @@ func frame(dt: float) -> void:
 		TAKING:
 			_take(dt)
 		CARRY:
-			var wait: Variant = _job.hover(dt) if _job and _with == lead else null
+			var wait: Variant = _job.hover(dt) if _job and _with == lead and (_rests_on(dt) or not h.held.card.has("two")) else null
 			_posing = wait != null and not _job.only_carries()
 			if wait != null and not _posing:                     # then it makes room like anything else you carry
 				wait = _clear_of(dt, h, wait)
@@ -2736,6 +2739,17 @@ func _pour(dt: float) -> void:
 	_shown_tip = e.x
 	_tip_v = e.y
 	_carry(dt, _over_lip(_vessel, _shown_tip), 0.42)
+
+
+## A board or a pot takes both arms: it only goes out to a bowl when your look rests there, not when it sweeps across
+func _rests_on(dt: float) -> bool:
+	var it := over.get_instance_id() if is_instance_valid(over) else 0
+	if it != _eyed:
+		_eyed = it
+		_rested = 0.0
+	if absf(_spin) < 0.8 or _rested > RESTS:
+		_rested += dt
+	return _rested > RESTS
 
 
 ## Nobody has to move to get work done: whoever only holds gets the movement of this work (HandJob.alone), calm and even. The first movement of
