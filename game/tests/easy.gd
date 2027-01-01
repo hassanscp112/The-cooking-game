@@ -188,6 +188,11 @@ func loose(it: Item) -> void:
 		it.global_position = Vector3(c.place.x, 1.6, c.place.y)
 
 
+## where one gets water: the trough
+func stream() -> Vector3:
+	return Places.at("trough") * Vector3(0, WaterTrough.TOP, 0)
+
+
 func sliced(root: int) -> int:
 	return k.items.filter(func(i: Item) -> bool: return i is Food and i.root == root).size()
 
@@ -240,6 +245,11 @@ func _press() -> void:
 		["empty ladle on the pot", over_pot, in_hand, func() -> bool: return await full.call(ladle, {}), "stir"],
 		["empty ladle on the big pot", over_hung, in_hand, func() -> bool: return await full.call(ladle, {}), "stir"],
 		["empty bowl on the big pot", over_hung, in_hand, func() -> bool: return await full.call(bowl, {}), "dip out"],
+		["bucket of water into the big pot", over_hung, in_hung, func() -> bool: return await full.call(thing("bucket"), {water = 4000.0}), "pour"],
+		["bowl of soup back into the big pot", over_hung, in_hung, func() -> bool: return await full.call(bowl, {water = 250.0}), "pour"],
+		["empty bucket on the big pot", over_hung, in_hand, func() -> bool: return await full.call(thing("bucket"), {}), "dip out"],
+		["empty bucket on the trough", func() -> Vector3: return stream(), in_hand, func() -> bool: return await full.call(thing("bucket"), {}), "dip"],
+		["empty bowl on the trough", func() -> Vector3: return stream(), in_hand, func() -> bool: return await full.call(bowl, {}), "dip"],
 		["onion into the pot", over_pot, func() -> float: return float(f.hand().held == null) * 100.0, func() -> bool: return await give(thing("onion")), ""],
 		["salt over the pot", over_pot, func() -> float: return l.brews[pot.id].melted.get("~salt", 0.0) * 10.0, func() -> bool: return await give(thing("salt_cellar")), "strew"],
 		["knife on an onion", food_at, pieces, func() -> bool: return await on_board.call("onion"), "cut"],
@@ -256,4 +266,4 @@ func _press() -> void:
 		for hold: String in HOLDS:
 			var was: String = await _try(r[0], hold, r[1], r[2], r[3], r[4])
 			var got := float(was.get_slice(" ", was.get_slice_count(" ") - 1))
-			check("%s, %s: something happens" % [r[0], {click = "a click", still = "only holding"}.get(hold, hold)], absf(got) >= 1.0, was)
+			check("%s, %s: something happens" % [r[0], {click = "a click", still = "only holding"}.get(hold, hold)], got >= 1.0, was)

@@ -26,7 +26,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "side" if title() == "cut" else ""
+	return "hold" if title() == "cut" else ""
 
 
 func spare(held: Item) -> bool:

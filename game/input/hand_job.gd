@@ -25,6 +25,13 @@ func alone(_t: float) -> Vector2:
 	return Vector2.ZERO
 
 
+const FOOD_SLIDES := 1.45        # radians a second at most, as long as food has to slide out of it: faster, and it flies past
+
+## How far something is tipped that leans by itself while you press: pulling tips it where you want it at once, pushing up holds it back
+static func tipped(leaned: float, pulled: float, most: float) -> float:
+	return clampf(leaned + pulled if pulled < 0.0 else maxf(leaned, pulled), 0.0, most)
+
+
 ## ready-made ones for alone(): round and round, away and back, from side to side. `v`: how fast, `secs`: for once round or there and back
 static func rounds(t: float, v: float, secs := 2.0) -> Vector2:
 	return Vector2.from_angle(t * TAU / secs) * v

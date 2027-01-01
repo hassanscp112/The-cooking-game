@@ -6,10 +6,14 @@ extends HandJob
 
 const CALM := 0.42               # of what can run out of it at most: so much runs while you only hold
 const SPLASH := 0.80             # seconds a click lasts
+const LEANS := Vector2(3.4, 0.9)  # radians a second it goes over by itself: with a liquid in it, and with food that has to slide out
+
+const SOME := 40.0                # millilitres: with less than that it is the food in it that has to come out, a fried egg in its butter
 
 var _on: Item
 var _tip := 0.0
 var _asked := 0.0                 # radians you want it tipped further than that, or less
+var _leaned := 0.0                   # radians it is tipped by itself
 var _click := -1.0               # seconds since a click
 var _shown := Vector2.ZERO        # the tip as you see it, and how fast it changes
 var _t := 0.0
@@ -53,6 +57,7 @@ func help() -> Item:
 func begin(on: Item, at: Vector3) -> void:
 	_on = on
 	_asked = 0.0
+	_leaned = 0.0
 	_click = -1.0
 	_aim = Vector3.INF
 	if on.card.has("aims"):
@@ -76,26 +81,37 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		drag = Vector2.ZERO
 	var it := f.hand().held
 	_asked = clampf(_asked + drag.y * (4.4 if it.kind == "jug" else 2.9), -1.0, 1.95)
-	if _by_itself() and _stop < 0.0 and _t > 0.35:
+	if _by_itself() and _stop < 0.0 and _click < 0.0 and _t > 0.35:
 		_asked += dt * 0.9
 	if _click >= 0.0:
 		_click += dt
 		_stop = -1.0 if _click < SPLASH else maxf(_stop, 0.0)
 	if _stop < 0.0:
-		var own := 0.0 if _by_itself() else _steady(it) * smoothstep(0.16, 0.50, _t if _click < 0.0 else _click + 0.2)
-		_tip = clampf(own + _asked, 0.0, 1.5 if it.kind == "ladle" else 1.95)
-		_asked = clampf(_asked, -own, 1.95 - own)              # what was pulled too far doesn't have to be pushed back first
+		var ml := _runny(it)
+		if _t > 0.16:
+			_leaned = move_toward(_leaned, _steady(it, ml), dt * (LEANS.x if ml > SOME else LEANS.y))
+		var most := 1.5 if it.kind == "ladle" else 1.95
+		var tip := clampf(_leaned + _asked, 0.0, most) if ml > SOME else tipped(_leaned, _asked, most)
+		_tip = tip if ml > SOME else move_toward(_tip, tip, dt * FOOD_SLIDES)      # however fast you pull, it slides out and doesn't fly past
+		_asked = clampf(_asked, -_leaned, 1.95 - _leaned)            # what was pulled too far doesn't have to be pushed back first
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t) * float(_stop < 0.0)), 0.16, dt)
 	return _over(_shown.x)
 
 
-## so far it has to be tipped now that it runs in a calm stream
-func _steady(it: Item) -> float:
+## millilitres in it that run
+func _runny(it: Item) -> float:
+	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
+	return l.brews[it.id].amount() if l and l.brews.has(it.id) else 0.0
+
+
+## so far it has to be tipped now that it runs in a calm stream. With nothing in it that runs: right over
+func _steady(it: Item, ml: float) -> float:
 	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
 	var h := Hollow.of(it)
-	if l == null or h == null or not l.brews.has(it.id):
+	if l == null or h == null:
 		return 0.0
-	var ml: float = l.brews[it.id].amount()
+	if ml <= SOME:
+		return 1.5
 	var stays := ml + l._taken(it, h, ml) - float(Liquids.MOST.get(it.kind, it.card.get("most", 300.0))) * CALM / 4.2
 	var a := 0.0
 	var b := 1.95

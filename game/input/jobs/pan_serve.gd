@@ -5,6 +5,8 @@ extends HandJob
 var _v: Item
 var _spot := Vector3.ZERO
 var _tip := 0.0
+var _pulled := 0.0               # radians you pulled it over, and so far it leans by itself as long as you press
+var _leaned := 0.0
 var _shown := 0.0
 var _fast := 0.0
 var _t := 0.0
@@ -51,6 +53,8 @@ func _aimed(p: Vector3, top: Vector2) -> Vector3:
 
 func begin(_on: Item, _at: Vector3) -> void:
 	_tip = 0.0
+	_pulled = 0.0
+	_leaned = 0.0
 	_shown = 0.0
 	_fast = 0.0
 	_t = 0.0
@@ -73,7 +77,10 @@ func _pose(tip: float) -> Transform3D:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
-	_tip = move_toward(_tip, 0.0, dt * 5.0) if _over else clampf(_tip + drag.y * 3.9 + (dt * 0.9 if _t > 0.35 else 0.0), 0.0, 2.0)
+	_pulled = clampf(_pulled + drag.y * 3.9, -1.5, 2.0)
+	if _t > 0.35:
+		_leaned = minf(_leaned + dt * 0.9, 1.5)
+	_tip = move_toward(_tip, 0.0, dt * 5.0) if _over else move_toward(_tip, tipped(_leaned, _pulled, 2.0), dt * FOOD_SLIDES)
 	var e := Glide.ease_to(_shown, _fast, maxf(_tip, 0.0 if _over else 0.22 * smoothstep(0.05, 0.25, _t)), 0.13, dt)
 	_shown = e.x
 	_fast = e.y

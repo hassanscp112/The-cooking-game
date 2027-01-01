@@ -112,6 +112,8 @@ var _threw_up := false           # straight up, to catch it again yourself
 var _with_it: Array[Item] = []    # with all that lay in it
 var _vessel: Item                # what you pour into or stir in
 var _tip := 0.0                  # radians
+var _leaned := 0.0               # so far it leans by itself while you press, and so far you pulled it
+var _pulled := 0.0
 var _shown_tip := 0.0
 var _tip_v := 0.0
 var _ring := Vector2.ZERO        # where the ladle is in the pot
@@ -2279,6 +2281,8 @@ func _use() -> void:
 		"pour":
 			_vessel = over
 			_tip = 0.0
+			_leaned = 0.0
+			_pulled = 0.0
 			_shown_tip = 0.0
 			_tip_v = 0.0
 			_go(POUR)
@@ -2723,7 +2727,10 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 
 
 func _pour(dt: float) -> void:
-	_tip = clampf(_tip + drag.y * 3.6 + (dt * 0.9 if _was and _t > WAITS else 0.0), 0.0, 1.7)
+	_pulled = clampf(_pulled + drag.y * 3.6, -1.7, 1.7)
+	if _was and _t > WAITS:
+		_leaned = minf(_leaned + dt * 0.9, 1.5)
+	_tip = move_toward(_tip, HandJob.tipped(_leaned, _pulled, 1.7), dt * HandJob.FOOD_SLIDES)
 	var show := maxf(_tip, 0.22 * smoothstep(0.05, 0.25, _t))        # it leans a little by itself: go on
 	var e := Glide.ease_to(_shown_tip, _tip_v, show, 0.13, dt)
 	_shown_tip = e.x
