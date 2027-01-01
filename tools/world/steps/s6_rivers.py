@@ -9,7 +9,8 @@ What happens, in order (each part in its own helper file):
 Worlds whose ground is carved already (the real Earth, its mirror: there is no layer `raw`) only get 2, the ice of today and 5.
 
 Besides the layers of world.LAYERS it writes valley (m, the lowest ground in the cell, where its river runs), peaks (m, the highest), icy (m of ice in the ice ages) and the ground in
-cells of 5 km (fine.npy, 4096 x 8192; fine_more.npz: q its rivers, lake, sea, down the number of the cell it drains to, level the height of the water, m), which everything later can be cut out of."""
+cells of 5 km (fine.npy, 4096 x 8192; fine_more.npz: q its rivers, lake, sea, down the number of the cell it drains to, level the height of the water, m), which everything later can be cut out of.
+Proof on any world: s6_proof.py. Real ground to compare with: Terrarium heights; rivers, basins and water of TDX-Hydro and GEOGloWS, climate of ERA5; forms from the places of places.json."""
 import os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 for _n, _v in (('OMP_WAIT_POLICY', 'passive'), ('GOMP_SPINCOUNT', '0'), ('KMP_BLOCKTIME', '0')): os.environ.setdefault(_n, _v)        # threads that wait must sleep: else a busy machine makes the ice 30 times slower
