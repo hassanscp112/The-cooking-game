@@ -26,6 +26,8 @@ uniform float grains = 520.0;            // so many of them
 uniform float roll = 0.0;                // and so often they have come up and gone down
 uniform float roll_was = 0.0;
 uniform float scatter = 0.0;             // 1: they have only just come
+uniform float apart = 0.0;               // big ones keep so far from each other, 0: they don't care
+uniform int crowd = 0;                   // and so many of them are there
 
 varying vec2 here;
 
@@ -56,19 +58,42 @@ float chance(float a) {
 	return fract(sin(a * 91.3458) * 4753.5453);
 }
 
+vec2 place(vec4 k) {
+	return vec2(k.r * 255.0 * 256.0 + k.g * 255.0, k.b * 255.0 * 256.0 + k.a * 255.0) / 65535.0 * 2.0 - 1.0;
+}
+
+// Chickpeas don't lie in each other: each is pushed a little by all that are too near
+vec2 room(vec2 p, int mine, int many) {
+	vec2 away = vec2(0.0);
+	for (int j = 0; j < crowd; j++) {
+		ivec2 q = ivec2((j / 4) % corner, (j / 4) / corner);
+		q = ivec2((j & 1) == 1 ? many - 1 - q.x : q.x, (j & 2) == 2 ? many - 1 - q.y : q.y);
+		vec2 d = p - place(texelFetch(before, q, 0));
+		float l = length(d);
+		if (j != mine && l < apart) {
+			away += (l > 0.0005 ? d / l : vec2(cos(float(mine)), sin(float(mine)))) * (apart - l) * 0.42;
+		}
+	}
+	return away / max(1.0, length(away) / (apart * 0.6));
+}
+
 // Two numbers of 16 bits: where the grain is that belongs to this dot. It goes with the soup, and when it has sunk another one
 // comes up, there where the soup wells up if it does
 vec4 grain(ivec2 t) {
 	vec4 k = textureLod(before, (vec2(t) + 0.5) * cell, 0.0);
-	vec2 p = vec2(k.r * 255.0 * 256.0 + k.g * 255.0, k.b * 255.0 * 256.0 + k.a * 255.0) / 65535.0 * 2.0 - 1.0;
+	vec2 p = place(k);
 	int many = int(round(1.0 / cell));
 	int x = t.x >= corner ? many - 1 - t.x : t.x;
 	int y = t.y >= corner ? many - 1 - t.y : t.y;
-	float me = float((y * corner + x) * 4 + (t.x >= corner ? 1 : 0) + (t.y >= corner ? 2 : 0)) / grains;
+	int mine = (y * corner + x) * 4 + (t.x >= corner ? 1 : 0) + (t.y >= corner ? 2 : 0);
+	float me = float(mine) / grains;
 	float c1 = chance(me + 0.13);
 	float c2 = chance(me + 0.57);
 	float now = floor(roll * (0.6 + 0.8 * c1) + c2 * 7.0);
-	if (fill + scatter > 0.5 || now > floor(roll_was * (0.6 + 0.8 * c1) + c2 * 7.0)) {
+	if (fill + scatter > 0.5 && apart > 0.0 && mine < crowd) {
+		float a = float(mine) * 2.39996 + 0.4 * chance(me + 0.3);            // evenly, but not in a pattern
+		p = vec2(cos(a), sin(a)) * sqrt(clamp((float(mine) + 3.0 * chance(me + 0.7) - 1.0) / float(crowd + 1), 0.0, 1.0)) * 0.92;
+	} else if (fill + scatter > 0.5 || now > floor(roll_was * (0.6 + 0.8 * c1) + c2 * 7.0)) {
 		float a = chance(me * 3.7 + now * 0.37 + 0.2) * 6.2832;
 		float r = sqrt(chance(me * 5.3 + now * 0.71 + 0.4));
 		int i = int(chance(me * 7.9 + now * 0.53) * 3.99);
@@ -76,6 +101,9 @@ vec4 grain(ivec2 t) {
 		p = wells[i].z > 0.05 && r > 0.35 ? wells[i].xy + p * wells[i].w * 0.8 : p * 0.92;
 	} else {
 		p += flow(p + flow(p) * dt * 0.5) * dt;
+		if (apart > 0.0 && mine < crowd) {
+			p += room(p, mine, many);
+		}
 	}
 	p /= max(1.0, length(p) / 0.94);
 	vec2 v = round((p * 0.5 + 0.5) * 65535.0);

@@ -10,7 +10,7 @@ const DEEP := 0.35               # fuller than this: full speed. The less there 
 const LEFT := 0.2                # broth boils down to this much of itself, see "glaze" in Brew
 const AT_ONCE := 15.0            # seconds in which something that comes in fried and done gives off its juice
 ## millilitres of thickening in a kilo of food that has cooked to pieces
-const MUSH := {potato = 200.0, pumpkin = 150.0, lentils = 260.0, rice = 240.0, peas = 120.0, bread = 300.0, tomato = 60.0, carrot = 40.0, onion = 50.0, carp = 60.0, zucchini = 60.0, aubergine = 80.0, aubergine_flesh = 120.0}
+const MUSH := {potato = 200.0, pumpkin = 150.0, lentils = 260.0, rice = 240.0, peas = 120.0, chickpeas = 120.0, bread = 300.0, tomato = 60.0, carrot = 40.0, onion = 50.0, carp = 60.0, zucchini = 60.0, aubergine = 80.0, aubergine_flesh = 120.0}
 
 ## sticking
 const STICKS := Vector2(0.42, 0.85)      # so thick it begins to, and so thick it does it fast
@@ -23,7 +23,9 @@ const FLAKES := 3500.0           # millilitres of "burnt" from a square metre of
 ## what swims in it by the spoonful (rice, lentils, flour), see Brew.loose
 const FEW := 0.35                # so much of it for the liquid that is there, and it swims. More, and it lies in it as a heap: that is what game/grains cooks
 const FEW_RICE := 0.16           # rice is boiled in little water, that is no soup
+const FEW_CHICKPEAS := 0.75      # and of these one wants the pot full
 const DRINKS := 1.2              # it can drink a little more than it needs
+const WHOLE := {chickpeas = 1.6} # done as much as this they begin to fall to pieces, the others soon after 1
 const BREAKS := 45.0             # seconds in which most of the overdone ones fall to pieces
 const JUICE := 0.4               # millilitres a gram of it gives away until it is done, see KINDS in Brew
 const WETS := 0.022              # flour: what part of it a still soup wets in a second, and what part a stirred one
@@ -163,7 +165,7 @@ static func swims(lot: Lot, b: Brew) -> bool:
 	var share := (lot.heap.ml + b.swim_ml()) / maxf(b.liquid(), 1.0)
 	if kind in ["flour", "lump"]:
 		return share < 0.6
-	if share > (FEW_RICE if kind == "rice" else FEW):
+	if share > (FEW_RICE if kind == "rice" else FEW_CHICKPEAS if kind == "chickpeas" else FEW):
 		return false
 	return not b.loose.is_empty() or b.heat > 60.0 or b.cloud() > 0.3      # in cold water they only soak, or get washed
 
@@ -250,7 +252,7 @@ func _swell(v: Item, b: Brew, dt: float) -> void:
 		if done < 1.0:
 			if Brew.KINDS.has(food):
 				l.turn(v, "water", food, g * JUICE * minf(more, 1.0 - done))
-		elif done > 1.05 and not food in ["lump", "egg_white", "egg_yolk"]:
+		elif done > float(WHOLE.get(food, 1.05)) and not food in ["lump", "egg_white", "egg_yolk"]:
 			var gone := g * (1.0 - exp(-dt * hot / BREAKS / float(line.lasts) * 1.5))
 			var tasty := minf(gone, gone * (1.0 - float(line.gives)) / Larder.grams_in(food)) if Brew.KINDS.has(food) else 0.0      # most of its taste is in the soup already
 			l.turn(v, key, food, tasty)

@@ -283,6 +283,9 @@ func _sacks() -> void:
 	var grains := Grains.at(k)
 	var sacks: Array[Item] = [thing("lentil_sack"), thing("pea_sack"), thing("small_rice_sack"), thing("flour_sack")]
 	check("four sacks stand on the wagon's low back, open side up", sacks.all(func(s: Item) -> bool: return s != null and absf(s.global_position.y - 0.50) < 0.01 and s.global_basis.y.y > 0.99), sacks.map(func(s: Item) -> Vector3: return s.global_position))
+	var whole := thing("chickpea_sack")
+	check("the fifth, with whole chickpeas, stands on the ground beside it", whole != null and Item.near_ground(whole.global_position, 0.03) and whole.global_basis.y.y > 0.97, whole)
+	sacks.append(whole)
 	check("full", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
 	var scoop := thing("sack_scoop")
 	check("and a scoop lies there", absf(scoop.global_position.y - 0.50) < 0.03, scoop.global_position)
@@ -305,7 +308,7 @@ func _sacks() -> void:
 		await wait(2.2)
 		check("and another empties it into the pot", grains.ml(scoop) < 5.0, [f.job, grains.ml(scoop)])
 	var brew: Brew = (k.get_node("Liquids") as Liquids).brews[pot.id]
-	check("all of it is in the soup", ["lentils", "peas", "rice", "flour"].all(func(w: String) -> bool: return brew.everything().get("%" + w, 0.0) + brew.everything().get(w, 0.0) + brew.everything().get("%lump", 0.0) > 5.0), brew.everything())
+	check("all of it is in the soup", ["lentils", "peas", "rice", "flour", "chickpeas"].all(func(w: String) -> bool: return brew.everything().get("%" + w, 0.0) + brew.everything().get(w, 0.0) + brew.everything().get("%lump", 0.0) > 5.0), brew.everything())
 	k.release(f.hand())
 	await wait(6.0)
 	check("the sacks are full again", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))

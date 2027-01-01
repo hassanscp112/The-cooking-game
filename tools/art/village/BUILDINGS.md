@@ -100,5 +100,5 @@ Hassan: "I told you to remove the fake vegetables", "Even the shop needs to have
 
 The finished game packs what Godot imports, so a building's size is decided in three places. Together with the harder packing in `project.godot` they made the village 21 MB smaller, and nobody can see it.
 - The writer: `Glb(2048)` puts corners on whole 2048ths of a metre. For a `.glb` that is already there: `python3 tools/art/pack_glb.py FILE.glb`.
-- The shape's `.import`: `generate_lods=false` and `create_shadow_meshes=false`. The village has its own plainer shapes (`_L1`, `_L2`), Godot's are only weight.
+- The shape's `.import`: `generate_lods=false` and `create_shadow_meshes=false`. The village has its own plainer shapes (`_L1`, `_L2`), Godot's are only weight. Their corners get their shade from the fine shape (`same_light.py`, the last step of `build.py`), or a house jumps from dark to bright as one comes closer.
 - A picture's `.import`: `compress/mode=1` (lossy) with `compress/lossy_quality=0.9` for colours without see-through parts. Not for data (`sun.png`) and not for leaves and hair cut out by their see-through parts.

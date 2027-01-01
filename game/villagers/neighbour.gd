@@ -70,19 +70,23 @@ func _process(dt: float) -> void:
 	var hour := Day.number * 24.0 + Day.hour
 	var jumped := absf(hour - _hour) > JUMP                              # the clock was set: a friend came, or the night is over
 	_hour = hour
-	if jumped or visible and not _seen:                                  # or it was far away and stood still all the time: where is it by now?
+	if jumped or _near and not _seen:                                    # or it was far away and stood still all the time: where is it by now?
 		begin()
-	_seen = visible
-	if not visible and not inside:                                       # nobody is near. But where would it be by now? Somebody could be near there
+	_seen = _near
+	if not _near and not inside:                                         # nobody is near. But where would it be by now? Somebody could be near there
 		_away -= dt
 		if _away <= 0.0:
 			_away = 1.0
 			if _is_day():
 				_is_there_already()
-	if inside:
-		visible = false
-	elif visible:
+	if visible:
+		visible = not inside                                             # begin() may have sent it home just now
+	if visible:
 		_greets(dt)
+
+
+func _hides() -> bool:
+	return inside
 
 
 func _live() -> void:

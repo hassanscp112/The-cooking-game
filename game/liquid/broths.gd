@@ -24,6 +24,7 @@ const ALL := {
 	onion = {colour = Color(0.88, 0.78, 0.40), deep = Color(0.64, 0.42, 0.14), cloud = 0.28, fat = 0.1, thick = 0.08, white = 0.0},
 	carrot = {colour = Color(0.94, 0.65, 0.21), deep = Color(0.74, 0.36, 0.08), cloud = 0.32, fat = 0.2, thick = 0.08, white = 0.0},
 	tomato = {colour = Color(0.88, 0.46, 0.18), deep = Color(0.62, 0.17, 0.05), cloud = 0.55, fat = 0.1, thick = 0.12, white = 0.0},
+	chickpeas = {colour = Color(0.94, 0.82, 0.45), deep = Color(0.78, 0.55, 0.20), cloud = 0.50, fat = 0.35, thick = 0.14, white = 0.0},
 	garlic = {colour = Color(0.92, 0.82, 0.46), deep = Color(0.72, 0.48, 0.18), cloud = 0.40, fat = 0.1, thick = 0.10, white = 0.2},
 }
 ## whose juice makes the same broth as another one's
