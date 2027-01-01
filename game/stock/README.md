@@ -11,7 +11,18 @@ With a basket on the arm look at the crates and press R once. With a bag, a flas
 - `belongs_in(kind)` finds the crate or jar. A new food needs nothing for it, if it has a crate in the pantry or a jar with `dry` or `refills` on its card.
 - A closed bag from a shop has no `grains` and no `heap` of its own on its card (`market.gd`, `_cards`), otherwise it can be poured out like an open sack and holds more than was paid.
 
+## What stands at a station
+Eggs and butter at the pan, the mortar's sixteen bowls and the lemon juice, charcoal at the manqal. `station = "Mortars"` in its line in `WARES` says so: the slate counts it only when that station stands at the camp.
+
+- **A bowl that one tips out of**: `stocked = {cumin = 40.0}` on its card, the food and the grams when it is full. Its level is kept like a jar's. Whoever pours says it with `strewed(it, grams)`; with `all` every device works the same out itself and nothing is sent. Its own script draws how full it is, so `Stock` only tells it while something falls in: `gets_some(where, dt)`.
+- **A set**: `thing = "mortar_box"` and `brings = ["lemon_juice"]` in `WARES`, and `box = "mortar_box"` on the card of everything it fills. One sweep along the rows fills all of them (`SWEEP` in `stock.gd`, state SWEEP in `a_stock_unload.gd`). Each bowl gets what it lacks, and a bowl that is full takes nothing. It counts as used up when the emptiest of them is.
+- **Single pieces** lie in a crate of their own like any vegetable: eggs in `pan/store.gd`.
+- Coals burn only on a journey (`BURNS` in `kebab/manqal.gd`), and never below their embers (`EMBERS` in `coals.gd`).
+
 ## Check it
     godot --headless --fixed-fps 60 --path . res://stock/tests/stock.tscn
     godot --headless --fixed-fps 60 --path . res://stock/tests/unload.tscn -- _basket _a_bag_in_the_hand _what_is_full_stays      # also _an_empty_crate _walks_away _is_saved _endless. OUT=dir takes pictures
+    godot --headless --fixed-fps 60 --path . res://stock/tests/eggs.tscn          # also mortar_box.tscn, coal.tscn
+    godot --headless --fixed-fps 60 --path . res://stock/tests/days.tscn          # some days of one cook: what is used up, what it costs
+    stock/tests/friends.sh        # three players and what stands at the stations; the third one comes late
     ride/tests/two.sh food        # two players unload, both have the same in their crates afterwards
