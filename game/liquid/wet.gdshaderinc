@@ -10,7 +10,7 @@ vec4 mirror(vec3 n, vec3 v, float dull) {              // rgb-free: x lantern, y
 }
 
 // Boiled food is never as pure a colour as paint, and where a strong one is bright too it seems to glow: a tomato soup was blood, pumpkin a
-// lamp, spinach a potion. Not named "cooked": that is what every food calls how done it is, and food includes this file too. col: linear, clear: 1 for water, tea and oil, which keep theirs
+// lamp, spinach a potion. col: linear, clear: 1 for water, tea and oil, which keep theirs
 vec3 calm_colour(vec3 col, float clear) {
 	float most = max(col.r, max(col.g, col.b));
 	float strong = (most - min(col.r, min(col.g, col.b))) / max(most, 0.001);

@@ -427,7 +427,7 @@ void fragment() {
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), much);
 #endif
 	float ruddy = clamp((c.r - 1.2 * max(c.g, c.b)) / max(c.r, 0.02), 0.0, 1.0);             // red and orange food gets deeper and more orange in water. Paler it would be pink, and look like ham
-	c = mix(c, mix(mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, c * vec3(0.98, 1.08, 0.78) + vec3(0.0, 0.014, 0.0) * c.r, smoothstep(0.15, 0.45, ruddy)), over);
+	c = mix(c, mix(mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, c * vec3(0.98, 1.08, 0.58) + vec3(0.0, 0.055, 0.0) * c.r, smoothstep(0.15, 0.45, ruddy)), over);
 #if defined(DICED) && defined(IN_PAN) && !defined(MEAT)
 	float pulp_ = ruddy * (1.0 - step(0.01, fibres)) * (1.0 - smoothstep(0.02, 0.25, browns * dot(brown_from + brown_to, vec3(0.1667))));
 	if (pulp_ > 0.05) {                                      // chopped tomato, red pepper: each piece has its own red, its flesh is paler inside and wet
@@ -442,10 +442,10 @@ void fragment() {
 		vec3 spot = place * 300.0;
 		if (nature.x > 0.0) {                                // glassy: one sees into it, so it is darker and deeper than raw, and it shines
 			float far_ = smoothstep(0.0012, 0.0036, length(fwidth(place))) * wet;      // from afar its rings are finer than the picture, and would be a crowd of dots
-			vec3 thin_ = mix(vec3(0.90, 0.78, 0.47), vec3(0.88, 0.80, 0.58), wet);       // where a coat is thin it is pale and catches the light
-			vec3 deep_ = mix(vec3(0.57, 0.41, 0.155), vec3(0.62, 0.45, 0.19), wet);      // where it is thick one looks into pale gold. In a soup there is light from all sides, no dark pan under it
+			vec3 thin_ = mix(vec3(0.90, 0.78, 0.47), vec3(0.80, 0.68, 0.37), wet);       // where a coat is thin it is pale and catches the light
+			vec3 deep_ = mix(vec3(0.57, 0.41, 0.155), vec3(0.60, 0.44, 0.175), wet);      // where it is thick one looks into pale gold. In a soup there is light from all sides, no dark pan under it
 			float pale_ = smoothstep(0.50, 0.86, line_);
-			pale_ = mix(pale_, 0.62, 0.45 - 0.20 * wet);                                              // its rings are soft steps, not printed lines
+			pale_ = mix(pale_, 0.62, 0.45 + 0.13 * wet);                                              // its rings are soft steps, not printed lines
 			vec3 lean_ = vec3(0.0);
 #ifndef DICED
 			vec2 ring_ = coat_.x > 0.5 ? coat_ : (coats > 0.0 && cut_ ? coat_at(place) : vec2(0.0));
@@ -461,7 +461,7 @@ void fragment() {
 			pale_ = mix(0.10 + 0.35 * fract(number * 0.6180340), 1.0, smoothstep(0.35, 1.0, UV.y));      // pale along its thin edge
 #endif
 			pale_ += 0.40 * (mottle(place * 130.0) - 0.5);
-			c = mix(c, cut_ ? mix(deep_, thin_, clamp(mix(pale_, 0.75, far_ * 0.3), 0.0, 1.0)) : c * vec3(1.02, 0.80, 0.72) + vec3(0.110, 0.055, 0.030), nature.x * (cut_ ? 0.86 + 0.08 * wet : 0.75));
+			c = mix(c, cut_ ? mix(deep_, thin_, clamp(mix(pale_, 0.75, far_ * 0.3), 0.0, 1.0)) : c * mix(vec3(1.02, 0.80, 0.72), vec3(0.90, 0.74, 0.40), wet) + mix(vec3(0.110, 0.055, 0.030), vec3(0.085, 0.050, 0.010), wet), nature.x * (cut_ ? 0.86 + 0.08 * wet : 0.75));
 			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(lean_, 0.0)).xyz * nature.x);
 			juicy = max(juicy, 0.85 * nature.x);
 			shine = max(shine, 0.75 * nature.x);
