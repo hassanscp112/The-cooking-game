@@ -757,6 +757,7 @@ func _in_a_bread() -> void:
 	check("it stays shut", w.folded(bread), w.shut_of(bread))
 	var d := Dish.of(k, bread)
 	check("it is judged as one dish, with its onion", d.get("what", "") == "kebab" and d.kinds.has("onion") and d.right > 0.5, d)
+	check("somebody who has ordered a kebab with onion in a bread gets just that", Orders.compare(d, Orders.order("kebab_bread")).missing.is_empty() and Orders.off(Orders.compare(d, Orders.order("kebab_bread"))) < 2, [Orders.compare(d, Orders.order("kebab_bread")), d.seen])
 	# late friend
 	var had: Dictionary = bytes_to_var(var_to_bytes(w.pack()))
 	check("a late friend hears what lies in it", had.size() == 1 and had[bread.id][1] == 1.0 and had[bread.id][4] == 1.0)
