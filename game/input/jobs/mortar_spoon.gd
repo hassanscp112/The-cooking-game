@@ -34,7 +34,7 @@ func _part() -> Mortars:
 
 
 func title() -> String:
-	return "spread" if _v and _v.kind == "flat_plate" else "mix"
+	return "spread" if _v and _v.kind in Mortars.FLAT else "mix"
 
 
 func motion() -> String:
@@ -180,7 +180,7 @@ func _stir(dt: float, drag: Vector2) -> Transform3D:
 				else:
 					_go(WORK)
 		WORK:
-			var plate := _v.kind == "flat_plate"
+			var plate := _v.kind in Mortars.FLAT
 			var goal := lerpf(floor_, top, 0.45 if plate else 0.35) + 0.0045
 			_high = lerpf(_high, goal, 1.0 - exp(-16.0 * dt))
 			if _high < top + 0.012:

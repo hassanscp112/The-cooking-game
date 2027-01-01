@@ -593,7 +593,7 @@ static func _within(it: Item, o: Item) -> bool:
 		if it.global_basis.y.y < 0.3 and o.wide() > float(w[0]) or o.card.solid[0].has("wall") and o.round_part() > float(w[0]) * 1.3 and p.y < float(w[1]) * 0.5:
 			return false                                         # a pot or a tray doesn't fit into a bowl: that one lies on its side in the pot
 		var lean := 0.02 if o.card.solid[-1].has("bar") else 0.0      # a ladle that lies across it, its bowl on the rim
-		return Vector2(p.x, p.z).length() < float(w[0]) + lean and p.y > -0.01 and p.y < float(w[1]) + 0.05 + lean
+		return Vector2(p.x, p.z).length() < float(w[0]) + lean and p.y > -0.01 and p.y < float(w[1]) + float(it.card.get("heaped", 0.05)) + lean
 	var t: Vector3 = it.card.tray
 	var lip := 0.012 if it.card.has("heaped") else 0.0         # what leans on the edge of a tray comes along
 	return absf(p.x) < t.x + lip and absf(p.z) < t.z + lip and p.y > t.y - 0.01 and p.y < t.y + float(it.card.get("heaped", 0.06))
