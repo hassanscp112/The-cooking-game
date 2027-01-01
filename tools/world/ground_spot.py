@@ -22,6 +22,12 @@ def squares(x, z, n):
 def _spread(h, n): return ndimage.maximum_filter(h, n) - ndimage.minimum_filter(h, n)
 
 
+def _narrow(h, sea, lake):
+    """arms of the sea and lakes one cell wide are too narrow to keep their shape when their corners are rounded: they become broad rivers that stand as high as the water they belong to. Gives h, sea, lake, and where that is"""
+    wet = sea | lake; thin = wet & (ndimage.gaussian_filter(wet * 1., .7) < .52); n, k = ndimage.label(wet, np.ones((3, 3))); alone = ndimage.maximum(~thin & wet, n, np.arange(k + 1)) if k else np.zeros(1); thin &= np.asarray(alone)[n] > 0        # a pond all by itself stays one
+    return np.where(thin & sea, .1, h), sea & ~thin, lake & ~thin, thin
+
+
 def _own(run, h, q_rim=None):
     """m3/s every fine cell brings: run in mm a year"""
     return np.maximum(run, 0) * (F * ALONG) ** 2 / 1000 / 31.557e6
@@ -42,11 +48,16 @@ def of_world(w, row, col, n=3):
     fine = w.fine(); more = w._where('fine_more', '.npz'); more = dict(np.load(more)) if more else {}
     if fine is None: fine = ndimage.zoom(w.get('height'), 4, order=1)
     h = pick(fine).astype('f8') * UP; sea = pick(more['sea']) > 0 if 'sea' in more else coarse(w.get('land')) == 0; lake = (pick(more['lake']) % 3 > 0) if 'lake' in more else coarse(w.get('land')) == 2
-    h = np.where(sea, np.minimum(h, -.4), np.maximum(h, .15)); own = np.full(h.shape, F * F)
+    h = np.where(sea, np.minimum(h, -.4), np.maximum(h, .15)); h, sea, lake, thin = _narrow(h, sea, lake); own = np.full(h.shape, F * F)
     soft = lambda name, d: ndimage.zoom(coarse(w.get(name))[::4, ::4].astype('f8'), 4, order=1)[:k, :k] if False else (coarse(w.get(name)).astype('f8') if w.has(name) else np.full(h.shape, d))
     q = pick(more['q']).astype('f8') if 'q' in more else coarse(w.get('flow')).astype('f8') if w.has('flow') else None
     route = h - .0 if q is None else h - 1.5 * np.log10(1 + np.maximum(q, 0))                          # water keeps to where the world's rivers run
     down, a = gr.drain(np.where(sea, -50., route), own, sea); q = a / F ** 2 * .3 if q is None else q
+    if thin.any():                                              # what comes down to them goes on through them
+        q = np.where(thin, np.maximum(q, 150.), q).ravel(); d = down.ravel()
+        for c in np.argsort(a.ravel()):
+            if d[c] >= 0 and thin.ravel()[d[c]]: q[d[c]] = max(q[d[c]], q[c])
+        q = q.reshape(h.shape)
     from ground_flow import flood
     f, _ = flood(np.where(sea, -1., h), sea.copy()); s = Spot(h, F, j0 * F, i0 * F, down=down, area=a, water=q, sea=sea, lake=lake, level=np.where(sea, 0., np.where(lake, f, -1e9)), rock=np.maximum(coarse(w.get('rock')), 1) if w.has('rock') else np.full(h.shape, 2), hard=soft('hard', .5), relief=np.maximum(soft('peaks', 0) - soft('valley', 0), 0) * UP if w.has('peaks') else 1. * _spread(h, 4)).stand()
     return s, (sx * 512., sz * 512., (sx + n) * 512., (sz + n) * 512.)

@@ -85,7 +85,7 @@ def _walk(order, to, up, x, y, w, S, flat, amp, bank, seed):
 @njit(cache=True)
 def _floor(a, b, za, zb, wa, wb, x0, y0, dx, n, m, reach):
     """height of the valley floor around every river, as a mean over the nearest pieces, and how far away it is in parts of the floor's own half width"""
-    s1 = np.zeros((n, m)); s2 = np.zeros((n, m)); s3 = np.zeros((n, m)); e = np.full((n, m), 1e9)
+    s1 = np.zeros((n, m)); s2 = np.zeros((n, m)); s3 = np.zeros((n, m)); e = np.full((n, m), 1e9); o = np.full((n, m), 1e9)
     for k in range(len(a)):
         W = max(wa[k], wb[k]); R = max(W * reach, W + 15.); dxs, dys = b[k, 0] - a[k, 0], b[k, 1] - a[k, 1]; l2 = max(dxs * dxs + dys * dys, 1e-9); l = np.sqrt(l2)
         j0, j1 = int((min(a[k, 0], b[k, 0]) - R - x0) / dx), int((max(a[k, 0], b[k, 0]) + R - x0) / dx) + 2; i0, i1 = int((min(a[k, 1], b[k, 1]) - R - y0) / dx), int((max(a[k, 1], b[k, 1]) + R - y0) / dx) + 2
@@ -93,9 +93,10 @@ def _floor(a, b, za, zb, wa, wb, x0, y0, dx, n, m, reach):
             for j in range(max(j0, 0), min(j1, m)):
                 x, y = x0 + j * dx - a[k, 0], y0 + i * dx - a[k, 1]; t = min(max((x * dxs + y * dys) / l2, 0.), 1.); d = np.hypot(x - t * dxs, y - t * dys); w = wa[k] + t * (wb[k] - wa[k]); r = d / w
                 if d > R: continue
-                v = l / (r * r + .03) ** 4; s1[i, j] += v; s2[i, j] += v * (za[k] + t * (zb[k] - za[k])); s3[i, j] += v * w
+                v = l / (r * r + .03) ** 4 * (1 - (d / R) ** 2) ** 2 + 1e-12; s1[i, j] += v; s2[i, j] += v * (za[k] + t * (zb[k] - za[k])); s3[i, j] += v * w
                 if r < e[i, j]: e[i, j] = r
-    return s1, s2, s3, e
+                if d - w < o[i, j]: o[i, j] = max(d - w, 0.)
+    return s1, s2, s3, e, o
 
 
 def soft_step(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
@@ -159,7 +160,7 @@ class Rivers:
         m = (s.to >= 0) & (s.up >= 0)
         for _ in range(turns): y = s.p.copy(); y[m] = .5 * s.p[m] + .25 * s.p[s.to[m]] + .25 * s.p[s.up[m]]; s.p = y
         x, y = s.p.T.copy(); s.p = s.p + np.stack([gf.noise_at(x, y, 150., seed + 21, 3) * 16, gf.noise_at(x, y, 150., seed + 22, 3) * 16], 1)          # no valley is straight
-        s._join(18.); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
+        s._join(32.); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
         for _ in range(60): y = s.q.copy(); y[k] = .5 * s.q[k] + .25 * s.q[s.to[k]] + .25 * s.q[s.up[k]]; s.q = y           # a river doesn't grow wide in one step
         s.to = s.to.astype(np.int64); s.up = s.up.astype(np.int64); wander(s, np.zeros(len(s.p), bool), seed + 50)
 
@@ -228,12 +229,12 @@ class Rivers:
         n, m = len(Z), len(X)
         if not len(s.p): return np.zeros((n, m)), np.ones((n, m)), np.full((n, m), 1e9)
         i, j, t, u = pieces(s, 6.); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None])
-        a, b, c, e = _floor(mix(s.axis, t), mix(s.axis, u), mix(s.z, t), mix(s.z, u), mix(s.wide, t), mix(s.wide, u), X[0], Z[0], dx, n, m, 2.6); k = np.maximum(a, 1e-30); return b / k, c / k, e
+        a, b, c, e, o = _floor(mix(s.axis, t), mix(s.axis, u), mix(s.z, t), mix(s.z, u), mix(s.wide, t), mix(s.wide, u), X[0], Z[0], dx, n, m, 2.6); k = np.maximum(a, 1e-30); w = c / k; return b / k, w, np.where(a == 0, 1e9, np.where(o > 0, 1 + o / np.maximum(w, .1), np.minimum(e, 1)))
 
     def _join(s, near):
         """a side stream that comes this near to a bigger one runs into it, and not beside it"""
         from scipy.spatial import cKDTree
-        t = cKDTree(s.p); gone = np.zeros(len(s.p), bool)
+        t = cKDTree(s.p); gone = np.zeros(len(s.p), bool); more = []
         for p in np.argsort(-s.a):
             e = s.to[p]
             if e < 0 or s.a[e] <= s.a[p] * 1.0001: continue    # e: the first point of the bigger one; from there up the side stream
@@ -241,12 +242,19 @@ class Rivers:
             while s.up[line[-1]] >= 0 and s.a[s.up[line[-1]]] >= .999 * s.a[p]: line.append(s.up[line[-1]])
             for k in range(len(line) - 1, 0, -1):              # from far off
                 c = [q for q in t.query_ball_point(s.p[line[k]], near) if s.a[q] > s.a[p] * 1.0001 and not gone[q]]
-                if c: q = min(c, key=lambda q: np.hypot(*(s.p[q] - s.p[line[k]]))); s.to[line[k]] = q; s.z[line[k]] = max(s.z[line[k]], s.z[q] + .01); gone[line[:k]] = True; break
+                if c: q = min(c, key=lambda q: np.hypot(*(s.p[q] - s.p[line[k]]))); s.to[line[k]] = q; s.z[line[k]] = max(s.z[line[k]], s.z[q] + .01); gone[line[:k]] = True; more.append((line[k], q)); break
+        for p, q in more:                                      # the new way in, with points of its own
+            if gone[p]: continue
+            k = max(1, int(np.hypot(*(s.p[q] - s.p[p])) / 4.5)); f = np.arange(1, k)[:, None] / k; n0 = len(s.p)
+            if k > 1: s.p = np.concatenate([s.p, s.p[p] * (1 - f) + s.p[q] * f]); s.z = np.concatenate([s.z, s.z[p] * (1 - f[:, 0]) + s.z[q] * f[:, 0]]); s.q = np.concatenate([s.q, np.full(k - 1, s.q[p])]); s.a = np.concatenate([s.a, np.full(k - 1, s.a[p])]); gone = np.concatenate([gone, np.zeros(k - 1, bool)]); s.to = np.concatenate([s.to, np.r_[np.arange(n0 + 1, n0 + k - 1), q]]); s.to[p] = n0
         keep = np.flatnonzero(~gone); new = np.full(len(s.p), -1); new[keep] = np.arange(len(keep)); s.to = np.where(s.to[keep] >= 0, new[s.to[keep]], -1)
         for k in ('p', 'z', 'q', 'a'): setattr(s, k, getattr(s, k)[keep])
         o = np.argsort(s.a); s.up = np.full(len(keep), -1)
         for p in o:
             if s.to[p] >= 0: s.up[s.to[p]] = p
+        m = (s.to >= 0) & (s.up >= 0); m[m] &= s.up[s.to[m]] == np.flatnonzero(m)
+        for _ in range(10 if more else 0): y = s.p.copy(); y[m] = .5 * s.p[m] + .25 * s.p[s.to[m]] + .25 * s.p[s.up[m]]; s.p = y
+        o = _order(s.to.astype(np.int64), np.bincount(s.to[s.to >= 0], minlength=len(s.p)))[::-1] if len(s.p) else o
         for _ in range(3):
             for p in o[::-1]:
                 if s.to[p] >= 0: s.z[p] = max(min(s.z[p], s.z[s.to[p]] + steepest(s.a[p]) * np.hypot(*(s.p[p] - s.p[s.to[p]]))), s.z[s.to[p]] + .002)

@@ -120,12 +120,12 @@ def gather(order, to, own):
 def cut(z, order, to, far, area, rise, K, m_, steep, fixed, start):
     """One step of time: the ground rises, streams cut by water and slope (implicit, so steps may be long), and nothing stays steeper than its rock can stand.
     start: a stream begins where its ground (m2) times the square of its slope is more than this (Montgomery and Dietrich 1988); above that only soil creeps"""
-    h = z.ravel(); A = area.ravel(); U = rise.ravel(); k_ = K.ravel(); S = steep.ravel(); F = fixed.ravel()
+    h = z.ravel(); A = area.ravel(); U = rise.ravel(); k_ = K.ravel(); S = steep.ravel(); F = fixed.ravel(); B = start.ravel()
     for p in order:
         if F[p]: continue
         q = to[p]; v = h[p] + U[p]
         if q != p:
-            s = max((h[p] - h[q]) / far[p], .02); x = A[p] * s * s / start; x = x * x; e = k_[p] * A[p] ** m_ / far[p] * x / (1 + x)
+            s = max((h[p] - h[q]) / far[p], .02); x = A[p] * s * s / B[p]; x = x * x; e = k_[p] * A[p] ** m_ / far[p] * x / (1 + x)
             if v > h[q]: v = (v + e * h[q]) / (1 + e)
             top = h[q] + S[p] * far[p]
             if v > top: v = top

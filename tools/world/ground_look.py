@@ -108,5 +108,7 @@ def best_places(f, box, many=3):
 def sheet(s, f, far, box, to):
     """map.png straight from above, air.png from the south-west corner, walk_1.png ... from a walker's eyes"""
     r = colours(f); k = int(round((box[0] - f['X'][0]) / f['dx'])); picture(np.moveaxis(r[0][:, k:-k, k:-k], 0, -1)).save(f'{to}/map.png'); w = box[2] - box[0]
+    told = getattr(s, 'told', s.h); n = k and r[0].shape[1] - 2 * k; i, j = (((np.arange(n) * f['dx'] + b - o) / s.cell).astype(int) for b, o in ((box[1], s.z0), (box[0], s.x0))); wet = s.sea | s.lake; top = np.where(wet, s.level, told); gz, gx = np.gradient(top, s.cell); light = .42 + .85 * np.clip((-gx * SUN[0] - gz * SUN[2] + SUN[1]) / np.sqrt(gx * gx + gz * gz + 1), 0, 1); c = np.stack([light * .62] * 3); q = np.clip(np.log10(np.maximum(getattr(s, 'water', s.area * 0), 1e-3)) / 2.5, 0, 1) * ~wet; c = c * (1 - q) + np.array([.1, .2, .4])[:, None, None] * q; c = np.where(wet, np.array([.2, .3, .42])[:, None, None], c)
+    both = np.ones((3, n, 2 * n + 16)); both[:, :, :n] = c[:, i][:, :, j]; both[:, :, n + 16:] = r[0][:, k:-k, k:-k][:, :n, :n]; picture(np.moveaxis(both, 0, -1)).save(f'{to}/told_and_made.png')        # left what the world says, right the ground
     view(f, (box[0] + .12 * w, box[3] - .02 * w), (box[0] + .55 * w, box[1] + .45 * w), up_=.13 * w, ready=r, over=2, line=0).save(f'{to}/air.png')
     for i, (e, t, h) in enumerate(best_places(f, box)): view(f, e, (*t, h + 9.), ready=r, over=2, fov=70).save(f'{to}/walk_{i + 1}.png')
