@@ -28,7 +28,7 @@ func leaves(it: Item) -> void:
 	if _from.size() > 60:
 		_from.clear()
 	var at := it.global_transform
-	_from[it.id] = {at = at, round = _touching(it, at)}
+	_from[it.id] = {at = at, round = _touching(it, at), low = _low(it, at)}
 
 
 func _touching(it: Item, at: Transform3D) -> Dictionary:
@@ -102,7 +102,9 @@ func as_held(it: Item) -> Transform3D:
 func _places(it: Item) -> Array:
 	var out := []
 	if it.id in _from:
-		out.append({at = _from[it.id].at, round = _from[it.id].round, home = false})
+		var at: Transform3D = _from[it.id].at
+		at.origin.y += maxf(0.0, _from[it.id].low - _low(it, at))      # what rose or swelled since doesn't begin inside the board under it
+		out.append({at = at, round = _from[it.id].round, home = false})
 	if it.one_of_many() or it.id >= 7000 and it.id < 35000 or it.id >= 36200 and it.id < 37000 or it is Food:      # made while you play: see Homeward.place()
 		return out
 	var home := ToolRest.home_of(it) if ToolRest.belongs(it) else it.home
@@ -136,8 +138,13 @@ static func _by(mid: Vector3, foot: float, a: Vector3, n: Vector3) -> float:
 	return l[0].distance_to(l[1])
 
 
+## its lowest point there
+func _low(it: Item, at: Transform3D) -> float:
+	return (at * _box(it)).position.y
+
+
 func _box(it: Item) -> AABB:
-	if it.id not in _boxes:
+	if it.id not in _boxes or it is Food:                    # food changes its shape
 		if _boxes.size() > 60:
 			_boxes.clear()
 		_boxes[it.id] = it.skin.mesh.get_aabb() if it.skin and it.skin.mesh and not it.skin.top_level else AABB(Vector3(-0.08, 0, -0.08), Vector3(0.16, 0.04, 0.16))      # a cloth is drawn in the world's directions
@@ -159,6 +166,8 @@ func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 		return own.home and not it is Food
 	if f.job == "take" and on.kind == it.kind and on in own.round:      # the next bowl of the pile
 		return false
+	if f.job == "pour" and it.kind.ends_with("_sack") and on.kind.ends_with("_sack"):      # nobody means to mix two sacks that stand side by side
+		return true
 	var p := on.global_transform * _box(on).get_center()
 	return d < _by(p, on.global_position.y, a, n) + TIE
 
@@ -170,14 +179,19 @@ func _free(it: Item, own: Dictionary) -> bool:
 	for o: Node3D in now:
 		if o == f.other().held or o is Item and o.holders:
 			continue
-		if o in own.round and o.global_position.distance_to(own.round[o]) < 0.015:
+		if o in own.round and o.global_position.distance_to(own.round[o]) < 0.015 and absf(o.global_position.y - own.round[o].y) < 0.004:
 			continue
-		if own.home and (not o is Item or o.global_position.distance_to(o.home.origin) < 0.04):
+		if own.home and (not o is Item and not _deep(it, own.at, o) or o is Item and o.global_position.distance_to(o.home.origin) < 0.04):
 			continue
 		if not o is Item and own.at.origin.y > t.top - 0.02:
 			continue
 		return false
 	return _carried(it, own.at)
+
+
+## inside something that never used to be there, like a table somebody has carried over its place. A knife stands deep in its block, that is right
+func _deep(it: Item, at: Transform3D, o: Node3D) -> bool:
+	return not ToolRest.belongs(it) and o in _touching(it, at.translated(Vector3.UP * 0.03))
 
 
 ## the table it stood on may be gone by now
