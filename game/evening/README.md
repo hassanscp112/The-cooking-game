@@ -12,6 +12,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 | `evening.gd` | who comes when, slips, pay, pages, the end of the day, begin and save. The host decides, `_all` tells everybody |
 | `purse.gd` | coins and the jar. Put down where no coin gets to it (at the road), the jar is back on the counter after 4 seconds; beside the cart it stays. `papers.gd`, `paper.gd`: slips and the one before your eyes |
 | `gifts.gd` | bundles: brought, paid, cut loose, carried, set up. `cozy.gd`: cushions, lanterns, cloths, mittens |
+| `kits.gd` | what a new cart hasn't got yet of the first kitchen, and which gift brings it |
 | `saved.gd` | the save on the host's device, old carts, pages one takes home from a friend's cart |
 | `../input/jobs/evening_*.gd` | the hands: sweep coins, tip the jar, cut the rope, set down a bundle, turn a lantern down |
 
@@ -36,11 +37,26 @@ var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I
 - A piece of the kitchen that wants to be remembered with a new version of the game has `keep()` and `kept(what)`.
 - Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.
 
+## A new cart has very little
+Hassan, 2027-01-01: "there are too many stuff unlocked at the beginning. I want it minimal so the player feel every step, even the endless mode." So both modes begin with one pot over the fire with nothing but water in it, a board, a knife, a ladle, three bowls, one basket, axe and rake, and carrots, onions and salt (`Pantry.MORNING`). Nothing else stands or lies about.
+- Everything else of the first kitchen comes in small kits, one after the other: `Kits.ALL` says which things, coals and tables belong to which gift, the line in `GIFTS` what it costs and where its flag stands. On a journey some of them don't exist (they come with the kitchen cart) and the order is the list in `Journey.next_gift()`.
+- **A new thing for everybody must not simply be laid on the table, nor a new food put into `MORNING`.** Give it a gift of its own, a line in `Kits.ALL`, or a price in a shop (`WARES`).
+- Who wants a table, a second pot or the coals on the cart asks whether they are there: `kitchen.tables`, `Liquids.embers.beds[i].visible`, `counter_pieces()`.
+- Each cook has a knife: when somebody comes to help and there are too few, the next one is laid into the rest.
+- Nobody asks for what can't be: a wish with `least` needs so many different foods in the crates, see `Wishes.fits()`.
+- A full cart has all kits. A save from before (no `kits` in `cart.gifts`) keeps everything it had. `small_start.tscn` goes through all of it.
+
 ## The rail
 Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`: the first five far apart, the others fill the gaps; when all are taken `_free_spot()` is -1 and nobody else may come).
 - `whose(place)`: whose slip a place on the counter is in front of, the nearest one wins. Whoever has eaten doesn't count.
+- Everybody pays at the foot of its own slip (`coins_place()`): little stacks side by side, no wider than the slip, so one sees from the pot who has paid. More for the same slip lies one row nearer. A new slip goes where no coins lie. The hand that pays goes over the slip, never through it (`_over` in `travelers/traveler.gd`); `film_pays` shows and measures that.
 - With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
 - `kitchen.strips`: hands put nothing down in the rail.
+
+## How they liked it
+Every page of the notebook counts who has eaten that dish: `ate = [loved it, found it all right, didn't like it]`, the same three as full, half and no price. `Meal.hearts(page)` makes 0 to 5 hearts of it, all right counts half.
+- The same dish is the one with the same `Meal.key`, so it counts when it went wrong, too: burnt or too salty is still that dish. Who came back for a page counts there as long as it is `Meal.near`.
+- The host counts (`counts`), `_counted` tells everybody. A page without `ate` is from an older save: one loved it.
 
 ## The pot over the campfire
 
@@ -79,6 +95,8 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/cart.tscn       # visits, coins, the notebook, a day, the lantern
 	godot --headless --fixed-fps 60 res://evening/tests/save.tscn       # stop and go on, broken files, old carts
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
+	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=saves
+	evening/tests/small_four.sh [journey]                               # four cooks on a cart that begins with very little
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR
-	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_kids, film_again, film_back; film_cost says what all of it costs a phone
+	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_kids, film_again, film_back, film_pays; film_cost says what all of it costs a phone

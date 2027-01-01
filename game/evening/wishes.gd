@@ -57,6 +57,9 @@ const ALL := {
 	sour = {say = "So sour that my face changes.", want = {sour = [1.5, 99]}, foods = ["sour"]},
 	forest = {say = "Green. The whole forest in a bowl.", want = {colour = ["green"]}, foods = ["spinach", "peas"]},
 	lentil = {say = "Lentils, like on the first cold day.", want = {has = ["lentils"]}, foods = ["lentils"]},
+	leblebi = {say = "Leblebi. Chickpeas, whole ones, out of the pot.", want = {what = ["soup"], has = ["chickpeas"]}, makes = ["soup"], foods = ["chickpeas"]},
+	leblebi_gold = {say = "Leblebi, and yellow all the way through.", want = {what = ["soup"], has = ["chickpeas"], colour = ["yellow", "orange"]}, makes = ["soup"], foods = ["chickpeas"], from = 2},
+	leblebi_sour = {say = "Leblebi, with something sour in it. That is how it wakes you up.", want = {what = ["soup"], has = ["chickpeas"], sour = [1.0, 99]}, makes = ["soup"], foods = ["chickpeas"], from = 3},
 	garlic = {say = "Garlic. I walk alone anyway.", want = {has = ["garlic"]}, foods = ["garlic"]},
 	sweet = {say = "Sweet. Nobody is looking.", want = {sweet = [1.8, 99]}, foods = ["sweet"]},
 	kitchen = {say = "It should smell like a kitchen you see from far away.", want = {fragrant = [0.8, 99]}, foods = ["scent"]},
@@ -210,7 +213,14 @@ static func fits(w: Dictionary, who: String, can: Dictionary) -> bool:
 		return false
 	if w.has("makes") and not w.makes.any(func(m: String) -> bool: return m in can.get("makes", ["soup"])):
 		return false
+	if w.get("want", {}).get("least", 0) > 0 and can.has("foods") and _many(can.foods) < w.want.least:      # "a bit of everything", and the cart has carrots and onions
+		return false
 	return not w.has("foods") or w.foods.any(func(g: String) -> bool: return there(g, can.get("foods", [])))
+
+
+## so many different foods could be in one dish, counted as a dish is counted (Meal.foods)
+static func _many(foods: Array) -> int:
+	return foods.filter(func(k: String) -> bool: return Larder.has(k) and k not in Meal.NOT_FOOD).size()
 
 
 static func there(group: String, foods: Array) -> bool:

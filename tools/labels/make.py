@@ -44,6 +44,7 @@ THINGS = {
     "honey": ("comb", "HONEY", "over", (0.082, 0.078), "cut", 1200),
     "lentils": ("lentils", "LENTILS", "over", (0.17, 0.15), "burnt", 700),
     "peas": ("pod", "PEAS", "over", (0.17, 0.15), "burnt", 700),
+    "chickpeas": ("chickpeas", "CHICKPEAS", "over", (0.20, 0.15), "burnt", 700),
     "rice": ("grains", "RICE", "over", (0.17, 0.15), "burnt", 700),
     "flour": ("ear", "FLOUR", "over", (0.17, 0.15), "burnt", 700),
 }

@@ -139,9 +139,13 @@ static func take_back(file: String) -> bool:
 const FRIENDS := "friends.save"
 
 
-## A dish one helped with at somebody else's cart: it waits here until one's own cart opens again. A new name for it counts too
-static func bring_home(page: Dictionary) -> void:
-	var all := _from_friends().filter(func(p: Dictionary) -> bool: return p.key != page.key)
+## A dish one helped with at somebody else's cart: it waits here until one's own cart opens again. A new name for it counts too.
+## only_if_there: what others said about it changes a page one has helped with, it doesn't bring another one
+static func bring_home(page: Dictionary, only_if_there := false) -> void:
+	var had := _from_friends()
+	var all := had.filter(func(p: Dictionary) -> bool: return p.key != page.key)
+	if only_if_there and all.size() == had.size():
+		return
 	all.append(page)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var f := FileAccess.open(dir + FRIENDS, FileAccess.WRITE)

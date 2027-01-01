@@ -213,6 +213,8 @@ func _button() -> void:
 	await wait(0.3)
 	check("a finger on it turns it", before == null and f.laying.lie != null and not f.turning, [before, f.laying.lie])
 	t.touch = false
+	main.touch.used = false                                  # nobody has a mouse here that would take over again
+	f.hover = true
 
 
 ## no line where nothing is put down

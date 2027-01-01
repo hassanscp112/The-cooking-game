@@ -100,7 +100,8 @@ var _rng := RandomNumberGenerator.new()
 func counter_pieces() -> Dictionary:
 	var out := {}
 	for i in embers.beds.size():
-		out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
+		if embers.beds[i].visible:
+			out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
 	return out
 
 
@@ -127,6 +128,7 @@ func _ready() -> void:
 	b.setup("bucket", BUCKET, _bucket_place(), kitchen)
 	kitchen.add_item(b)
 	kitchen.child_entered_tree.connect(_new_piece)
+	kitchen.went.connect(_vessel_gone)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_round()
 	_fill()
@@ -153,6 +155,12 @@ func _bucket_place() -> Transform3D:
 func look_again() -> void:
 	_known = -1
 	_look_round()
+
+
+## At once, not only with the next look round: between the two somebody asks every vessel, and this one is no more by then.
+## A new list, because somebody may be going through the old one right now
+func _vessel_gone(id: int) -> void:
+	_vessels = _vessels.filter(func(v: Variant) -> bool: return is_instance_valid(v) and v.id != id)
 
 
 ## new things on the table?
@@ -219,8 +227,11 @@ func _forget(id: int) -> void:
 	_unheard = _unheard.filter(func(m: Array) -> bool: return m[1] != id and m[2] != id)
 
 
-## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START
+## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START. The table's second jug has water in it, also
+## on a cart where the first one hasn't come yet
 func _at_first(v: Item) -> Array:
+	if v.id == 3 and v.kind == "jug":
+		return START.jug_2
 	var before := kitchen.items.filter(func(o: Item) -> bool: return o.kind == v.kind and o.id < v.id).size() if START.has(v.kind) else 0
 	return START.get(v.kind if before == 0 else "%s_%d" % [v.kind, before + 1], v.card.get("filled", [{}, 20.0]))
 
@@ -254,6 +265,21 @@ func wet(vessel: Item) -> bool:
 
 func pours(held: Item) -> bool:
 	return brews.has(held.id) and brews[held.id].amount() > 3.0
+
+
+## the one liquid that is nearly all there is in it, "" if it is a mix. Empty: what it will be full of again by itself
+func mostly(vessel: Item) -> String:
+	var b: Brew = brews.get(vessel.id)
+	if b == null or b.pieces() > 0:
+		return ""
+	var what: Dictionary = b.parts if b.amount() > WET else _own.get(vessel.id, {})
+	var all := 0.0
+	var most := ""
+	for k: String in what:
+		all += what[k]
+		if most == "" or what[k] > what[most]:
+			most = k
+	return most if most and what[most] > all * 0.9 else ""
 
 
 ## Somebody puts something in there by hand, or lets it draw: millilitres of a liquid ("cream"), grams of what dissolves ("~salt").
@@ -1344,7 +1370,7 @@ func _stay_there(b: Brew, at: Vector3, ml: float) -> void:
 	var g := Grains.at(kitchen)
 	var some := ml * b.swim_ml() / maxf(b.amount(), 1.0)
 	if g and some > 0.0:
-		g.rain.pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
+		(g.peas if b.grams_of("chickpeas") / Brew.DENSE + b.water_in("chickpeas") > b.swim_ml() * 0.5 else g.rain).pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
 
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
@@ -1848,8 +1874,8 @@ var _plopped := 0
 
 ## What swims gives way to a ladle by the soup's own push. A ladle that comes to rest right on top of an onion must not shoot it out of the pot
 func _apart(o: Item, on: bool) -> void:
-	for l in _vessels:
-		if l.card.has("dips") and l != o:
+	for l: Variant in _vessels:                              # one of them may just have been taken away
+		if is_instance_valid(l) and l.card.has("dips") and l != o:
 			if on:
 				o.add_collision_exception_with(l)
 			else:

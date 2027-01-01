@@ -37,7 +37,7 @@ func _begin() -> void:
 
 
 func _full() -> void:
-	p().bring(["garlic", "potato", "parsley", "lemon", "tomato"])
+	p().bring(["mushroom", "meat", "garlic", "potato", "parsley", "lemon", "tomato"])
 	await wait(1.5)
 	var lean := absf(j.cart.wheels[0].rotation.x)
 	check("nine crates: the wheels lean", p().stood.size() == 9 and lean > 0.05, [p().stood, lean])
