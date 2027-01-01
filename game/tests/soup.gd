@@ -80,6 +80,10 @@ func _colours() -> void:
 	check("cream makes it lighter", b.colour().get_luminance() > red.get_luminance() * 1.3, b.colour())
 	var out := b.take(500.0)
 	check("nothing gets lost", absf(b.amount() + Brew.amount_of(out) - 1900.0) < 0.01)
+	var red_ := Brew.new({broth = 330.0, tomato = 40.0}, 80.0)
+	check("tomato soup is orange red, not blood", red_.colour().g > red_.colour().r * 0.40 and red_.colour().g < red_.colour().r * 0.62, red_.colour())
+	check("one sees bits of food in it", red_.pulp() > 0.5, red_.pulp())
+	check("but milk and oil are smooth", Brew.new({cream = 200.0}, 20.0).pulp() == 0.0 and Brew.new({oil = 200.0}, 20.0).pulp() == 0.0)
 
 
 func _melting() -> void:
@@ -100,6 +104,10 @@ func _melting() -> void:
 	l.fill(pot, {nonsense = 20.0}, 20.0)
 	check("but only what dissolves or flows goes in that way", ml(pot) == had and l.brews[pot.id].pieces() == 62, l.brews[pot.id].everything())
 	l.fill(bowl, {cream = 100.0}, 15.0)
+	var t_: Surface = l.top_of(pot)
+	t_.froths(Vector2(0.2, 0.1), 1.0)
+	t_.froths(Vector2(0.2, 0.1), 1.0)
+	check("bubbles lie where something was poured in", t_._poured.z > 0.2, t_._poured)
 	check("somebody fills a bowl by hand", absf(ml(bowl) - 100.0) < 0.1 and l.brews[bowl.id].heat < 30.0, l.brews[bowl.id].everything())
 	l.turn(bowl, "cream", "broth", 30.0)
 	l.turn(bowl, "beet", "broth", 30.0)
