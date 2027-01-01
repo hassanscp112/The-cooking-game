@@ -34,11 +34,11 @@ def smooth(a, km):
     F = np.fft.rfft(g, axis=-1); k = np.arange(F.shape[-1]); return np.fft.irfft(F * np.exp(-.5 * (k * np.pi / n * d / c) ** 2), 2 * n, axis=-1).astype('f4')
 
 
-DAMP = dict(one=.944, lnE=.029, lnP=.058, lnPet=-.042, t=-.091, t2=.013, cold=-.016, sea=.081, seas=-.153, storm=-.246, h=-.083)
+DAMP = dict(one=2.228, t=-.319, rain=.189, thirst=-.178, dry=-.628, sea=.954, sea_far=-.481, seas=-.513, storm=-1.134, dry_storm=-1.719, h=-.333, cold=-.281)      # of log(damp / (1 - damp)). rain: of 600 km around; dry: this month, dry_storm: storms over land that is dry all the year; fitted to how far the dew point lies below the heat at stations (K)
 DAMP_SEA = .80
-RANGE = dict(one=28.26, cloud=-3.2, damp=-24.2, sun=-1.94, sunroot=4.78, sea=1.36, speed=-1.15, h=-.44, swing=.84)
+RANGE = dict(one=25.31, damp=-16.73, cloud=-5.74, sunroot=3.02, light=-1.32, speed=-.89, swing=.75, hot=-3.79)
 WET = dict(one=-1.84, lnP=.80, t=-.17, storm=.215)
-CLOUD = dict(one=.776, lnP=.080, storm=-.015, stormL=-.042, L=-.617, damp=.719, stable=.185, t=-.098, tL=.054)     # stable: cool sea under warm air wears a lid of low cloud
+CLOUD = dict(one=.774, lnP=.080, storm=-.013, stormL=-.078, L=-.540, damp=.674, stable=.185, t=-.097, tL=.036)     # stable: cool sea under warm air wears a lid of low cloud
 SPEED = dict(one=1.50, flow=.463, storm=1.91, sea=.80)
 SWING = dict(one=1.68, pull=2.05, cold=1.23, sea=-1.39)                                                             # pull: root of (how fast it gets colder to the side, C in 200 km) times storms: warm and cold air drawn past by the storms
 
@@ -71,15 +71,15 @@ class Sky:
     def make_lnP(s): return np.log(np.maximum(s.rain, .03))
 
     def features(s):
-        t = s.t; pet = np.maximum(s.sun_ * .5 - 60, 5) * .0353 * (.4 + .02 * np.clip(t, 0, 30))                      # mm a day, rough: what sun and heat could dry up
-        return dict(one=np.float32(1), lnE=np.log(np.maximum(s.w.get('evap') / s.d, .05)), lnP=s.lnP, lnPet=np.log(pet), t=t / 10, t2=np.maximum(t - 20, 0) / 10, cold=np.maximum(-t, 0) / 10, sea=s.sea, seas=s.sea * np.clip(s.sst - t, -10, 10) / 10,
-                    storm=s.storm, h=s.h[None] / 1000)
+        t = s.t; pet = np.maximum(s.sun_ * .5 - 60, 5) * .0353 * (.4 + .02 * np.clip(t, 0, 30)); year = s.rain.mean(0) / np.maximum(pet.mean(0), .3)      # pet: mm a day, rough: what sun and heat could dry up
+        return dict(one=np.float32(1), t=t / 10, rain=np.log(smooth(s.rain, 600) + .03), thirst=np.log(pet), dry=np.exp(-s.rain / np.maximum(pet, .3) / .3), sea=s.sea, sea_far=np.exp(-s.coast / 300), seas=s.sea * np.clip(s.sst - t, -10, 10) / 10,
+                    storm=s.storm, dry_storm=s.storm * np.exp(-year / .3), h=s.h[None] / 1000, cold=np.maximum(-t, 0) / 10)
 
     def make_damp(s):
-        a = lin(DAMP, **s.features()); return np.where(s.land, np.clip(a, .12, .97), DAMP_SEA)
+        a = lin(DAMP, **s.features()); return np.where(s.land, np.clip(1 / (1 + np.exp(-a)), .06, .97), DAMP_SEA)
     def make_dew(s): return dewpoint(np.maximum(s.damp, .05) * vapour(s.t))
     def make_range(s):
-        a = lin(RANGE, one=1, cloud=s.cloud, damp=s.damp, sun=s.sun_ / 300, sunroot=np.sqrt(s.sun_ / 300), sea=s.sea, speed=s.speed, h=s.h[None] / 1000, swing=s.swing); return np.where(s.land, np.clip(a, 3, 22), 1.5)
+        a = lin(RANGE, one=1, damp=s.damp, cloud=s.cloud, sunroot=np.sqrt(s.sun_ / 300), light=s.light / 12, speed=s.speed, swing=s.swing, hot=np.maximum(s.t - 25, 0) / 10); return np.where(s.land, np.clip(a, 3, 22), 1.5)
     def make_wetdays(s):
         return np.where(s.rain > .01, 1 - np.exp(-np.exp(lin(WET, one=1, lnP=s.lnP, t=s.t / 10, storm=s.storm))), 0)
 
