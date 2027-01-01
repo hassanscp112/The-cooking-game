@@ -37,6 +37,10 @@ var cards := {
 	lemon_jug = _jug("lemon_juice", 240.0, 45.0),
 	tahini_jug = _jug("tahini", 270.0, 24.0),
 	yogurt_jug = _jug("yogurt", 270.0, 32.0),
+	# fills all of it again on a journey. Only as it is sold, see market/market.gd and stock/stock.gd
+	mortar_box = {model = "Spice_Box", file = "res://mortar/art/box.glb", paint = "res://mortar/art/box.png", mass = 0.9, sound = "wood",
+		solid = [{box = Vector3(0, 0.027, 0), half = Vector3(0.147, 0.027, 0.057)}, {bar = Vector3(-0.145, 0.112, 0), to = Vector3(0.145, 0.112, 0), r = 0.011}],
+		grips = [{bar = Vector3(0.050, 0.112, 0), to = Vector3(-0.050, 0.112, 0), r = 0.0085, back = Vector3(0, 1, 0), diag = 0.0, any = true}]},
 	# what is left of an aubergine when its burnt skin is pulled off, see input/jobs/mortar_peel.gd
 	aubergine_flesh = {model = "Aubergine_Flesh", file = "res://mortar/art/aubergine_flesh.glb", mass = 0.30, sound = "wet", solid = [{bar = Vector3(0.0026, 0.0268, -0.044), to = Vector3(0, 0.0268, -0.016), r = 0.0250}, {bar = Vector3(0.0008, 0.0232, 0.008), to = Vector3(0.0030, 0.0200, 0.028), r = 0.0190}, {bar = Vector3(0.0045, 0.0172, 0.038), to = Vector3(0.0070, 0.0160, 0.060), r = 0.0140}],
 		grips = [{bar = Vector3(0.0018, 0.0236, 0.006), to = Vector3(0.0055, 0.0192, 0.042), r = 0.0200}, {ball = Vector3(0.0012, 0.0268, -0.030), r = 0.0255}], food = true, goes_in = true, palm = 14.0},
