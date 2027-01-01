@@ -555,7 +555,7 @@ func note(t: String) -> void:
 # -------- the carts one had before
 
 func _page_carts() -> void:
-	var all := Saved.old().slice(0, 6)
+	var all := Saved.old_ones().slice(0, 6)
 	_big = Vector2(460, PAD.y * 2 + 74 + all.size() * 58)
 	var y := _head("Old carts")
 	for c: Dictionary in all:
@@ -841,6 +841,7 @@ func _page_comfort() -> void:
 	var all := [["finger" if phone else "mitten", "Helping hands", "helps"], ["flame", "Burning sign", "smell"], ["flip", "Upside-down look", "flip"]]
 	if phone:
 		all.append(["mitten", "Left-handed", "left"])
+		all.append(["bell" if Marks.PICTURES.has("bell") else "button", "Phone shakes", "shakes"])
 	else:
 		all = [["word", "Names", "names"]] + all + [["mouse", "Hand works on", "works_on"], ["hush", "Quiet when away", "hush"]]
 	if PadInput.on:
@@ -866,7 +867,7 @@ func _page_controls() -> void:
 	if PadInput.on:
 		_pad_controls(y)
 		return
-	var all := [["tap", "Take,\nput down"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["hold", "Cut, stir,\npour, move\na station"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"], ["home", "Put away"], ["slips", "All orders"]] if touch \
+	var all := [["drag", "Look"], ["tap", "Take, put,\ngo there"], ["stick", "Walk,\nfar: run"], ["palm", "Hand for\nthe dot"], ["hold", "Cut, stir,\npour, move\na station"], ["arrow", "Jump"], ["fling", "Throw"], ["spin", "Turn what\nyou hold"], ["home", "Put away"], ["slips", "All orders"]] if touch \
 			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold,\nalso F"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"], ["home", "Put away"], ["slips", "All orders"]]
 	for i in all.size():
 		var c := Control.new()
@@ -953,9 +954,12 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 		"drag":
 			Marks.draw(on, "finger", m + Vector2(0, 8), 5.0, c)
 			Marks.draw(on, "turn", m + Vector2(0, -32), 5.0, Color(0.90, 0.50, 0.20))
-		"stick", "push":
+		"stick":
 			on.draw_arc(m, 36, 0, TAU, 28, Color(c, 0.8), 3.0)
-			on.draw_circle(m + (Vector2(0, -20) if what == "stick" else Vector2(0, -44)), 13, c if what == "stick" else Color(0.90, 0.50, 0.20))
+			on.draw_circle(m + Vector2(0, -20), 13, c)
+		"palm":
+			on.draw_arc(m, 36, 0, TAU, 32, Color(0.90, 0.50, 0.20), 3.5)
+			Marks.draw(on, "mitten", m, 4.0, c)
 		"arrow":
 			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
 			on.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -15), m + Vector2(15, 9), m + Vector2(-15, 9)]), c)

@@ -25,7 +25,7 @@ func words() -> Array[String]:
 func _which_cart() -> void:
 	_keys = _keys and title.over != ""
 	var list: Array[String] = ["GO ON", "NEW CART", "BACK"]
-	if Saved.old():
+	if Saved.old_ones():
 		list.insert(2, "OLD CARTS")
 	title.turn_over(list)
 	hud.cart(Saved.about())
@@ -33,6 +33,9 @@ func _which_cart() -> void:
 
 ## a new one: out on the road with an open cart and a fire one builds, or the cooking cart at the roadside for ever
 func _which_way() -> void:
+	if Phone.here():                                         # only the endless one is for phones
+		_what_cart()
+		return
 	_keys = _keys and title.over != ""
 	title.turn_over(["JOURNEY", "ENDLESS", "BACK"] as Array[String])
 	hud.cart({})
@@ -51,9 +54,9 @@ func _what_cart(journey := false) -> void:
 
 ## one step back from the words that swim there now
 func _words_before() -> void:
-	if "FULL CART" in title.words:
+	if "FULL CART" in title.words and not Phone.here():
 		_which_way()
-	elif "ENDLESS" in title.words and Saved.there():
+	elif ("ENDLESS" in title.words or "FULL CART" in title.words) and Saved.for_here():
 		_which_cart()
 	else:
 		_first_words()
@@ -169,7 +172,7 @@ func choose(w: String) -> void:
 		return
 	title.dunk(w)
 	match w:
-		"COOK" when Saved.there():
+		"COOK" when Saved.for_here():
 			_which_cart()
 		"BACK":
 			_words_before()
