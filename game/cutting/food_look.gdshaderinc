@@ -48,7 +48,7 @@ uniform vec3 box_mid = vec3(0.0);       // the middle of that box, from this pie
 uniform vec3 box_half = vec3(1.0);
 uniform float shrink = 1.0;             // its water has gone: so much smaller
 uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
-uniform vec4 nature = vec4(0.0);        // what cooking did to it besides its colour, see Nature.look(): x glassy, y blistered, z its skin has torn, w wilted
+uniform vec4 nature = vec4(0.0);        // what cooking did to it besides its colour, see Nature.look(): x glassy, y blistered (below 0: a bird's skin, tight and crisp), z its skin has torn, w wilted
 uniform float wet = 0.0;
 uniform float leafy = 0.0;              // 1: leaves that swim in a soup
 uniform float gloss = 0.0;              // how much its skin shines, dry
@@ -366,12 +366,12 @@ void fragment() {
 #endif
 	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
 	float bubble = 0.0;                                      // where its skin has lifted off
-	if (dot(nature, vec4(1.0)) > 0.01) {
+	if (dot(abs(nature), vec4(1.0)) > 0.01) {
 		vec3 spot = place * 300.0;
 		if (nature.x > 0.0) {                                // glassy: one sees into it, so it is darker and deeper than raw, and it shines
 			float far_ = smoothstep(0.0012, 0.0036, length(fwidth(place))) * wet;      // from afar its rings are finer than the picture, and would be a crowd of dots
-			vec3 seam_ = mix(vec3(0.34, 0.20, 0.10), vec3(0.50, 0.20, 0.26), wet);       // in a soup there is light from all sides, no dark pan under it
-			c = mix(c, mix(seam_, mix(vec3(0.78, 0.68, 0.42), vec3(0.84, 0.76, 0.54), wet), mix(smoothstep(0.50, 0.84, line_), 0.80, far_ * 0.7)), nature.x * (UV.x < -0.5 ? 0.80 + 0.12 * wet : 0.45));
+			vec3 seam_ = mix(vec3(0.46, 0.27, 0.11), vec3(0.50, 0.20, 0.26), wet);       // in a soup there is light from all sides, no dark pan under it
+			c = mix(c, mix(seam_, mix(vec3(0.88, 0.76, 0.44), vec3(0.84, 0.76, 0.54), wet), mix(smoothstep(mix(0.46, 0.50, wet), mix(0.80, 0.84, wet), line_), 0.80, far_ * 0.7)), nature.x * (UV.x < -0.5 ? 0.80 + 0.12 * wet : 0.45));
 			shine = max(shine, 0.75 * nature.x);
 		}
 		if (nature.w > 0.0) {                                // wilted: dark, wet, lying on itself
@@ -431,7 +431,8 @@ void fragment() {
 		vec3 most = max(brown_from, brown_to);                // sliced after it was seared: a line of crust goes round the slice
 		b = max(b, max(most.x, max(most.y, most.z)) * (1.0 - smoothstep(0.0004, 0.0022, under_skin)) * step(UV.x, -0.5));
 #endif
-		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75) + 0.22 * rim) * smoothstep(0.03, 0.40, b);
+		float tight = UV.x > -0.5 ? max(-nature.y, 0.0) : 0.0;                             // a bird's skin: an even gold, glassy, with small blisters
+		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75 - 0.35 * tight) + 0.22 * rim) * smoothstep(0.03, 0.40, b);
 		b += bubble * 0.55 * smoothstep(0.10, 0.50, b);       // what stands up gets black first
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
 		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
@@ -439,6 +440,15 @@ void fragment() {
 		c = browned(c, b, grain);
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
+#ifndef IN_PAN
+		tight *= smoothstep(0.08, 0.36, b);
+		if (tight > 0.0) {
+			vec3 v = place * 520.0 + 2.2 * sin(place.zxy * 310.0);
+			vec3 rough_ = vec3(cos(v.x) * sin(v.y + 0.8), cos(v.y) * sin(v.z + 2.1), cos(v.z) * sin(v.x + 1.3));
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rough_, 0.0)).xyz * 0.20 * tight);
+			shine = max(shine, 0.62 * tight * (1.0 - smoothstep(0.80, 1.05, b)) * (0.6 + 0.4 * grain));
+		}
+#endif
 		if (chars && UV.x > -0.5) {
 			vec4 coal = texture(burnt, UV);
 			float all = smoothstep(0.62, 0.92, b + 0.25 * (dot(coal.rgb, vec3(0.5)) - 0.1));

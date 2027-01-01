@@ -32,8 +32,11 @@ func _ready() -> void:
 	var where := OnStation.ALL.filter(func(s: String) -> bool: return s in words)
 	var what := kinds().filter(func(s: String) -> bool: return s in words)
 	for station: String in where if where else OnStation.ALL:
-		for kind: String in what if what else kinds():
+		for kind: String in what if what or loose().any(func(s: String) -> bool: return s in words) else kinds():
 			await _ask(station, kind)
+		for kind: String in loose():
+			if station in ["pan", "pot", "dry"] and (what.is_empty() and not loose().any(func(s: String) -> bool: return s in words) or kind in words):
+				await _ask_loose(station, kind)
 		if quiet.has(station):
 			print("%s does not take: %s" % [station, ", ".join(quiet[station])])
 	print("%d checks fine, %d wrong" % [good, bad])
@@ -46,6 +49,16 @@ static func kinds() -> Array:
 	for kind: String in Cards.all:
 		if Cards.all[kind].get("food", false) and not kind in out and not kind in ["curd", "shavings", "mince"]:      # made of others
 			out.append(kind)
+	return out
+
+
+## and what lies loose in a sack or a bin: rice, lentils, flour ...
+static func loose() -> Array:
+	var out := []
+	for kind: String in Cards.all:
+		var c: Dictionary = Cards.all[kind]
+		if c.get("refills", false) and c.get("grains") is Dictionary and c.grains.size() == 1 and not c.grains.keys()[0] in out:
+			out.append(c.grains.keys()[0])
 	return out
 
 
@@ -109,6 +122,41 @@ func _ask(station: String, kind: String) -> void:
 			k.vanish(x, false)
 	on.clean(station)
 	await get_tree().process_frame
+
+
+## Loose things: in water they drink and get soft, on hot iron they turn golden while somebody stirs, and burn below when nobody does
+func _ask_loose(station: String, kind: String) -> void:
+	on.clean(station)
+	var v := InPan.pan(k) if station == "pan" else on.pot()
+	var g := Grains.at(k)
+	await on.put(station, [] as Array[Item], 0.6, 0.0)
+	g.give(v, Lot.handful({kind: 120.0}), Vector2.ZERO, 0.08)
+	await on.wait(0.6)
+	var l := g.lot(v)
+	for stirs: bool in [true, false] if station != "pot" else [false]:
+		l.clear()
+		g.give(v, Lot.handful({kind: 120.0}), Vector2.ZERO, 0.08)
+		await on.wait(0.4)
+		for s in int(SECS[station]):
+			await on.second(station, [] as Array[Item])
+			if station == "pan":
+				on.fry.irons[v.id].heat = 0.62
+			for i in 4:
+				g.test_fire = 0.6 if station == "dry" else -1.0
+				g._cooks(0.25)
+			if stirs:
+				for i in 4:
+					var a := s * 2.1 + i * 1.57
+					g.stir(v, Vector2.from_angle(a) * 0.04, 0.045, 0.3, Vector2.from_angle(a + 1.57) * 0.045)
+		if station == "pot":
+			check("pot, %s: it gets soft, or thickens the soup" % kind, l.empty() or l.done > 0.5, [l.done, on.soups.brews[v.id].parts])
+		elif stirs:
+			check("%s, %s: stirred it turns golden" % [station, kind], l.toast > 0.12 and l.toast < 0.9, [l.toast, l.crust])
+		else:
+			check("%s, %s: left alone it burns below and stays pale on top" % [station, kind], l.crust > l.toast + 0.3, [l.toast, l.crust])
+	g.test_fire = -1.0
+	l.clear()
+	on.clean(station)
 
 
 func _fat(station: String) -> float:

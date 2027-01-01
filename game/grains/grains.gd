@@ -369,8 +369,10 @@ func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> 
 				if Vector2(l.heap._px[i % Mass.N] - where.x, l.heap._px[i / Mass.N] - where.y).length() < wide:
 					l.heap.tint[i].a = lerpf(l.heap.tint[i].a, m.a, 0.06)
 		l.fit()
-	elif len > 0.0005 and _soup and _soup.wet(it):
+	elif len > 0.0005 and _soup and _soup.wet(it) and not l.dry():
 		_washes(it, l, where, way, len)
+	if l.dry() and l.crust > 0.01:
+		l.mixes_toast(len * clampf(wide / maxf(l.heap.rim.x, 0.01), 0.1, 1.0))
 	l.heap.steep = l.steep()
 	l.heap.blend(where, wide, much, way)
 	_fresh[it.id] = 0.0
@@ -460,13 +462,45 @@ func _cooks(dt: float) -> void:
 		var was := l.heap.ml
 		var had := l.done
 		GrainCooking.step(l, it, _soup, fire_under(it), shut(it), dt)
-		if absf(l.heap.ml - was) > 0.05 or absf(had - l.done) > 0.001 or l.crust > 0.02 and l.secs > 0.0:
+		if absf(l.heap.ml - was) > 0.05 or absf(had - l.done) > 0.001 or l.crust + l.toast > 0.02 and l.secs > 0.0:
 			_dirty[id] = true
 			l.heap.steep = l.steep()
 
 
+## Dry grains on hot iron: here and there one jumps, and one hears it. Only to be seen, every table for itself
+func _hops(it: Item, l: Lot, dt: float) -> void:
+	if not l.dry() or l.heat < 96.0 or l.toast + l.crust > 1.3 or Grain.line(l.kind()).look == 2 or fire_under(it) < 0.25:
+		return
+	_hop_in -= dt * (0.5 + 1.4 * smoothstep(0.1, 0.5, l.toast + l.crust))
+	if _hop_in > 0.0:
+		return
+	_hop_in = _rng.randf_range(0.10, 0.55)
+	var a := _rng.randf() * TAU
+	var r := l.heap.rim.x * 0.62 * sqrt(_rng.randf())
+	var q := Vector2(cos(a), sin(a)) * r
+	if l.heap.deep_at(q.x, q.y) < 0.002:
+		return
+	var from := it.drawn() * Vector3(q.x, l.heap.high_at(q.x, q.y) + 0.002, q.y)
+	if balls.has(it.id) and is_instance_valid(balls[it.id]) and balls[it.id].visible:
+		balls[it.id].hop()
+		Sfx.play("grain_tick", from, _rng.randf_range(0.14, 0.32), _rng.randf_range(0.6, 0.9))
+		return
+	var c := (Grain.line(l.kind()).raw as Color).lerp(Color(0.55, 0.30, 0.10), smoothstep(0.1, 0.6, l.toast) * 0.8)
+	rain.fling(from, Vector3(_rng.randf_range(-0.12, 0.12), _rng.randf_range(0.45, 0.95), _rng.randf_range(-0.12, 0.12)), 0.0, c, 0.0, 0.55 * float(Grain.line(l.kind()).size))
+	Sfx.play("grain_tick", from, _rng.randf_range(0.10, 0.28), _rng.randf_range(0.85, 1.3))
+
+
+var _hop_in := 0.0
+var test_fire := -1.0            # for tests/behaves.gd: as if there were so much fire under everything
+
+
 ## 0..1.25, how hard a fire works on what stands on it
 func fire_under(it: Item) -> float:
+	if test_fire >= 0.0:
+		return test_fire
+	if Frying.fries(it):                                     # thick iron has its own heat, and keeps it for a while
+		var fry := kitchen.get_node_or_null("Frying") as Frying
+		return clampf(inverse_lerp(0.33, 0.86, fry.irons[it.id].heat), 0.0, 1.0) if fry and fry.irons.has(it.id) else 0.0
 	var f := _soup.embers.under(it) if _soup and _soup.embers else 0.0
 	for p in kitchen.parts:
 		if p.has_method("heat_under"):
@@ -530,6 +564,7 @@ func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
 			_runs_out(it, l, dt * 2.0)
 	if far < 9.0:
 		_show(it, l, dt, far)
+		_hops(it, l, dt)
 	elif views.has(it.id):
 		views[it.id].visible = false
 
@@ -834,7 +869,7 @@ func bites(it: Item) -> Array:
 			mix[k] = l.parts[k]
 	if l.oil > 0.0:
 		mix.dihn = l.oil * 0.92
-	var brown: float = maxf(l.mean()[1].a, l.crust * 0.25)
+	var brown: float = maxf(maxf(l.mean()[1].a, l.crust * 0.25), l.toast)
 	return [{kind = l.kind(), grams = Lot.weigh(mix), size = 0.007, done = l.done, brown = brown, black = smoothstep(Browning.DARK, Browning.COAL, l.crust) * 0.6, dry = 1.0 - smoothstep(0.55, 0.9, l.drunk / maxf(l.thirst(), 0.1)) if l.thirst() > 0.0 else 0.0,
 			gave = 0.0, fine = 0.0, how = "pot" if l.done > 0.05 else "", tastes = tastes, soaked = {water = l.drunk}, mix = mix, heat = l.heat}]
 
