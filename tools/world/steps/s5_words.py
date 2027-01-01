@@ -135,9 +135,9 @@ def tell(w, seed=1, years=5, places=6):
 
 
 def usual_year(o, years, k=0):
-    """Which of these years is most like the mean of all, in heat and rain"""
-    a = np.array([[[o[n][k][y * 365:y * 365 + 365][MONTH == m].mean() for m in range(12)] for y in range(years)] for n in ('mean', 'rain')]); a[1] = np.sqrt(a[1]); a -= a.mean(1, keepdims=True)
-    return int((np.abs(a).mean(2) / np.maximum(a.std((1, 2)), 1e-3)[:, None]).sum(0).argmin())
+    """Which of these years is most like the mean of all: every month and the whole year, in heat and rain"""
+    a = np.array([[[o[n][k][y * 365:y * 365 + 365][MONTH == m].mean() for m in range(12)] for y in range(years)] for n in ('mean', 'rain')]); a -= a.mean(1, keepdims=True); far = lambda b: np.abs(b) / np.maximum(b.std(1, keepdims=True), 1e-3)
+    return int((far(a).mean(2) + far(a.mean(2))).sum(0).argmin())
 
 
 SPOT = ('One spot and its weather. months: the twelve months in numbers and words (see weather.json for what each name means). year: one ordinary year, chosen from {} as the one most like their mean. year.days: 365 numbers each, from 1 January on, split them at the spaces. '
