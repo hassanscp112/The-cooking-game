@@ -94,6 +94,9 @@ Hassan: "I told you to remove the fake vegetables", "Even the shop needs to have
 - Heaps hold whole kilos or bunches only: `LOTS` in `stock.py`, the same numbers as in the market. `piles.py` takes off what is over.
 - What stands before the door can be for sale too: `tools/shops/porch_grocery.py` writes `front.json` beside its `.glb`, its places count from 50 on, and `shops.gd` (`BEFORE`, `also()`) puts both together.
 - Round food (`BALLS` in `foods.py`) has its sides spread evenly. From about 24 degrees between two sides on the ink draws a line there, and a tomato looks speckled.
+- What hangs can be for sale too: `crocks.braid`, `chilies` and `herbs` take `goods=`, and `strung()` in `room_grocery.py` hangs them so that every bulb, pepper or sprig is a piece. The cord stays when all is sold. Hang them between 1.3 and 2.0 m: what hangs higher can't be reached, and then it is only decoration.
+- Nothing that looks like food and can't be taken, inside or before the door. Empty baskets and crates, tied sacks and flowers are fine.
+- Parsley on the phone is one whole sprig (`foods.sprig`), thinned leaves look torn. If plain.py says "TOO MANY" the phone gets no room of its own.
 - In the game: `places()`, `on_shelf(place)`, `piece(place, i)`, `left(place, n)` in `game/shops/shops.gd`.
 
 ## Small files
