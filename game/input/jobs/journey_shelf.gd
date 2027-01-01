@@ -1,9 +1,10 @@
 extends EasyJob
-## The shelf that comes with the cloth roof: with it in both hands look at the cart and hold the button. You hang it up beside the board where one cuts, and
+## The shelf that comes with the cloth roof: with it in both hands look at the cart and hold the button. You push its two bars in under the table where one cuts, and
 ## there is room for six more crates. See journey/roof.gd
 
-const UP := 0.60                 # seconds until it is over its place,
-const DOWN := 0.92               # and down
+const UP := 0.60                 # seconds until its bars lie before the irons under the table,
+const DOWN := 1.02               # and are pushed in
+const BEFORE := 0.25             # so far, metres
 
 var _j: Journey
 var _s := 0.0
@@ -49,17 +50,15 @@ func works(dt: float) -> void:
 		_stop()
 
 
-## first away from you, then up: its boards don't pass right before your eyes
+## first to you and to its height, so that its bars come before the irons and never through the table, then straight in
 func thing(_dt: float) -> Transform3D:
 	if not on or _s <= 0.0:
 		return f.hand().held.global_transform
 	var to := JourneyRoof.place(JourneyRoof.SHELF)
-	var a := smoothstep(0.08, UP, _s)
-	var b := smoothstep(0.0, UP * 0.72, _s)
-	var c := smoothstep(UP * 0.92, DOWN, _s)
-	var o := _from.origin.lerp(to.origin, b)
-	o.y = lerpf(lerpf(_from.origin.y, to.origin.y + 0.10, a), to.origin.y, c)
-	o.z += 0.08 * a * (1.0 - c)
+	var b := smoothstep(0.0, UP * 0.75, _s)
+	var o := _from.origin.lerp(to.origin + Vector3(0, 0, BEFORE), b)
+	o.y = lerpf(_from.origin.y, to.origin.y, smoothstep(0.10, UP, _s))
+	o.z -= BEFORE * smoothstep(UP * 0.97, DOWN, _s)
 	return Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), smoothstep(0.0, UP, _s))), o)
 
 

@@ -10,7 +10,7 @@ const DOWN := 0.45                                           # seconds: the cart
 var stand: CartStand
 var keeper: KeeperTrader
 var _sells := false                                          # it has let go of the cart
-var _down := 0.0
+var _sunk := 0.0
 
 
 func _init(number_ := 0) -> void:
@@ -93,8 +93,8 @@ func _is_there_already() -> void:
 	_fast = 0.0
 	_sells = i >= 0 and i < l.plan.size() and l.plan[i].what == "sells"
 	_leads = not _sells
-	_down = 1.0 if _sells else 0.0
-	cart.down = _down
+	_sunk = 1.0 if _sells else 0.0
+	cart.down = _sunk
 	_all_go(0.0)
 	if _sells:
 		_at_its_place()
@@ -128,7 +128,7 @@ func has_to_be_there() -> void:
 		_at = _line().at.stand
 		_leads = false
 		_sells = true
-		_down = 1.0
+		_sunk = 1.0
 		cart.down = 1.0
 		_all_go(0.0)
 
@@ -141,8 +141,8 @@ func _process(dt: float) -> void:
 	cart.hides(not _near)
 	if keeper or not _near:
 		return
-	_down = move_toward(_down, 0.0 if _leads else 1.0, dt / DOWN)
-	cart.down = smoothstep(0.0, 1.0, _down)
+	_sunk = move_toward(_sunk, 0.0 if _leads else 1.0, dt / DOWN)
+	cart.down = smoothstep(0.0, 1.0, _sunk)
 	_goes_along(dt)
 
 

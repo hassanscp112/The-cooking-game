@@ -694,6 +694,7 @@ func _draw_aim() -> void:
 		return
 	var way := Vector2.ZERO
 	var dots := []
+	var pressed := true
 	var tips := []               # broad arrow heads, in steps. Never dots to the left and right of a line: that would be a cross
 	match _way:
 		"down":
@@ -722,6 +723,13 @@ func _draw_aim() -> void:
 				for i in 2:
 					dots.append(Vector2(s * (74 + i * 13), 0))
 				tips.append([Vector2(s * 124, 0), Vector2(s, 0)])
+		"click":                                            # down and up again, and it was heard
+			pressed = t > 0.30 and t < 0.48
+			way = Vector2(0, 6.0 if pressed else 0.0)
+			var open := smoothstep(0.30, 0.55, t)
+			if open > 0.0 and t < 0.75:
+				for i in 7:
+					dots.append(Vector2.from_angle(PI + PI * (i + 0.5) / 7.0) * lerpf(44.0, 66.0, open))
 		"hold":                                             # stay on it: dots go round until it comes up
 			for i in 14:
 				if t * 1.35 > i / 14.0:
@@ -747,7 +755,7 @@ func _draw_aim() -> void:
 				var q: Vector2 = at + n[0] - along * (4.0 + i * 6.0)
 				var half := along.abs() * 3.0 + along.orthogonal().abs() * (3.0 + i * 5.0) + Vector2(ink, ink)
 				_aim.draw_rect(Rect2((q - half).round(), half * 2.0), INK if ink else CARROT)
-	_inked_on(_aim, "finger" if touch else "mouse", at + way, 4.0)
+	_inked_on(_aim, "finger" if touch else "mouse" if pressed else "bare", at + way, 4.0)
 	if _way == "wheel" and not touch:
 		_aim.draw_rect(Rect2((at + dots[0]).round() - Vector2(4, 7), Vector2(8, 14)), CARROT)
 

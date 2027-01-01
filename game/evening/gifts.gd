@@ -51,7 +51,7 @@ static func shapes() -> Dictionary:
 
 ## can it come at all in this version of the game?
 static func there(g: Dictionary) -> bool:
-	if g.has("gone") or g.get("journey", false) and not Journey.on:
+	if g.is_empty() or g.has("gone") or g.get("journey", false) and not Journey.on:
 		return false
 	for p: String in g.get("parts", []):
 		if not Plugs.all().any(func(q: RefCounted) -> bool: return str(q.get("title")) == p and q.get("node") and ResourceLoader.exists(q.node)):

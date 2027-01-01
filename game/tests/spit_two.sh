@@ -39,7 +39,8 @@ for when in ("first", "last"):
         for i in set(o) & set(a):
             p, q = a[i], o[i]
             far = 0.05 if when == "last" else 0.35                    # it still turns the first time, and nobody looks at the same moment
-            if p[0] != q[0] or abs(p[3] - q[3]) > .5 or max(abs(x - y) for x, y in zip(p[1], q[1])) > far or max(abs(x - y) for x, y in zip(p[2], q[2])) > 0.05:
+            less = 0.05 if when == "last" else 0.12                   # and it roasts: two seconds between two looks are twelve at `fast 6`
+            if p[0] != q[0] or abs(p[3] - q[3]) > .5 or max(abs(x - y) for x, y in zip(p[1], q[1])) > far or max(abs(x - y) for x, y in zip(p[2], q[2])) > less:
                 bad.append("%s, %s sees %d as %s, not %s" % (when, n, i, q, p))
 last = t[0].get("last", {})
 if not any(x[0][-1] == "-1" for x in last.values() if len(x[0]) == 3): bad.append("nothing was cut off")

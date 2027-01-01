@@ -255,3 +255,47 @@ func looks() -> void:
 	await see(leg_())
 	await secs(0.3)
 	await _snap(dir + "/pack.png", Vector3.INF, Vector3.ZERO)
+
+
+# ------------------------------------------------------------ film: --write-movie OUT.avi --fixed-fps 30 ... -- film sign journey
+
+## All through the cook's own eyes: the cutting board is taken, the tripod is looked at, the sign is turned, the board is taken again, the tripod is packed, and the
+## sign says CAMP again
+func film_sign() -> void:
+	var it := k.thing(0)
+	var was := it.global_transform
+	await go_to(from_cart(c.head).x, -2.2, was.origin)
+	await go_to(-2.55, -1.35, was.origin)
+	roll(true)
+	await secs(0.5)
+	await _takes(it, was)
+	await go_to(-0.2, -2.7, leg_())
+	await see(leg_(), 0.5)
+	await secs(1.2)
+	await go_to(2.0, -2.2, t.board.global_position)
+	await hold(t.board.global_position, func() -> bool: return t.packing)
+	await secs(1.3)
+	await go_to(-2.55, -1.35, was.origin)
+	await _takes(it, was)
+	await go_to(-0.2, -2.7, leg_())
+	await pack_()
+	await secs(0.6)
+	await go_to(2.0, -2.2, t.board.global_position)
+	await hold(t.board.global_position, func() -> bool: return not t.packing)
+	await secs(1.0)
+	await go_to(0.3, -2.9, t.spot() + Vector3.UP)
+	await sets_up_()
+	await secs(1.0)
+	roll(false)
+
+
+func _takes(it: Item, was: Transform3D) -> void:
+	await see(was.origin + was.basis.x * 0.1, 0.5)
+	await secs(0.5)
+	print("TAKES ", f.job, " ", job_())
+	await press()
+	await secs(0.9)
+	await see(was.origin, 0.3)
+	await press()
+	await secs(0.9)
+	print("LAID ", it.holders, " ", it.global_position.distance_to(was.origin))

@@ -37,6 +37,28 @@ func _endless() -> void:
 	_was = _look()
 
 
+## the table at the back really rests on the cart: its two props stand on blocks at the posts, and go up with it without going through anything
+func _props() -> void:
+	var cart := j.cart
+	var legs := cart.get_node("Tail/Legs") as Node3D
+	var long := OpenCart._prop().length()
+	var here := cart.global_transform.affine_inverse()
+	var foot := func(s: float) -> Vector3: return here * legs.global_transform * Vector3(0, -long, s * OpenCart.FOOT.z)
+	for s: float in [-1.0, 1.0]:
+		check("the table's prop stands on its block", foot.call(s).distance_to(OpenCart.FOOT * Vector3(1, 1, s)) < 0.003, foot.call(s))
+	var through := []
+	for i in 51:
+		cart.parked(i / 50.0)
+		var f: Vector3 = foot.call(1.0)
+		var top: Vector3 = here * legs.global_position
+		for n in 11:                                         # all along it: behind the posts, or right on the block
+			var q := f.lerp(top, n / 10.0)
+			if q.x > -OpenCart.HALF.x - 0.010 or n == 0 and q.y < OpenCart.FOOT.y - 0.004 and q.x > -OpenCart.HALF.x - 0.034:
+				through.append([i / 50.0, n, q.snappedf(0.001)])
+	check("and it folds up without going through the cart", through.is_empty(), through.slice(0, 4))
+	cart.parked(1.0)
+
+
 func _sets_out() -> void:
 	main.to_front()
 	Saved.start_new(false, true)
@@ -46,6 +68,7 @@ func _sets_out() -> void:
 	check("a journey", Journey.on and k.tables[0].half == OpenCart.HALF)
 	check("the rail for the slips is on this cart too", k.tables[0].gap(Vector2(e.rail.position.x, e.rail.position.z + 0.02)) == 0.0 and Evening.SLIP_Z > OpenCart.EDGE - 0.03, e.rail.position)
 	check("no stoves, no shelf wagon, but a back board", k.tables.map(func(t: Table) -> String: return t.spot).all(func(s: String) -> bool: return s in ["", "tray_stand", "tail"] or s.begins_with("shop")), k.tables.map(func(t: Table) -> String: return t.spot))
+	_props()
 	check("one pot, over the fire", k.of("pot").is_empty() and k.of("cauldron").size() == 1)
 	var board := thing("board")
 	check("the board lies on the back board", board.global_position.distance_to(board.home.origin) < 0.03 and k.table_at(Vector2(board.global_position.x, board.global_position.z)).spot == "tail", [board.global_position, board.home.origin])

@@ -102,6 +102,7 @@ Checks: `-- _slip_and_coins _how_much _asleep _gates _low_fire _something_big _h
 ## Families
 - Some travelers bring one or two children, never more than there are seats beside them (`Guests._children`, `FAMILY`, `TWO`; `Evening.may_bring()` says how many are allowed). Which child belongs to whom: `kid` in `Figure.KINDS`. For a test: `next_kids = ["kid_spoon"]`, or `[]` for nobody.
 - A child is a figure like all others with `child = true`, built by `hooded/kids.py` at about two thirds of the size; `top` is where its hood ends. It walks at its parent's hand, hangs from the counter to order and to fetch its food (`UP`, `OVER`), tastes there with its face to the cook, climbs on the log and lets its legs dangle.
+- Hand in hand: the parent says where the two hands meet (`Traveler.meet`), never further from either shoulder than that arm reaches, and the child, who moves after it, puts its hand there (`met`). A tall one bends its knees for a small child (`bows`). Check: `_hand_in_hand` in `tests/run.gd`, also with `--fixed-fps 20`, and with `ALL=lantern,nest` in front for every child with these parents. Do that after making a figure or a child taller, smaller or with other arms.
 - Everyone in a family has a slip, a meal and coins of their own. Who has eaten rests on the log (`resting`) until all have, then they go home together.
 
 ## A full camp

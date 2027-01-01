@@ -31,6 +31,7 @@ STATIONS = {
     "meat": ("sheep", "MEAT", "over", (0.34, 0.40), "burnt", 380),
     "chop": ("cleaver", "CHOP", "beside", (0.54, 0.160), "cut", 400),
     "pans": ("pan", "PANS", "beside", (0.54, 0.160), "cut", 400),
+    "cats": ("cat", "CATS", "beside", (0.262, 0.092), "burnt", 640),
     "cut": ("cleaver", "CUT", "beside", (0.52, 0.17), "burnt", 400),
     "camp": ("pot", "CAMP", "beside", (0.42, 0.155), "cut", 420),      # the two sides of the sign on the open cart, travel/sign.gd
     "road": ("road", "ROAD", "beside", (0.42, 0.155), "cut", 420),

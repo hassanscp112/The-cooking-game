@@ -178,7 +178,9 @@ func _dress() -> void:
 	_poles.name = "Poles"
 	var g := Joinery.new()
 	for l: Vector3 in LAMPS:
-		g.rod(Vector3(l.x, 0.45, l.z), l - Vector3(0, 0.11, 0), 0.022, 0.32)      # The lamp stands on top of it. A pole that went on up behind its two plates looked like a cross
+		for y: float in [OpenCart.TOP - 0.032, OpenCart.TOP - 0.094]:               # two irons hold it at the end of the bed and at the beam under it
+			g.metal.box(Vector3(l.x - signf(l.x) * 0.017, y, l.z), Vector3(0.046, 0.011, 0.0265), 0.9)
+		g.rod(Vector3(l.x, OpenCart.TOP - 0.16, l.z), l - Vector3(0, 0.11, 0), 0.022, 0.32)      # The lamp stands on top of it. A pole that went on up behind its two plates looked like a cross
 		for y: float in [-0.10, 0.10]:
 			g.metal.box(l + Vector3(0, y, 0), Vector3(0.056, 0.012, 0.056), 0.9)
 		for k in 4:

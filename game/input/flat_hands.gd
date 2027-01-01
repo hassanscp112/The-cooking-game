@@ -983,7 +983,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
 		job = "stir"
-	elif held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85:
+	elif held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85 or v is CatBowl and CatDish.scraps(held):      # a whole fish lies across the cats' dish
 		job = "drop"
 	if job == "":
 		return false
@@ -1328,7 +1328,7 @@ func _comes_to(h: Hand, it: Item, t := it.global_transform, near := _spot) -> Ar
 		var side := flat.cross(Vector3.UP).normalized()
 		var was := win
 		var up := atan2(win.basis.z.y, flat.length())
-		while up < 1.25 and flat.length() > 0.2 and _steep(win * Hand.WRIST) > 0.60:      # no more than it must
+		while up < 1.25 and flat.length() > 0.2 and _steep(win * Hand.WRIST) > 0.52:      # no more than it must
 			up += 0.05
 			var b := Basis(side, up - atan2(was.basis.z.y, flat.length()))
 			win = Transform3D(b * was.basis, tips + b * (was.origin - tips))
@@ -1385,7 +1385,8 @@ func _up_and_out(goal: Transform3D) -> Transform3D:
 		_well = null
 		_r.turn_to()
 		return goal
-	var p := _well.global_transform * _from_well
+	var room := maxf(0.0, float(_well.card.solid[0].wall[-1][0]) - it.round_part() - 0.01)      # one that lies at the wall comes up clear of the rim
+	var p := _well.global_transform * (Vector3(_from_well.x, 0, _from_well.z).limit_length(room) + Vector3(0, _from_well.y, 0))
 	return Transform3D(goal.basis, Vector3(p.x, rim + 0.05 + it.global_position.y - low, p.z))
 
 
@@ -2768,7 +2769,10 @@ func _on_ground(want: Vector3) -> void:
 	q.motion = Vector3.DOWN * 0.40
 	var wide := maxf(it.round_part(), minf(it.wide(), 0.25))
 	_place_ok = false
-	for k in 90:
+	var round_it := false                                    # you point at something nothing is put on: a large tray finds its room further out
+	for k in 220:
+		if k >= 90 and not round_it:
+			return
 		var at_ := Vector2(want.x, want.z) + Vector2.from_angle(k * 2.39996) * 0.055 * sqrt(k)
 		var feet := at_.distance_to(cook.place)
 		if at_.distance_to(Vector2(_not_under.x, _not_under.z)) < _not_under.y:
@@ -2777,6 +2781,9 @@ func _on_ground(want: Vector3) -> void:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at_.x, want.y + 0.35, at_.y), Vector3(at_.x, want.y - 0.5, at_.y), 1 | Item.LAYER, own)
 		var there := space.intersect_ray(ray)
+		if there and there.collider.has_meta("no_put"):
+			round_it = true
+			continue
 		if there.is_empty() or there.collider is Item or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
 			continue
 		var y: float = there.position.y
@@ -2786,10 +2793,20 @@ func _on_ground(want: Vector3) -> void:
 			q.shape = f[0]
 			q.transform = Transform3D(b, p) * (f[1] as Transform3D)
 			free = minf(free, space.cast_motion(q)[0])
-		if free < 1.0 and free > 0.2 and p.y - 0.40 * free - _reaches(b, Vector3.DOWN) < y + 0.06:
+		if free < 1.0 and free > 0.2 and p.y - 0.40 * free - _reaches(b, Vector3.DOWN) < y + 0.06 and not _leans_on(q, Transform3D(b, p + Vector3.DOWN * (0.40 * free + 0.03))):
 			_place = Transform3D(b, Vector3(at_.x, p.y - 0.40 * free + 0.002, at_.y))
 			_place_ok = true
 			return
+
+
+## would an edge of it lie on something nothing is put on, like the wood round the cats' dish?
+func _leans_on(q: PhysicsShapeQueryParameters3D, at_: Transform3D) -> bool:
+	for f: Array in _foot.shapes:
+		q.shape = f[0]
+		q.transform = at_ * (f[1] as Transform3D)
+		if _space().intersect_shape(q, 8).any(func(h: Dictionary) -> bool: return h.collider.has_meta("no_put")):
+			return true
+	return false
 
 
 func _on_table(on: Table, want: Vector3, any_way := false) -> void:

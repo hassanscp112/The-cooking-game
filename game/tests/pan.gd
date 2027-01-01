@@ -618,7 +618,7 @@ func _turner_turns() -> void:
 		var b: Tumble.Bit = t.bits[i % t.bits.size()]
 		var other: Tumble.Bit = t.bits[(i + 1) % t.bits.size()]
 		await look_at_bit(b)
-		check("over the pan it wants to turn", f.job == "turn", f.job) if i == 0 else null
+		check("over the pan it wants to turn", f.job == "flip once", f.job) if i == 0 else null
 		var was := [b.side, other.side]
 		f.grip = true
 		await wait(0.06)
@@ -691,8 +691,28 @@ func _turner_pushes() -> void:
 	await wait(0.6)
 	check("swiped to the left, it goes to the left", (left - before).dot(way) < -0.04, (left - before).dot(way))
 	check("and back again what lies in its way", those.size() >= 1 and many >= those.size() * 0.7, "%d of %d, then %d" % [few, those.size(), many])
-	check("and stays in the pan", t.bits.size() >= n - 1, "%d of %d" % [t.bits.size(), n])
+	check("and stays in the pan", t.bits.size() == n, "%d of %d" % [t.bits.size(), n])
 	check("nothing sticks through the iron", deepest() < 0.006, deepest())
+	# a broad slice, shoved to all sides as fast as one likes
+	for b in t.bits.duplicate():
+		k.vanish(k.thing(b.id))
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 2))
+	await wait(1.6)
+	var far := []
+	for i in 12:
+		if t.bits.is_empty():
+			break
+		await look_at_bit(t.bits[0])
+		f.grip = true
+		await wait(0.05)
+		await move(Vector2.from_angle(TAU * i * 5 / 12.0) * 0.5, 0.12 if i % 2 else 0.35)
+		await wait(0.2)
+		f.grip = false
+		await wait(0.4)
+		if t.bits:
+			var l := t.now.affine_inverse() * t.bits[0].at.origin
+			far.append(snappedf(Vector2(l.x, l.z).length(), 0.001))
+	check("nor does a slice go over the rim", far.size() == 12, far)
 
 
 func _turner_lifts() -> void:
