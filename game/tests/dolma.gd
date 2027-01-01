@@ -8,7 +8,7 @@ var soup: Liquids
 
 
 func tests() -> Array[Callable]:
-	return [_rolling, _by_clicks, _in_one_go, _another_pinch, _onions, _vegetables, _chops, _into_the_palm, _walking_off, _pressing, _stove_door, _cooking_dolma, _burning, _washing, _cooking_rice, _turning_rice, _turning_dolma, _sharing, _under_the_plate, _serving, _saffron, _late_friend, _with_a_finger]
+	return [_rolling, _by_clicks, _in_one_go, _another_pinch, _onions, _vegetables, _chops, _into_the_palm, _walking_off, _pressing, _stove_door, _cooking_dolma, _burning, _washing, _onto_the_stove, _cooking_rice, _turning_rice, _turning_dolma, _sharing, _under_the_plate, _serving, _saffron, _late_friend, _with_a_finger]
 
 
 func find() -> void:
@@ -424,6 +424,31 @@ func _washing() -> void:
 	await wait(0.3)
 	check("washing takes the starch out of it", l.starch < dull - 0.15, [dull, l.starch])
 	check("into the water", soup.brews[bowl.id].parts.get("starch", 0.0) > 0.0, soup.brews[bowl.id].parts)
+
+
+## taken with a click and put down with a click where the fire is: from in front of it, and from as far as an arm reaches
+func _onto_the_stove() -> void:
+	for from: Vector2 in [Vector2(-1.45, -0.75), Vector2(-1.05, -0.82)]:
+		await again()
+		g._arrive(thing("wide_pot").id, Lot.handful({rice = 500.0}, {starch = 0.2}), Vector2.ZERO, 0.13)
+		var pot := thing("wide_pot")
+		await by(-0.5, -0.9, pot)
+		await click()
+		await wait(0.8)
+		check("the pot is in the hands", f.hand().held == pot, what())
+		var p := d.table.out(from)
+		var fire := Vector3(d.STOVE.x, DolmaStation.SEAT, d.STOVE.y)
+		await stand(p.x, p.y, fire)
+		f.look_to(fire)
+		await wait(0.5)
+		await click()
+		await wait(1.0)
+		var at := pot.global_position
+		check("and stands on the stove, in the middle of the fire", pot.holders.is_empty() and Vector2(at.x - fire.x, at.z - fire.z).length() < 0.02 and absf(at.y - fire.y) < 0.02, [from, at, fire, what()])
+		await by(-1.45, -0.75, pot, Vector3(0, 0.05, 0))
+		await click()
+		await wait(0.8)
+		check("and comes off it again", f.hand().held == pot, what())
 
 
 func _cooking_rice() -> void:
