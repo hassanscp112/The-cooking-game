@@ -6,7 +6,7 @@ extends HandJob
 
 const CALM := 0.42               # of what can run out of it at most: so much runs while you only hold
 const SPLASH := 0.80             # seconds a click lasts
-const ALL_OUT := 1.70            # and when it is food that slides out: then it is all of it
+const ALL_OUT := 1.70            # and when it is food that slides out: then it is all of it. Out of something deep it takes a little longer
 const LEANS := Vector2(3.4, 0.9)  # radians a second it goes over by itself: with a liquid in it, and with food that has to slide out
 
 const SOME := 40.0                # millilitres: with less than that it is the food in it that has to come out, a fried egg in its butter
@@ -113,7 +113,7 @@ func _steady(it: Item, ml: float) -> float:
 	if l == null or h == null:
 		return 0.0
 	if ml <= SOME:
-		return 1.5
+		return empties(it)
 	var stays := ml + l._taken(it, h, ml) - float(Liquids.MOST.get(it.kind, it.card.get("most", 300.0))) * CALM / 4.2
 	var a := 0.0
 	var b := 1.95
@@ -139,7 +139,7 @@ func end(moved: float, seconds: float) -> void:
 	_stop = 0.0
 	if moved < 0.03 and seconds < 0.22:
 		_click = 0.0
-		_lasts = SPLASH if _runny(f.hand().held) > SOME else ALL_OUT
+		_lasts = SPLASH if _runny(f.hand().held) > SOME else ALL_OUT * _steady(f.hand().held, 0.0) / 1.5
 
 
 func busy() -> bool:

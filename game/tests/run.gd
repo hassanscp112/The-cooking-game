@@ -441,6 +441,9 @@ func _putting_down() -> void:
 				if o != it and o not in it.cargo:
 					before[o] = o.global_position
 			await put(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.1))
+			if k.flat.state == FlatHands.POUR:                # there was a bowl under it: then all that is in it goes in there
+				await wait(2.5)
+				continue
 			await wait(0.3)
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine

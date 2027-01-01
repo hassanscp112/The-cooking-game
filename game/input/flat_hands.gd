@@ -117,6 +117,7 @@ var _tip := 0.0                  # radians
 var _leaned := 0.0               # so far it leans by itself while you press, and so far you pulled it
 var _pulled := 0.0
 var _whole := false              # it goes on until all is out, after a click
+var _rights := -1.0              # seconds since that is over: it comes upright above the pot before it goes away, or the rest falls beside
 var _shown_tip := 0.0
 var _tip_v := 0.0
 var _ring := Vector2.ZERO        # where the ladle is in the pot
@@ -346,9 +347,11 @@ func frame(dt: float) -> void:
 			_pour(dt)
 			if up and _t < 0.22 and _moved < 0.03:               # just a click: all of it slides out
 				_whole = true
-			elif up and not _whole or down and _whole or _whole and _t > 1.7:
+			elif _rights < 0.0 and (up and not _whole or _whole and (_t > 2.3 or h.held.cargo.is_empty() and _tip > 1.0)):      # a second click doesn't stop it
 				if _tip > 1.0:
 					done.pour = true
+				_rights = 0.0
+			elif _rights >= 0.0 and (_shown_tip < 0.3 or _rights > 0.4):
 				_go(CARRY)
 		STIR:
 			_do_stir(dt)
@@ -2295,6 +2298,7 @@ func _use() -> void:
 			_leaned = 0.0
 			_pulled = 0.0
 			_whole = false
+			_rights = -1.0
 			_shown_tip = 0.0
 			_tip_v = 0.0
 			_go(POUR)
@@ -2739,11 +2743,15 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 
 
 func _pour(dt: float) -> void:
-	_pulled = clampf(_pulled + drag.y * 3.6, -1.7, 1.7)
+	var most := HandJob.empties(hand().held)
+	_pulled = clampf(_pulled + drag.y * 3.6, -1.95, 1.95)
 	if _whole or _was and _t > WAITS and HandJob.helped():
-		_leaned = minf(_leaned + dt * (HandJob.FOOD_SLIDES if _whole else 0.9), 1.5)
-	_tip = move_toward(_tip, HandJob.tipped(_leaned, _pulled, 1.7), dt * HandJob.FOOD_SLIDES)
-	var show := maxf(_tip, 0.22 * smoothstep(0.05, 0.25, _t))        # it leans a little by itself: go on
+		_leaned = minf(_leaned + dt * (HandJob.FOOD_SLIDES if _whole else 0.9), most)
+	_tip = move_toward(_tip, HandJob.tipped(_leaned, _pulled, maxf(1.7, most)), dt * HandJob.FOOD_SLIDES)
+	if _rights >= 0.0:
+		_rights += dt
+		_tip = 0.0
+	var show := maxf(_tip, 0.22 * smoothstep(0.05, 0.25, _t) * float(_rights < 0.0))        # it leans a little by itself: go on
 	var e := Glide.ease_to(_shown_tip, _tip_v, show, 0.13, dt)
 	_shown_tip = e.x
 	_tip_v = e.y

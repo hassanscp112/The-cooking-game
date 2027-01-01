@@ -14,7 +14,7 @@ var _root := -1
 
 
 func tests() -> Array[Callable]:
-	return [_take_it, _over_it, _press, _board_waits, _by_hand, _switched_off, _ladle_stays]
+	return [_take_it, _over_it, _press, _board_waits, _by_hand, _switched_off, _ladle_stays, _walnuts]
 
 
 func liquids() -> Liquids:
@@ -280,6 +280,38 @@ func _ladle_stays() -> void:
 			if clicks == 1 and water > 0.0:
 				check("the first click fills the ladle", k.ask("pours", ladle), grams(ladle))
 		check("%d ml in the pot: the ladle stays in there after %d clicks" % [water, 2 if water > 0.0 else 1], clicks == (2 if water > 0.0 else 1) and ladle.global_position.distance_to(pot.global_position) < 0.4, clicks)
+
+
+## A bowl full of walnuts goes into the pot whole, by a click, by holding and by pulling down, and none of them falls beside
+func _walnuts() -> void:
+	var l := liquids()
+	var pot: Item = thing("pot")
+	for how: String in ["a click", "only holding", "pulling down"]:
+		await fresh()
+		k.tidy()
+		await wait(0.5)
+		for o: Item in k.items.filter(func(i: Item) -> bool: return i.inside == pot or i in pot.cargo):
+			k.vanish(o)
+		var nuts: Array = k.items.filter(func(i: Item) -> bool: return i.kind == "walnut")
+		var bowl := thing("bowl")
+		for o: Item in k.items:
+			if o.kind == "bowl" and o.global_position.distance_to(nuts[0].global_position) < bowl.global_position.distance_to(nuts[0].global_position):
+				bowl = o
+		loose(pot)
+		await give(bowl)
+		await before(func() -> Vector3: return mouth(pot), func() -> bool: return f.job == "pour")
+		f.grip = true
+		if how == "a click":
+			await wait(0.1)
+			f.grip = false
+		for i in 180:
+			if how == "pulling down":
+				f.drag += Vector2(0, 0.02)
+			await get_tree().process_frame
+		f.grip = false
+		await wait(1.0)
+		var there := nuts.filter(func(o: Item) -> bool: return is_instance_valid(o) and Vector2(o.global_position.x - pot.global_position.x, o.global_position.z - pot.global_position.z).length() < pot.round_part()).size()
+		check("%s: all %d walnuts are in the pot" % [how, nuts.size()], there == nuts.size() and bowl.cargo.is_empty() and not nuts.is_empty(), [there, bowl.cargo.size(), f.job])
 
 
 func in_hand_now() -> Item:

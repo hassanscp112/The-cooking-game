@@ -35,6 +35,12 @@ static func easiest(way: String) -> String:
 	return "hold" if helped() else way
 
 
+## so far it has to tip until the last piece is out, radians: a pan is empty on its edge, out of a bowl the last walnut only rolls when it is past that
+static func empties(it: Item) -> float:
+	var h := Hollow.of(it)
+	return 1.5 if h == null or h.brim.y - h.bottom < h.brim.x * 0.5 else 1.95
+
+
 const FOOD_SLIDES := 1.45        # radians a second at most, as long as food has to slide out of it: faster, and it flies past
 
 ## How far something is tipped that leans by itself while you press: pulling tips it where you want it at once, pushing up holds it back
