@@ -9,6 +9,7 @@ const FLIES := 90                        # shreds in the air at once
 const TELL := 0.1
 const TRUTH := 3.0
 const CROCK := 39810                    # its number and that of its ladle, the same for everybody
+const WHEEL := 39812                    # and the wheel that cuts
 
 var kitchen: Kitchen
 var all := {}                            # number of the dough -> Pizza
@@ -72,6 +73,9 @@ func _set_table() -> void:
 	heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.add_child(heap)
 	_set_bowls(spot)
+	if not kitchen.by_id.has(WHEEL):                          # it lies at the end of the step, on its side: on the rim of its disc and the knob of its handle
+		var t: Transform3D = spot.call(0.965, 0.062, deg_to_rad(-158.0))
+		kitchen.make("pizza_wheel", WHEEL, Transform3D(t.basis * Basis(Vector3.RIGHT, deg_to_rad(4.1)) * Basis(Vector3.BACK, PI / 2), t.origin + Vector3.UP * 0.0045))
 	if kitchen.host():
 		for one in tubs:
 			_stock(one, _next_number(), false)
@@ -86,6 +90,16 @@ func _in_crock() -> Transform3D:
 	var c := kitchen.thing(CROCK)
 	var arm := Basis(Vector3.UP, shelf.turn) * Vector3(-0.80, 0, 0.60)
 	return Transform3D(Basis(Vector3.UP, atan2(arm.x, arm.z)), c.global_position + Vector3.UP * (float(Cards.all.sauce_crock.solid[0].floor) + 0.043))      # level its handle just clears the rim
+
+
+## the ladle, while it waits in the crock on this step, or null
+func in_crock() -> Item:
+	var c := kitchen.thing(CROCK)
+	var l := kitchen.thing(CROCK + 1)
+	if c == null or l == null or c.holders or l.holders or c.global_basis.y.y < 0.9:
+		return null
+	var off := l.global_position - c.global_position
+	return l if Vector2(off.x, off.z).length() < 0.08 and absf(off.y) < 0.12 else null
 
 
 ## The crock's own ladle goes back into it, wherever on this table or its shelf you point: it is far too long to lie beside a dough
@@ -233,6 +247,19 @@ func _edge(d: Dough, q: Vector3) -> float:
 ## how far out its edge is that way, metres
 func edge(d: Dough, way: Vector2) -> float:
 	return (all[d.id] as Pizza).far(way.angle()) if all.has(d.id) else d.edge_at(way.normalized()) if way.length() > 0.001 else d.radius
+
+
+## How a calm hand goes over a whole dough by itself: round and round, from where it is out to the edge and back to the middle. `at`: where it is now, on
+## the dough, `most`: so far out it goes, `v`: metres a second. Gives back its speed. `out`: [1 or -1], whether it is on its way out, and it is turned round here
+static func glide(at_: Vector2, most: float, v: float, out: Array, lane := 0.045) -> Vector2:
+	var r := at_.length()
+	if r > most - 0.004:
+		out[0] = -1.0
+	elif r < 0.014:
+		out[0] = 1.0
+	var way := at_ / r if r > 0.001 else Vector2.DOWN
+	var turns := v / maxf(r, 0.024)                            # no whirl in the middle
+	return way.orthogonal() * turns * r + way * out[0] * lane / TAU * turns
 
 
 func at(d: Dough) -> Pizza:
