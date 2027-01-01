@@ -3,7 +3,7 @@ extends Node
 ## Do things lie on them where they lay on the plain table, does what one sees fit what is solid, can feet get in, do the lanterns burn at the
 ## right time, and what does it all cost.
 
-const MOST := 9300                                            # triangles for all of them: 7600 agreed with the hands thread, and the butcher's stall
+const MOST := 9800                                            # triangles for all of them: 7600 agreed with the hands thread, the butcher's stall, and the bakers' bench grew longer
 var bad := 0
 
 
@@ -109,7 +109,7 @@ func _walk(k: Kitchen, t: Table, skin: Mesh) -> void:
 func _hollow(t: Table) -> void:
 	var space := t.get_world_3d().direct_space_state
 	var ok := true
-	for q: Vector2 in [Vector2(0.875, 0), Vector2(0.76, 0.17), Vector2(0.99, -0.17), Vector2(0.99, 0.17), Vector2(0.76, -0.17)]:
+	for q: Vector2 in [Vector2(1.205, 0), Vector2(1.09, 0.15), Vector2(1.32, -0.15), Vector2(1.32, 0.15), Vector2(1.09, -0.15)]:
 		var p := t.out(q)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 1.2, p.y), Vector3(p.x, 0.2, p.y), 1))
 		ok = ok and hit and absf(hit.position.y - 0.60) < 0.004

@@ -51,8 +51,9 @@ func _ready() -> void:
 	_set_table()
 
 
-## Its own shelf behind the bakers' table. From your right to your left: the tub with the cheese, the crock with the sauce, five little bowls,
-## and a ladle that waits in the sauce, so that nobody has to come with the one out of the soup
+## Its own step behind the bakers' bench. From your right to your left: the tub with the cheese, the crock with the sauce, five bowls with a hand's
+## width between them, and a ladle that waits in the sauce, so that nobody has to come with the one out of the soup.
+## Each of them has worn a ring into the wood, see tools/stations/bakers_bench.py
 func _set_table() -> void:
 	shelf = PizzaShelf.of(kitchen.bring_table("end_left"))
 	kitchen.tables.append(shelf)
@@ -62,7 +63,7 @@ func _set_table() -> void:
 		return Transform3D(Basis(Vector3.UP, shelf.turn + turn), Vector3(p.x, shelf.top + 0.001, p.y))
 	var skin := Paint.part("res://pizza/pizza.glb", "Tub")
 	skin.material_override = Paint.mat("res://pizza/pots.png")
-	var c := _tub("melting_cheese", spot.call(-0.49, 0.0, 0.7), 0.135, 0.085, 0.082)
+	var c := _tub("melting_cheese", spot.call(-0.74, 0.0, 0.7), 0.135, 0.085, 0.082)
 	c.add_child(skin)
 	var heap := MeshInstance3D.new()
 	heap.mesh = Shreds.heap(0.118, 0.034, 34, 7)
@@ -76,7 +77,7 @@ func _set_table() -> void:
 			_stock(one, _next_number(), false)
 	if kitchen.by_id.has(CROCK) or kitchen.by_id.has(CROCK + 1):           # a friend told us already
 		return
-	kitchen.make("sauce_crock", CROCK, spot.call(-0.22, 0.0, 0.3))
+	kitchen.make("sauce_crock", CROCK, spot.call(-0.40, 0.0, 0.3))
 	kitchen.make("ladle", CROCK + 1, _in_crock())
 
 
@@ -128,25 +129,24 @@ func station_takes(station: String) -> Array:
 	return _boards + tubs if station == "flour" else []
 
 
-## All that is drawn of the shelf and its bowls are two things: what is wood, and what is glazed
+## All that is drawn of the bowls are two things: what lies in them, and what is glazed
 func _set_bowls(spot: Callable) -> void:
-	const BOWL := 0.47                                        # the crock, made smaller
+	const BOWL := 0.62                                        # the crock, made smaller
 	var here := shelf.behind.top
 	var where := Transform3D(Basis(Vector3.UP, shelf.turn), Vector3(shelf.behind.at.x, here, shelf.behind.at.y))
 	var home := where.affine_inverse()
 	var wood := SurfaceTool.new()
 	var clay := SurfaceTool.new()
-	wood.append_from(Paint.mesh("res://pizza/toppings.glb", "Shelf"), 0, Transform3D())
-	var x := -0.018
+	var x := -0.125
 	for kind: String in Strewn.KINDS:
 		if Strewn.KINDS[kind].part == "":
 			continue
-		var stands: Transform3D = spot.call(x, 0.070, x * 7.0)
+		var stands: Transform3D = spot.call(x, 0.0, x * 7.0)
 		var at_ := home * stands
 		clay.append_from(Paint.mesh("res://pizza/pizza.glb", "Crock"), 0, at_ * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
-		wood.append_from(Shreds.heap(0.054, 0.016, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.041, 0)))
-		_tub(kind, stands, 0.064, 0.054, 0.052)
-		x += 0.133
+		wood.append_from(Shreds.heap(0.071, 0.021, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.054, 0)))
+		_tub(kind, stands, 0.084, 0.071, 0.068)
+		x += 0.215
 	for a: Array in [[wood, Strewn.PAINT], [clay, "res://pizza/pots.png"]]:
 		var n := MeshInstance3D.new()
 		n.mesh = a[0].commit()

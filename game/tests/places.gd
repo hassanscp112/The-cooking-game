@@ -114,7 +114,7 @@ func _ready() -> void:
 		at[t.spot] = Places.stand(t.spot)
 	for g: String in Places.GROUND:
 		at[g] = Places.GROUND[g].cook
-	for w: Array in [["pot", "fire", 4.0], ["end_right", "cutting", 9.5], ["cutting", "fire", 5.5], ["end_right", "fire", 6.0], ["back_right", "fire", 5.5], ["back_left", "fire", 5.5], ["stoves", "fire", 7.2], ["stoves", "pot", 9.5], ["end_left", "fire", 6.5], ["end_left", "tannour", 3.0], ["end_left", "oven", 4.5],
+	for w: Array in [["pot", "fire", 4.0], ["end_right", "cutting", 9.5], ["cutting", "fire", 5.5], ["end_right", "fire", 6.0], ["back_right", "fire", 5.5], ["back_left", "fire", 5.5], ["stoves", "fire", 7.2], ["stoves", "pot", 9.5], ["end_left", "fire", 7.0], ["end_left", "tannour", 3.0], ["end_left", "oven", 4.8],
 			["oven", "split_wood", 3.5], ["fire", "manqal", 9.5], ["fire", "big_pot", 10.5], ["fire", "trough", 7.0], ["block", "manqal", 12.0], ["end_right", "spit", 9.0], ["fire", "spit", 10.0], ["fire", "chopping", 13.0], ["pot", "stream", 20.0]]:
 		var m := _way(at[w[0]], at[w[1]], step)
 		_says(m < w[2], "%s to %s: %.1f m, %.1f s on the screen, %.1f s in VR" % [w[0], w[1], m, m / Stride.RUN, m / 1.7])
@@ -123,7 +123,7 @@ func _ready() -> void:
 		for t in tables.slice(1):
 			var from := Vector2(x, -1.1)
 			var m := _way(from, Places.stand(t.spot), step)
-			_says(m < from.distance_to(Places.stand(t.spot)) * 1.15 + 0.1 and m < 10.5, "from the counter at x %.1f straight to %s: %.1f m, as the crow flies %.1f" % [x, t.spot, m, from.distance_to(Places.stand(t.spot))])
+			_says(m < from.distance_to(Places.stand(t.spot)) * 1.15 + 0.1 and m < 10.8, "from the counter at x %.1f straight to %s: %.1f m, as the crow flies %.1f" % [x, t.spot, m, from.distance_to(Places.stand(t.spot))])
 	# what the cook sees: from every place at the counter to every seat and the fire
 	var hides := {}
 	for x: float in [-1.4, -0.7, 0.0, 0.5, 1.1]:

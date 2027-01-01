@@ -20,10 +20,10 @@ const NEW := ["Knives", "Stoves", "Basin"]                   # these came with t
 const BODY := {
 	back_left = {mesh = "Stump", lamp = Vector3(0.56, 1.655, 0.275), corner = 0.20,
 		solid = [], feet = [Rect2(-0.74, -0.36, 1.50, 0.88)]},
-	end_left = {mesh = "Trough", lamp = Vector3(0.665, 1.615, 0.305),
-		solid = [[Vector3(-0.01, 0.68, 0), Vector3(0.725, 0.14, 0.27)], [Vector3(0.89, 0.575, 0), Vector3(0.18, 0.024, 0.22)], [Vector3(1.061, 0.70, 0), Vector3(0.022, 0.19, 0.37)],
-			[Vector3(0.885, 0.70, 0.285), Vector3(0.16, 0.135, 0.028)], [Vector3(0.885, 0.70, -0.285), Vector3(0.16, 0.135, 0.028)]],
-		feet = [Rect2(-0.85, -0.36, 1.94, 0.80)]},
+	end_left = {mesh = "Bench", lamp = Vector3(0.995, 1.635, 0.270), file = "res://pizza/art/bench",      # the bakers' long bench over its flour trough, see tools/stations/bakers_bench.py
+		solid = [[Vector3(-0.01, 0.68, 0), Vector3(1.055, 0.14, 0.235)], [Vector3(1.22, 0.575, 0), Vector3(0.18, 0.024, 0.20)], [Vector3(1.391, 0.70, 0), Vector3(0.022, 0.19, 0.34)],
+			[Vector3(1.215, 0.70, 0.245), Vector3(0.16, 0.135, 0.026)], [Vector3(1.215, 0.70, -0.245), Vector3(0.16, 0.135, 0.026)], [Vector3(0.14, 0.205, 0), Vector3(0.94, 0.018, 0.15)]],
+		feet = [Rect2(-1.08, -0.31, 2.50, 0.92)]},
 	back_right = {mesh = "Hearth", lamp = Vector3(-0.05, 1.104, 0.426), power = 0.85,      # it stands close to what it lights
 		solid = [[Vector3(0, 0.40, 0), Vector3(0.735, 0.44, 0.375)], [Vector3(0, 0.74, 0.428), Vector3(0.735, 0.17, 0.0625)], [Vector3(-0.05, 0.96, 0.428), Vector3(0.16, 0.052, 0.06)],
 			[Vector3(1.02, 0.36, -0.03), 0.262, 0.36], [Vector3(-0.88, 0.36, 0.36), Vector3(0.10, 0.36, 0.10)], [Vector3(-1.16, 0.28, 0.385), Vector3(0.20, 0.27, 0.07)], [Vector3(-1.44, 0.21, 0.22), Vector3(0.10, 0.20, 0.17)]],
@@ -53,7 +53,7 @@ const BEFORE := 0.40                                         # so many hours bef
 const AFTER := 0.25                                          # and so long after them it goes out in the morning
 const APART := 0.09                                          # each one so much later than the one before
 const WIDE := Vector2(3.2, 2.0)                              # so much ground one picture in ground.png shows, in metres
-const CELLS := {Stump = 0, Trough = 1, Hearth = 2, Wagon = 3, Post = 4, Knives = 0, Stoves = 2, Stall = 0}
+const CELLS := {Stump = 0, Bench = 1, Hearth = 2, Wagon = 3, Post = 4, Knives = 0, Stoves = 2, Stall = 0}
 
 var kitchen: Kitchen
 var _lamps := []                                             # {skin, light, foot (Transform3D), mesh, at}

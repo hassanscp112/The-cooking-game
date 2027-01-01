@@ -33,7 +33,7 @@ const TABLES := {
 	cutting = [Vector2(5.10, -2.40), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # more knives, a second board, the trays. 1.80 m long
 	block = [Vector2(5.26, -3.88), 88.0 * PI / 180.0, Vector2(0.320, 0.340), "cutting"],# the butcher's block, at the end of the knives' table
 	back_left = [Vector2(5.10, -6.05), 90.0 * PI / 180.0],                           # mortar and cold food
-	end_left = [Vector2(4.85, -8.75), 106.0 * PI / 180.0],                           # flour, dough and noodles
+	end_left = [Vector2(5.12, -9.51), 108.0 * PI / 180.0, Vector2(1.050, 0.310)],    # flour, dough, noodles and pizza: 2.10 m long, with the open flour at its outer end and a step behind it, 0.92 m deep with that (pizza/shelf.gd)
 	tray_stand = [Vector2(-0.95, -4.62), -90.0 * PI / 180.0, Vector2(0.300, 0.230)], # where a tray is set down beside the tripod, at the left hand of who cooks there
 }
 
@@ -45,9 +45,9 @@ const GROUND := {
 	shrimp = {at = Vector2(0.72, -10.42), turn = 12.0, round = 0.26, low = true, cook = Vector2(0.66, -9.70)},
 	stove = {at = Vector2(-5.160, -6.110), turn = -90.0, round = 0.32, cook = Vector2(-4.38, -6.11)},      # goes with back_right: 1.16 m from its middle
 	tray_step = {at = Vector2(-5.070, -3.930), turn = -90.0, round = 0.25, cook = Vector2(-4.32, -3.93)},                 # the big tray, at the other end of the rice table
-	tannour = {at = Vector2(4.35, -11.10), turn = -48.0, round = 0.38, cook = Vector2(3.81, -10.60)},
-	lamp = {at = Vector2(5.45, -10.15), turn = 52.0, round = 0.10, cook = Vector2(5.97, -10.40)},      # a lantern on a post for both of them, see stations/stations.gd
-	oven = {at = Vector2(2.95, -13.20), turn = -30.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.33, -12.13)},
+	tannour = {at = Vector2(3.95, -12.15), turn = -48.0, round = 0.38, cook = Vector2(3.41, -11.65)},
+	lamp = {at = Vector2(4.95, -11.70), turn = 52.0, round = 0.10, cook = Vector2(5.47, -11.95)},      # a lantern on a post for both of them, see stations/stations.gd
+	oven = {at = Vector2(2.10, -13.90), turn = -20.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(1.67, -12.74)},
 	split_wood = {at = Vector2(5.35, -12.95), turn = 40.0, half = Vector2(0.45, 0.26), cook = Vector2(4.74, -12.50)},
 	tower = {at = Vector2(5.30, 0.20), turn = 90.0, half = Vector2(0.35, 0.30), cook = Vector2(4.58, 0.20)},      # upright shawarma, its closed back to the bushes
 	cat_dish = {at = Vector2(3.75, 1.75), turn = 40.0, round = 0.35, low = true, cook = Vector2(3.26, 1.17)},      # where leftovers go, for the cats: before the cart at the left, out of every way, with room round it for six of them, and a cook at the counter sees them eat
@@ -151,7 +151,7 @@ static func side_by_side(a: String, b: String) -> bool:
 ## where one stands to work at a table, on the ground plan
 static func stand(table: String) -> Vector2:
 	var l := line(table)
-	return l[0] + Vector2(0, -0.72).rotated(-l[1])
+	return l[0] + Vector2(0, -0.36 - (l[2].y if l.size() > 2 else 0.36)).rotated(-l[1])      # 0.36 m from its edge, also at a deeper one
 
 
 ## a place on a table, in the table's own directions: `side` along it, `off` away from you, at this height
