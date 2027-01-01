@@ -6,7 +6,7 @@ extends "res://evening/tests/cart.gd"
 func tests() -> Array[Callable]:
 	super()
 	Saved.dir = "user://test_%d/" % OS.get_process_id()
-	return [_nothing_yet, _go_on, _another_version, _a_broken_file, _a_new_cart, _the_old_one_again, _on_a_friends_table, _clean_up]
+	return [_nothing_yet, _go_on, _another_version, _a_broken_file, _a_new_cart, _the_old_one_again, _on_a_friends_table, _what_others_said, _clean_up]
 
 
 func start_again() -> void:
@@ -146,6 +146,17 @@ func _on_a_friends_table() -> void:
 	e.coins = 999
 	e.stop()
 	check("a friend's coins are not mine", Saved.about() == {day = 1, coins = 7}, Saved.about())
+
+
+## what was said at a friend's cart about a dish one helped with comes home too, but brings no other dishes along
+func _what_others_said() -> void:
+	var p := {key = "soup:pot:beef", name = "Old Coat", dish = {what = "soup"}, by = "door", day = 2, ate = [1, 0, 0]}
+	Saved.bring_home(p)
+	p.ate = [1, 0, 1]
+	Saved.bring_home(p, true)
+	Saved.bring_home({key = "tea:coals:mint", name = "Leaf", dish = {what = "tea"}, by = "nest", day = 1, ate = [4, 0, 0]}, true)
+	var all := Saved.from_friends()
+	check("only the dish one helped with, and how they liked it", all.size() == 1 and all[0].key == p.key and all[0].ate == [1, 0, 1], all)
 
 
 func _clean_up() -> void:

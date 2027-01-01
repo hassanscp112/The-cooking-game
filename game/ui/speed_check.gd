@@ -76,6 +76,6 @@ func _process(dt: float) -> void:
 	if _t >= LONG:
 		f.grip = false
 		_sum_up()
-		kitchen.tidy()
+		kitchen.straighten()                                # the same kitchen goes on afterwards
 		finished.emit(_said + "%s, drawing: %s" % [OS.get_model_name(), RenderingServer.get_current_rendering_method()])
 		queue_free()

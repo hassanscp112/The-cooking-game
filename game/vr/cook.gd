@@ -195,7 +195,7 @@ signal look_changed
 var _held_down := 0.0
 
 
-## right A: how big the dots are. right B: back to the cart. left X, held for a second: everything back to its place, with fresh food
+## right A: how big the dots are. right B: back to the cart. left X, held for a second: what lies about goes back to its place
 func _buttons(dt: float) -> void:
 	var r := source.sides[0]
 	if r.low and not _pressed[0]:
@@ -208,4 +208,4 @@ func _buttons(dt: float) -> void:
 	_held_down = _held_down + dt if source.sides[1].low else 0.0
 	if was < 1.0 and _held_down >= 1.0:
 		source.buzz(1, 0.6, 0.12)
-		kitchen.tidy()
+		kitchen.straighten()
