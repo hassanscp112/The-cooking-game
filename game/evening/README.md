@@ -39,6 +39,7 @@ var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I
 ## The rail
 Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`: the first five far apart, the others fill the gaps; when all are taken `_free_spot()` is -1 and nobody else may come).
 - `whose(place)`: whose slip a place on the counter is in front of, the nearest one wins. Whoever has eaten doesn't count.
+- Everybody pays at the foot of its own slip (`coins_place()`): little stacks side by side, no wider than the slip, so one sees from the pot who has paid. More for the same slip lies one row nearer. A new slip goes where no coins lie. The hand that pays goes over the slip, never through it (`_over` in `travelers/traveler.gd`); `film_pays` shows and measures that.
 - With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
 - `kitchen.strips`: hands put nothing down in the rail.
 
@@ -81,4 +82,4 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR
-	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_kids, film_again, film_back; film_cost says what all of it costs a phone
+	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_kids, film_again, film_back, film_pays; film_cost says what all of it costs a phone

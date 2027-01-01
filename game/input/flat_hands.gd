@@ -575,6 +575,9 @@ func _find() -> Dictionary:
 		var o := soup.bits.at_hand(big, a, n, a.distance_to(hit.position), fat)
 		if o:
 			return {collider = o, position = o.global_position, normal = Vector3.UP}
+	var pay := cook.kitchen.get_node_or_null("Evening") as Evening
+	if pay and hit and big == null and pay.purse.near(hit.position) >= 0:      # right on the coins at the foot of a slip: not the bowl before them
+		return hit
 	# a small thing right beside the point counts too: a handle that leans over the rim is easier to mean than to hit
 	var s := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
