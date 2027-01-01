@@ -12,6 +12,7 @@ uniform float wet = 0.0;               // it shines
 uniform float clear = 0.0;             // cooked: light goes through
 uniform vec3 soup : source_color = vec3(0.6, 0.68, 0.66);
 uniform float cloud = 0.3;             // of that soup
+uniform vec2 brown = vec2(0.0);        // fried: golden where it lay on the iron, and at last dark. Its underside, its top
 uniform float lit = 0.0;               // somebody aims at it
 uniform float torn = 0.0;              // this share of the strands has snapped
 uniform float gone = 0.0;              // eaten from the ends
@@ -24,6 +25,7 @@ varying vec3 side_;
 varying vec3 to_eye;
 varying float across;
 varying float seed;
+varying float fried;
 varying float shade;
 varying float round_;
 varying float deep;
@@ -42,6 +44,7 @@ void vertex() {
 	vec4 q = strand(n, o, seed, t, d);
 	vec3 p = (MODEL_MATRIX * vec4(q.xyz, 1.0)).xyz;
 	d = mat3(MODEL_MATRIX) * d;
+	fried = mix(brown.x, brown.y, smoothstep(0.004, 0.030, q.y));
 	deep = q.w > -0.5 ? q.w : -1.0;
 	vec3 eye = CAMERA_POSITION_WORLD - p;
 	float far = max(length(eye), 0.05);
@@ -73,6 +76,10 @@ void fragment() {
 	float x = across * mix(0.35, 0.985, round_);
 	vec3 n = normalize(side_ * x + to_eye * sqrt(max(1.0 - x * x, 0.0)));
 	vec3 c = colour * (0.90 + 0.20 * fract(seed * 91.7));     // no two are quite the same
+	float fry = fried * (0.45 + 0.75 * smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(run * 46.0 + seed * 61.0)) + 0.25 * fract(seed * 57.3));
+	c = mix(c, vec3(0.74, 0.47, 0.17), smoothstep(0.10, 0.45, fry));
+	c = mix(c, vec3(0.36, 0.17, 0.06), smoothstep(0.42, 0.85, fry));
+	c = mix(c, vec3(0.05, 0.04, 0.035), smoothstep(0.85, 1.10, fry));
 	float dust = flour * smoothstep(0.35, 0.75, fract(sin(floor(run * 60.0) * 12.9 + seed * 430.0) * 437.5));
 	c = mix(c, vec3(0.74, 0.69, 0.58), dust * 0.55);
 	float fat = smoothstep(5.0, 11.0, wide_px);

@@ -15,6 +15,7 @@ var wide := 0.1                  # metres to the wall, where the top is now
 var whirls := 1.0                # see whirl_in
 var high := 0.0                  # height of the top, world
 var swarm: Swarm                 # rice or lentils in it, as soon as there are any
+var rises := 0.0                 # seconds: some fell in and went under, so nobody sees them all at once
 var _said := {}                  # what the shader was told: the swarm wants to know the same
 var lip := 0.3                   # wall left above it, in `wide`
 var rings: Array[Vector4] = []
@@ -27,6 +28,7 @@ var _burst := 1.0                # a wave on its way over: 0 it begins, 1 it is 
 var alive := 0.0
 var warmth := 0.0                # what the camp fire gives to all that swims in it
 var boil := 0.0
+var murk := 200.0                # how soon one can't see into it any more, as in the shader: 1 / metres
 var _swing := Vector2.ZERO
 var _last := Vector3.INF
 var _was_at := Transform3D()
@@ -49,6 +51,7 @@ func _init(big := true) -> void:
 		_blank = ImageTexture.create_from_image(i)
 	mesh = _net if big else _small_net
 	mat.shader = preload("res://liquid/soup.gdshader")
+	mat.render_priority = 105                                # after the ink and the noodles: what lies in it has to be there already, the top is laid over it
 	mat.set_shader_parameter("dye", _blank)
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -105,6 +108,7 @@ func _both(what: String, v: Variant) -> void:
 
 ## Rice, lentils and peas in it
 func _swims(b: Brew, dt: float) -> void:
+	rises -= dt
 	if swarm == null:
 		if b.loose.is_empty():
 			return
@@ -114,6 +118,7 @@ func _swims(b: Brew, dt: float) -> void:
 			swarm.mat.set_shader_parameter(k, _said[k])
 		if flow:
 			flow.swarm = swarm
+	swarm.slowly = rises > 0.0
 	swarm.show_brew(b, wide, flow, boil, dt)
 
 
@@ -212,24 +217,28 @@ func light(dt: float) -> void:
 func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	_was_at = it.global_transform
 	_was_ml = ml
+	# What is moved fast leans. That is the same as a tipped vessel with a level top: so it ends at the wall all round, also in a bowl
+	# with little in it, where a top that only leans came out through the bottom on its low side
 	var up := it.global_basis.y.normalized()
-	var tip := up.angle_to(Vector3.UP)
+	var over := Vector3(-slosh.x, 1.0, -slosh.y).normalized()
+	var tip := up.angle_to(over)
 	var level := hollow.level(ml, tip)
 	var t := hollow.top(minf(level, hollow.lip(tip) + 0.004), tip)
-	var low := it.global_basis.inverse() * Vector3.DOWN
+	var low := it.global_basis.inverse() * -over
 	low.y = 0.0
 	low = low.normalized() if low.length() > 0.02 else Vector3.RIGHT
 	var middle := it.global_transform * (low * t.x + Vector3.UP * t.y)
+	var rests_at := hollow.top(hollow.level(ml, 0.0), 0.0).y * it.global_basis.y + it.global_position      # how hard it is pushed doesn't depend on how it leans now
 	# it lags behind the vessel and swings back
-	if _last == Vector3.INF or dt <= 0.0 or middle.distance_to(_last) > 0.3:
-		_last = middle
+	if _last == Vector3.INF or dt <= 0.0 or rests_at.distance_to(_last) > 0.3:
+		_last = rests_at
 		_last_v = Vector3.ZERO
-	var v := (middle - _last) / maxf(dt, 0.001)
+	var v := (rests_at - _last) / maxf(dt, 0.001)
 	var push := ((v - _last_v) / maxf(dt, 0.001)).limit_length(14.0)
-	_last = middle
+	_last = rests_at
 	_last_v = _last_v.lerp(v, 0.5)
-	if ml < 160.0 and tip < 0.1:                             # a little of it is a puddle on the bottom, not a sheet from wall to wall
-		var small := minf(1.0, sqrt(ml * 1e-6 / (PI * 0.003)) / maxf(t.z, 0.001))
+	if ml < 160.0 and tip < 0.16:                            # a little of it is a puddle on the bottom, not a sheet from wall to wall
+		var small := lerpf(minf(1.0, sqrt(ml * 1e-6 / (PI * 0.003)) / maxf(t.z, 0.001)), 1.0, smoothstep(0.06, 0.16, tip))
 		t.z *= small
 		t.w *= small
 	wide = maxf(maxf(t.z, t.w), 0.002)
@@ -241,37 +250,48 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	lip = maxf(spare - slosh.length(), 0.0)
 	_both("lip", lip)
 	_both("flare", clampf((hollow.at(minf(t.y + 0.02, hollow.brim.y)) - hollow.at(maxf(t.y - 0.02, hollow.bottom))) / 0.04, -1.0, 1.5) if tip < 0.1 else 0.0)
+	var in_it := it.global_basis.inverse()
+	var deep := _below(hollow, in_it * (middle - it.global_position), -(in_it * over).normalized())
+	_both("deep", Vector2(deep, maxf(level - hollow.floor_at(wide * 0.9), 0.0) if tip < 0.05 else 0.0) / wide)
 	var along := it.global_basis * low
-	along.y = 0.0
-	along = along.normalized() if along.length() > 0.01 else Vector3.RIGHT
-	var across := Vector3(-along.z, 0, along.x)
+	along -= over * along.dot(over)                          # in the plane of the top
+	along = along.normalized() if along.length() > 0.01 else Vector3.RIGHT.slide(over).normalized()
+	var across := over.cross(along)
+	var along_ := Vector3(along.x, 0, along.z).normalized()
+	var across_ := Vector3(across.x, 0, across.z).normalized()
 	# stretched towards the low side, but never turned: the colours stay where they are
 	var into := 1.02
 	var b := Basis()
 	for i in 3:
 		if i != 1:
 			var e := Vector3.RIGHT if i == 0 else Vector3.BACK
-			b[i] = (along * along.dot(e) * t.z + across * across.dot(e) * t.w) * into
-			b[i].y = b[i].x * slosh.x + b[i].z * slosh.y
+			b[i] = (along * along_.dot(e) * t.z + across * across_.dot(e) * t.w) * into
 	b.y = Vector3.UP * wide
 	high = middle.y
 	global_transform = Transform3D(b, middle)
 	light(dt)
-	mat.set_shader_parameter("depth", maxf(t.y - hollow.bottom, 0.002))
 	_both("wide", wide)
 	whirls = whirl_in(wide)
 	_both("whirls", whirls)
-	if it is Bucket:
-		var x := it.global_basis.x
-		mat.set_shader_parameter("staves", 14.0)
-		mat.set_shader_parameter("boards", Vector2(x.x, x.z).normalized())
-	mat.set_shader_parameter("deep", smoothstep(0.0, 0.35, (t.y - hollow.bottom) / maxf(hollow.brim.y - hollow.bottom, 0.001)))
+
+
+## how much of it is under this place of the top, before the wall comes
+static func _below(hollow: Hollow, from: Vector3, way: Vector3) -> float:
+	var step := (hollow.brim.y - hollow.bottom) / 12.0
+	for i in 24:
+		var p := from + way * step * (i + 1)
+		if p.y < hollow.bottom or Vector2(p.x, p.z).length() > hollow.at(p.y):
+			return step * (i + 0.5)
+	return step * 24.0
 
 
 func show_brew(b: Brew, dt: float) -> void:
 	var c := b.colour()
 	_both("plain", Vector3(c.r, c.g, c.b))
+	var pure := b.pure()
+	mat.set_shader_parameter("pure", Vector3(pure.r, pure.g, pure.b))
 	mat.set_shader_parameter("cloud", b.cloud())
+	murk = lerpf(lerpf(6.5, 45.0, smoothstep(0.10, 0.40, b.cloud())), 340.0, smoothstep(0.40, 0.90, b.cloud()))
 	var oily := smoothstep(0.5, 0.95, (float(b.parts.get("oil", 0.0)) + float(b.parts.get("dihn", 0.0))) / maxf(b.amount(), 0.01))
 	mat.set_shader_parameter("oily", oily)
 	mat.set_shader_parameter("thick", clampf(b.thick(), 0.0, 1.0))

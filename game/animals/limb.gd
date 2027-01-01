@@ -120,6 +120,16 @@ func take_crust(c: RoastCrust) -> void:
 	_paint.set_shader_parameter("crust", c.picture())
 
 
+## its bones don't shrink, so it only draws back from them a little, and it never lies down like a cloth
+func _shape_of(done: float, gone: float, melted: float, wet: bool) -> Vector3:
+	var s := super(done, gone, melted, wet)
+	return Vector3(lerpf(1.0, s.x, 0.40), lerpf(1.0, s.y, 0.40), 0.0)
+
+
+func _soft_of(done: float, shape: Vector3, melted: float, wet: bool) -> float:
+	return super(done, shape, melted, wet) * 0.25
+
+
 func set_cooked(much: float) -> void:
 	var all := soft()                                        # done all through
 	if all > 0.0 and (kind.begins_with("chicken") or kind.begins_with("duck")):

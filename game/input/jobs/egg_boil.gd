@@ -28,8 +28,13 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var soups := k.get_node_or_null("Liquids") as Liquids
 	if v == null or soups == null or not soups.brews.has(v.id) or not soups.wet(v) or soups.brews[v.id].heat < HOT or v.round_part() < 0.07 or v.basis.y.y < 0.8:
 		return null
+	if Frying.fries(v):                                      # no egg gets under in a flat pan, however much juice the tomatoes gave: it is opened into that
+		return null
+	var top := soups.top_at(v, v.global_position)
+	if not top.is_finite():
+		return null
 	_v = v
-	_aim(soups.top_at(v, v.global_position).y)
+	_aim(top.y)
 	return v
 
 

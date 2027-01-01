@@ -27,7 +27,7 @@ func _ready() -> void:
 	var only := OS.get_cmdline_user_args()
 	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _finger_fries, _costs, _slice_turns, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
 			_turner_turns, _turner_pushes, _turner_lifts,
-			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
+			_egg_cracks, _egg_in_tomatoes, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
 			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
 			_makhlama, _makhlama_turned, _makhlama_scrambled,
@@ -509,7 +509,8 @@ func _sticks() -> void:
 	InPan.fill(k, some)
 	await wait(6.0)
 	var held := t.bits.filter(func(b: Tumble.Bit) -> bool: return b.glued).size()
-	check("without fat it sticks", held >= 2, "%d of %d" % [held, t.bits.size()])
+	var down := t.bits.filter(func(b: Tumble.Bit) -> bool: return not b.under).size()      # the others lie on top of them, and can't stick
+	check("without fat it sticks", held >= 1 and held >= down - 1, "%d of %d that touch the iron, %d pieces" % [held, down, t.bits.size()])
 	var r := await flick(0.12, 0.12)
 	check("a soft toss leaves what sticks fast", r.flew < r.all, "%d of %d flew" % [r.flew, r.all])
 	r = await flick(0.42, 0.08)
@@ -814,6 +815,27 @@ func _egg_cracks() -> void:
 	await take(store_egg())
 	await open_over(pan, 0.02, 0.5, 0.03)
 	check("torn open with a jerk, the yolk breaks", eggs().size() == 2 and eggs()[1].broken, eggs().size())
+
+
+## tomatoes that gave all their juice: the pan is full of hot water then, but it is no pot to boil an egg in
+func _egg_in_tomatoes() -> void:
+	await hot(0.5, 10.0)
+	InPan.fill(k, InPan.cut(k, OnStation.new(k).pieces("tomato", "whole")[0], 0.020))
+	await wait(0.8)
+	await fry_on(70.0)
+	k.get_node("Liquids").fill(pan, {water = 60.0}, 90.0)
+	await wait(0.2)
+	check("the tomatoes gave sauce and juice", fry.irons[pan.id].sauce > 5.0 and fry.irons[pan.id].water() > 30.0, [fry.irons[pan.id].sauce, fry.irons[pan.id].water()])
+	await take(store_egg())
+	await look()
+	check("an egg over them is to be opened, not boiled", f.job == "crack", f.job)
+	await wait(0.5)
+	check("the hand is somewhere", f.hand().held != null and f.hand().held.global_transform.is_finite())
+	await open_over(pan, 0.02, 0.5)
+	await wait(0.5)
+	check("and it lies between them", eggs().size() == 1 and eggs()[0].global_transform.is_finite(), eggs().size())
+	var c: Color = fry.irons[pan.id].pool.mat.get_shader_parameter("tint")
+	check("the juice round it is red or golden, never green", c.r > c.g, c)
 
 
 func _egg_sets() -> void:
