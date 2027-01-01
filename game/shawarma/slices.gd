@@ -7,10 +7,17 @@ extends Item
 const MOST := 16                             # so many are as much as one can carry
 const GRAMS := 90.0                          # of cut meat make one slice of the roll
 const RINGS := MOST + 2
+const BIRDS := ["chicken", "turkey", "duck", "quail", "hen"]
+const ON_TABLE := Vector3(0.40, 0.62, 0.75)   # so dark are red meat, chicken and fat away from the embers, like the piece they were cut off
+const NEVER := ["liver", "sausage", "pastirma", "hen_wing", "quail", "tomahawk", "short_ribs", "beef_shank", "lamb_rack"]
 const SPOKES := 32
 
 var kinds := PackedByteArray()               # Roll.RED, CHICKEN or FAT, from the bottom up
 var _part := 0.0                             # what was laid on and isn't a whole slice yet
+var lift := 0.0                              # metres: its lowest slices have just gone on to a roll, and the others stay where they are in your hands
+var _gone := 0                               # so many have left it from below: the others keep their looks
+var _lit := 0.0                              # 1: right at the meat on the spit, in the glow of its embers
+var _rest := 9.0                             # seconds since then
 var _shown := 0.0
 var _v := 0.0
 var _paint := ShaderMaterial.new()
@@ -29,7 +36,15 @@ static func from(in_kitchen: Kitchen, of: String, grams: float, at: Transform3D,
 
 ## which slices of the roll this meat makes
 static func kind_of(food: String) -> int:
-	return Roll.CHICKEN if food.contains("chicken") else Roll.FAT if food.contains("fat") else Roll.RED
+	for bird: String in BIRDS:
+		if food.contains(bird):
+			return Roll.CHICKEN
+	return Roll.FAT if food.contains("fat") else Roll.RED
+
+
+## what nobody puts on a spit in slices: too soft, dried already, or all bones
+static func suits(food: String) -> bool:
+	return not NEVER.any(func(w: String) -> bool: return food.contains(w))
 
 
 ## a stack as it lies ready: the red one has its tail fat with it
@@ -51,7 +66,7 @@ func _dress() -> void:
 		for k in SPOKES:
 			for i in RINGS:
 				var w := TAU * k / SPOKES
-				a.append(0.132 + 0.006 * sin(w * 3.0 + i * 1.3) + 0.005 * sin(w * 5.0 - i * 2.1) + 0.004 * sin(i * 2.7))
+				a.append(0.135 + 0.0042 * sin(w * 3.0 + i * 0.22) + 0.0030 * sin(w * 5.0 - i * 0.33) + 0.0005 * sin(i * 1.9 + w))
 				a.append(0.0)
 				b.append_array([0, 255, 90, 0])
 		_shape = ImageTexture.create_from_image(Image.create_from_data(RINGS, SPOKES, false, Image.FORMAT_RGF, a.to_byte_array()))
@@ -59,7 +74,7 @@ func _dress() -> void:
 	_paint.shader = preload("res://shawarma/roll.gdshader")
 	_tex = ImageTexture.create_from_image(Image.create_empty(MOST, 1, false, Image.FORMAT_R8))
 	for u: Array in [["flesh", preload("res://shawarma/flesh.png")], ["shape", _shape], ["skin", _skin], ["kinds", _tex], ["rings", RINGS], ["spokes", SPOKES], ["slices", float(MOST)],
-			["thick", Roll.THICK], ["bar", 0.001], ["wide", 0.135], ["full", 0.0], ["fresh", Vector3(0.40, 0.62, 0.75)]]:
+			["thick", Roll.THICK], ["bar", 0.001], ["wide", 0.135], ["full", 0.0], ["fresh", ON_TABLE]]:
 		_paint.set_shader_parameter(u[0], u[1])
 	skin = MeshInstance3D.new()
 	skin.mesh = _net
@@ -112,7 +127,10 @@ func take(n: int) -> PackedByteArray:
 	n = mini(n, kinds.size())
 	var out := kinds.slice(0, n)
 	kinds = kinds.slice(n)
-	_shown = maxf(0.0, _shown - n)
+	_shown = kinds.size()
+	lift += n * Roll.THICK
+	_gone += n
+	_rest = 0.0
 	_v = 0.0
 	_redraw()
 	return out
@@ -125,12 +143,25 @@ func _redraw() -> void:
 		b[i] = [0, 128, 255][kinds[i]]
 	_tex.update(Image.create_from_data(MOST, 1, false, Image.FORMAT_R8, b))
 	_paint.set_shader_parameter("full", _shown)
+	_paint.set_shader_parameter("gone", float(_gone))
 	skin.visible = not kinds.is_empty()
+	skin.position.y = MOST * Roll.THICK * 0.5 + lift
 
 
 func _process(dt: float) -> void:
 	if Engine.get_process_frames() % 16 == 0:
 		skin.mesh = _far if Roll.is_far(self) else _net
+	if not holders.is_empty() or _lit > 0.0:
+		var spits := kitchen.get_node_or_null("Shawarma") as Shawarma
+		var lit := move_toward(_lit, 1.0 if spits and not holders.is_empty() and spits.at_spit(global_position) else 0.0, dt * 4.5)
+		if lit != _lit:
+			_lit = lit
+			_paint.set_shader_parameter("fresh", ON_TABLE.lerp(Vector3.ONE, smoothstep(0.0, 1.0, lit)))
+	if lift > 0.0:                                                        # and when that is over they sink into your hands
+		_rest += dt
+		if _rest > 0.8 or holders.is_empty():
+			lift = maxf(0.0, lift - dt * (0.02 + lift * 9.0))
+			skin.position.y = MOST * Roll.THICK * 0.5 + lift
 	if _shown != kinds.size():
 		var e := Glide.ease_to(_shown, _v, kinds.size(), 0.18, dt)
 		_shown = kinds.size() if absf(e.x - kinds.size()) < 0.02 else e.x

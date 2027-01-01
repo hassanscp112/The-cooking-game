@@ -21,6 +21,10 @@ func _fire(secs: float) -> void:
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	match w[0] if w else "":
+		"start":                                             # a good fire: all of this was measured over that one. A game begins with a gentle one
+			await super(c)
+			an().spit()._burns_at(0.5)
+			an().spit().beds.map(func(b: Coals) -> void: b.settled())
 		"hang":                                              # hang [KIND] [X]: the sheep if nothing is said
 			for a: Animal in an().all:
 				if a.kind == (w[1] if w.size() > 1 else "sheep") and a.seat_on == null:
