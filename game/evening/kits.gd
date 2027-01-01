@@ -144,11 +144,11 @@ func _knives() -> void:
 ## the pot over the fire, when nobody has cooked in it yet
 func plain_water() -> void:
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
-	for pot: Item in kitchen.of("cauldron"):
-		if soup and soup.brews.has(pot.id):
-			soup.brews[pot.id] = Brew.new({water = WATER[0]}, WATER[1])
-			if soup.flows.has(pot.id):
-				soup.flows[pot.id].begin(soup.brews[pot.id].colour())
+	var pot := Tripod.POT
+	if soup and soup.brews.has(pot):
+		soup.brews[pot] = Brew.new({water = WATER[0]}, WATER[1])
+		if soup.flows.has(pot):
+			soup.flows[pot].begin(soup.brews[pot].colour())
 
 
 ## Its line in Kitchen._laid, made if there is none: that is where it lies when it comes. {} for what the table isn't laid with
