@@ -49,7 +49,8 @@ func _ready() -> void:
 	wheel = kitchen.make("spit_wheel", WHEEL_ID, _wheel_at())
 	wheel.spit = self
 	wheel.shelve(true)
-	lay_iron("fire_iron", IRON_ID, Vector3(0.545, 0.430, 0.600), Vector3(0.645, 0.350, 0.100))
+	# Nearly along the bar: across it, somebody behind the fire saw its handle stand up behind the bar, and the two looked like a cross
+	lay_iron("fire_iron", IRON_ID, Vector3(0.950, 0.490, 0.380), Vector3(0.470, 0.350, 0.180))
 
 
 func _loaded() -> void:
