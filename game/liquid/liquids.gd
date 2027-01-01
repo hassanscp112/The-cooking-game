@@ -1339,7 +1339,7 @@ func _stay_there(b: Brew, at: Vector3, ml: float) -> void:
 	var g := Grains.at(kitchen)
 	var some := ml * b.swim_ml() / maxf(b.amount(), 1.0)
 	if g and some > 0.0:
-		g.rain.pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
+		(g.peas if b.grams_of("chickpeas") / Brew.DENSE + b.water_in("chickpeas") > b.swim_ml() * 0.5 else g.rain).pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
 
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
