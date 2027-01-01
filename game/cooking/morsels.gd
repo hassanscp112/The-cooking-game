@@ -208,7 +208,9 @@ func size(it: Item) -> float:
 
 
 func bite(it: Item) -> Dictionary:
-	return of(it).bite(it.kind, grams(it), size(it), now)
+	var b := of(it).bite(it.kind, grams(it), size(it), now)
+	b.id = it.id                                             # so that nobody counts it twice, see cooking/one_dish.gd
+	return b
 
 
 # ---------------------------------------------------------------- by itself
@@ -249,7 +251,8 @@ func _in_pots(dt: float) -> void:
 			continue
 		var m := _own(it)
 		m.done = Larder.cook(it.kind, m.done, thickness(it), hot, dt)
-		m.how = "pot"
+		if m.how in ["", "none", "pot"] or b.amount() > 300.0:      # fried meat that lies in the sauce of a bowl stays fried
+			m.how = "pot"
 		m.gave = maxf(m.gave, float(Larder.line(it.kind).gives) * clampf(m.done, 0.0, 1.0))
 		_ages(it, m, hot, dt)
 		if it is Handful:

@@ -380,7 +380,9 @@ func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> 
 		l.fit()
 	elif len > 0.0005 and _soup and _soup.wet(it) and not l.dry():
 		_washes(it, l, where, way, len)
-	if l.dry() and l.crust > 0.01:
+	if l.done > 0.5 and l.drunk > l.thirst() * 0.4 and len > 0.0005:      # what is kept moving over a fire is turned out of the heat before it burns
+		l.secs = minf(l.secs, 1.5)
+	if (l.dry() or it.card.has("pool")) and l.crust > 0.01:
 		l.mixes_toast(len * clampf(wide / maxf(l.heap.rim.x, 0.01), 0.1, 1.0))
 	l.heap.steep = l.steep()
 	l.heap.blend(where, wide, much, way)
@@ -452,6 +454,7 @@ func _process(dt: float) -> void:
 	_cook += dt
 	if _cook >= GrainCooking.STEP:
 		_cooks(_cook)
+		_sets(_cook)
 		_cook = 0.0
 	_tell += dt
 	if _tell >= TELL:
@@ -837,26 +840,61 @@ func takes(it: Item) -> bool:
 func pour_in(it: Item, what: Dictionary, degrees: float, place: Vector3) -> void:
 	var l := lot(it)
 	var p := it.global_transform.affine_inverse() * place
+	var at_ := Vector2(p.x, p.z)
 	var ml := Brew.amount_of(what)
+	var was := l.heat
 	l.heat = lerpf(l.heat, degrees, clampf(ml / maxf(l.grams() + l.drunk, 1.0), 0.0, 1.0))
 	l.done = l.done if l.done > 1.0 else minf(1.0, l.done + ml / l.thirst() * 0.3)
+	var egg := {}
 	for k: String in what:
 		var much: float = what[k]
+		if much <= 0.0:
+			continue
 		if k.begins_with("~"):
-			l.parts[k] = l.parts.get(k, 0.0) + much
+			if k != Brew.CREAM:
+				l.parts[k] = l.parts.get(k, 0.0) + much
+			continue
+		if k.begins_with("%"):                               # lentils, peas, flakes of egg that swam in it: they lie among the grains now
+			var kind := Brew.name_of(k)
+			if k == "%" + kind and Grain.ALL.has(kind):
+				l.put(Lot.handful({kind: much}, {drunk = what.get(k + ".w", 0.0), done = float(what.get(k + ".d", 0.0)) / much, heat = degrees, loose = l.loose, starch = l.starch}), at_, 0.05)
+			continue
+		if k.begins_with("#"):                               # and small pieces
+			var kind := k.substr(1)
+			if Grain.ALL.has(Larder.SAME.get(kind, kind)):
+				l.put(Lot.handful({Larder.SAME.get(kind, kind): much * 6.0}, {done = l.done, heat = degrees, loose = l.loose, starch = l.starch}), at_, 0.05)
 			continue
 		if not Brew.KINDS.has(k):
+			continue
+		if k in ["egg_white", "egg_yolk"]:
+			egg[k] = much
 			continue
 		if float(Larder.line(k).fat) > 50.0:
 			l.oil += much
 			continue
-		l.drunk += much
 		var dyes: Array = DYES.get(k, [])
 		if dyes:
+			l.drunk += much
 			l.parts[dyes[0]] = l.parts.get(dyes[0], 0.0) + much * float(dyes[1])
-			l.heap.stain(Vector2(p.x, p.z), maxf(0.022, l.heap.cell * 1.1), (dyes[2] as Color) * minf(much * 0.20, 1.0))
+			l.heap.stain(at_, maxf(0.022, l.heap.cell * 1.1), (dyes[2] as Color) * minf(much * 0.20, 1.0))
+		else:
+			l.drinks(k, much)
+			l.heap.stain(at_, maxf(0.022, l.heap.cell * 1.1), Lot.dye_of(k) * minf(much * 0.20, 1.0))
+	if egg:                                                  # it runs between the grains, raw at first: see _sets()
+		l.put(Lot.handful(egg, {done = l.done, heat = was, loose = l.loose, starch = l.starch, eggs = 0.0}), at_, 0.045)
 	_fresh[it.id] = 0.0
 	_dirty[it.id] = true
+
+
+## Raw egg between the grains sets on a hot floor, or when they are hot enough themselves
+func _sets(dt: float) -> void:
+	for id: int in lots:
+		var l: Lot = lots[id]
+		if l.eggs < 1.0:
+			var it := kitchen.thing(id)
+			var hot := maxf(smoothstep(58.0, 80.0, l.heat), fire_under(it) if it else 0.0)
+			l.eggs = minf(1.0, l.eggs + dt * 0.16 * hot)
+			_dirty[id] = true
 
 
 ## liquids that leave their colour: [what is in them, grams of it in a millilitre, colour as in Mass]
@@ -873,40 +911,53 @@ func eats(it: Item) -> Dictionary:
 	if it.card.get("refills", false) or lot(it) == null or lot(it).empty() or kitchen.ask("speaks_for", it):
 		return {}
 	var l := lot(it)
-	var said := {how = "pot", bites = bites(it), loose = l.loose, starch = l.starch, golden = l.mean()[1].a}
-	for o in kitchen.riders(it):                             # meat on rice
+	var said := {how = "pot", bites = bites(it), loose = l.loose, starch = l.starch, golden = l.mean()[1].a, with = []}
+	var all := Morsels.at(kitchen)
+	for o in kitchen.riders(it):                             # meat on rice. `with`: whose bites are in here already, see cooking/one_dish.gd
+		var has: int = said.bites.size()
 		for p in kitchen.parts:
 			var own: Dictionary = p.eats(o) if p.has_method("eats") else {}
 			said.bites.append_array(own.get("bites", []))
-	var all := Morsels.at(kitchen)
-	if all:
-		for o in kitchen.riders(it):
-			if o.card.get("food", false):
-				said.bites.append(all.bite(o))
-	var b: Brew = _soup.brews.get(it.id) if _soup else null
+		if all and o.card.get("food", false) and said.bites.size() == has:
+			said.bites.append(all.bite(o))
+		if said.bites.size() > has:
+			said.with.append(o.id)
+	var b: Brew = _soup.brews.get(it.id) if _soup and not it.card.has("pool") else null      # a frying pan tells of its sauce itself
 	if b and not b.empty():
 		said.brew = b
 	said.what = "soup" if b and b.amount() > (l.grams() + l.drunk) * 0.5 else "rice"
 	return said
 
 
-## what lies loose in there as one bite, see Morsel.bite. None if there is nothing
+## what lies loose in there as one bite, see Morsel.bite. Egg that ran into it is one of its own: that may still be raw. None if there is nothing
 func bites(it: Item) -> Array:
 	var l := lot(it)
 	if l == null or l.empty():
 		return []
 	var mix := {}
 	var tastes := {}
+	var egg := {}
 	for k: String in l.parts:
 		if k.begins_with("~"):
 			tastes[k.substr(1)] = l.parts[k]
+		elif k in ["egg_white", "egg_yolk"]:
+			egg[k] = l.parts[k]
 		else:
 			mix[k] = l.parts[k]
 	if l.oil > 0.0:
 		mix.dihn = l.oil * 0.92
+	var soaked := {water = maxf(0.0, l.drunk - Brew.amount_of(l.with))}
+	for k: String in l.with:
+		soaked[k] = l.with[k]
 	var brown: float = maxf(maxf(l.mean()[1].a, l.crust * 0.25), l.toast)
-	return [{kind = l.kind(), grams = Lot.weigh(mix), size = 0.007, done = l.done, brown = brown, black = smoothstep(Browning.DARK, Browning.COAL, l.crust) * 0.6, dry = 1.0 - smoothstep(0.55, 0.9, l.drunk / maxf(l.thirst(), 0.1)) if l.thirst() > 0.0 else 0.0,
-			gave = 0.0, fine = 0.0, how = "pot" if l.done > 0.05 else "", tastes = tastes, soaked = {water = l.drunk}, mix = mix, heat = l.heat}]
+	var fried := it.card.has("pool") or l.done > 0.5 and l.toast > 0.12
+	var out := []
+	if mix:
+		out.append({id = "lot", kind = l.kind(), grams = Lot.weigh(mix), size = 0.007, done = l.done, brown = brown, black = smoothstep(Browning.DARK, Browning.COAL, l.crust) * 0.6, dry = 1.0 - smoothstep(0.55, 0.9, l.drunk / maxf(l.thirst(), 0.1)) if l.thirst() > 0.0 else 0.0,
+			gave = 0.0, fine = 0.0, how = "pan" if fried else "pot" if l.done > 0.05 else "", tastes = tastes, soaked = soaked, mix = mix, heat = l.heat})
+	if egg:
+		out.append({id = "lot_egg", kind = "fried_egg", grams = Lot.weigh(egg), size = 0.012, done = l.eggs, brown = brown * 0.5, black = 0.0, dry = 0.0, gave = 0.0, fine = 0.0, how = "pan" if fried else "pot", tastes = {}, soaked = {}, mix = egg, heat = l.heat})
+	return out
 
 
 ## Somebody eats from it: 0 all is there, 1 all is gone. Called on every device

@@ -48,44 +48,15 @@ static func is_a(d: Dictionary, whats: Array) -> bool:
 
 
 static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
-	var most := {}                                           # a bread with a kebab in it: the baker knows the bread, the manqal knows all of it
-	for p in kitchen.parts:
-		if p.has_method("eats"):
-			var said: Dictionary = p.eats(thing)
-			if said and (most.is_empty() or said.get("bites", []).size() > most.get("bites", []).size()):
-				most = said
-	if most:
-		return sum(most)
-	var all := Morsels.at(kitchen)
-	if all == null:
-		return {}
-	var soups := kitchen.get_node_or_null("Liquids") as Liquids
-	if soups and soups.brews.has(thing.id) and not soups.brews[thing.id].empty() and (soups.brews[thing.id].amount() > 40.0 or not _served_on(kitchen, thing)):
-		var bites := []
-		for id in soups.bits.of_things(thing.id):
-			if kitchen.thing(id):
-				bites.append(all.bite(kitchen.thing(id)))
-		return sum({what = "soup", how = "pot", bites = bites, brew = soups.brews[thing.id]})
-	if thing.card.get("food", false):
-		return sum({bites = [all.bite(thing)]})
-	var parts := []
-	var together := []
-	for o in kitchen.riders(thing):
-		var one := {}
-		if o.card.get("food", false):
-			together.append(all.bite(o))
-			continue
-		one = of(kitchen, o)
-		if one:
-			parts.append(one)
-	if together:
-		parts.push_front(sum({bites = together}))
+	var said := OneDish.of(kitchen, thing)
+	var parts: Array = said.sides
+	if said.dish:
+		var own := sum(said.dish)
+		if own:
+			parts.push_front(own)
+	elif parts.is_empty() and thing.card.get("food", false) and Morsels.at(kitchen):
+		return sum({bites = [Morsels.at(kitchen).bite(thing)]})
 	return {} if parts.is_empty() else parts[0] if parts.size() == 1 else plate(parts)
-
-
-## food lies on it: a little oil or juice that ran onto the plate along with it doesn't make it a soup
-static func _served_on(kitchen: Kitchen, thing: Item) -> bool:
-	return kitchen.riders(thing).any(func(o: Item) -> bool: return o.card.get("food", false) or o.card.has("eaten"))
 
 
 ## everything about it from what is in it

@@ -157,7 +157,7 @@ func eats(thing: Item) -> Dictionary:
 		return {}
 	if thing is Egg or thing is Curd:                        # served by itself, with all that has set in it
 		return {what = "fried", how = "pan", bites = [all.bite(thing)] + holds.bites(thing)}
-	if not pans.has(thing.id) or pans[thing.id].bits.is_empty() or irons[thing.id].open:
+	if not pans.has(thing.id) or irons[thing.id].open:
 		return {}
 	var bites := []
 	for b: Tumble.Bit in pans[thing.id].bits:
@@ -166,14 +166,9 @@ func eats(thing: Item) -> Dictionary:
 			bites.append_array(holds.bites(kitchen.thing(b.id)))
 	var said := {what = "fried", how = "pan", bites = bites}
 	var i: Skillet = irons[thing.id]
-	if i.brew and i.pulp() > 0.5:                              # and the sauce it lies in, without the fat that stays in the pan
-		var b := Brew.new({}, i.brew.heat)
-		var what := i.brew.everything()
-		for k: String in Skillet.FAT:
-			what.erase(k)
-		b.add(what, i.brew.heat)
-		said.brew = b
-	return said
+	if i.brew and i.brew.amount() - i.fat() > 0.5:           # and the sauce it lies in, without the fat that stays in the pan
+		said.brew = OneDish.lean(i.brew)
+	return said if bites or said.has("brew") else {}
 
 
 func seat(v: Item, at: Vector3) -> Vector3:
@@ -929,6 +924,11 @@ func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
 	sounds.keep("scrape", pan.id, pan.global_position, clampf(v.length() * 0.8, 0.08, 0.42), clampf(1.15 + v.length() * 0.25, 1.1, 1.5))
 	var l: Vector3 = i.t.now.affine_inverse() * (k[0] as Transform3D).origin
 	i.scrape(l, 0.040, v.length() * dt * 0.10)
+	if pan.mine():                                            # rice and whatever else lies loose in there is stirred as well
+		var g := Grains.at(kitchen)
+		if g and g.ml(pan) > 1.0:
+			var way := i.t.now.basis.inverse() * v * dt
+			g.stir(pan, Vector2(l.x, l.z), 0.050, clampf(v.length() * dt * 14.0, 0.05, 0.55), Vector2(way.x, way.z))
 	for b in i.t.bits:
 		if (b.at.origin - (k[0] as Transform3D).origin).length() < b.flat + 0.045:
 			chips.stir(b.id, v.length() * dt)

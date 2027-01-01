@@ -1,0 +1,163 @@
+class_name OneDish
+## Everything that lies together in one vessel is one dish, whoever looks after it: the rice belongs to the grains, the egg to the pan, the sauce
+## to the liquids, and whoever eats it has all of it on the spoon. No dish has to be known for this: what it is called follows from what
+## there is most of, and what else is true of it stands in `also` ("rice", and fried, too). See Dish.of()
+
+const OWN := ["dolma", "tea", "pizza", "burger", "kebab", "shawarma", "wrap", "bread", "masgouf"]      # made by hand as one thing: it stays that, whatever lies beside it
+const NOODLES := 0.16            # of the weight: from here on one calls it after them
+const RICE := 0.28               # and after rice, bulgur, lentils
+const SOUP := 0.5                # and this much has to be liquid
+const ALSO := 0.18               # so much of it, and the word is true as well
+const A_LITTLE := 40.0           # millilitres that ran on to a plate along with the food. Its fat is left there
+const IN_OIL := 0.6              # more of a pot than this is fat: things are fried in it, and nobody drinks it
+
+
+## {dish = what Dish.sum() wants to know, sides = [whole dishes that lie beside it]}
+static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
+	var answers: Array[Dictionary] = []
+	var most := {}                                           # a bread with a kebab in it: the baker knows the bread, the manqal knows all of it
+	for p in kitchen.parts:
+		if p.has_method("eats"):
+			var said: Dictionary = p.eats(thing)
+			if said:
+				answers.append(said)
+				if most.is_empty() or said.get("bites", []).size() > most.get("bites", []).size():
+					most = said
+	if thing.card.get("food", false) or not holds(thing):
+		return {dish = most, sides = []}
+	var all := Morsels.at(kitchen)
+	if all == null:
+		return {dish = most, sides = []}
+	var out := most.duplicate()
+	var have := {}
+	out.bites = []
+	_add(out.bites, most.get("bites", []), have, true)
+	for said in answers:
+		if not is_same(said, most):
+			_add(out.bites, said.get("bites", []), have, false)
+			if said.has("brew") and not out.has("brew"):
+				out.brew = said.brew
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups:
+		for id in soups.bits.of_things(thing.id):
+			if kitchen.thing(id) and not have.has(id):
+				_add(out.bites, [all.bite(kitchen.thing(id))], have, true)
+	var sides := []
+	for said in answers:
+		for id: int in said.get("with", []):
+			have[id] = true
+	for o in kitchen.riders(thing):
+		if have.has(o.id):
+			continue
+		var own := {}
+		for p in kitchen.parts:
+			var said: Dictionary = p.eats(o) if p.has_method("eats") else {}
+			if said and (own.is_empty() or said.get("bites", []).size() > own.get("bites", []).size()):
+				own = said
+		if own and (own.get("what", "") in OWN or not o.card.get("food", false)):
+			sides.append(Dish.sum(own))
+		elif o.card.get("food", false):
+			_add(out.bites, own.get("bites", [all.bite(o)]) if own else [all.bite(o)], have, true)
+		else:
+			var one := Dish.of(kitchen, o)
+			if one:
+				sides.append(one)
+	if not out.has("brew") and soups and not thing.card.has("pool"):      # what stands in a frying pan the pan has told already
+		var b: Brew = soups.brews.get(thing.id)
+		if b and not b.empty():
+			if out.bites and fat_of(b) > b.amount() * IN_OIL:
+				out.merge({what = "fried", how = "pan"})
+			elif b.amount() <= A_LITTLE and (out.bites or sides):
+				out.brew = lean(b)
+			else:
+				out.brew = b
+	if out.has("brew") and (out.brew == null or out.brew.empty()):
+		out.erase("brew")
+	if out.bites.is_empty() and not out.has("brew"):
+		return {dish = {}, sides = sides}
+	_name(out, most.get("what", ""))
+	return {dish = out, sides = sides}
+
+
+## walls or a flat top: other things can lie in it
+static func holds(thing: Item) -> bool:
+	return thing.card.solid[0].has("wall") or thing.card.has("tray")
+
+
+## Every piece counts once, also when two of them have named it. What has no number is part of something: only the one who knows most is asked for it
+static func _add(to: Array, bites: Array, have: Dictionary, nameless: bool) -> void:
+	for b: Dictionary in bites:
+		if b.has("id"):
+			if have.has(b.id):
+				continue
+			have[b.id] = true
+		elif not nameless:
+			continue
+		to.append(b)
+
+
+static func fat_of(b: Brew) -> float:
+	var s := 0.0
+	for k: String in Skillet.FAT:
+		s += float(b.parts.get(k, 0.0))
+	return s + float(b.parts.get("tail_fat", 0.0))
+
+
+## the same without the fat that stays behind
+static func lean(b: Brew) -> Brew:
+	var what := b.everything()
+	for k: String in Skillet.FAT:
+		what.erase(k)
+	var out := Brew.new({}, b.heat)
+	out.add(what, b.heat)
+	return out
+
+
+## what one would call it, and which other words are true
+static func _name(said: Dictionary, was: String) -> void:
+	if was in OWN:
+		return
+	var all := 0.0
+	var part := {noodles = 0.0, rice = 0.0, soup = 0.0, fried = 0.0}
+	var b: Brew = said.get("brew")
+	if b:
+		var wet := b.amount()
+		for k in b.swimmers().filter(func(n: String) -> bool: return float(Grain.ALL.get(n, {}).get("drinks", 0.0)) > 0.3 and n not in ["flour", "lump"]):
+			part.rice += b.grams_of(k) + b.water_in(k)
+			all += b.grams_of(k) + b.water_in(k)
+		part.soup = wet
+		all += wet
+	for o: Dictionary in said.bites:
+		var g: float = o.grams + Brew.amount_of(o.soaked)
+		all += g
+		if o.kind == "noodles":
+			part.noodles += g
+		elif Grain.ALL.has(o.kind) and float(Grain.ALL[o.kind].drinks) > 0.3 and o.kind != "flour":
+			part.rice += g
+		elif o.how == "pan":
+			part.fried += g
+	if all <= 0.0 or part.noodles + part.rice + part.soup <= 0.0:
+		return
+	for k: String in part:
+		part[k] /= all
+	var first := was
+	if part.noodles >= NOODLES:
+		first = "noodles"
+	elif part.soup > SOUP or was == "soup" and part.soup >= ALSO:
+		first = "soup"
+	elif part.rice >= RICE:
+		first = "rice"
+	elif was in ["", "rice", "soup"]:
+		first = "fried" if part.fried > 0.5 * (1.0 - part.soup) else "soup" if part.soup >= ALSO or was == "soup" else ""
+	if first:
+		said.what = first
+		if first == "soup" and said.get("how", "none") == "none" and b.heat > 45.0:
+			said.how = "pot"
+	var also: Array = said.get("also", []).duplicate()
+	for k: String in part:
+		if part[k] >= ALSO and k != first and k not in also:
+			also.append(k)
+	if was and was != first and was not in also:
+		also.append(was)
+	if also:
+		said.also = also
