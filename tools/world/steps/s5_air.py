@@ -5,7 +5,8 @@
     over the sides of a cell only that share gets across which lies higher than the pass between the two cells
 
 A month is long against the 9 days a drop stays up, so every month is in balance: what the wind brings in + what evaporates = what the wind takes out + rain.
-Rain has two reasons. Damp air rains by itself, the faster the damper (exponential in water / water the column could hold: Bretherton 2004), and storms help it.
+Rain has two reasons. Damp air rains by itself, the faster the damper (exponential in water / water the column could hold: Bretherton 2004).
+Storms help it, winds that meet help it (the air must rise), winds that part stop it (the air sinks and dries), and so does a place colder than all around (fog, no clouds that tower).
 And air that is pushed up a slope has to drop what no longer fits (Smith 2004 without the waves), also when only the storms push it, from all sides."""
 import numpy as np
 from math import erf
@@ -64,7 +65,7 @@ def _uplift(pass_, pe, ps, u, v, gust, phi, dxf, dx, area, dy):
 @njit(parallel=True, fastmath=True, cache=True)
 def _carry(X, cap, phi, pe, ps, u, v, K, e0, e1, a, r0, damper, up, lift_damp, dxf, dx, area, dy, sweeps, good):
     """Sweeps in four directions until nothing changes. What leaves a cell enters the next one: no drop gets lost on the way.
-    Returns the rain from slopes and fronts, mm a second."""
+    Returns the rain from slopes, mm a second."""
     M, H_, W_ = X.shape; S = np.zeros(X.shape, np.float32); count = np.zeros(M); wd = 1 - lift_damp
     for m in prange(M):
         for it in range(sweeps):
@@ -94,7 +95,7 @@ class Air:
     def __init__(s, w, n, knobs):
         s.n, s.k, s.days = n, knobs, DAYS; s.lat = np.radians(lats(n)); s.dy = np.pi * RAD / n; s.dx = np.pi * RAD / n * np.cos(s.lat)
         s.dxf = np.pi * RAD / n * np.abs(np.cos(np.pi / 2 - np.arange(n + 1) * np.pi / n)); s.area = s.dx * s.dy; s.f = (2 * TURN * np.sin(s.lat))[:, None]
-        h = np.maximum(w.get('height'), 0) * (w.get('land') > 0); s.h = shrink(h, n); s.phi, s.pe, s.ps = s.passes(h)
+        h = np.maximum(w.get('height'), 0) * (w.get('land') > 0); s.h = shrink(h, n); s.L = shrink(w.get('land') > 0, n); s.phi, s.pe, s.ps = s.passes(h)
 
     def passes(s, h):
         """phi in the cells, over their east sides, over their south sides. The height of a pass: the highest ground between two middles, row by row, then the mean of the rows."""
@@ -121,10 +122,11 @@ class Air:
         Gives back X, rain by month, the share of it that slopes and fronts made, dampness 0 to 1, number of sweeps."""
         k = s.k; c = lambda a: np.broadcast_to(np.asarray(a, 'f4'), (len(s.days), s.n, 2 * s.n)).copy()
         wide = s.smooth(air, k['wide']); t = s.above(air, wide); cap = c(full(t - .006 * s.h, s.h)); st = np.minimum(storms, 9); gust = k['gust0'] + k['gust1'] * storms
-        gx, gy = s.slope(s.smooth(t, 400)); front = k['front'] * .5 * np.maximum(storms - k['front_from'], 0) * 2 * np.hypot(gx, gy) / .004 / k['damp_height']           # warm air climbs over cold air as over a hill: 4 C a km
-        K = c((k['mix0'] + k['mix1'] * 4 * (storms / 4) ** k['mix_p']) * 1e5); r0 = c(k['rain_damp'] - k['rain_storm'] * st - k['local'] * np.clip(air - wide, -5, 5) / 5)
+        cos = np.cos(s.lat)[:, None]; x, _ = s.slope(u); _, y = s.slope(v * cos); meet = np.tanh(-s.smooth(x + y / cos, 300) / 4e-6)           # -1 the winds part and the air sinks, 1 they meet and it rises
+        K = c((k['mix0'] + k['mix1'] * storms) * 1e5)
+        r0 = c(k['rain_damp'] - k['rain_storm'] * st - k['rain_warm'] * np.clip(air - wide, -5, 5) / 5 - (k['meet_sea'] * (1 - s.L) + k['meet_land'] * s.L) * meet)
         fl = [np.asarray(a, 'f4') for a in (s.phi, s.pass_, s.pe, s.ps)]; u, v = c(u), c(v)
-        up = k['lift'] * _uplift(fl[1], fl[2], fl[3], u, v, c(gust), fl[0], s.dxf, s.dx, s.area, s.dy) + c(front)
+        up = k['lift'] * _uplift(fl[1], fl[2], fl[3], u, v, c(gust), fl[0], s.dxf, s.dx, s.area, s.dy)
         X = c(X); S, count = _carry(X, cap, fl[0], fl[2], fl[3], u, v, K, c(e0), c(e1), k['rain_steep'], r0, c(k['lift_storm'] * st), up, k['lift_damp'], s.dxf, s.dx, s.area, s.dy, sweeps, good)
         x = X * s.phi; r = x / cap; d = s.days[:, None, None]
         rise = S * 86400 * d; return X, x * np.exp(np.minimum(k['rain_steep'] * (r - r0), 30)) * d + rise, rise, r, count
