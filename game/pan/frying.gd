@@ -384,7 +384,7 @@ func _physics_process(_dt: float) -> void:
 		var inv := pan.global_transform.affine_inverse()
 		var mid := pan.global_position
 		for o: Item in kitchen.free_ones():
-			if o.position.distance_squared_to(mid) > 0.16 or not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
+			if o.position.distance_squared_to(mid) > 0.16 or not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes"):
 				continue
 			var p := inv * o.global_position
 			if pan.holders and o.linear_velocity.y > -0.3:         # what was just tipped out isn't scooped up again on the way back
@@ -1634,6 +1634,10 @@ func _report() -> void:
 			var what := i.due.duplicate()
 			i.due.clear()
 			soups.fill(pan, what, i.brew.heat)
+		for gone: int in i.empty:
+			if kitchen.host() and kitchen.thing(gone):
+				kitchen.vanish(kitchen.thing(gone), true)
+		i.empty.clear()
 		if soups and i.brew and i.scorch > 0.55 and i.heat > 0.42:
 			for k: String in i.brew.parts.keys():
 				if Skillet.sort(k) == Skillet.PULPY:
@@ -1675,6 +1679,9 @@ func _show(id: int, s: Skillet.Sear) -> void:
 		o.set_brown(s.brown)
 	elif o.has_method("look"):
 		o.look(s.done, s.brown)
+	else:
+		Nature.tan(o, s.average())
+		Nature.wear(o)
 
 
 ## how loud it is, what spits and how it steams
