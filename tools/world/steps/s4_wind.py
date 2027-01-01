@@ -1,4 +1,4 @@
-"""Step 4: the winds.   wind, wind_up, pressure, air, rain_rough, storms   out of   height, land, sst, ice.
+"""Step 4: the winds.   wind, wind_up, wind_top, pressure, air, rain_rough, storms   out of   height, land, sst, ice.
 
 WAY. No rules of thumb: a real weather model (JAX-GCM with SPEEDY physics, see s4_air.py) blows over our mountains, seas and lands, in steps of half an hour.
 Trade winds, westerlies, monsoons, storms and dry belts are not written anywhere, they come out. Plants, snow, wet soil and reflection of the land grow out of
@@ -17,7 +17,12 @@ from world import *
 MEMBERS = 4                 # runs side by side, one core each
 SETTLE = (21, 540)          # fineness of the globe (waves round it) and days for the ground to settle
 COUNT = (31, 60, 1095)      # fineness, days to get used to it, days that count
+KINDS = (dict(stir=0.0), dict())      # the runs take turns with these changes of s4_air.FREE: two kinds of tall clouds. Nobody knows how to sum up clouds smaller than a cell; the package's own are better
+                            # where the sea feeds them evenly, ours over hot land and the monsoons, and their mean beats both, in the Americas as in the rest, like the mean of many models in the climate reports
 BLUR = 0.9                  # cells of the model's grid, takes the ripples of its waves away
+DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs
+FRESH = (-1.54, 0.32)       # K and share: air 2 m above water is as warm as the water, plus the first, plus this share of how much warmer the stirred air 400 m up is. Our model has that air too warm by
+                            # a steady amount, because rain that dries up as it falls doesn't cool it. Measured on the seas round the Americas; on all other seas the error falls from 1.4 to 0.6 K
 LAPSE = 0.006               # K a metre, how air is brought down to the height of the sea
 
 
@@ -37,7 +42,16 @@ def member(job):
     return M, dict(orog=A.orog, land=A.land, tree=np.asarray(carry[2]['tree']), grass=np.asarray(carry[2]['grass']))
 
 
-def fine(M, still, landc, ice):
+def drain(height, chill):
+    """Wind that cold heavy air makes as it runs down a slope, turned by the globe: what blows off Greenland and Antarctica all winter. chill: K, how much colder the ground is than the air above"""
+    from scipy.ndimage import gaussian_filter
+    y = np.radians(lats(CH))[:, None]; z = gaussian_filter(to_c(np.maximum(height, 0)), DRAIN['wide'], mode=('nearest', 'wrap')); dy = 6.371e6 * np.pi / CH; px = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * dy * np.maximum(np.cos(y), .05)); py = -np.gradient(z, axis=0) / dy
+    push = 9.81 * np.maximum(chill - DRAIN['calm'], 0) / 270; fx, fy = -push * px, -push * py; f = 2 * 7.292e-5 * np.sin(y); u = v = np.zeros_like(chill); r = np.full_like(chill, 2e-4)
+    for _ in range(12): D = r * r + f * f; u, v = (r * fx + f * fy) / D, (r * fy - f * fx) / D; r = (r + DRAIN['drag'] / DRAIN['deep'] * np.hypot(u, v) + 2e-5) / 2
+    return np.stack([u, v], 1)
+
+
+def fine(M, still, landc, ice, height=None, sst=None):
     """From the model's grid to grid c, with sharp coasts. M: means by month."""
     from scipy.ndimage import gaussian_filter
     from steps.s4_air import Grid
@@ -46,20 +60,24 @@ def fine(M, still, landc, ice):
     f = np.broadcast_to(landc, ice.shape); i = (1 - f) * ice; s = (1 - f) * (1 - ice); mix = lambda l, c, o: f * up(M[l]) + i * up(M[c]) + s * up(M[o])
     M = dict(M, tL=M['tL'] + LAPSE * np.maximum(still['orog'], 0))
     pressure = up(M['slp']); weigh = np.cos(np.radians(lats(CH)))[:, None]; pressure += 1011 - (pressure * weigh).sum((-2, -1), keepdims=True) / (weigh.sum() * CW)
-    return dict(wind=np.stack([mix('uL', 'uI', 'uS'), mix('vL', 'vI', 'vS')], 1), pressure=pressure, air=mix('tL', 'tI', 'tS') - 273.15, rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']), 0) / 2), wind_up=up(M['up']))
+    wind = np.stack([mix('uL', 'uI', 'uS'), mix('vL', 'vI', 'vS')], 1)
+    if height is not None and 'chill' in M: wind += landc * drain(height, np.maximum(up(M['chill']), 0))
+    air = mix('tL', 'tI', 'tS') - 273.15
+    if sst is not None and 'stir' in M: air += s * (sst + FRESH[0] + FRESH[1] * (up(M['stir']) - 273.15 - sst) - (up(M['tS']) - 273.15))
+    return dict(wind=wind, pressure=pressure, air=air, wind_top=up(np.stack([M['u3'][:, 2], M['v3'][:, 2]], 1)), rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']), 0) / 2), wind_up=up(M['up']))
 
 
 def means(runs):
     n = np.maximum(sum(M['n'] for M, _ in runs), 1); return {k: sum(M[k] for M, _ in runs) / n.reshape((12,) + (1,) * (runs[0][0][k].ndim - 1)) for k in runs[0][0] if k != 'n'}, {k: sum(s[k] for _, s in runs) / len(runs) for k in runs[0][1]}
 
 
-def run(w, members=MEMBERS, settle=SETTLE, count=COUNT, **kw):
+def run(w, members=MEMBERS, settle=SETTLE, count=COUNT, kinds=KINDS, **kw):
     from concurrent.futures import ProcessPoolExecutor; import multiprocessing as mp
     height, land, sst, ice = (np.asarray(w.get(k)) for k in ('height', 'land', 'sst', 'ice')); cores = sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else list(range(os.cpu_count()))
-    jobs = [(cores[k % len(cores)], k, height, land, sst, ice, kw, settle, count) for k in range(members)]
+    jobs = [(cores[k % len(cores)], k, height, land, sst, ice, {**kw, 'free': {**kinds[k % len(kinds)], **kw.get('free', {})}}, settle, count) for k in range(members)]
     with ProcessPoolExecutor(min(members, len(cores)), mp_context=mp.get_context('spawn')) as pool: runs = list(pool.map(member, jobs))
     M, still = means(runs)
-    for k, a in fine(M, still, to_c(land > 0), ice).items(): w.put(k, a)
+    for k, a in fine(M, still, to_c(land > 0), ice, height, sst).items(): w.put(k, a)
     return M, still
 
 
