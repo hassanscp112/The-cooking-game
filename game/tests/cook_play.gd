@@ -144,7 +144,8 @@ func _process(dt: float) -> void:
 	while _more >= h:
 		_more -= h
 		_on.step(_where, _some, h)
-		if _where == "pan" and Grains.at(main.kitchen).lot(InPan.pan(main.kitchen)).grams() > 0.5:
+		var loose := Grains.at(main.kitchen).lot(InPan.pan(main.kitchen)) if _where == "pan" else null
+		if loose and loose.grams() > 0.5:
 			Grains.at(main.kitchen)._cooks(h)
 	if _where == "pan":
 		_fry()._report()
