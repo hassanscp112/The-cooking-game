@@ -77,7 +77,7 @@ def hexed(h):
 
 # ------------------------------------------------------------ the top of the stump
 
-def stump_top(file, wide=1.7, deep=1.0, dots=420):
+def stump_top(file, wide=2.34, deep=1.14, dots=420):
     """Rings that follow the outline, an uneven number of cracks that never meet, the ring the mortar wore, and what fell beside it."""
     w, h = int(wide * dots), int(deep * dots)
     x = (np.arange(w) + .5) / dots - wide / 2
@@ -93,11 +93,11 @@ def stump_top(file, wide=1.7, deep=1.0, dots=420):
     edge = np.zeros(n)
     for i in range(n):
         t = 2 * math.pi * i / n - math.pi
-        lo, hi = 0., 1.2
+        lo, hi = 0., 1.5
         for _ in range(22):
             m = (lo + hi) / 2
             q = np.array([pith[0] + math.cos(t) * m, pith[1] + math.sin(t) * m])
-            g = np.maximum(np.abs(q) - np.array([shapes.W - .20, shapes.D - .20]), 0)
+            g = np.maximum(np.abs(q) - np.array([shapes.SW - .20, shapes.SD - .20]), 0)
             lo, hi = (m, hi) if np.hypot(*g) < .22 else (lo, m)
         edge[i] = lo
     edge = ndimage.gaussian_filter1d(edge, 22, mode='wrap')   # rings grow rounder than the outline
@@ -133,7 +133,7 @@ def stump_top(file, wide=1.7, deep=1.0, dots=420):
         u, v = (X - ox) * math.cos(t) + (Y - oy) * math.sin(t), -(X - ox) * math.sin(t) + (Y - oy) * math.cos(t)
         c = mix(c, hexed('33241A'), .50 * (np.abs(v) < .0021) * (np.abs(u) < l))
     # where the mortar always stands: worn hollow and pale, old spice in the rim
-    mx, my = .02, -.13
+    mx, my = .02, -.16
     d, t = np.hypot(X - mx, Y - my), np.arctan2(Y - my, X - mx)
     d = d + .004 * np.sin(t * 3 + 1) + .003 * np.sin(t * 7)
     c = mix(c, hexed('A48A62') * (.80 + .30 * g[..., None]), .62 * ss(.118, .100, d))
@@ -578,8 +578,8 @@ def ground():
     b = Bit(0)                                                # the stump: chips and bark
     X, Z, box = b.X, b.Z, b.box
     n1, n2 = blots(X, Z, .22, 61), blots(X, Z, .07, 62)
-    b.shade(box(-.66, .70, -.34, .32) + .05 * n1, .74, .34)
-    b.crumbs(34, lambda r: (r.normal(.15, .55), r.choice([-.62, .60]) + r.normal(0, .12)), ['8A6A40', '6E5230', '9A7A4C'], (.022, .009), 5)
+    b.shade(box(-.99, 1.03, -.43, .41) + .05 * n1, .74, .34)
+    b.crumbs(34, lambda r: (r.normal(.15, .70), r.choice([-.71, .69]) + r.normal(0, .10)), ['8A6A40', '6E5230', '9A7A4C'], (.022, .009), 5)
     b.done(True)
     b = Bit(1)                                                # the trough: flour, most of it under the open end and where the cook stands
     b.shade(box(-.62, .98, -.20, .20) + .06 * n1, .62, .42)

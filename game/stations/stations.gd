@@ -18,8 +18,8 @@ const NEW := ["Knives", "Stoves", "Basin"]                   # these came with t
 ##   feet    where nobody can walk, beside the 0.30 m round the working surface
 ##   shelf   the working surface itself is a box unless the corners are round
 const BODY := {
-	back_left = {mesh = "Stump", lamp = Vector3(0.56, 1.655, 0.275), corner = 0.20,
-		solid = [], feet = [Rect2(-0.74, -0.36, 1.50, 0.88)]},
+	back_left = {mesh = "Stump", lamp = Vector3(0.89, 1.655, 0.365), corner = 0.20,      # 2.10 x 0.90 m: SW, SD in tools/stations/shapes.py
+		solid = [], feet = [Rect2(-1.07, -0.45, 2.16, 1.06)]},
 	end_left = {mesh = "Trough", lamp = Vector3(0.665, 1.615, 0.305),
 		solid = [[Vector3(-0.01, 0.68, 0), Vector3(0.725, 0.14, 0.27)], [Vector3(0.89, 0.575, 0), Vector3(0.18, 0.024, 0.22)], [Vector3(1.061, 0.70, 0), Vector3(0.022, 0.19, 0.37)],
 			[Vector3(0.885, 0.70, 0.285), Vector3(0.16, 0.135, 0.028)], [Vector3(0.885, 0.70, -0.285), Vector3(0.16, 0.135, 0.028)]],

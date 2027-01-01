@@ -204,11 +204,15 @@ def lantern(p, x, h, z, turn=0., hang=True, big=1.0):
 
 # ------------------------------------------------------------ mortar and cold food: a big old stump
 
+SW, SD = 1.05, .45                                          # half of the stump's top: two old trees that grew into one
+
+
 def stump():
     """z grows towards the cook in here, see turn_round"""
     p = Part('Stump')
+    W, D = SW, SD
     RNG.seed(5)
-    n = 44
+    n = 48
     ring = round_rect(W, D, .20, n)
     full = np.array([q for q, _ in ring])
     face = np.array([f for _, f in ring])
@@ -219,7 +223,7 @@ def stump():
         return max(d * math.exp(-(((a - m + math.pi) % (2 * math.pi) - math.pi) / w) ** 2) for m, d, w in toes)
     push = np.array([toe(a) for a in ang])
     ridge = np.array([RNG.uniform(-.010, .013) for _ in range(n)])
-    back = np.clip((-full[:, 1] - .20) / .16, 0, 1) * np.clip((.62 - np.abs(full[:, 0] - .05)) / .2, 0, 1)      # behind, the part that broke off stands out further
+    back = np.clip((-full[:, 1] - D + .16) / .16, 0, 1) * np.clip((W - .10 - np.abs(full[:, 0] - .05)) / .2, 0, 1)      # behind, the part that broke off stands out further
     flat = face[:, 0] < -.75
     keep = np.clip((-face[:, 0] - .35) / .55, 0, 1) ** .5
     def row(h, out, toes_, j=0):
@@ -234,8 +238,8 @@ def stump():
     lid(p, inner, 'stump_top')
     # what tore when the tree went over: a comb of splinters along the edge that looks at the cart. Low enough to see the fire over it
     # and to reach over it from the counter, and highest beside the branch
-    for x, w, high, lean, z in ((-.400, .075, .050, .01, .0), (-.315, .100, .105, -.02, .012), (-.225, .070, .065, .015, -.004), (-.130, .125, .165, .035, .016), (-.040, .070, .090, .02, -.006), (.045, .110, .070, .03, .010),
-                                (.140, .105, .150, -.03, .004), (.235, .085, .115, .0, .014), (.330, .110, .235, .035, .010), (.425, .080, .145, .01, .002)):
+    for x, w, high, lean, z in ((-.690, .085, .040, .01, .004), (-.600, .110, .085, -.02, .010), (-.495, .100, .060, .02, .0), (-.400, .075, .050, .01, .0), (-.315, .100, .105, -.02, .012), (-.225, .070, .065, .015, -.004), (-.130, .125, .165, .035, .016), (-.040, .070, .090, .02, -.006), (.045, .110, .070, .03, .010),
+                                (.140, .105, .150, -.03, .004), (.235, .085, .115, .0, .014), (.330, .110, .235, .035, .010), (.425, .080, .145, .01, .002), (.515, .100, .100, -.02, .008), (.610, .090, .130, .02, .002), (.700, .080, .060, .01, .006)):
         a = P(x, H - .035, -D - .034 - z)
         top = P(x + lean, H + high, -D - .044 - z * 1.6)
         p.sweep([a, lerp(a, top, .55), top], rect(w * 1.35, .058, 0), (0, 1, 0), 'splinter', scale=lambda s: (float(np.interp(s, [0, .55, 1], [1, .84, .13])), float(np.interp(s, [0, 1], [1, .3]))), cap=0, caps=False, tone=RNG.uniform(.3, .8))
@@ -258,12 +262,12 @@ def stump():
         loft(p, [low, up, top], 'fungus', closed=False, tone=RNG.random())
         lid(p, top, 'fungus', down=False)
     # one branch still lives a little, bends over the table and carries the lantern, at the cook's far left
-    b = [P(.50, .58, -.40), P(.575, .98, -.475), P(.615, 1.32, -.485), P(.665, 1.62, -.455), P(.655, 1.86, -.385), P(.575, 1.965, -.29), P(.455, 1.945, -.215), P(.385, 1.985, -.165)]
+    b = [P(x + W - .72, h, z - D + .36) for x, h, z in ((.50, .58, -.40), (.575, .98, -.475), (.615, 1.32, -.485), (.665, 1.62, -.455), (.655, 1.86, -.385), (.575, 1.965, -.29), (.455, 1.945, -.215), (.385, 1.985, -.165))]
     rod(p, b, [.062, .047, .038, .032, .027, .021, .015, .007], 6, 'bark', (1, 0, 0), caps=False)
     rod(p, [b[2] + UP * .05, b[2] + v3(.075, .05, .16), b[2] + v3(.10, .13, .25)], [.017, .013, .004], 4, 'bark', caps=False)
     rod(p, [b[4], b[4] + v3(.045, .06, .13), b[4] + v3(.02, .12, .24)], [.014, .010, .003], 4, 'bark', caps=False)
-    lantern(p, .56, 1.655, -.275, .3)
-    p.sweep([P(.56, 1.95, -.275), P(.56, 1.835, -.275)], ngon(.0055, 4), (1, 0, 0), 'iron', cap=0, caps=False)
+    lantern(p, .89, 1.655, -.365, .3)
+    p.sweep([P(.89, 1.95, -.365), P(.89, 1.835, -.365)], ngon(.0055, 4), (1, 0, 0), 'iron', cap=0, caps=False)
     turn_round(p)
     return p
 
