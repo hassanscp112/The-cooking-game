@@ -154,13 +154,14 @@ func _working() -> void:
 	var p := at(o.global_position)
 	_finger(0, p, 1)
 	await wait(0.03)
-	for i in 3:
-		await _drag(0, p, p + Vector2(0, -90), 0.25)
-		await _drag(0, p + Vector2(0, -90), p, 0.25)
+	for i in 6:
+		await _drag(0, p, p + Vector2(0, -110), 0.16)
+		await _drag(0, p + Vector2(0, -110), p, 0.16)
 	check("a swipe with the knife on a carrot is at work from its first moment", f.working(), [f.state, f.job, f._job.title() if f._job else ""])
 	_finger(0, p, -1)
 	await wait(0.8)
-	check("and cuts it", k.items.size() > n, [n, k.items.size()])
+	check("and every stroke is a slice", k.items.size() >= n + 5, [n, k.items.size()])
+	check("  that stays on the board", k.items.filter(func(i: Item) -> bool: return i is Food and i.root == o.root and i.global_position.distance_to(board.global_position) < 0.3).size() >= 6)
 	check("without turning the head away", absf(angle_difference(yaw, c.yaw)) < 0.5, rad_to_deg(angle_difference(yaw, c.yaw)))
 
 

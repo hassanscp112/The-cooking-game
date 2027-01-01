@@ -574,6 +574,7 @@ func _fingers() -> void:
 	var a := _on_glass(o2.global_position + Vector3.UP * 0.03)
 	var b := _on_glass(Vector3(0.55, 1.0, -0.64))
 	_finger(0, a, 1)
+	await wait(0.3)                                          # it rests a moment: a swipe at once would look around
 	await _slide(0, a, b, 0.6)
 	await wait(0.1)
 	_finger(0, b, -1)
@@ -583,7 +584,7 @@ func _fingers() -> void:
 	var bowl := thing("bowl")
 	a = _on_glass(bowl.global_position + Vector3.UP * 0.05)
 	_finger(0, a, 1)
-	await wait(0.25)
+	await wait(0.3)
 	b = _on_glass(pot.global_position + Vector3.UP * 0.1)
 	await _slide(0, a, b, 0.5)
 	await wait(0.6)
@@ -597,9 +598,9 @@ func _fingers() -> void:
 	# looking around, walking
 	var yaw := k.my_cook().yaw
 	_finger(0, Vector2(0.8, 0.2), 1)
-	await _slide(0, Vector2(0.8, 0.2), Vector2(0.6, 0.2), 0.3)
-	_finger(0, Vector2(0.6, 0.2), -1)
-	check("dragging looks around", absf(angle_difference(yaw, k.my_cook().yaw)) > 0.3, k.my_cook().yaw - yaw)
+	await _slide(0, Vector2(0.8, 0.2), Vector2(0.4, 0.2), 0.3)
+	_finger(0, Vector2(0.4, 0.2), -1)
+	check("dragging looks around", absf(angle_difference(yaw, k.my_cook().yaw)) > 0.3, angle_difference(yaw, k.my_cook().yaw))
 	check("and keeps the bowl in the hand", held() == bowl)
 	var at := k.my_cook().place
 	var s := main.hud.stick_at() / main.hud.size

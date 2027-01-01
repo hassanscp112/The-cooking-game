@@ -12,12 +12,15 @@ const ON := 0.55                 # so much of the turning is left over something
 const QUICK := Vector2(1.5, 3.4) # radians a second: from here on it lets go, and from there on nothing is held back
 const IN := 0.07                 # seconds until it holds, and until it has let go
 const OUT := 0.13
+const ACROSS := 0.30             # radians: whoever turns so far and is still on something (a pond, a long board) only looks round there
 
 var _k := 1.0
+var _far := 0.0                  # turned since something came into the middle
 
 
 func slowed(flat: FlatHands, look: Vector2, dt: float) -> Vector2:
-	var to := ON if means(flat) else 1.0
+	_far = _far + look.length() if means(flat) else 0.0
+	var to := ON if _far > 0.0 and _far < ACROSS else 1.0
 	_k = move_toward(_k, to, dt * (1.0 - ON) / (IN if to < _k else OUT))
 	return look * lerpf(_k, 1.0, smoothstep(QUICK.x, QUICK.y, look.length() / maxf(dt, 0.001)))
 

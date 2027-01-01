@@ -21,6 +21,7 @@ const GLIDES := 0.075            # seconds: the view comes to rest a little late
 const THUMB := 1.6               # the big button moves the hands so much more than a finger right on the thing
 const EDGE := 0.11               # with something at the finger: so near the edge of the picture the view turns along
 const TURNS := 1.7               # radians a second there
+const STAYS := Vector2(0.20, 0.55)      # seconds: it has to stay there so long until that begins, and until it is at full speed
 const LONG := ["empty", "eat", "cheers", "drink", "stretch"]      # only for a finger that stays: nobody pours the soup away, or eats it, by tapping where they want to go
 const FEELS := 0.65              # metres from a hand, and seconds after it did something: that is what makes the phone tremble
 const WAITS := 0.7               # seconds a tap waits for hands that are still busy
@@ -43,6 +44,7 @@ var _tap_t := -1.0               # so long it has been waiting, -1: there is non
 var _press := 0                  # frames left of a tap that is being played out
 var _at := Vector2.ZERO
 var _on := Vector3.INF           # it is a place in the world: the head still moves a little
+var _edge_t := 0.0               # so long it has been at the edge
 var _works := -9.0               # when the hands did something last
 var _now := 0.0
 var _mine := false               # what the hands do right now began with a finger on the thing
@@ -382,10 +384,13 @@ func _process(dt: float) -> void:
 		n.t += dt
 		if n.what != "wait" or _hand or _press > 0 or errand.on or not _free():
 			continue
-		if n.left:
-			if n.t > HOLD:                                           # a thumb that rests there is about to walk
-				_begin_walk(n, n.from)
-			continue
+		if n.left and n.t > PEEK:                                    # a thumb that rests there is about to walk. If it isn't on something
+			_see(n.from)
+			if flat._touched == null and (flat._job == null or flat._job.title() in LONG) and not flat.job in ["take", "give"]:
+				flat.by_finger = false
+				if n.t > HOLD:
+					_begin_walk(n, n.from)
+				continue
 		if n.t > PEEK:
 			shown = n.from
 		if n.t > HOLD:
@@ -491,7 +496,10 @@ func _look_round(dt: float) -> void:
 		var u := _hand.at / view.size
 		var side := smoothstep(1.0 - EDGE, 1.0 - EDGE * 0.3, u.x) - smoothstep(1.0 - EDGE, 1.0 - EDGE * 0.3, 1.0 - u.x)
 		var high := smoothstep(1.0 - EDGE, 1.0 - EDGE * 0.3, u.y) - smoothstep(1.0 - EDGE, 1.0 - EDGE * 0.3, 1.0 - u.y)
-		by += Vector2(side, high * 0.6) * TURNS * dt
+		_edge_t = _edge_t + dt if absf(side) + absf(high) > 0.05 else 0.0
+		by += Vector2(side, high * 0.6) * TURNS * dt * smoothstep(STAYS.x, STAYS.y, _edge_t)
+	else:
+		_edge_t = 0.0
 	if _press > 0:                                               # the view stands still while a tap is played out: it is meant for just this place
 		flat.look = Vector2.ZERO
 		return
