@@ -34,6 +34,12 @@ var _thin := 0.02
 var _still_until := 0            # see keep_still(), milliseconds
 var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
+var lies := false                 # part of a heap that hands have pushed together: see lie()
+var _bed: Item                    # the board it lies on, or null
+var _bed_seat := Transform3D()    # and where there
+var _lain := 0.0
+var _heard := 0                   # how many had left their heaps when I last looked at what holds me up
+static var _left := 0
 var _marked := false
 var seeds := false                # I am only what was in it: many small bodies side by side, see Knocking
 var _grown := false               # no knife has been through me: only asked for what can be smashed
@@ -106,6 +112,56 @@ func keep_still() -> void:
 		_pinned = true
 		freeze_mode = RigidBody3D.FREEZE_MODE_STATIC            # its middle moves when it is cut: that must not push the slice
 		settle()
+
+
+## Hands have pushed it into a heap with others. There it stays as it is, half in between its neighbours, until somebody takes it or takes the
+## board away: its simple body alone would push them all apart again. `bed`: the board, or null
+func lie(bed: Item) -> void:
+	lies = true
+	_bed = bed
+	_bed_seat = bed.global_transform.affine_inverse() * global_transform if bed else global_transform
+	_lain = 0.0
+	_heard = _left
+	keep_still()
+
+
+func _stays_lying() -> bool:
+	if not lies:
+		return false
+	if _bed == null:
+		return global_position.distance_squared_to(_bed_seat.origin) < 1e-5
+	return is_instance_valid(_bed) and (_bed.global_transform * _bed_seat).origin.distance_squared_to(global_position) < 1e-5
+
+
+## what was below it has been taken: it sinks onto what is left there
+func _sink_in() -> void:
+	if _heard == _left:
+		return
+	_heard = _left
+	if not mine() or _bed == null:
+		return
+	var wood: float = _bed.global_position.y + _bed.card.tray.y if _bed.card.has("tray") else _bed.global_position.y
+	var own := low() - wood
+	if own < 0.002:
+		return
+	var under := 0.0
+	for o: Food in kitchen.every(Food):
+		if o != self and o.lies and o._bed == _bed and Vector2(o.global_position.x - global_position.x, o.global_position.z - global_position.z).length() < (o._wide + _wide) * 0.65:
+			var l := o.low() - wood
+			if l < own - 0.0005:
+				under = maxf(under, l + (o.top() - o.low()) * 0.45)
+	if under < own - 0.002:
+		var tween := create_tween()
+		var to := position - Vector3.UP * (own - under)
+		_bed_seat = _bed.global_transform.affine_inverse() * Transform3D(global_basis, to)
+		_lain = -0.3
+		lies = false
+		keep_still()
+		tween.tween_property(self, "position", to, 0.03 + (own - under) * 2.0).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func() -> void:
+			if holders.is_empty() and inside == null and carrier == null:
+				lie(_bed)
+				_left += 1)
 
 
 func _own_freeze() -> bool:
@@ -188,6 +244,9 @@ func _fly(yes: bool) -> void:
 
 
 func settle() -> void:
+	if lies and (holders or inside or carrier and carrier != _bed):
+		lies = false
+		_left += 1
 	super.settle()
 	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
 		_flies = false
@@ -204,11 +263,21 @@ func settle() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if _pinned and Time.get_ticks_msec() > _still_until:
+	if lies and carrier == null and not _pinned and mine():
+		if _stays_lying():                                       # the board was carried somewhere, and stands again
+			keep_still()
+		else:
+			lies = false
+	if _pinned and Time.get_ticks_msec() > _still_until and not _stays_lying():
 		_pinned = false
+		lies = false
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		settle()
 	super._physics_process(dt)
+	if lies and carrier == null:
+		_lain += dt
+		quiet = maxf(0.0, _lain)                                # nothing to tell the others, as long as it lies there
+		_sink_in()
 	if _flies and (_goal_v.length_squared() < 0.04 or _goal_age > 0.3) and global_position.distance_squared_to(_goal.origin) < 1e-5:      # it lies, here too
 		_fly(false)
 	if inside and inside.piled:                              # the others know where it sits: it needs no messages

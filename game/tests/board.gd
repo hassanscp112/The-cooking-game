@@ -1,0 +1,361 @@
+extends Node
+## A full cutting board: several foods at once, and one from a whole carrot to the finest chop.   godot --headless --fixed-fps 60 res://tests/board.tscn -- [_which ..]
+## Nothing may leave the board, and nothing may move unless a hand, a knife or a falling slice touches it.
+
+var main := Main.new()
+var k: Kitchen
+var f: FlatHands
+var board: Item
+var bad := 0
+var good := 0
+var mine: Array[int] = []                  # the roots of what this check laid there
+var _was := {}                             # number -> where it was a frame ago
+var _born := {}
+var alone := {}                            # number -> how far it has moved by itself, metres
+var _watch := false
+var say := false
+var _gone := {}
+
+
+func _ready() -> void:
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	k = main.kitchen
+	main.start()
+	f = k.flat
+	await wait(0.8)
+	say = OS.has_environment("SAY")
+	for it: Item in k.items.duplicate():
+		if it.kind == "board" and (board == null or it.id < board.id):
+			board = it
+	var only := OS.get_cmdline_user_args()
+	for t: Callable in [_four, _four_back, _to_dust, _quick, _full, _at_the_edge, _loose_ends, _by_finger]:
+		if only and String(t.get_method()) not in only:
+			continue
+		clear()
+		await wait(0.3)
+		print("-- ", t.get_method())
+		if say:
+			print("   there: ", k.items.filter(func(o: Item) -> bool: return o is Food and on(o, 0.2)).map(func(o: Food) -> Array: return [o.id, o.kind, o.global_position]))
+		await t.call()
+		f.grip = false
+		await wait(0.5)
+		if f.hand().held:
+			k.release(f.hand())
+		await wait(0.3)
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func clear() -> void:
+	_watch = false
+	for it: Item in k.items.duplicate():
+		if it is Food and it.root in mine:
+			k.vanish(it)
+		elif it is Food and on(it, 0.05):                         # what lies there every morning would only come back
+			it.global_position += Vector3(0, 0, 9)
+			it.home = it.global_transform
+	mine.clear()
+	alone.clear()
+	_was.clear()
+	_born.clear()
+	k.tidy()
+	k.my_cook().place = Vector2(0.9, -1.25)
+	k.my_cook().yaw = k.my_cook().table_yaw()
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func check(what: String, ok: bool, more: Variant = "") -> void:
+	good += int(ok)
+	bad += int(not ok)
+	print("%s %s  %s" % ["fine  " if ok else "WRONG ", what, more])
+
+
+## x to the right as the cook sees it, z away from the cook, from the middle of the board
+func there(x: float, z: float, y := 0.0) -> Vector3:
+	return Vector3(board.global_position.x - x, board.global_position.y + 0.036 + y, board.global_position.z + z)
+
+
+func put(kind: String, x: float, z: float, yaw: float) -> Food:
+	var it := k.make(kind, k.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), there(x, z, 0.036))) as Food
+	it.home = it.global_transform
+	mine.append(it.root)
+	return it
+
+
+func on(it: Item, more := 0.0) -> bool:
+	var q := board.global_transform.affine_inverse() * it.global_position
+	return absf(q.x) < board.card.tray.x + more and absf(q.z) < board.card.tray.z + more and q.y > 0.0 and q.y < 0.25
+
+
+func all() -> Array:
+	return k.items.filter(func(o: Item) -> bool: return o is Food and o.root in mine)
+
+
+## how far the outermost point of anything is beyond the edge of the board, metres
+func beyond() -> float:
+	var most := -INF
+	for o: Food in all():
+		if o.inside or o.holders:
+			continue
+		for q: Vector3 in o._pts:
+			var p := board.global_transform.affine_inverse() * (o.global_transform * q)
+			most = maxf(most, maxf(absf(p.x) - board.card.tray.x, absf(p.z) - board.card.tray.z))
+	return most
+
+
+## and how far the middle of a piece is: a slice may look over the edge, but not lie beside the board
+func outside() -> float:
+	var most := -INF
+	for o: Food in all():
+		if o.inside or o.holders:
+			continue
+		var p := board.global_transform.affine_inverse() * (o.global_transform * o.heart())
+		most = maxf(most, maxf(absf(p.x) - board.card.tray.x, absf(p.z) - board.card.tray.z))
+	return most
+
+
+## the patch all of it lies on: as wide and as deep as the cook sees it, and how high
+func patch() -> Vector3:
+	var a := AABB()
+	for o: Food in all():
+		for q: Vector3 in o._pts:
+			var p := o.global_transform * q
+			a = a.expand(p) if a.size != Vector3.ZERO else AABB(p, Vector3.ONE * 0.0001)
+	return Vector3(a.size.x, a.end.y - board.global_position.y - 0.035, a.size.z)
+
+
+func _process(_dt: float) -> void:
+	if not _watch:
+		return
+	var hands: Array[Vector3] = []
+	for h: Hand in k.my_cook().hands:
+		hands.append(h.aim.origin)
+		hands.append(h.aim * Vector3(0, -0.03, -0.09))
+		if h.held:
+			for z: float in [-0.06, -0.10, -0.14, -0.18, -0.22, -0.26]:
+				hands.append(h.held.global_transform * Vector3(0, 0, z))
+	for o: Food in all():
+		if not _born.has(o.id):
+			_born[o.id] = Engine.get_process_frames()
+		var c := o.global_transform * o.heart()
+		if f._job and "_doing" in f._job and f._job._doing == 0:            # both hands push all of them together
+			pass
+		elif _was.has(o.id) and _was[o.id][1] == o.cuts + o.ops.size() and Engine.get_process_frames() - _born[o.id] > 45:
+			var by: float = (_was[o.id][0] as Vector3).distance_to(c)
+			if by > 0.0004:
+				var near := INF
+				for p in hands:
+					near = minf(near, Vector2(p.x - c.x, p.z - c.z).length() - o.reach())
+				if near > 0.05:
+					alone[o.id] = alone.get(o.id, 0.0) + by
+		_was[o.id] = [c, o.cuts + o.ops.size()]
+		if say and not _gone.has(o.id) and not on(o, 0.02) and o.inside == null and o.holders.is_empty():
+			_gone[o.id] = true
+			print("   OFF %d %s %s by %s doing %s state %s lies %s v %s frozen %s at %s" % [o.id, o.kind, o.volume() * 1e6, f._job.get_script().resource_path.get_file() if f._job else "-", f._job.get("_doing") if f._job else "", f._job.get("_state") if f._job else "", o.lies, o.linear_velocity, o.freeze, c - board.global_position])
+
+
+func by_itself() -> float:
+	return alone.values().max() if alone else 0.0
+
+
+func look(p: Vector3) -> void:
+	for i in 14:
+		f.look_to(p)
+		await get_tree().process_frame
+
+
+## the button is down and the hand goes this far, in heights of the picture. To the right is +
+func swipe(far: float, secs: float, away := 0.0) -> void:
+	var t := 0.0
+	while t < secs:
+		var dt := get_process_delta_time()
+		f.drag += Vector2(far, -away) * dt / secs
+		t += dt
+		await get_tree().process_frame
+		if say and Engine.get_process_frames() % 12 == 0:
+			print("   %s over %s held %s at %s | %.2f beyond %.3f patch %s alone %.3f n %d" % [f._job.get_script().resource_path.get_file() if f._job else "-", f.over.kind if f.over else "-", f.hand().held.kind if f.hand().held else "-", f.hand().aim.origin, t, beyond(), patch(), by_itself(), all().size()])
+
+
+func uncut() -> Array:
+	return all().filter(func(o: Food) -> bool: return o.root == o.id and o.cuts == 0).map(func(o: Food) -> String: return o.kind)
+
+
+func thickest() -> float:
+	return all().reduce(func(m: float, o: Food) -> float: return maxf(m, o.thin()), 0.0)
+
+
+func lay_four() -> void:
+	put("carrot", 0.10, -0.08, 75)
+	put("carrot", 0.12, 0.00, 95)
+	put("onion", -0.03, 0.07, 20)
+	put("meat", -0.13, -0.03, 10)
+	await wait(1.2)
+
+
+## two carrots, an onion and a piece of meat. One press, one way over the board
+func _four() -> void:
+	await lay_four()
+	check("they lie on the board", beyond() < 0.03, beyond())
+	_watch = true
+	await look(there(0.20, -0.04))
+	f.grip = true
+	await wait(0.7)
+	await swipe(-1.15, 4.5)
+	await wait(0.5)
+	f.grip = false
+	await wait(1.2)
+	check("one press cuts all four of them", uncut().is_empty(), uncut())
+	check("and nothing is off the board", outside() < 0.0 and beyond() < 0.06, "%.3f %.3f" % [outside(), beyond()])
+	check("nothing moves by itself", by_itself() < 0.02, "%.3f" % by_itself())
+
+
+func _four_back() -> void:
+	await lay_four()
+	_watch = true
+	await look(there(-0.19, -0.03))
+	f.grip = true
+	await wait(0.7)
+	await swipe(1.15, 4.5)
+	await wait(0.5)
+	check("from the other side as well", uncut().is_empty(), uncut())
+	await swipe(-0.9, 2.0)
+	await swipe(0.9, 2.0)
+	f.grip = false
+	await wait(1.2)
+	check("nothing is off the board", outside() < 0.0 and beyond() < 0.06, "%.3f %.3f" % [outside(), beyond()])
+	check("nothing moves by itself", by_itself() < 0.02, "%.3f" % by_itself())
+
+
+## one carrot, whole, slices, sticks, cubes, as fine as it gets
+func _to_dust() -> void:
+	put("carrot", 0.02, 0.0, 85)
+	await wait(1.0)
+	_watch = true
+	await look(there(0.10, 0.0))
+	f.grip = true
+	await wait(0.7)
+	await swipe(-0.8, 2.6)
+	var first := patch()
+	for i in 10:
+		await swipe(0.5 if i % 2 == 0 else -0.5, 0.9)
+	f.grip = false
+	await wait(0.2)
+	var last := patch()
+	await wait(1.5)
+	check("fine chopped it lies on a smaller patch than in slices", maxf(last.x, last.z) < maxf(first.x, first.z) and maxf(last.x, last.z) < 0.16, "%s %s" % [first, last])
+	check("as a heap and not as a tower", last.y < 0.05 and last.y > 0.012, last.y)
+	check("let go, and it stays as it is", (patch() - last).length() < 0.012, "%s" % patch())
+	check("nothing is off the board", beyond() < 0.0, "%.3f" % beyond())
+	check("nothing moves by itself", by_itself() < 0.02, "%.3f" % by_itself())
+
+
+## the same with quick strokes to and fro, as one does who is in a hurry
+func _quick() -> void:
+	put("carrot", 0.02, 0.0, 85)
+	put("carrot", 0.03, 0.06, 95)
+	await wait(1.0)
+	_watch = true
+	await look(there(0.10, 0.0))
+	f.grip = true
+	await wait(0.6)
+	for i in 24:
+		await swipe(-0.6 if i % 2 == 0 else 0.6, 0.45)
+	f.grip = false
+	await wait(1.5)
+	check("both are cut", uncut().is_empty(), uncut())
+	check("small", thickest() < 0.03, "%.3f" % thickest())
+	check("nothing is off the board", beyond() < 0.0, "%.3f" % beyond())
+	check("nothing moves by itself", by_itself() < 0.02, "%.3f" % by_itself())
+	print("   patch ", patch(), " pieces ", all().size())
+
+
+## as much as fits on there, chopped fine together
+func _full() -> void:
+	await lay_four()
+	put("onion", -0.16, 0.10, 0)
+	put("mushroom", -0.03, -0.10, 0)
+	put("mushroom", 0.04, 0.09, 0)
+	await wait(1.0)
+	_watch = true
+	await look(there(0.19, -0.02))
+	f.grip = true
+	await wait(0.7)
+	await swipe(-1.2, 5.0)
+	check("one way over the board cuts most of them", uncut().size() <= 2, uncut())
+	for i in 12:
+		await swipe(1.0 if i % 2 == 0 else -1.0, 1.6)
+	f.grip = false
+	await wait(1.5)
+	check("and the next ones the rest", uncut().is_empty(), uncut())
+	check("nothing is off the board", outside() < 0.0 and beyond() < 0.06, "%.3f %.3f" % [outside(), beyond()])
+	check("nothing moves by itself", by_itself() < 0.03, "%.3f" % by_itself())
+	print("   patch ", patch(), " pieces ", all().size(), " uncut ", uncut())
+
+
+## it lies half over the edge: your hand draws it onto the wood first
+func _at_the_edge() -> void:
+	put("carrot", 0.20, 0.02, 85)
+	await wait(1.0)
+	_watch = true
+	await look(there(0.27, 0.02))
+	f.grip = true
+	await wait(0.9)
+	await swipe(-0.9, 2.6)
+	f.grip = false
+	await wait(1.2)
+	check("cut", all().size() > 6, all().size())
+	check("nothing is off the board", beyond() < 0.01, "%.3f" % beyond())
+
+
+## pieces that lie about all over the board are brought together and chopped as one
+func _loose_ends() -> void:
+	put("carrot", 0.02, 0.05, 85)
+	put("onion", -0.10, -0.06, 0)
+	await wait(1.0)
+	await look(there(0.11, 0.05))
+	f.grip = true
+	await wait(0.6)
+	await swipe(-1.0, 3.5)
+	_watch = true
+	for i in 8:
+		await swipe(0.8 if i % 2 == 0 else -0.8, 1.2)
+	f.grip = false
+	await wait(1.5)
+	var p := patch()
+	check("one heap of both", maxf(p.x, p.z) < 0.24, p)
+	check("nothing is off the board", beyond() < 0.0, "%.3f" % beyond())
+
+
+func _finger(p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = p
+	e.pressed = down
+	main.touch._unhandled_input(e)
+
+
+func _by_finger() -> void:
+	await lay_four()
+	_watch = true
+	await look(there(0.05, 0.0))
+	var at: Vector2 = k.my_cook().camera.unproject_position(there(0.19, -0.03)) / Vector2(main.view.view.size) * main.view.size
+	_finger(at, true)
+	await wait(0.9)
+	var t := 0.0
+	while t < 4.5:
+		var dt := get_process_delta_time()
+		var e := InputEventScreenDrag.new()
+		e.relative = Vector2(-0.75 * main.view.size.y * dt / 4.5, 0)
+		at += e.relative
+		e.position = at
+		main.touch._unhandled_input(e)
+		t += dt
+		await get_tree().process_frame
+	await wait(0.5)
+	_finger(at, false)
+	await wait(1.2)
+	check("one finger, one way over the board cuts all four", uncut().is_empty(), uncut())
+	check("nothing is off the board", outside() < 0.0 and beyond() < 0.06, "%.3f %.3f" % [outside(), beyond()])

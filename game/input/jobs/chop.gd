@@ -1,32 +1,49 @@
 extends "res://input/jobs/cut.gd"
 ## Chopping what is sliced already: a whole pile at once, into sticks, cubes, and as fine as you like.
 ##
-## The left hand pushes the slices together, the knife rocks over them in a quick beat, and your movement drives it along, to and
-## fro, whichever way you move. Slowly it cuts fine, fast it cuts coarse. At the end of the pile the hand turns it a quarter,
-## and the way back cuts across what is there: sticks become cubes. After that it is a loose heap that gets finer and finer.
+## Left hand and blade push everything together from both sides, into one low heap. Then the left hand lies on the back of the knife near its
+## tip, and it rocks over the heap in a quick beat. Your movement drives it along, to and fro, whichever way you move: slowly it cuts fine, fast
+## it cuts coarse. At the end of the heap the knife swings round its tip and goes across what it has cut: sticks become cubes. After
+## every second time both hands scrape the heap together again. Nothing in it moves unless a hand or the blade moves it.
 ##
 ## It is never found by pointing. cut.gd goes over into it when you come back over your slices, sweep.gd when you press on them.
 
-const QUICK := 0.125             # seconds from chop to chop
+enum { PUSH_IN, CHOP, SWING }
+
+const QUICK := 0.118             # seconds from chop to chop
 const COARSE := 0.15             # as fast as you like, no coarser than this part of a slice
 const DRIVE := 0.42              # how much of your own speed the knife goes along with
-const HEAP_HIGH := 0.020         # slices lie on each other up to here, more of them higher
-const PATCH := 0.105             # and all of them together on a patch as wide as this
-const MANY := 26                 # so many at once, the others wait
-const AROUND := 0.085            # what lies this close to one of them belongs to it
-const COME := 0.26               # seconds in which the hand pushes them together
-const QUARTER := 0.24            # and turns them
-const GIVE := 0.10                # metres a second the pile slides aside
+const MANY := 60                 # so many at once, the others wait
+const MUCH := 300.0e-6           # and no more than this, cubic metres: more is a mountain nobody can chop
+const TOUCH := 0.026             # what lies this close to one of them belongs to it
+const SCRAPE := 0.055            # and what lies this close is taken in when the hands scrape the heap together
+const STEEP := 0.50              # a heap is so much higher than half its width
+const HIGH := 0.038              # but no higher than this: a big one gets wider
+const WIDEST := 0.100
+const LAYERS := 0.62             # slices lie on each other: they need only so much of their own area
+const THICK := 0.013             # thicker ones lie side by side
+const TOGETHER := 0.30           # seconds in which the hands push them together
+const SWUNG := 0.19              # and in which the knife swings round
 const ROCK := 0.011              # how high the edge goes over the pile
+const CROSS := 1.00              # radians the knife swings round
+const CELL := 0.008
+const WIDE := 32
 
 var _pile: Array[Food] = []
-var _seat: Array[Transform3D] = []       # where each lies, seen from the middle of the pile
-var _from: Array[Transform3D] = []       # and where it lay before it is pushed or turned, in the world
+var _seat: Array[Transform3D] = []       # where each will lie, seen from the middle of the heap
+var _from: Array[Transform3D] = []       # and where it lay before the hands came, in the world
+var _half: Array[Vector2] = []           # so far each reaches to the right and away from you
 var _mid := Vector3.ZERO
-var _angle := 0.0                        # how far the pile is turned
-var _move := 9.0                         # seconds since it began to be pushed or turned
-var _long := COME
-var _lift := 0.0
+var _doing := CHOP
+var _t := 0.0                            # seconds since that began
+var _tumble := false                     # the chips get mixed up when the hands scrape them together
+var _come := 0.0                         # seconds the hands need to get there
+var _right := Vector3.RIGHT              # which way the hands push: from the left and from the right, as you see it
+var _walls := [0.0, 0.0, 0.0, 0.0]       # where hand and blade begin, and where they end up
+var _start_at := Vector3.ZERO            # the knife, before it moves over there
+var _start_high := 0.0
+var _start_blade := Vector3.FORWARD
+var _ahead_now := Vector3.FORWARD        # how it lies in the hand, and how it goes through the heap this time
 var _passes := 0
 var _dir := 1.0                          # which way the knife goes along the pile
 var _lo := 0.0                           # from where to where the pile goes, from its middle
@@ -37,12 +54,9 @@ var _against := 0.0                      # how long you have been going the othe
 var _step := 0.007                       # the widest step from chop to chop
 var _phase := 0.0                        # of the chop: 0 up, 0.5 on the board
 var _went := false
-var _spun := 0.0
 var _cutting := 0                        # how many chops went through something since the last turn
 var _wobble := 0.0
 var _spot := Vector3.INF                 # the last chop
-var _seen_to := false                    # since the last chop it was looked whether the pile still lies clear
-var _gives := Vector3.ZERO               # and so far it still has to slide
 var _rng := RandomNumberGenerator.new()
 
 
@@ -65,20 +79,27 @@ func _long_edge() -> float:
 
 # ---------------------------------------------------------------- which ones
 
-## the slices that lie together here, one next to the other
+## the slices that lie together here, one next to the other, of whatever they are
 func _gather(first: Food) -> Array[Food]:
 	var out: Array[Food] = [first]
 	var h: Heap = _cuts().heap
+	var all: Array[Food] = []
+	for it in f.cook.kitchen.items:
+		var o := it as Food
+		if o and o != first and absf(o.global_position.y - first.global_position.y) < 0.05 and _flat(o.global_position - first.global_position).length() < 0.45 \
+				and (h.loose(o) and (h.slice(o) or o.root == first.root and o.volume() <= Heap.STUB and not h.whole(o)) or o.root == first.root and h.stub(o)) \
+				and f.cook.kitchen.vessel_at(o.global_position, o) == null:
+			all.append(o)
+	all.sort_custom(func(p: Food, q: Food) -> bool: return p.global_position.distance_squared_to(first.global_position) < q.global_position.distance_squared_to(first.global_position))
+	var much := first.volume()
 	var i := 0
-	while i < out.size() and out.size() < MANY:
+	while i < out.size() and out.size() < MANY and much < MUCH:
 		var a := out[i]
 		i += 1
-		for it in f.cook.kitchen.items:
-			var o := it as Food
-			if o and not o in out and (h.loose(o) and (h.slice(o) or o.root == first.root and o.volume() <= Heap.STUB and not h.whole(o)) or o.root == first.root and h.stub(o)) and absf(o.global_position.y - first.global_position.y) < 0.05 \
-					and Vector2(o.global_position.x - a.global_position.x, o.global_position.z - a.global_position.z).length() < AROUND + o.reach() * 0.3 \
-					and f.cook.kitchen.vessel_at(o.global_position, o) == null:
+		for o in all:
+			if not o in out and _flat(o.global_position - a.global_position).length() < TOUCH + (o.reach() + a.reach()) * 0.85 and much + o.volume() < MUCH * 1.1:
 				out.append(o)
+				much += o.volume()
 				if out.size() >= MANY:
 					break
 	return out
@@ -100,171 +121,173 @@ func _cross(n: Vector3, at: Vector3) -> Array[Food]:
 	return out
 
 
-# ---------------------------------------------------------------- the pile
-
-## Where each one goes: flat on the board, a few on each other, all in one patch the blade reaches across.
-## `by`: how far each is turned on the way there
-func _arrange(loose: bool, by := 0.0) -> void:
-	var n := _blade.cross(Vector3.UP)
-	var most := _long_edge() - 0.02
-	var sizes := []
-	for i in _pile.size():
-		var food := _pile[i]
-		var up := _mincer()._up(food)
-		var side := _along(food, up, n.rotated(Vector3.UP, -by))                       # the side of it that comes to lie across the blade
-		var over := side.cross(up)
-		var pts := food._pts
-		var c := food.heart()
-		var a := Vector2(INF, -INF)
-		var b := Vector2(INF, -INF)
-		var y := Vector2(INF, -INF)
-		for q in pts:
-			var d := q - c
-			a = Vector2(minf(a.x, d.dot(side)), maxf(a.y, d.dot(side)))
-			b = Vector2(minf(b.x, d.dot(over)), maxf(b.y, d.dot(over)))
-			y = Vector2(minf(y.x, d.dot(up)), maxf(y.y, d.dot(up)))
-		sizes.append({i = i, side = side, up = up, over = over, half = Vector2(a.y - a.x, b.y - b.x) * 0.5, off = Vector2(a.x + a.y, b.x + b.y) * 0.5, low = y.x, high = y.y - y.x, c = c})
-	sizes.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.half.x * p.half.y > q.half.x * q.half.y)
-	_step = clampf(sizes[sizes.size() / 2].half.x * 2.0 * COARSE, 0.0055, 0.0095)
-	# towers first
-	var towers := []
-	var high := HEAP_HIGH * (0.7 if loose else 1.0)
-	var area := 0.0
-	for z: Dictionary in sizes:
-		area += 4.0 * z.half.x * z.half.y * z.high
-	high = clampf(area / (PATCH * PATCH), high, 0.045)         # a big pile gets higher, not wider
-	for z: Dictionary in sizes:
-		var put := false
-		for t: Dictionary in towers:
-			if t.high + z.high <= high and z.half.x > t.half.x * 0.45:
-				t.all.append([z, t.high])
-				t.high += z.high
-				put = true
-				break
-		if not put:
-			towers.append({high = z.high, half = z.half, all = [[z, 0.0]]})
-	# then the towers in rows along the blade
-	var tight := 0.74 if loose else 0.98
-	var wide := 0.0
-	for t: Dictionary in towers:
-		wide += 4.0 * t.half.x * t.half.y * tight * tight
-	var row_long := clampf(sqrt(wide) * 1.1, 0.03, most)
-	var rows := []
-	var row := []
-	var filled := 0.0
-	for t: Dictionary in towers:
-		if row and filled + t.half.y * 2.0 * tight > row_long:
-			rows.append(row)
-			row = []
-			filled = 0.0
-		row.append(t)
-		filled += t.half.y * 2.0 * tight
-	rows.append(row)
-	var deep := 0.0
-	for r: Array in rows:
-		deep += r.map(func(t: Dictionary) -> float: return t.half.x).max() * 2.0 * tight
-	var turns: Array[Basis] = []
-	var spots: Array[Vector3] = []
-	var owns: Array[Vector3] = []
-	for q: Array in [turns, spots, owns]:
-		q.resize(_pile.size())
-	var x := -deep * 0.5
-	for r: Array in rows:
-		var hx: float = r.map(func(t: Dictionary) -> float: return t.half.x).max() * tight
-		var all: float = r.reduce(func(sum: float, t: Dictionary) -> float: return sum + t.half.y * 2.0 * tight, 0.0)
-		var y := -all * 0.5
-		for t: Dictionary in r:
-			y += t.half.y * tight
-			for e: Array in t.all:
-				var z: Dictionary = e[0]
-				var from := Basis(z.side, z.up, -z.over).orthonormalized()
-				var shake := 0.02 if e[1] > 0.0 else 0.008
-				var turn: Basis = Basis(Vector3.UP, _rng.randfn(0.0, 0.06 if e[1] > 0.0 else 0.03)) * (Basis(n, Vector3.UP, -n.cross(Vector3.UP)) * from.transposed())
-				var spot: Vector3 = n * (x + hx + _rng.randf_range(-1, 1) * shake * hx * 4.0) + _blade * (y + _rng.randf_range(-1, 1) * shake * t.half.y * 4.0)
-				var own: Vector3 = z.c + z.side * z.off.x + z.over * z.off.y + z.up * z.low
-				turns[z.i] = turn
-				spots[z.i] = spot + Vector3.UP * (float(e[1]) + 0.0006)
-				owns[z.i] = z.c + z.side * z.off.x + z.over * z.off.y + z.up * z.low
-			y += t.half.y * tight
-		x += hx * 2.0
-	# whoever is near a place gets it, so that they don't run through each other
-	var now: Array[Vector3] = []
-	var area_of := {}
-	for z: Dictionary in sizes:
-		area_of[z.i] = z.half.x * z.half.y * z.high
+## Scraping it together, the hands take in what else lies close by, slices that were left over
+func _take_more() -> void:
+	var much: float = _pile.reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0)
+	var h: Heap = _cuts().heap
+	var line := PackedVector2Array()
 	for food in _pile:
-		now.append((food.global_transform * food.heart() - _mid).rotated(Vector3.UP, by))
-	for round in 4:
-		for i in _pile.size():
-			for j in range(i + 1, _pile.size()):
-				if absf(area_of[i] - area_of[j]) < 0.3 * maxf(area_of[i], area_of[j]) \
-						and now[i].distance_squared_to(spots[j]) + now[j].distance_squared_to(spots[i]) < now[i].distance_squared_to(spots[i]) + now[j].distance_squared_to(spots[j]) - 1e-7:
+		line.append_array(_outline(food, food.global_transform))
+	line = Geometry2D.convex_hull(line)
+	for o: Food in f.cook.kitchen.every(Food):
+		if much >= MUCH or _pile.size() >= MANY:
+			return
+		if o in _pile or not h.loose(o) or not h.slice(o) or h.whole(o) or much + o.volume() > MUCH * 1.1 or absf(o.low() - _floor) > 0.05 or f.cook.kitchen.vessel_at(o.global_position, o):
+			continue
+		var c := o.global_transform * o.heart()
+		var gap := INF
+		for i in line.size():
+			gap = minf(gap, Geometry2D.get_closest_point_to_segment(Vector2(c.x, c.z), line[i - 1], line[i]).distance_to(Vector2(c.x, c.z)))
+		if gap < SCRAPE + o.reach():
+			_pile.append(o)
+			much += o.volume()
+			f.cook.kitchen.claim(o)
+			o.keep_still()
+
+
+# ---------------------------------------------------------------- the heap
+
+## Where each one goes: into one low heap, the big ones below, and each as near as possible to where it lies now
+func _heap_up() -> void:
+	var n := _pile.size()
+	var sizes := []
+	var all := 0.0                                              # what they take up in a heap
+	var flat := 0.0                                             # and side by side
+	for i in n:
+		var food := _pile[i]
+		var up := food.global_basis * _mincer()._up(food)
+		var axis := up.cross(Vector3.UP)
+		var b := food.global_basis.orthonormalized()
+		if axis.length() > 0.001:                                # it lies down on its flat side, and stays turned as it is
+			b = (Basis(axis.normalized(), up.angle_to(Vector3.UP)) * b).orthonormalized()
+		var c := food.heart()
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for q in food._pts:
+			var v := b * (q - c)
+			lo = lo.min(v)
+			hi = hi.max(v)
+		var heap := food.is_heap()
+		var half := Vector2(hi.x - lo.x, hi.z - lo.z) * 0.5
+		all += food.volume() * (food.bulky() * 1.1 if heap else 1.35)
+		flat += half.x * half.y * (0.0 if heap else 3.3 if hi.y - lo.y < THICK else 5.6)
+		sizes.append({i = i, b = b, c = c, off = Vector2(lo.x + hi.x, lo.z + hi.z) * 0.5, half = half, low = lo.y, high = hi.y - lo.y, heap = heap, area = half.x * half.y, now = _flat(food.global_transform * c - _mid)})
+	sizes.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.area > q.area)
+	var r := pow(all / (PI * STEEP * STEEP), 1.0 / 3.0)
+	r = maxf(r, sqrt(all / (PI * STEEP * HIGH)))
+	r = minf(maxf(r, sqrt(flat * LAYERS / PI)), WIDEST)
+	var coarse := lerpf(0.0100, 0.0140, smoothstep(0.050, 0.085, r))      # much of it becomes cubes first, and fine later
+	_step = clampf(2.0 * minf(sizes[n / 2].half.x, sizes[n / 2].half.y) * COARSE, 0.0060 if _passes > 3 else coarse * 0.8, coarse)
+	# places in a spiral, from the middle outwards
+	var spots: Array[Vector2] = []
+	var total: float = sizes.reduce(func(sum: float, z: Dictionary) -> float: return sum + z.area, 0.0)
+	var so_far := 0.0
+	for k in n:
+		var z: Dictionary = sizes[k]
+		var far := sqrt((so_far + z.area * 0.5) / total) * r if n > 1 else 0.0
+		so_far += z.area
+		far = minf(far, maxf(0.0, r - minf(z.half.x, z.half.y) * 0.8))
+		spots.append(Vector2.from_angle(k * 2.39996 + _rng.randf_range(-0.25, 0.25)) * far * _rng.randf_range(0.92, 1.04))
+	# whoever is near a place gets it, so that they don't run through each other
+	for round in 3:
+		for i in n:
+			for j in range(i + 1, n):
+				if sizes[i].area * 0.6 > sizes[j].area:
+					break
+				var a := Vector2(sizes[i].now.x, sizes[i].now.z)
+				var b := Vector2(sizes[j].now.x, sizes[j].now.z)
+				if (b - a).dot(spots[i] - spots[j]) > 1e-7:
 					var q := spots[i]
 					spots[i] = spots[j]
 					spots[j] = q
-	_seat.resize(_pile.size())
+	for round in 10:                                            # the thick ones make room for each other
+		for i in n:
+			if sizes[i].high < THICK or sizes[i].heap:
+				continue
+			for j in range(i + 1, n):
+				if sizes[j].high < THICK or sizes[j].heap:
+					continue
+				var d := spots[j] - spots[i]
+				var into: float = (sizes[i].half.x + sizes[i].half.y + sizes[j].half.x + sizes[j].half.y) * 0.5 - d.length()
+				if into > 0.0:
+					d = d.normalized() if d.length() > 0.0005 else Vector2.from_angle(i * 2.4)
+					var mine: float = sizes[j].area / (sizes[i].area + sizes[j].area)
+					spots[i] -= d * into * mine
+					spots[j] += d * into * (1.0 - mine)
+	# and how high it is there by then
+	var map := PackedFloat32Array()
+	map.resize(WIDE * WIDE)
+	_seat.resize(n)
+	_half.resize(n)
+	for k in n:
+		var z: Dictionary = sizes[k]
+		var p := spots[k]
+		var h: Vector2 = z.half
+		var y := PackedFloat32Array()
+		for d: Vector2 in [Vector2.ZERO, Vector2(h.x, 0), Vector2(-h.x, 0), Vector2(0, h.y), Vector2(0, -h.y), h * 0.55, -h * 0.55, Vector2(h.x, -h.y) * 0.55, Vector2(-h.x, h.y) * 0.55]:
+			y.append(map[_cell(p + d * 0.75)])
+		var most := 0.0
+		var sum := 0.0
+		for v in y:
+			most = maxf(most, v)
+			sum += v
+		var at := lerpf(sum / y.size(), most, 0.10 if z.heap or z.high > THICK else 0.55)
+		var thick: float = z.high * (0.40 if z.heap else 0.92)
+		var size := Vector2i((h / CELL).ceil()) + Vector2i.ONE
+		var mid := Vector2i((p / CELL).floor()) + Vector2i.ONE * WIDE / 2
+		for cz in range(maxi(0, mid.y - size.y), mini(WIDE, mid.y + size.y + 1)):
+			for cx in range(maxi(0, mid.x - size.x), mini(WIDE, mid.x + size.x + 1)):
+				var q := ((Vector2(cx, cz) + Vector2.ONE * (0.5 - WIDE * 0.5)) * CELL - p) / h
+				if q.length_squared() < 1.0:
+					map[cx + WIDE * cz] = maxf(map[cx + WIDE * cz], at + thick * (1.0 - 0.35 * q.length_squared()))
+		# it leans on what lies under one side of it
+		var lean := 0.25 if z.heap else 0.75
+		var tilt := Basis(Vector3.BACK, clampf(atan2(y[1] - y[2], h.x * 1.5) * lean, -0.5, 0.5)) * Basis(Vector3.RIGHT, clampf(atan2(y[4] - y[3], h.y * 1.5) * lean, -0.5, 0.5))
+		var b := Basis(Vector3.UP, _rng.randfn(0.0, 0.10)) * tilt * (z.b as Basis)
+		var low := INF
+		for q in _pile[z.i]._pts:
+			low = minf(low, (b * (q - z.c)).y)
+		_seat[z.i] = Transform3D(b, Vector3(p.x - z.off.x, at - low + 0.0005, p.y - z.off.y) - b * (z.c as Vector3))
+		_half[z.i] = h
+
+
+static func _cell(q: Vector2) -> int:
+	return clampi(int(q.x / CELL + WIDE * 0.5), 0, WIDE - 1) + WIDE * clampi(int(q.y / CELL + WIDE * 0.5), 0, WIDE - 1)
+
+
+## the outline of the heap around its middle, seen from above
+func _rim() -> PackedVector2Array:
+	var mine := PackedVector2Array()
 	for i in _pile.size():
-		_seat[i] = Transform3D(turns[i], spots[i] - turns[i] * owns[i])
+		for q in _pile[i]._pts:
+			var v := _seat[i] * q
+			mine.append(Vector2(v.x, v.z))
+	return Geometry2D.convex_hull(mine)
 
 
-## Which way it is laid. What is long is cut across; what has been cut once is cut the other way now; the rest stays as it lies
-func _along(food: Food, up: Vector3, n: Vector3) -> Vector3:
-	var now := n * food.global_basis
-	now = (now - up * now.dot(up)).normalized()
-	var best := now
-	if Mincer.last_of(food) == 0 and not food.is_heap():
-		var last := Vector3(food.ops[-1].x, food.ops[-1].y, food.ops[-1].z)
-		last = (last - up * last.dot(up)).normalized()
-		best = last.cross(up)
-	else:
-		var x := food._turn.x
-		var z := food._turn.z
-		var y := food._turn.y
-		var axes: Array[Vector3] = []
-		var half: Array[float] = []
-		for k in 3:
-			var a: Vector3 = [x, y, z][k]
-			if absf(a.dot(up)) < 0.7:
-				axes.append(a.normalized())
-				half.append(food._half[k])
-		if axes.size() == 2 and maxf(half[0], half[1]) > 1.5 * minf(half[0], half[1]):
-			best = axes[0] if half[0] > half[1] else axes[1]
-		best = (best - up * best.dot(up)).normalized()
-	return best if best.dot(now) >= 0.0 else -best
-
-
-## The hand pushes them towards the middle of the board and a little towards the cook, where they are easy to see. Not where
-## something else lies
-func _good_place(p: Vector3) -> Vector3:
-	var base: Item = _cuts().stains._under(_pile[0])
-	if base == null or not base.card.has("tray"):
-		return p
-	var to := base.global_position - f.cook.facing() * Vector3(0, 0, -1) * 0.02
-	to.y = p.y
-	to = p + (to - p).limit_length(0.16)
-	for it in f.cook.kitchen.items:
-		if it != base and not (it is Food and it in _pile) and it.holders.is_empty() and it.inside == null and _flat(it.global_position - to).length() < 0.08 + it.wide():
-			return p
-	return to
-
-
-## the patch stays on its board, or at least on the table
-func _keep_on(p: Vector3) -> Vector3:
-	var k := f.cook.kitchen
-	var r := maxf(_hi - _lo, 0.05) * 0.5
-	var base: Item = _cuts().stains._under(_pile[0])
-	if base and base.card.has("tray"):
-		var t: Vector3 = base.card.tray
-		var q := base.global_transform.affine_inverse() * p
-		q.x = clampf(q.x, minf(0.0, r - t.x), maxf(0.0, t.x - r))
-		q.z = clampf(q.z, minf(0.0, r - t.z), maxf(0.0, t.z - r))
-		p = base.global_transform * q
-	return k.table_at(Vector2(p.x, p.z)).keep(p, r)
+## all of it stays on its board, or at least on the table
+func _keep_on(p: Vector3, rim: PackedVector2Array) -> Vector3:
+	var base := _wood(_pile[0])
+	if base == null:
+		return f.cook.kitchen.table_at(Vector2(p.x, p.z)).keep(p, maxf(_hi - _lo, 0.05) * 0.5)
+	var t: Vector3 = base.card.tray
+	var inv := base.global_transform.affine_inverse()
+	var q := inv * p
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for v in rim:
+		var w := inv.basis * Vector3(v.x, 0, v.y)
+		lo = lo.min(Vector2(w.x, w.z))
+		hi = hi.max(Vector2(w.x, w.z))
+	var room := Vector2(t.x, t.z) - Vector2.ONE * 0.006
+	q.x = clampf(q.x, minf(-room.x - lo.x, 0.0), maxf(room.x - hi.x, 0.0))
+	q.z = clampf(q.z, minf(-room.y - lo.y, 0.0), maxf(room.y - hi.y, 0.0))
+	return base.global_transform * q
 
 
 ## Beside what else lies there, the half that isn't chopped for example, never in it: the shortest way out of all of them
-func _beside(p: Vector3) -> Vector3:
-	var base: Item = _cuts().stains._under(_pile[0])
+func _beside(p: Vector3, mine: PackedVector2Array) -> Vector3:
+	var base := _wood(_pile[0])
 	var high := _floor + _pile_high()
 	var there: Array[PackedVector2Array] = []
 	var real: Array[bool] = []                                  # its true outline, not only a circle round it
@@ -288,24 +311,6 @@ func _beside(p: Vector3) -> Vector3:
 			real.append(it is Food)
 	if there.is_empty():
 		return p
-	var mine := PackedVector2Array()
-	var turn := Basis(Vector3.UP, _angle)
-	for i in _pile.size():
-		var d := _pile[i].dice
-		var own := PackedVector2Array()
-		var at := Transform3D(turn, Vector3.ZERO) * _seat[i]
-		if d:                                                   # every chip as it really lies there
-			for c in d.chips.size():
-				var all: PackedVector3Array = at * d.seats[c] * d.chips[c].tri_p
-				for q in range(0, all.size(), 4):
-					own.append(Vector2(all[q].x, all[q].z))
-			own = Geometry2D.convex_hull(own)
-		else:
-			for q in _pile[i]._pts:
-				var v := at * q
-				own.append(Vector2(v.x, v.z))
-		mine.append_array(own)
-	mine = Geometry2D.convex_hull(mine)
 	# how far it would have to go in each direction to be past each of them
 	var ways := PackedVector2Array()
 	for k in 24:
@@ -319,7 +324,7 @@ func _beside(p: Vector3) -> Vector3:
 			for q in o:
 				far = maxf(far, q.dot(d))
 			for q in mine:
-				near_ = minf(near_, q.dot(d) - 0.003)
+				near_ = minf(near_, q.dot(d) - 0.006)
 			row.append(far - near_)
 		past.append(row)
 	var best := p
@@ -341,90 +346,141 @@ func _beside(p: Vector3) -> Vector3:
 				if cost >= least:
 					break
 			if cost < least:
-				cost += _flat(_keep_on(to) - to).length() * 20.0      # not over the edge of the board
+				cost += _flat(_keep_on(to, mine) - to).length() * 20.0      # not over the edge of the board
 			if cost < least:
 				least = cost
 				best = to
 	return best
 
 
-## The chops throw bits about, and the pile gets wider: it slides out of the way of what lies beside it, while the knife goes on
-func _give_way(dt: float, most: float) -> void:
-	_pile = _pile.filter(func(o: Variant) -> bool: return is_instance_valid(o) and not (o.is_queued_for_deletion() or o.holders or o.inside or o.carrier)) as Array[Food] if not _seen_to else _pile
-	if _pile.is_empty() or _move < _long:
-		return
-	if not _seen_to and (_cutting % 2 == 0 or dt >= 1.0):          # every second chop is soon enough
-		_seen_to = true
-		var frame := Transform3D(Basis(Vector3.UP, _angle), _mid)
-		_seat.resize(_pile.size())
-		for i in _pile.size():
-			_seat[i] = frame.affine_inverse() * _pile[i].global_transform
-		_gives = _flat(_keep_on(_beside(_mid)) - _mid)
-	var by := _gives.limit_length(most)
-	if by.length() < 0.00001:
-		return
-	_gives -= by
-	_mid += by
-	for food in _pile:
-		if is_instance_valid(food) and food.mine():
-			food.global_position += by
-			if dt >= 1.0:
-				food.reset_physics_interpolation()
-
-
 func _measure() -> void:
 	var n := _blade.cross(Vector3.UP)
-	var turn := Basis(Vector3.UP, _angle)
+	var m := _mid.dot(n)
 	_lo = INF
 	_hi = -INF
-	for i in _pile.size():
-		var t := turn * _seat[i].basis
-		var o := turn * _seat[i].origin
-		for q in _pile[i]._pts:
-			var s := (o + t * q).dot(n)
-			_lo = minf(_lo, s)
-			_hi = maxf(_hi, s)
+	for food in _pile:
+		if is_instance_valid(food):
+			var span := food.span(n)
+			_lo = minf(_lo, span.x - m)
+			_hi = maxf(_hi, span.y - m)
 
 
-## everybody starts for the new place
-func _set_off(secs: float, lift: float) -> void:
+func _pile_high() -> float:
+	var y := 0.004
+	for food in _pile:
+		y = maxf(y, food.top() - _floor)
+	return minf(y, 0.06)
+
+
+# ---------------------------------------------------------------- both hands push it together
+
+func _push_together(tumble := false) -> void:
+	_tumble = tumble
+	_right = f.cook.facing() * Vector3.RIGHT
+	_plan_heap()
+	_doing = PUSH_IN
+	_t = 0.0
+	_start_at = _at
+	_start_high = _high
+	_start_blade = _blade
+	_come = 0.11 + 0.45 * _flat(_knife_wall(0.0) - _at).length()
+	_tip_new = true
+
+
+## where all of them go, and how far the hands have to
+func _plan_heap() -> void:
 	_from.clear()
 	for food in _pile:
 		_from.append(food.global_transform)
-	_move = 0.0
-	_long = secs
-	_lift = lift
-	_measure()
-	_mid = _keep_on(_beside(_keep_on(_mid)))
+	_heap_up()
+	var rim := _rim()
+	_mid = _keep_on(_beside(_keep_on(_mid, rim), rim), rim)
 	_mid.y = _floor
-	Sfx.play("slide", _mid, 0.35, 1.25)
+	var now := Vector2(INF, -INF)
+	var then := Vector2(INF, -INF)
+	for i in _pile.size():
+		var c := _pile[i].heart()
+		var half := Vector2(_right.x, _right.z).abs().dot(_half[i])
+		var a := (_from[i] * c).dot(_right)
+		var b := (_seat[i] * c + _mid).dot(_right)
+		now = Vector2(minf(now.x, a - half), maxf(now.y, a + half))
+		then = Vector2(minf(then.x, b - half), maxf(then.y, b + half))
+	_walls = [minf(now.x, then.x) - 0.010, then.x, maxf(now.y, then.y) + 0.010, then.y]
 
 
-func _place_all(dt: float) -> void:
-	for i in range(_pile.size() - 1, -1, -1):
-		var food := _pile[i]
-		if not is_instance_valid(food) or food.is_queued_for_deletion() or food.holders or food.inside or food.carrier:      # somebody took it
-			_pile.remove_at(i)
-			_seat.remove_at(i)
-			if i < _from.size():
-				_from.remove_at(i)
-	var going := _move < _long
-	_move += dt
-	var frame := Transform3D(Basis(Vector3.UP, _angle), _mid)
+## the blade as the wall on the right: here it stands, from 0 to 1
+func _knife_wall(much: float) -> Vector3:
+	var p := _mid + _right * (lerpf(_walls[2], _walls[3], much) + 0.003 - _mid.dot(_right))
+	return Vector3(p.x, 0, p.z)
+
+
+func _pushing(dt: float) -> void:
+	_t += dt
+	var there := clampf(_t / _come, 0.0, 1.0)
+	var much := smoothstep(0.0, 1.0, clampf((_t - _come) / TOGETHER, 0.0, 1.0))
+	# the knife goes over them to the other side, and comes back down on the board
+	var soft := smoothstep(0.0, 1.0, there)
+	_blade = _start_blade.rotated(Vector3.UP, _start_blade.signed_angle_to(_ahead_now, Vector3.UP) * soft)
+	_at = _start_at.lerp(_knife_wall(0.0), soft) if there < 1.0 else _knife_wall(much)
+	_want = _at
+	var over := maxf(0.0, _pile_high() + 0.016 - (_start_high - _floor) * 0.5) if (_start_at - _knife_wall(0.0)).dot(_right) < -0.02 else 0.0
+	_high = lerpf(_start_high, _floor + 0.0010, soft) + over * 4.0 * soft * (1.0 - soft)
+	if _t - dt <= _come and _t > _come:
+		if _tumble:                                             # cubes don't stay in order: from now on it is a heap
+			_mincer().loosen(_pile, 1.12)
+			var was := [_walls[0], _walls[2]]
+			_plan_heap()
+			_walls[0] = minf(_walls[0], was[0])
+			_walls[2] = maxf(_walls[2], was[1])
+		Sfx.play("slide", _mid, 0.35, 1.25)
+		Sfx.buzz(10)
+	var l := [lerpf(_walls[0], _walls[1], much), lerpf(_walls[2], _walls[3], much)]
 	for i in _pile.size():
 		var food := _pile[i]
-		food.keep_still()
-		if not food.mine():
-			f.cook.kitchen.claim(food)
+		if not food.mine() or there < 1.0:
 			continue
-		if not going:
-			continue
-		var t := smoothstep(0.0, 1.0, clampf(_move / _long * 1.25 - 0.25 * fposmod(i * 0.618, 1.0), 0.0, 1.0))
-		var to := frame * _seat[i]
-		var at := _from[i].interpolate_with(to, t)
-		at.origin.y += _lift * 4.0 * t * (1.0 - t)
-		food.global_transform = at
+		var c := food.heart()
+		var a := _from[i] * c
+		var b := _seat[i] * c + _mid
+		var s0 := a.dot(_right)
+		var s1 := b.dot(_right)
+		var p := much
+		if s1 > s0 + 0.004:                                      # from the left: it lies still until the hand comes, or what the hand pushes along
+			var first := maxf(s0, _walls[0] + s1 - _walls[1])
+			p = clampf((l[0] + s1 - _walls[1] - first) / maxf(0.001, s1 - first), 0.0, 1.0)
+		elif s1 < s0 - 0.004:
+			var first := minf(s0, _walls[2] - (_walls[3] - s1))
+			p = clampf((first - l[1] + _walls[3] - s1) / maxf(0.001, first - s1), 0.0, 1.0)
+		var at := _from[i].basis.get_rotation_quaternion().slerp(_seat[i].basis.get_rotation_quaternion(), p)
+		var to := a.lerp(b, p)
+		to.y = lerpf(a.y, b.y, p) + 0.004 * 4.0 * p * (1.0 - p)
+		food.global_transform = Transform3D(Basis(at), to - Basis(at) * c)
 		food.reset_physics_interpolation()
+	if _t >= _come + TOGETHER:
+		if not _pressed:                                         # you have let go by now: that is how it stays
+			_rest()
+		_begin_pass(1.0 if (_ahead_now.cross(Vector3.UP)).dot(_right) < 0.0 else -1.0)
+
+
+## lies all of it together already, as it would after the hands have pushed it?
+func _together() -> bool:
+	if _pile.size() < 2 and _wood(_pile[0]) == null:
+		return true
+	var all := 0.0
+	var line := PackedVector2Array()
+	for food in _pile:
+		if not food.is_heap():
+			return false
+		all += food.volume() * food.bulky() * 1.1
+		line.append_array(_outline(food, food.global_transform))
+	var board := _wood(_pile[0])
+	if board and _over_edge(board, line) > -0.004:
+		return false
+	var r := maxf(pow(all / (PI * STEEP * STEEP), 1.0 / 3.0), sqrt(all / (PI * STEEP * HIGH)))
+	for q in line:
+		if Vector2(_mid.x, _mid.z).distance_to(q) > r * 1.35 + 0.006:
+			return false
+	return true
 
 
 # ---------------------------------------------------------------- waiting
@@ -453,6 +509,11 @@ func _busy() -> bool:
 	return false
 
 
+## however the blade lies just now, away is away from you
+func _along_arm() -> Vector3:
+	return (f.cook.facing() * Vector3.FORWARD).normalized()
+
+
 # ---------------------------------------------------------------- chopping
 
 ## the knife was slicing until now: it goes on just as it lies in the hand
@@ -462,9 +523,14 @@ func go_on(from: HandJob, food: Food) -> void:
 	_food = null
 	_last = _now()
 	_high = from._high
+	_tip = from._tip
+	_tip_in = from._tip_in
 	f._job = self
 	f.over = food
-	begin(food, from._at)
+	var at: Vector3 = from._at
+	begin(food, at)
+	_at = at
+	_start_at = at
 
 
 func begin(on: Item, at: Vector3) -> void:
@@ -475,16 +541,21 @@ func begin(on: Item, at: Vector3) -> void:
 	_pile = _gather(food)
 	_find_place(food)
 	_high = maxf(_high if f.hand().held and _here() else 0.0, _top + hop)
+	_lays.clear()
+	_lay = {}
 	_start_pile()
 
 
 func _start_pile() -> void:
 	var c := Vector3.ZERO
+	var all := 0.0
 	for food in _pile:
 		f.cook.kitchen.claim(food)
-		c += food.global_transform * food.heart()
-	_mid = _good_place(c / _pile.size())
-	_angle = 0.0
+		food.keep_still()
+		c += food.global_transform * food.heart() * food.volume()
+		all += food.volume()
+	_mid = c / all
+	_mid.y = _floor
 	_cutting = 0
 	_rate = 0.0
 	_against = 0.0
@@ -494,33 +565,114 @@ func _start_pile() -> void:
 	_went = false
 	_spot = Vector3.INF
 	_cuts().new_stroke()
-	var loose := _pile.any(func(o: Food) -> bool: return o.is_heap())
-	_passes = 2 if loose else 1 if _pile.any(func(o: Food) -> bool: return not o.ops.is_empty()) else 0
-	_arrange(loose)
-	_set_off(COME, 0.012)
-	var n := _blade.cross(Vector3.UP)
-	var s := (_at - _mid).dot(n)
-	_dir = 1.0 if s < 0.0 else -1.0                            # from the end that is nearer
-	_s = _lo if _dir > 0.0 else _hi
+	_passes = 2 if _pile.any(func(o: Food) -> bool: return o.is_heap()) else 1 if _pile.any(func(o: Food) -> bool: return not o.ops.is_empty()) else 0
+	_ahead_now = _way_through()
+	if _together():
+		_swing()
+	else:
+		_push_together()
 
+
+## how the knife lies this time: away from you, and every second time across that
+func _way_through() -> Vector3:
+	var d := Vector2(_mid.x, _mid.z) - f.cook.place
+	var way := Basis.looking_at(Vector3(d.x, 0, d.y).normalized()) if d.length() > 0.25 else f.cook.facing()
+	var by := 0.05 if _passes % 2 == 0 else CROSS
+	return (way * AHEAD).normalized().rotated(Vector3.UP, by + (_rng.randfn(0.0, 0.08) if _passes > 1 else 0.0))
+
+
+func _swing() -> void:
+	_doing = SWING
+	_t = 0.0
+	_start_at = _at
+	_start_high = _high
+	_start_blade = _blade
+	_blade = _ahead_now
+	_measure()
+	_blade = _start_blade
+
+
+## round its tip, over the heap, to the side where it goes on
+func _swinging(dt: float) -> void:
+	_t += dt
+	var u := smoothstep(0.0, 1.0, clampf(_t / SWUNG, 0.0, 1.0))
+	_blade = _start_blade.rotated(Vector3.UP, _start_blade.signed_angle_to(_ahead_now, Vector3.UP) * u)
+	var to := _mid + _ahead_now.cross(Vector3.UP) * (_hi - 0.002)
+	_at = _start_at.lerp(Vector3(to.x, 0, to.z), u)
+	_want = _at
+	_high = lerpf(_start_high, _floor + _pile_high() + ROCK, u)
+	if _t >= SWUNG:
+		_begin_pass(-1.0)
+
+
+func _begin_pass(dir: float) -> void:
+	_doing = CHOP
+	_blade = _ahead_now
+	_dir = dir
+	_cutting = 0
+	_against = 0.0
+	_phase = 0.0
+	_went = false
+	_measure()
+	_s = _lo + 0.001 if _dir > 0.0 else _hi - 0.001
+	_tip_new = true
+	_tip_in = 0.13
+
+
+## the end of the heap: the knife comes back across what it has cut. Every second time the hands scrape it together first
+func _next_pass() -> void:
+	_passes += 1
+	_ahead_now = _way_through()
+	if _passes % 2:
+		_swing()
+		return
+	_take_more()
+	_push_together(true)
+
+
+# ---------------------------------------------------------------- the left hand
 
 func help() -> Item:
-	if _pile.is_empty():
+	return null
+
+
+## It pushes from the left while the blade pushes from the right. Then it lies flat on the back of the knife, near the tip, and presses it down
+func left(dt: float) -> Variant:
+	var o := f.other()
+	if o.held or _pile.is_empty() or not _pressed and _doing != PUSH_IN:
+		_tip = Vector3.INF
 		return null
-	var n := _blade.cross(Vector3.UP)
-	var best: Food = null
-	var far := 0.0
-	for food in _pile:                                         # the left hand is on the side the knife doesn't come from
-		if is_instance_valid(food):
-			var s := -(food.global_transform * food.heart() - _mid).dot(n)
-			if best == null or s > far:
-				far = s
-				best = food
-	if best == null or (_at - _mid).dot(n) + far < 0.03 and _move >= _long:
-		return null
-	best.steady = Vector3(_at.x, best.global_position.y, _at.z) if _move >= _long else _mid + n * 0.03
-	best.steady_way = -n
-	return best
+	var new := _tip_new or _tip == Vector3.INF
+	_tip_new = false
+	o.reach_to = null
+	if _doing == PUSH_IN:
+		var much := smoothstep(0.0, 1.0, clampf((_t - _come) / TOGETHER, 0.0, 1.0))
+		_tip = _mid + _right * (lerpf(_walls[0], _walls[1], much) - 0.004 - _mid.dot(_right))
+		_tip.y = _floor + 0.004
+		o.mood = "press"
+		o.push = 0.05
+		return [_scoop(_tip), maxf(0.0, _come - _t), new]
+	_tip_in = maxf(0.0, _tip_in - dt)
+	o.mood = "press"
+	o.push = 0.25
+	var t := f.hand().held.global_transform
+	var box := f.hand().held.skin.mesh.get_aabb()
+	var on := t * Vector3(0, box.end.y - 0.012, box.position.z + 0.070)
+	_tip = on
+	var arm := f._arm(on, -1.0)
+	var z := Vector3(arm.x, 0, arm.z).normalized()
+	z = (z + f.cook.facing() * Vector3(-0.8, 0.30, 0.0)).normalized()
+	var y := (Vector3.UP - z * z.y).normalized()
+	return [Transform3D(Basis(y.cross(z), y, z), on + y * 0.017 + z * 0.052), _tip_in, new]
+
+
+## the hand on its edge, its palm towards the heap, the fingers ahead
+func _scoop(at: Vector3) -> Transform3D:
+	var arm := f._arm(at, -1.0)
+	var back := (Vector3(arm.x, 0, arm.z).normalized() - _right * 0.35).normalized()
+	var up := (-_right * 0.80 + Vector3.UP * 0.62).normalized()
+	var z := (back + Vector3.UP * 0.25 - up * (back + Vector3.UP * 0.25).dot(up)).normalized()
+	return Transform3D(Basis(up.cross(z), up, z), at + z * 0.060 + up * 0.024 + Vector3.UP * 0.020)
 
 
 func near() -> float:
@@ -545,35 +697,32 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if first:
 		return _away_with(first, dt)
 	_rate = lerpf(_rate, go.length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
-	if go.length() > 0.0001:
+	if go.length() > 0.0001 and absf(go.dot(n)) > 0.6 * go.length():
 		_against = _against + dt if go.dot(n) * _dir < 0.0 else 0.0
-	if absf(f.turn) > 0.0 and _move >= _long:
-		_spin_by(f.turn * TURN)
+	if absf(f.turn) > 0.0 and _doing == CHOP:
+		_blade = _blade.rotated(Vector3.UP, f.turn * TURN)
+		_ahead_now = _blade
+		_measure()
+		_s = clampf(_s, _lo, _hi)
 	_run(dt)
 	return _pose()
 
 
-func _spin_by(by: float) -> void:
-	_angle += by
-	_set_off(0.12, 0.0)
-
-
 func _run(dt: float) -> void:
 	_last = _now()
-	_place_all(dt)
+	_look_after()
 	if _pile.is_empty():
 		_phase = 1.0
 		return
 	if not is_instance_valid(_food) or not _food in _pile:
 		_food = _pile[0]
-	var n := _blade.cross(Vector3.UP)
-	if _move < _long:                                           # the hand is still busy with the pile
-		_go_to(dt, n)
-		_reach(_floor + _pile_high() + ready, dt)
-		_phase = 0.0
-		_went = false
+	if _doing == PUSH_IN:
+		_pushing(dt)
 		return
-	var span := _hi - _lo
+	if _doing == SWING:
+		_swinging(dt)
+		return
+	var n := _blade.cross(Vector3.UP)
 	var speed := minf(_rate * DRIVE, _step / QUICK)
 	if _phase < 0.22 or _phase > 0.72:                          # while the edge is out of it
 		_s += _dir * speed * dt / 0.5
@@ -583,14 +732,29 @@ func _run(dt: float) -> void:
 		_dir = -_dir
 		_against = 0.0
 	if at_end and _phase < 0.2 and _rate > 0.03:
-		if _cutting > 0 or span < 0.01:
-			_quarter()
+		if _cutting > 0 or _hi - _lo < 0.01:
+			_next_pass()
 		else:
 			_dir = -_dir
 		return
-	_give_way(dt, GIVE * dt)
 	_go_to(dt, n)
 	_rock(dt, n)
+
+
+## they stay where they are, and who is gone is gone
+func _look_after() -> void:
+	for i in range(_pile.size() - 1, -1, -1):
+		var food: Variant = _pile[i]
+		if not is_instance_valid(food) or food.is_queued_for_deletion() or food.holders or food.inside or food.carrier:      # somebody took it
+			_pile.remove_at(i)
+			if _doing == PUSH_IN:
+				_seat.remove_at(i)
+				_from.remove_at(i)
+				_half.remove_at(i)
+			continue
+		food.keep_still()
+		if not food.mine():
+			f.cook.kitchen.claim(food)
 
 
 func _go_to(dt: float, n: Vector3) -> void:
@@ -598,32 +762,6 @@ func _go_to(dt: float, n: Vector3) -> void:
 	var by := _flat(to - _at) * (1.0 - exp(-26.0 * dt))
 	_at += by.limit_length(1.0 * dt)
 	_want = _at
-
-
-func _pile_high() -> float:
-	var y := 0.004
-	for food in _pile:
-		y = maxf(y, food.top() - _floor)
-	return minf(y, 0.06)
-
-
-## the end of the pile: it is turned, and the knife comes back across what it has cut
-func _quarter() -> void:
-	_passes += 1
-	_cutting = 0
-	_against = 0.0
-	var by := _rng.randf_range(1.15, 1.40) if _passes < 3 else _rng.randf_range(0.9, 1.35)      # a little less than a quarter
-	if _passes >= 2:                                           # cubes don't stay in order: from now on it is a heap
-		_mincer().loosen(_pile, minf(1.05 + 0.08 * _passes, 1.5))
-		_angle = 0.0
-		_arrange(true, by if _passes % 2 else -by)
-		_set_off(QUARTER, 0.010)
-	else:
-		_mincer().shake(_pile)
-		_angle += by if _passes % 2 else -by
-		_set_off(QUARTER, 0.006)
-	_dir = -_dir
-	_s = _lo if _dir > 0.0 else _hi
 
 
 ## One beat of the knife: down through all of it, up again. The tip stays low, the handle does the work
@@ -658,20 +796,15 @@ func _go_through(prey: Array[Food], n: Vector3) -> void:
 		if _mincer().small(food):
 			little.append(food)
 			continue
-		var i := _pile.find(food)
 		var piece: Food = _cuts().part(food, n, _at)
-		if piece and _seat.size() == _pile.size():               # two pieces now, and both stay in the pile
-			var frame := Transform3D(Basis(Vector3.UP, _angle), _mid)
+		if piece:                                               # two pieces now, and both stay in the pile
 			var out := food.global_transform * food.heart() - piece.global_transform * piece.heart()
 			food.global_position += n * signf(out.dot(n)) * 0.0007
 			piece.global_position -= n * signf(out.dot(n)) * 0.0007
-			_seat[i] = frame.affine_inverse() * food.global_transform
 			_pile.append(piece)
-			_seat.append(frame.affine_inverse() * piece.global_transform)
 			piece.keep_still()
 	if little:
 		_mincer().chop(little, n, _at)
-	_seen_to = _seen_to and prey.is_empty()
 	if prey:
 		_cutting += 1
 		_cuts().last = Time.get_ticks_msec()
@@ -718,10 +851,18 @@ func _pose() -> Transform3D:
 	return Transform3D(b, Vector3(_at.x, _high, _at.z) - b * c)
 
 
+## let go while the hands push: they finish that
+func busy() -> bool:
+	return _doing == PUSH_IN and not _pile.is_empty() or super.busy()
+
+
+func _rest() -> void:
+	_look_after()
+	if _pile:
+		_cuts().lie(_pile, _wood(_pile[0]))
+
+
 func end(_moved: float, _seconds: float) -> void:
 	_pressed = false
-	_seen_to = false
-	_give_way(1.0, 0.006)                                       # what is left of the way, if it is only a little
-	for food in _pile:
-		if is_instance_valid(food):
-			food.steady = Vector3.INF
+	if _doing != PUSH_IN:
+		_rest()

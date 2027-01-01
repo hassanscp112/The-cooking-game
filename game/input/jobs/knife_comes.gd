@@ -4,6 +4,7 @@ extends HandJob
 ## A short click takes the vegetable, as everywhere, and so does moving away with it.
 
 const STAY := 0.20               # seconds until it is clear that you don't just want to take it
+const BESIDE := 0.030            # so close beside it on the board still means it: nobody shall lift the whole board instead
 const MOVED := 0.035             # moved this far before that: you want to take it somewhere
 
 enum { WAIT, GO, DONE }
@@ -39,12 +40,20 @@ func last() -> bool:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held or hit.is_empty() or not hit.collider is Food:
+	if held or hit.is_empty() or not hit.collider is Item:
 		return null
 	var rest := f.cook.kitchen.get_node_or_null("Tools") as ToolRest
 	var cuts := f.cook.kitchen.get_node_or_null("Cuts")
+	if rest == null or cuts == null:
+		return null
 	var food := hit.collider as Food
-	if rest == null or cuts == null or food.holders or food.inside or food.carrier or food.on_body or cuts.heap.bit(food) or not cuts.on_board(food):
+	if food == null and hit.collider.kind == "board":
+		var near := BESIDE
+		for it in f.cook.kitchen.items:
+			if it is Food and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(hit.position) - it.reach() < near and not cuts.heap.bit(it) and it.beside(hit.position) < near:
+				near = it.beside(hit.position)
+				food = it
+	if food == null or food.holders or food.inside or food.carrier or food.on_body or cuts.heap.bit(food) or not cuts.on_board(food):
 		return null
 	var tool := rest.tool_of(ToolRest.right_for(food), food.global_position)
 	if tool == null or tool.holders or tool.inside or tool.carrier or not f._near(tool.global_position):
