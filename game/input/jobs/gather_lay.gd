@@ -26,6 +26,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var p: Vector3 = hit.position
 	var i := _g.hooks.find(hit.collider)
+	if hit.collider is HorseBody and Journey.on:              # anywhere at its loins: it has a hook there, if it wears the saddle
+		var r := f.cook.kitchen.get_node_or_null("Ride") as Ride
+		i = r.hook_near(p) if r and r.horse == hit.collider.horse else -1
 	if i >= 0 and _g.free_hook(i):
 		_to = _g.hung(i)
 		_hook = true

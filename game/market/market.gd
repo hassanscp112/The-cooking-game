@@ -66,7 +66,7 @@ static func _cards() -> void:
 			var c: Dictionary = (Plugs.lines("cards").get(thing, Cards.all.get(thing, {})) as Dictionary).duplicate()
 			if c.is_empty():
 				continue
-			for k: String in ["dry", "holds", "filled", "refills", "spout", "most"]:      # they are closed: what is in them comes out at the cart
+			for k: String in ["dry", "holds", "filled", "grains", "heap", "refills", "spout", "most"]:      # they are closed: what is in them comes out at the cart
 				c.erase(k)
 			if c.has("two"):                                 # a bag is a small sack
 				c.erase("two")
@@ -484,10 +484,12 @@ func inside() -> int:
 func keep() -> Dictionary:
 	var cuts := []
 	var goods := {}                                          # paid and still on the way home
+	if Stock.counts and kitchen.has_node("Stock"):           # and on the last half metre of it
+		goods = Stock.at(kitchen).under_way()
 	for it in kitchen.items:
 		if it is Food and it.kind.begins_with("cut_") and it.cuts == 0 and it.root == it.id:
 			cuts.append(it.kind)
-		elif it.kind.begins_with("bag_"):
+		elif it.kind.begins_with("bag_") and not Stock.is_open(it):
 			goods[it.kind] = goods.get(it.kind, 0) + 1
 		elif it is Trug:
 			for e: Dictionary in it.things:

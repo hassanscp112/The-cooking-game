@@ -230,7 +230,7 @@ static var lets_by := Callable()             # (this one) -> bool
 ## And whoever walks on the road before it steps to the edge: so many metres to its right (or left, below 0), STEP metres further on
 static var steps_off := Callable()           # (this one) -> float
 const STEP := 1.6
-## The same for carts that are no cook's: whoever drives one has lets_by_for(this one) and steps_off_for(this one), see trader/farmer.gd
+## The same for carts that are no cook's, and for somebody on horseback (ride/ride.gd): each of these has lets_by_for(this one) and steps_off_for(this one), see trader/farmer.gd
 static var carts: Array[Object] = []
 var _stood := 0.0
 

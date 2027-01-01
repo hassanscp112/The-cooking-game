@@ -84,6 +84,7 @@ var _tail_lag := Soft.new(0.0, 0.9, 0.35)
 
 func _init(number := 1) -> void:
 	_luck.seed = number * 104729
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # it moves in every picture, like body.gd: or it is drawn a step behind whoever sits on it
 
 
 ## `hide`: parts it doesn't wear: Collar, Blanket, Packs
@@ -107,6 +108,25 @@ func dress(look := "brown", hide: Array = []) -> void:
 	for n in 4:
 		_feet.append({at = Vector3.ZERO, turn = 0.0, up = false, t = 0.0, early = false, from = Vector3.ZERO, from_turn = 0.0, from_roll = 0.0, roll = 0.0, high = 0.0, was = 0.0})
 	stand_at(position, yaw)
+
+
+## Something more on the same bones, out of a file of its own, like the saddle
+static func also(sk: Skeleton3D, model: String, paint: String) -> Array[MeshInstance3D]:
+	var whole: Node = (load(model) as PackedScene).instantiate()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://travelers/traveler.gdshader")
+	m.set_shader_parameter("paint", load(paint))
+	var out: Array[MeshInstance3D] = []
+	for n: MeshInstance3D in whole.find_children("*", "MeshInstance3D", true, false):
+		n.get_parent().remove_child(n)
+		n.owner = null
+		n.material_override = m
+		n.extra_cull_margin = 0.8
+		sk.add_child(n)
+		n.skeleton = NodePath("..")
+		out.append(n)
+	whole.free()
+	return out
 
 
 func stand_at(p: Vector3, facing: float) -> void:

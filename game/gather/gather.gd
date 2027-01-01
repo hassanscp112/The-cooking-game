@@ -9,8 +9,10 @@ const FILE := "res://gather/gather.glb"
 const PAINT := "res://gather/gather.png"
 const SHAPES := preload("res://gather/shapes.gd")
 const TRUGS := [39510, 39511, 39512, 39513]  # two for the forest, two for the pantry. Their numbers, the same for everybody; nobody else gives these away
+const SADDLE := [39514, 39515]               # and two that belong to the horse's saddle, see ride/ride.gd
 static var HOOKS := [[_outside(-1.0), 90.0], [_outside(1.0), 90.0]]      # outside on the two posts at the end where no tea is made
 const PANTRY := [[Vector3(-0.795, 0.54, 0.395), -90.0], [Vector3(0.795, 0.54, 0.395), 90.0]]      # and on the posts of the pantry's wagon, seen from its rack
+static var FIXED := HOOKS.size() + PANTRY.size()      # so many hooks the camp has. Those after them are on the saddle and go about with the horse, see ride/ride.gd
 const FORGOTTEN := 45.0                      # so long an empty basket of the pantry stands about before it hangs at the wagon again, seconds
 const BY := 2.3                              # so near a basket has to be to come onto your arm by itself, metres
 const PEG := 0.232                           # so far out on its hook a basket hangs
@@ -81,6 +83,28 @@ static func model(kind: String, grows := false) -> Dictionary:
 	return _models[kind]
 
 
+## the points of it that stick out farthest, as many as say where it ends
+static func ends(kind: String) -> PackedVector3Array:
+	var m := model(kind)
+	if not m.has("ends"):
+		var all: PackedVector3Array = m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var out := PackedVector3Array()
+		for i in 48:                                         # evenly round a ball
+			var y := 1.0 - (i + 0.5) / 24.0
+			var way := Vector3(cos(i * 2.39996) * sqrt(1.0 - y * y), y, sin(i * 2.39996) * sqrt(1.0 - y * y))
+			var far := -INF
+			var end := Vector3.ZERO
+			for v in all:
+				var d := v.dot(way)
+				if d > far:
+					far = d
+					end = v
+			if not end in out:
+				out.append(end)
+		m.ends = out
+	return m.ends
+
+
 ## how it looks while it grows
 static func wild(part: String, kind: String) -> Dictionary:
 	if not _models.has(part):
@@ -125,6 +149,9 @@ func _ready() -> void:
 	for h: Array in PANTRY:
 		_hook(Pantry.rack(wagon) * Transform3D(Basis(Vector3.UP, deg_to_rad(h[1])), h[0]))
 	wagon.free()
+	for i in SADDLE.size():                                  # ride.gd brings them to the horse, if it has a saddle
+		_hook(Transform3D(Basis(), Vector3(0, -30, 0)), true)
+		hooks[-1].collision_layer = 0
 	for i in TRUGS.size():
 		hang(TRUGS[i])
 	for g: Dictionary in Clearing.camp().get("gather", HERE):
@@ -191,14 +218,16 @@ func _with_the_sky() -> void:
 					_models[k].mat.set_shader_parameter("warmth", _models[k].warm * much)
 
 
-func _hook(at: Transform3D) -> void:
+## `bare`: one sees it already, it belongs to something else
+func _hook(at: Transform3D, bare := false) -> void:
 	var b := StaticBody3D.new()
 	b.transform = at
 	b.collision_layer = 1
 	b.collision_mask = 0
-	var skin := Paint.part(FILE, "Hook")
-	skin.material_override = Paint.mat(PAINT)
-	b.add_child(skin)
+	if not bare:
+		var skin := Paint.part(FILE, "Hook")
+		skin.material_override = Paint.mat(PAINT)
+		b.add_child(skin)
 	var c := CollisionShape3D.new()
 	var s := BoxShape3D.new()
 	s.size = Vector3(0.10, 0.14, 0.32)
@@ -222,7 +251,7 @@ func hung(i: int) -> Transform3D:
 
 ## an empty basket on its own hook: a new cart gets the second and the others later, see evening/kits.gd
 func hang(number: int) -> Trug:
-	var i := TRUGS.find(number)
+	var i := (TRUGS + SADDLE).find(number)
 	if kitchen.thing(number):
 		return kitchen.thing(number)
 	var t := kitchen.make("trug", number, hung(i)) as Trug
@@ -242,7 +271,7 @@ func on_hook(what: Object) -> Trug:
 
 
 func free_hook(i: int) -> bool:
-	return on_hook(hooks[i]) == null
+	return hooks[i].collision_layer != 0 and on_hook(hooks[i]) == null
 
 
 func _patch(kind: String, at: Vector2, wide: float, spots: Array[Vector3]) -> void:
@@ -314,7 +343,7 @@ func trug_for(who: int, kind: String) -> Trug:
 
 ## the hooks on the wagon go where it goes, and the baskets with them
 func station_takes(station: String) -> Array:
-	return hooks.slice(HOOKS.size()) + trugs().filter(func(t: Trug) -> bool: return t.hooked and t.hook >= HOOKS.size()) if station == "pantry" else []
+	return hooks.slice(HOOKS.size(), FIXED) + trugs().filter(func(t: Trug) -> bool: return t.hooked and t.hook >= HOOKS.size() and t.hook < FIXED) if station == "pantry" else []
 
 
 ## The plant you look at: [patch, number], or [-1, -1]. `far`: no further away than this
@@ -665,8 +694,8 @@ func tidy() -> void:
 
 
 func _do_start(_who: int) -> void:
-	for i in TRUGS.size():
-		var t := kitchen.thing(TRUGS[i]) as Trug
+	for i in hooks.size():
+		var t := kitchen.thing((TRUGS + SADDLE)[i]) as Trug
 		if t:
 			t.things.clear()
 			t._dirty = true
@@ -716,7 +745,7 @@ func _process(dt: float) -> void:
 	for t in trugs():
 		if t.hooked:                                         # its hook may be on its way with the whole wagon
 			t.hangs_at(hung(t.hook))
-		elif t.worn == 0 and t.things.is_empty() and t.id in TRUGS.slice(HOOKS.size()) and kitchen.host():
+		elif t.worn == 0 and t.things.is_empty() and t.id > TRUGS[HOOKS.size() - 1] and kitchen.host():
 			_back(t, dt)
 		t.frame(dt)
 		if t.worn and kitchen.host() and not kitchen.cooks.has(t.worn):      # its cook has left the game
@@ -765,7 +794,10 @@ func _back(t: Trug, dt: float) -> void:
 	t.left += dt
 	if t.left > FORGOTTEN:
 		t.left = 0.0
-		for i in range(hooks.size() - 1, -1, -1):
+		var all := range(FIXED - 1, -1, -1)
+		if t.id in SADDLE:
+			all = range(FIXED, hooks.size())
+		for i: int in all:
 			if free_hook(i):
 				act("lay", [t.id, hung(i), true])
 				return
