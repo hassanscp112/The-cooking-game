@@ -24,7 +24,8 @@ def thirst(t, sun, damp, high, white, k):
     cloud = np.clip(k['cloud0'] + k['cloud1'] * damp, 0, 1); es = 6.112 * np.exp(17.62 * t / (243.12 + t)); e = es * np.clip(.35 + .55 * damp, .1, 1) / 10         # kPa
     clear = sun * (.75 + 2e-5 * high); down = clear * (1 - .67 * cloud); albedo = k['bright'] * (1 - white) + .6 * white
     lost = 5.67e-8 * (t + 273.15) ** 4 * (.34 - .14 * np.sqrt(e)) * (1 - .8 * cloud)
-    net = np.maximum(down * (1 - albedo) - lost, 0); p = 101.3 * np.exp(-high / 8200); s = es / 10 * 4284 / (243.12 + t) ** 2
+    soaks = .81 * (np.roll(t, -1, 0) - np.roll(t, 1, 0)) * (1 - white)                                           # the ground soaks up heat in spring and gives it back in autumn (FAO 56, 43)
+    net = np.maximum(down * (1 - albedo) - lost - soaks, 0); p = 101.3 * np.exp(-high / 8200); s = es / 10 * 4284 / (243.12 + t) ** 2
     return k['pt'] * s / (s + .000665 * p) * net * 86400 / 2.45e6 * DAYS[:, None]
 
 
