@@ -5,6 +5,7 @@ extends Node3D
 ## can be packed and nobody sees anything about it; while it says ROAD nothing is set up. What it says is Travel.packing. By hand: input/jobs/a_sign.gd
 ## It hangs on an iron axle before a little wall, its other side is turned to that. One lifts its lower edge, and it tumbles over.
 
+const SAYS := ["camp", "road"]   # its two sides, on the sheet of the labels (tools/labels)
 const AT := Vector3(OpenCart.HALF.x + 0.37, 0.985, -0.632)      # the axle, on the cart: nothing of it comes further out than the bench when it hangs
 const HALF := Vector2(0.235, 0.098)
 const THICK := 0.011             # half of it
@@ -41,7 +42,7 @@ func _init(night: Night) -> void:
 		if night:
 			night.lit(own)
 		m.material_override = own
-		Labels.put(m, "camp" if s < 0.0 else "road", {how = Labels.WOOD, on = Vector3(0, 0, s * THICK), out = Vector3(0, 0, s), up = Vector3(0, -s, 0)})
+		Labels.put(m, SAYS[0 if s < 0.0 else 1], {how = Labels.WOOD, on = Vector3(0, 0, s * THICK), out = Vector3(0, 0, s), up = Vector3(0, -s, 0)})
 	body = StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0

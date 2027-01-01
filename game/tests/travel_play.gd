@@ -3,6 +3,9 @@ extends "res://tests/pan_play.gd"
 ##   deed WHAT ARGS...     does it as if by hand: deed rein 1, deed sit 0, deed hop, deed hitch true, deed reins true, deed open 1.0
 ##   hold WHAT [PART]      pack, harness, set_up or home, with real hands: looks there and holds the button until it is done, or so far
 ##                         with both carts also down and up (the straw roof), pair (two horses), kitchen (to the hook, or home from it)
+##   hold sign             turns the sign on the cart over, by hand
+##   tries WHAT SECONDS    the same as hold, for so long, and it may come to nothing
+##   sees NAME             one line about what this cook would take hold of at a leg of the tripod and at the cutting board, and about the outlines
 ##   gas SECONDS           the driver holds the key for going on so long, and no other
 ##   lay poles cart        as if by hand: the poles or the pot. lay poles stand sets them up at the best place there is
 ##   steer X,Z X,Z ...     the driver, by the keys only: left, right or nothing, past these places, and then no key at all.  steer fast X,Z ...: at a gallop
@@ -64,11 +67,29 @@ func _do(line: String) -> void:
 				things[str(id)] = [snappedf(it.global_position.x, 0.001), snappedf(it.global_position.y, 0.001), snappedf(it.global_position.z, 0.001)] if it else []
 			for it: Item in [t.poles, t.pot]:
 				things[it.kind] = [snappedf(it.global_position.x, 0.001), snappedf(it.global_position.y, 0.001), snappedf(it.global_position.z, 0.001)]
-			print("TRAVEL ", JSON.stringify({at = w[1], holds = t.holds_us(), s = snappedf(t.s, 0.001), v = snappedf(t.v, 0.01), gait = t.gait, place = t.place, poles = t.poles.where, pot = t.pot.where, hitched = t.hitched, reins = t.reins, shaft = snappedf(t.shaft, 0.01), roof = t.journey.roofed() if t.journey else false,
+			print("TRAVEL ", JSON.stringify({at = w[1], holds = t.holds_us(), s = snappedf(t.s, 0.001), v = snappedf(t.v, 0.01), gait = t.gait, packing = t.packing, sign = snappedf(t.board._a, 0.01), place = t.place, poles = t.poles.where, pot = t.pot.where, hitched = t.hitched, reins = t.reins, shaft = snappedf(t.shaft, 0.01), roof = t.journey.roofed() if t.journey else false,
 				open = snappedf(t.poles.open, 0.01), held = [t.poles, t.pot].map(func(it: Item) -> int: return it.holders.size()), kitten = _of_kitten(t), camp = [snappedf(t.spot().x, 0.01), snappedf(t.spot().z, 0.01)],
 				cart = [snappedf(t.cart.global_position.x, 0.001), snappedf(t.cart.global_position.y, 0.001), snappedf(t.cart.global_position.z, 0.001)], rolls = [t.rolls.on, t.rolls.who, snappedf(t.rolls.l, 0.01), snappedf(t.rolls.v, 0.01)], home = t.home(), horse = [snappedf(t.horse.position.x, 0.01), snappedf(t.horse.position.z, 0.01)], cooks = cooks, things = things, train = _of_train(t), clock = Time.get_unix_time_from_system()}))
 		"hold":                                                  # hold pack|harness|set_up|home [PART]: looks there and holds the button until it is done, or so far
 			await _hold(t, w[1], float(w[2]) if w.size() > 2 else 1.0)
+		"tries":
+			await _hold(t, w[1], 1.0, float(w[2]))
+		"sees":
+			var f := main.kitchen.flat
+			var c := main.kitchen.my_cook()
+			var at := {}
+			for what: String in ["leg", "board"]:
+				var it: Item = t.poles if what == "leg" else main.kitchen.thing(0)
+				var p := it.global_transform * (FoldTripod.leg(0, 1.0) * Vector3(0, 1.2, 0) if what == "leg" else Vector3.UP * 0.02)
+				c.place = Vector2(p.x, p.z) + (Vector2(0.9, 1.9) if what == "leg" else Vector2(-1.3, 0.5)).rotated([0.0, 0.5, -0.5, 1.0][c.seat])      # each cook has a place of their own, or they shove each other away
+				for i in 12:
+					var d := p - c.head
+					c.yaw = atan2(-d.x, -d.z)
+					c.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+					await main.get_tree().process_frame
+				at[what] = f._job.get_script().resource_path.get_file() if f._job is EasyJob else f.job
+				print("LOOK ", w[1], " ", what, " ", f.job, " ", f._hit.get("collider"), " ", c.head.distance_to(p), " at ", c.place, " ", it.global_position)
+			print("SEES ", JSON.stringify({at = w[1], hands = f.state, hit = str(f._hit.get("collider")), place = str(c.place), leg = at.leg, board = at.board, lines = t._outlines.values().filter(func(m: Node3D) -> bool: return m.is_visible_in_tree()).size()}))
 		"lay":                                                   # lay poles cart: at once, as if by hand
 			var it := _gear(t, w[1])
 			t.act("means", [w[2] == "cart"])
@@ -113,17 +134,18 @@ func _do(line: String) -> void:
 			await super(line)
 
 
-func _hold(t: Travel, what: String, much: float) -> void:
+func _hold(t: Travel, what: String, much: float, secs := 0.0) -> void:
 	var f := main.kitchen.flat
 	var c := main.kitchen.my_cook()
 	var tick := main.get_tree().process_frame
-	var file := {pack = "a_travel_pack.gd", harness = "a_travel_harness.gd", set_up = "a_travel_set_up.gd", home = "a_travel_home.gd", down = "a_travel_roof.gd", up = "a_travel_roof.gd", pair = "a_travel_pair.gd", kitchen = "a_travel_kitchen.gd"}[what] as String
+	var file := {pack = "a_travel_pack.gd", harness = "a_travel_harness.gd", set_up = "a_travel_set_up.gd", home = "a_travel_home.gd", down = "a_travel_roof.gd", up = "a_travel_roof.gd", pair = "a_travel_pair.gd", kitchen = "a_travel_kitchen.gd", sign = "a_sign.gd"}[what] as String
 	var tr := t.train
 	var n := 0
 	while f.state == FlatHands.WORK:                          # still letting go of what was before
 		await tick
 	var road := what in ["pack", "harness", "down", "pair"] or what == "kitchen" and not tr.hooked and not tr.roll.homeward()      # the sign on the cart, sign.gd
-	if t.packing != road:
+	var says := t.packing
+	if says != road and what != "sign":
 		t.act("sign", [road])
 		await tick
 	while n < 900 and not (f._job is EasyJob and f._job.get_script().resource_path.ends_with(file) and f._job.why_not() == ""):
@@ -139,6 +161,10 @@ func _hold(t: Travel, what: String, much: float) -> void:
 				p = (t.cart.get_node("Shafts") as Node3D).global_transform * Vector3(1.6, 0, 0.36 * side)
 				var stands := t._pose * Vector3(OpenCart.HALF.x + 1.6, 0, 1.5 * side)
 				c.place = c.place.move_toward(Vector2(stands.x, stands.z), 0.05)
+			"sign":
+				p = t.board.global_position
+				var before := t.cart.global_transform * (CampSign.AT + Vector3(-0.2, 0, -1.2))
+				c.place = c.place.move_toward(Vector2(before.x, before.z), 0.05)
 			"set_up":
 				p = t.spot() + Vector3.UP if t.poles.where != "stand" else t.spot() + Vector3.UP * 0.6
 			"home":
@@ -167,11 +193,18 @@ func _hold(t: Travel, what: String, much: float) -> void:
 	match what:
 		"down", "up":
 			done = func() -> bool: return tr.cart().high == float(what == "up")
+		"sign":
+			done = func() -> bool: return t.packing != says
 		"pair":
 			done = t.ready_to_go
 		"kitchen":
 			var out_ := tr.roll.goal() > 0
 			done = func() -> bool: return tr.roll.on and tr.roll.l >= tr.roll.path.long() * much if much < 1.0 else tr.hooked if out_ else not tr.rolled()
+	if secs > 0.0:
+		await main.get_tree().create_timer(secs).timeout
+		f.grip = false
+		await tick
+		return
 	while n < 1500 and f._job is EasyJob and not done.call():
 		n += 1
 		await tick

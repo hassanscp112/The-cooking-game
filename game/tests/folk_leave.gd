@@ -196,7 +196,9 @@ func arrives() -> void:
 	await see(leg_())
 	await secs(0.3)
 	print("WHILE IT COMES ", job_(), " ", f.why if "why" in f else "")
-	check("nobody packs while it comes in", not t.may_pack() or job_() != "a_travel_pack.gd" or not t.packing, how())
+	check("the legs say why nobody can pack now", job_() == "a_travel_pack.gd" and f._job.why_not() != "", how())
+	await hold(leg_(), func() -> bool: return t.something_away(), 3.0)
+	check("nobody packs while it comes in", t.pot.where == "chain" and t.poles.where == "stand" and not t.wanted, how())
 	check("it stands for sale", await until_(func() -> bool: return kc.stage == KitchenComes.WAITS, 90.0), [kc.stage, states()])
 	check("and the other one still waits", is_(one, ["waiting", "resting"]), states())
 	e.coins = 200

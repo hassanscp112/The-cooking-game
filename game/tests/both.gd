@@ -633,11 +633,12 @@ func stays_here() -> void:
 	await go_to(2.6, -2.4, t.cart.on_shaft(1.6, -1.0))
 	await pair_()
 	await turn_(false)
-	await go_to(2.3, -1.7, r_().traces[0].grip(0.0))
-	await see(r_().traces[0].grip(0.0))
+	var end := r_().traces[0].grip(0.3 * r_().traces[0].outer())       # its middle is behind the sign
+	await go_to(2.3, -1.7, end)
+	await see(end)
 	await secs(0.2)
 	check("they can be let out again", job_() == "a_travel_undo.gd", [job_(), how()])
-	var out := await hold(r_().traces[0].grip(0.0), func() -> bool: return not r_().tied and not t.hitched, 5.0)
+	var out := await hold(end, func() -> bool: return not r_().tied and not t.hitched, 5.0)
 	check("both are out in one short hold", out > 0.0 and out < 3.0, out)
 	check("and nothing jumped", smooth(), fastest)
 	say_("OUT")
@@ -649,7 +650,7 @@ func stays_here() -> void:
 		n += 1
 		await get_tree().process_frame
 	check("the kitchen is the camp's again", not r_().two() and not r_()._shown, [r_().two(), t._calls, r_()._calls])
-	check("the second horse is at its place, and the first one waits: all is still on its cart", t.harnessed() and r_().horse().position.distance_to(KitchenComes.STALL) < 0.05, [n, t.horse.position, r_().horse().position])
+	check("the sign says CAMP: both horses are at their places", not t.harnessed() and t.horse.position.distance_to(Places.at("horse").origin) < 0.05 and r_().horse().position.distance_to(KitchenComes.STALL) < 0.05, [n, t.horse.position, r_().horse().position])
 
 
 ## Home again with both: the kitchen first, then the first cart, the roof up, poles and pot
@@ -928,3 +929,29 @@ func film_rolls() -> void:
 	roll(true)
 	await rolls_home_()
 	roll(false)
+
+
+## The sign beside the harnessed horses, from several places: OUT=folder
+func looks_sign() -> void:
+	var dir := OS.get_environment("OUT")
+	await pack_()
+	await roof_()
+	await go_to(2.6, -2.4, t.cart.on_shaft(1.6, -1.0))
+	await pair_()
+	await turn_(false)
+	main.hud.visible = true
+	hour(16.0)
+	for z: float in [-1.0, 1.0]:
+		var bar := r_().traces[0 if z < 0.0 else 1]
+		await go_to(2.3, 1.7 * z, bar.grip(0.0))
+		for x: float in [-0.3, 0.0, 0.3]:
+			await see(bar.grip(x))
+			await secs(0.2)
+			print("LOOKS z %.0f bar %.1f -> %s  bar at %s, sign at %s" % [z, x, job_(), t.cart.to_local(bar.grip(x)), CampSign.AT])
+			await _snap(dir + "/bar_%s_%d.png" % ["near" if z < 0.0 else "far", roundi(x * 10.0)], Vector3.INF, Vector3.ZERO)
+	c.place = Vector2(0, 12)
+	_outside()
+	cam.make_current()
+	main.view.use_camera(cam)
+	for shot: Array in [["out1", Vector3(3.4, 1.9, -2.6), Vector3(2.0, 0.9, -0.5)], ["out2", Vector3(2.1, 2.9, -1.0), Vector3(2.1, 0.9, -0.3)], ["out3", Vector3(2.1, 0.7, -2.2), Vector3(2.1, 0.9, 0)]]:
+		await _snap(dir + "/%s.png" % shot[0], shot[1], shot[2])
