@@ -115,7 +115,7 @@ func _do(line: String) -> void:
 			_clean()
 		"try":                                               # try KIND HOW [HEAT] [OIL] [SECONDS,SECONDS ...] [turn]: HOW is whole, sliced, half or chopped. One picture after each. turn: somebody turns it over before each
 			await _try(w[1], w[2], float(w[3]) if w.size() > 3 else 0.6, float(w[4]) if w.size() > 4 else 10.0, w[5] if w.size() > 5 else "0,20,40,60", w.size() > 6)
-		"at":                                                # at STATION KINDS HOW [SECONDS,SECONDS ...]: the same elsewhere. STATION is pan, pot, dry, skewer, embers or oven; KINDS may be several, with a + between them
+		"at":                                                # at STATION KINDS HOW [SECONDS,SECONDS ...]: the same elsewhere. STATION is pan, pot, dry, skewer, embers, oven or plate; KINDS may be several, with a + between them
 			await _at(w[1], w[2], w[3], w[4] if w.size() > 4 else "0,30,60")
 		_:
 			await super._do(line)

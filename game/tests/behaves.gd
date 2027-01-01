@@ -1,11 +1,11 @@
 extends Node
 ## "Every ingredient that is in the game and every future ingredient" does on every station what it does in a real kitchen. Nothing just sits there.
 ## A food that is new in the game is asked here by itself.
-##   godot --headless --fixed-fps 60 res://tests/behaves.tscn                       all foods on all stations, ten minutes
+##   godot --headless --fixed-fps 60 res://tests/behaves.tscn                       all foods on all stations, a quarter of an hour
 ##   godot --headless --fixed-fps 60 res://tests/behaves.tscn -- pan pot            only these stations
 ##   godot --headless --fixed-fps 60 res://tests/behaves.tscn -- pan tomato onion   and only these foods
 
-const SECS := {pan = 45, pot = 60, dry = 60, skewer = 60, embers = 22, oven = 90}
+const SECS := {pan = 45, pot = 60, dry = 60, skewer = 60, embers = 22, oven = 90, plate = 45}
 ## what says nothing about the food: where it lies, whether a hand points at it
 const NOT := ["lies", "bed", "bed_on", "bed_line", "bumps", "own_luck", "lit", "light", "slump_at", "mark", "wet", "sides", "box", "chip_limp", "slump"]
 const OWN_CLOCK := ["dihn", "noodles", "soft_egg"]      # butter, noodles: they cook by themselves as time goes by
@@ -73,7 +73,7 @@ func _ask(station: String, kind: String) -> void:
 	var leaf: bool = Foods.has(kind) and Nature.of(kind).leaf
 	var some := on.pieces(kind, "whole" if leaf or not Foods.has(kind) else "cubes" if station == "skewer" else "half" if station in ["oven", "embers"] else "sliced", 2)
 	some = await on.put(station, some)
-	some = some.filter(func(o: Variant) -> bool: return is_instance_valid(o) and k.thing(o.id) != null and (station != "pan" or o.inside == InPan.pan(k)))      # too large for a pan
+	some = some.filter(func(o: Variant) -> bool: return is_instance_valid(o) and k.thing(o.id) != null and (not station in ["pan", "plate"] or o.inside == on.iron(station)))      # too large for a pan
 	if some.is_empty() or station == "embers" and not some[0] is Food:
 		quiet.get_or_add(station, []).append(kind)
 		for o in some:
@@ -111,7 +111,7 @@ func _ask(station: String, kind: String) -> void:
 		var m := on.all.of(o)
 		if n.leaf:
 			check("%s, %s: its leaves hang" % [station, kind], high < 0.85, high)
-		if station in ["pan", "dry"]:
+		if station in ["pan", "dry", "plate"]:
 			if n.melts > 0.5:
 				check("%s, %s: it turns into sauce" % [station, kind], m.melted > 0.2 or m.done < 0.9, [m.melted, m.done])
 			var fat: float = n.renders * mass * 10.0
@@ -161,8 +161,8 @@ func _ask_loose(station: String, kind: String) -> void:
 
 func _fat(station: String) -> float:
 	match station:
-		"pan":
-			var i: Skillet = on.fry.irons[InPan.pan(k).id]
+		"pan", "plate":
+			var i: Skillet = on.fry.irons[on.iron(station).id]
 			return i.fat() + float(i.due.get("dihn", 0.0))
 		"dry":
 			return float(on.soups.brews[on.pot().id].parts.get("dihn", 0.0))
