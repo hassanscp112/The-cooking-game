@@ -509,7 +509,8 @@ func _sticks() -> void:
 	InPan.fill(k, some)
 	await wait(6.0)
 	var held := t.bits.filter(func(b: Tumble.Bit) -> bool: return b.glued).size()
-	check("without fat it sticks", held >= 2, "%d of %d" % [held, t.bits.size()])
+	var down := t.bits.filter(func(b: Tumble.Bit) -> bool: return not b.under).size()      # the others lie on top of them, and can't stick
+	check("without fat it sticks", held >= 1 and held >= down - 1, "%d of %d that touch the iron, %d pieces" % [held, down, t.bits.size()])
 	var r := await flick(0.12, 0.12)
 	check("a soft toss leaves what sticks fast", r.flew < r.all, "%d of %d flew" % [r.flew, r.all])
 	r = await flick(0.42, 0.08)

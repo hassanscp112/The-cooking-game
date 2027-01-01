@@ -21,44 +21,47 @@ class_name Larder
 ##         What else is wrong with it then says its own taste (`over`), or it is black
 ## flows   it is poured: one gram of it is one millilitre in a Brew. Of everything else the soup only holds the juice
 ##
+## How it looks and feels while it cooks (limp, melts, runs, renders, skin, curls, clear, rings, toasts) follows from these numbers. Where it doesn't,
+## the word stands here as well: see cooking/nature.gd
+##
 ## Never in here: pork, alcohol, vinegar, cloves, nutmeg, anything from the sea but fish with scales and shrimp.
 
 const PLAIN := {tastes = {}, raw = {}, over = {}, secs = 0.0, lasts = 2.5, fat = 0.0, wet = 0.0, risky = false, fills = 1.0, soaks = 0.0, gives = 0.6, falls = 0.0, fresh = false, stews = "always", flows = false}
 
 const ALL := {
 	# ---- cut with the knife
-	carrot = {tastes = {sweet = 4.0}, falls = 1.75, secs = 45.0, wet = 60.0, fresh = true},
-	onion = {tastes = {sweet = 4.0, savoury = 3.0}, raw = {spicy = 4.0, savoury = 2.0}, falls = 1.45, secs = 40.0, lasts = 2.0, wet = 70.0, gives = 0.8, fresh = true},
-	mushroom = {tastes = {savoury = 5.0}, secs = 30.0, lasts = 3.0, wet = 80.0, soaks = 10.0, fresh = true},
-	potato = {tastes = {sweet = 0.5}, falls = 1.35, secs = 60.0, lasts = 1.8, wet = 40.0, fills = 2.0, soaks = 25.0, gives = 0.3},
+	carrot = {tastes = {sweet = 4.0}, falls = 1.75, secs = 45.0, wet = 60.0, fresh = true, limp = 0.30},
+	onion = {tastes = {sweet = 4.0, savoury = 3.0}, raw = {spicy = 4.0, savoury = 2.0}, falls = 1.45, secs = 40.0, lasts = 2.0, wet = 70.0, gives = 0.8, fresh = true, limp = 0.95, clear = 1.0, rings = true},
+	mushroom = {tastes = {savoury = 5.0}, secs = 30.0, lasts = 3.0, wet = 80.0, soaks = 10.0, fresh = true, limp = 0.45},
+	potato = {tastes = {sweet = 0.5}, falls = 1.35, secs = 60.0, lasts = 1.8, wet = 40.0, fills = 2.0, soaks = 25.0, gives = 0.3, limp = 0.15},
 	beetroot = {tastes = {sweet = 4.0, savoury = 1.0}, falls = 1.8, secs = 70.0, lasts = 3.0, wet = 60.0},
-	tomato = {tastes = {sour = 3.5, sweet = 2.0, savoury = 2.0}, falls = 1.15, secs = 30.0, lasts = 1.8, wet = 85.0, gives = 0.9, fresh = true},
-	pumpkin = {tastes = {sweet = 5.0}, falls = 1.3, secs = 50.0, lasts = 1.6, wet = 60.0, gives = 0.8},
-	garlic = {tastes = {savoury = 14.0, sweet = 3.0}, raw = {spicy = 14.0, savoury = 8.0}, secs = 20.0, lasts = 3.0, wet = 40.0, gives = 0.9, fresh = true},
-	chili = {tastes = {spicy = 36.0, sweet = 1.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 0.9, fresh = true},
-	pepper = {tastes = {sweet = 4.0, savoury = 1.0}, secs = 35.0, wet = 75.0, fresh = true},
+	tomato = {tastes = {sour = 3.5, sweet = 2.0, savoury = 2.0}, falls = 1.15, secs = 30.0, lasts = 1.8, wet = 85.0, gives = 0.9, fresh = true, limp = 1.0, melts = 0.62, skin = "splits"},
+	pumpkin = {tastes = {sweet = 5.0}, falls = 1.3, secs = 50.0, lasts = 1.6, wet = 60.0, gives = 0.8, limp = 0.55},
+	garlic = {tastes = {savoury = 14.0, sweet = 3.0}, raw = {spicy = 14.0, savoury = 8.0}, secs = 20.0, lasts = 3.0, wet = 40.0, gives = 0.9, fresh = true, limp = 0.35, clear = 0.6},
+	chili = {tastes = {spicy = 36.0, sweet = 1.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 0.9, fresh = true, limp = 0.75, skin = "blisters"},
+	pepper = {tastes = {sweet = 4.0, savoury = 1.0}, secs = 35.0, wet = 75.0, fresh = true, limp = 0.85, skin = "blisters"},
 	spinach = {tastes = {savoury = 1.5, fragrant = 1.0}, over = {bitter = 4.0}, secs = 10.0, lasts = 4.0, wet = 80.0, gives = 0.7, fresh = true},
 	parsley = {tastes = {fragrant = 10.0}, over = {bitter = 1.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
-	lemon = {tastes = {sour = 16.0, fragrant = 2.0}, over = {sour = 14.0, bitter = 4.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 1.0, fresh = true},
-	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, falls = 1.4, secs = 40.0, wet = 70.0, soaks = 45.0},
-	aubergine_flesh = {tastes = {savoury = 2.5, smoky = 3.0, sweet = 1.0}, falls = 0.6, secs = 20.0, wet = 75.0, soaks = 30.0},
-	zucchini = {tastes = {sweet = 1.5}, falls = 1.4, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0},
+	lemon = {tastes = {sour = 16.0, fragrant = 2.0}, over = {sour = 14.0, bitter = 4.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 1.0, fresh = true, limp = 0.35},
+	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, falls = 1.4, secs = 40.0, wet = 70.0, soaks = 45.0, limp = 0.90, skin = "blisters"},
+	aubergine_flesh = {tastes = {savoury = 2.5, smoky = 3.0, sweet = 1.0}, falls = 0.6, secs = 20.0, wet = 75.0, soaks = 30.0, limp = 1.0, mashes = 0.95},
+	zucchini = {tastes = {sweet = 1.5}, falls = 1.4, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0, limp = 0.80, clear = 0.5},
 	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
-	sujuk = {tastes = {savoury = 9.0, salt = 2.2, spicy = 3.5, fragrant = 3.0}, secs = 70.0, lasts = 3.0, fat = 30.0, wet = 45.0, fills = 2.2, fresh = true, stews = "soup"},
+	sujuk = {tastes = {savoury = 9.0, salt = 2.2, spicy = 3.5, fragrant = 3.0}, secs = 70.0, lasts = 3.0, fat = 30.0, wet = 45.0, fills = 2.2, fresh = true, stews = "soup", limp = 0.15, renders = 15.0, curls = 1.0},
 	black_olives = {tastes = {salt = 2.4, savoury = 4.0, bitter = 1.5, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 14.0, wet = 60.0, fresh = true},
 	green_olives = {tastes = {salt = 2.8, sour = 2.0, bitter = 2.0, savoury = 2.0}, secs = 40.0, lasts = 6.0, fat = 12.0, wet = 65.0, fresh = true},
-	corn = {tastes = {sweet = 6.0}, secs = 20.0, lasts = 4.0, wet = 65.0, fills = 1.8, gives = 0.3, fresh = true},
+	corn = {tastes = {sweet = 6.0}, secs = 20.0, lasts = 4.0, wet = 65.0, fills = 1.8, gives = 0.3, fresh = true, limp = 0.1, toasts = 0.5},
 	basil = {tastes = {fragrant = 16.0, sweet = 1.0}, over = {fragrant = 4.0, bitter = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	vine_leaf = {tastes = {sour = 3.0, fragrant = 1.0, salt = 1.5}, secs = 60.0, lasts = 3.0, wet = 40.0},
 	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, wet = 60.0, fresh = true},
 	pomegranate_rind = {tastes = {bitter = 14.0}, secs = 40.0, lasts = 9.0, wet = 30.0},      # nobody eats that
 	falafel = {tastes = {savoury = 2.5, fragrant = 1.0}, raw = {bitter = 1.0}, secs = 38.0, lasts = 2.5, fat = 3.0, wet = 45.0, fills = 3.0, soaks = 14.0, stews = ""},      # what it was mixed from counts, see Falafel.mix
 	# ---- out of the forest
-	chanterelle = {tastes = {savoury = 5.0, spicy = 1.5, fragrant = 2.0}, secs = 25.0, lasts = 3.0, wet = 70.0},
-	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8},
-	oyster_mushroom = {tastes = {savoury = 6.0}, secs = 20.0, lasts = 3.0, wet = 65.0},
-	truffle = {tastes = {savoury = 12.0, fragrant = 14.0}, secs = 30.0, lasts = 3.0, wet = 50.0, gives = 0.8, fresh = true},
-	scallion = {tastes = {savoury = 2.0, fragrant = 5.0, spicy = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
+	chanterelle = {tastes = {savoury = 5.0, spicy = 1.5, fragrant = 2.0}, secs = 25.0, lasts = 3.0, wet = 70.0, limp = 0.5},
+	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8, limp = 0.5},
+	oyster_mushroom = {tastes = {savoury = 6.0}, secs = 20.0, lasts = 3.0, wet = 65.0, limp = 0.75},
+	truffle = {tastes = {savoury = 12.0, fragrant = 14.0}, secs = 30.0, lasts = 3.0, wet = 50.0, gives = 0.8, fresh = true, limp = 0.1},
+	scallion = {tastes = {savoury = 2.0, fragrant = 5.0, spicy = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true, limp = 1.0},
 	mint = {tastes = {fragrant = 14.0}, over = {fragrant = 2.0, bitter = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	dill = {tastes = {fragrant = 12.0}, over = {fragrant = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	thyme = {tastes = {fragrant = 18.0, bitter = 1.0}, secs = 30.0, lasts = 8.0, wet = 30.0, gives = 0.9},
@@ -69,21 +72,21 @@ const ALL := {
 	marinated_beef = {tastes = {savoury = 7.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 2.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 90.0, lasts = 3.0, fat = 14.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup"},      # in yogurt, salt and spices, for the shawarma
 	lamb = {tastes = {savoury = 8.0, fragrant = 1.0}, raw = {savoury = 2.0}, falls = 1.6, secs = 80.0, lasts = 3.0, fat = 16.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup"},
 	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 100.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0, stews = "soup"},
-	patty = {tastes = {savoury = 7.5, fragrant = 0.5}, raw = {savoury = 2.0}, secs = 62.0, lasts = 2.6, fat = 21.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup"},      # minced beef and a little fat of the tail
-	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5},
+	patty = {tastes = {savoury = 7.5, fragrant = 0.5}, raw = {savoury = 2.0}, secs = 62.0, lasts = 2.6, fat = 21.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup", curls = 0.0},      # minced beef and a little fat of the tail
+	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5, limp = 0.55, renders = 62.0, clear = 0.8},
 	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
 	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
-	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0},
+	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0, limp = 0.0, renders = 4.0},
 	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, falls = 1.05, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4, stews = "soup"},
-	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6, stews = "soup"},
+	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6, stews = "soup", curls = 0.0},
 	egg_white = {tastes = {savoury = 1.0, salt = 0.2}, secs = 12.0, lasts = 3.0, wet = 80.0, risky = true, fills = 1.5, gives = 0.1, stews = "soup"},
 	soft_egg = {tastes = {savoury = 2.0, salt = 0.13}, secs = 15.0, lasts = 4.0, fat = 9.3, wet = 68.0, risky = true, fills = 1.7, gives = 0.15, stews = "soup"},      # opened into hot soup
 	fried_egg = {tastes = {savoury = 2.0, salt = 0.13}, secs = 15.0, lasts = 4.0, fat = 9.3, wet = 68.0, risky = true, fills = 1.7, gives = 0.15, stews = "soup"},      # opened into the pan; its white and yolk are told as a mix, see pan/egg.gd
 	egg_yolk = {tastes = {savoury = 4.0}, secs = 18.0, lasts = 3.0, fat = 28.0, wet = 45.0, risky = true, fills = 2.0, gives = 0.3, stews = "soup"},
 	# ---- cheese: a white salty one, and one that runs
-	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},
-	mozzarella = {tastes = {salt = 0.6, savoury = 0.8, sweet = 0.4}, fat = 18.0, wet = 60.0, fills = 2.0, lasts = 99.0, fresh = true},
-	melting_cheese = {tastes = {salt = 1.2, savoury = 1.2}, fat = 25.0, wet = 45.0, fills = 2.0, lasts = 99.0, fresh = true},
+	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true, runs = 0.25},
+	mozzarella = {tastes = {salt = 0.6, savoury = 0.8, sweet = 0.4}, fat = 18.0, wet = 60.0, fills = 2.0, lasts = 99.0, fresh = true, runs = 1.0},
+	melting_cheese = {tastes = {salt = 1.2, savoury = 1.2}, fat = 25.0, wet = 45.0, fills = 2.0, lasts = 99.0, fresh = true, runs = 1.0},
 	boiled_egg = {tastes = {savoury = 2.1, salt = 0.1}, secs = 20.0, lasts = 2.2, fat = 10.0, wet = 60.0, risky = true, fills = 1.8, gives = 0.05, stews = "soup"},      # see noodles/boiled_egg.gd
 	# ---- out of sacks
 	lentils = {tastes = {savoury = 2.5, sweet = 0.5}, secs = 60.0, lasts = 1.5, fills = 3.0, soaks = 180.0, gives = 0.6},
@@ -91,7 +94,7 @@ const ALL := {
 	peas = {tastes = {sweet = 5.0}, secs = 30.0, lasts = 2.5, wet = 40.0, fills = 1.8, gives = 0.4},
 	flour = {tastes = {sweet = 0.3}, raw = {bitter = 1.0}, secs = 15.0, lasts = 6.0, fills = 2.5, soaks = 90.0, gives = 1.0, stews = "soup"},
 	bulgur = {tastes = {savoury = 0.8}, secs = 40.0, lasts = 2.5, fills = 3.0, soaks = 160.0, stews = "soup"},
-	chickpeas = {tastes = {savoury = 2.0, sweet = 0.8}, raw = {bitter = 1.0}, falls = 1.6, secs = 80.0, lasts = 4.0, fat = 4.0, wet = 11.0, fills = 3.0, soaks = 30.0},
+	chickpeas = {tastes = {savoury = 2.0, sweet = 0.8}, raw = {bitter = 1.0}, falls = 1.6, secs = 80.0, lasts = 4.0, fat = 4.0, wet = 11.0, fills = 3.0, soaks = 30.0, toasts = 1.0, limp = 0.35},
 	# ---- bread and what is made of flour
 	bread = {tastes = {salt = 1.0, sweet = 0.8}, fat = 1.0, fills = 2.5, soaks = 220.0, gives = 0.6},
 	flatbread = {tastes = {salt = 1.0, sweet = 0.6}, fat = 1.0, fills = 2.5, soaks = 120.0},
@@ -99,7 +102,7 @@ const ALL := {
 	dumpling = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 30.0, lasts = 2.4, wet = 40.0, fills = 2.6, soaks = 25.0, gives = 0.3, stews = ""},      # what its dough was made of counts, see Dumpling.mix
 	noodles = {tastes = {sweet = 0.4}, raw = {bitter = 0.6}, secs = 35.0, lasts = 1.6, fills = 2.8, soaks = 80.0, stews = ""},
 	# ---- nuts, seeds
-	walnut = {tastes = {bitter = 3.0, savoury = 2.0, fragrant = 1.0}, secs = 60.0, lasts = 20.0, fat = 62.0, fills = 2.5, gives = 0.4},
+	walnut = {tastes = {bitter = 3.0, savoury = 2.0, fragrant = 1.0}, secs = 60.0, lasts = 20.0, fat = 62.0, fills = 2.5, gives = 0.4, toasts = 0.6},
 	sesame = {tastes = {fragrant = 4.0, bitter = 1.0}, secs = 30.0, lasts = 10.0, fat = 50.0, fills = 2.0},
 	tahini = {tastes = {bitter = 3.0, savoury = 2.0, fragrant = 2.0}, fat = 55.0, fills = 2.5, gives = 1.0, flows = true},
 	# ---- poured
