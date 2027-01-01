@@ -63,6 +63,7 @@ func _keep(dir: String) -> void:
 
 func _player() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
+	p.process_mode = Node.PROCESS_MODE_ALWAYS                # while the world waits, a sound fades like any other and the slate is still heard
 	p.unit_size = 1.6
 	p.max_distance = 16.0
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE

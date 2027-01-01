@@ -40,7 +40,9 @@ var _together := Many.new(PLACES)     # the irons in the notches
 var butcher := Butcher.new()     # the block behind you, where the meat is made
 var irons := Irons.new()         # tomatoes, onions and lumps of meat on the skewers
 var wraps := Wraps.new()         # off the iron again, and what lies in a bread
-var dusting := Dusting.new()     # sumac on the onion, to be seen
+var dusting: Dusting:             # sumac on the onion, to be seen
+	get:
+		return Morsels.at(kitchen).dusting
 var _body := Trough.new()
 var _lamp := OmniLight3D.new()
 var _flame := MeshInstance3D.new()
@@ -109,10 +111,6 @@ func _ready() -> void:
 	wraps.kitchen = kitchen
 	wraps.manqal = self
 	add_child(wraps)
-	dusting.name = "Dusting"
-	dusting.kitchen = kitchen
-	dusting.manqal = self
-	add_child(dusting)
 	_bring()
 
 
@@ -721,18 +719,17 @@ func pack() -> Array:
 	var who := []
 	for s: Dictionary in slots:
 		who.append([s.id, s.goal])
-	return [coals.pack(), who, irons.pack(), wraps.pack(), dusting.pack()]
+	return [coals.pack(), who, irons.pack(), wraps.pack()]
 
 
 func unpack(w: Array) -> void:
-	if w.size() != 5:                                      # a cart that was saved by an older version of the game
+	if w.size() not in [4, 5]:                                      # a cart that was saved by an older version of the game
 		return
 	coals.unpack(w[0])
 	for i in mini(PLACES, w[1].size()):
 		slots[i] = {id = w[1][i][0], roll = w[1][i][1], goal = w[1][i][1], wait = true, again = 0.0, out = 0.0}
 	irons.unpack(w[2])
 	wraps.unpack(w[3])
-	dusting.unpack(w[4])
 
 
 ## everything as at the start; only the host is asked
@@ -750,7 +747,6 @@ func _fresh() -> void:
 	butcher.tidy()
 	irons.tidy()
 	wraps.tidy()
-	dusting.tidy()
 	coals.empty()
 	for i in SKEWERS:
 		var it := kitchen.thing(iron(i)) as Skewer

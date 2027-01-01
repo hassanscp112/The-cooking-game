@@ -41,6 +41,7 @@ const ALL := {
 	tray = {table = "tray_stand", holds = 0.66, apart = 0.17, fire = 0.86, room = [-0.30, -0.23, 0.60, 0.46]},
 	cats = {ground = "cat_dish", node = "CatDish", holds = 0.10, apart = 0.33, room = [-0.35, -0.35, 0.70, 0.70]},
 	meats = {table = "meats", holds = 0.80, room = [-0.99, -0.45, 1.98, 0.92]},
+	grill = {ground = "grill", node = "Grill", holds = 0.70, room = [-0.92, -0.39, 1.25, 0.70]},
 }
 const LAND := Rect2(-10.6, -14.8, 17.4, 22.6)  # the kitchen's ground, x and z: level everywhere. No station leaves it
 const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping", "trough"]      # these stay where they are, and their places stay free also when nobody is there

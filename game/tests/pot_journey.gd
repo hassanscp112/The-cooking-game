@@ -9,7 +9,7 @@ var pot: Hung
 
 func tests() -> Array[Callable]:
 	super()
-	var all: Array[Callable] = [_looks, _hangs, _ladle_waits, _click_stays, _stirs, _buckets, _bowl_back, _stream, _taken_by_handle, _clean_up]
+	var all: Array[Callable] = [_looks, _hangs, _ladle_waits, _click_stays, _stirs, _buckets, _bowl_back, _stream, _tips, _taken_by_handle, _clean_up]
 	var only := OS.get_environment("ONLY").split(" ", false)
 	return all if only.is_empty() else all.filter(func(t: Callable) -> bool: return String(t.get_method()) in only or t in [all[0], all[1], all[-1]])
 
@@ -36,7 +36,7 @@ func _looks() -> void:
 	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}})
 	j.fire._hearth().start()
 	var t: Travel = k.get_node("Travel")
-	t.act("lay", [t.poles.id, "stand", 0.0])
+	t.act("lay", [t.poles.id, "stand", 0.0, Vector2.INF])
 	t.act("open", [1.0])
 	await wait(1.0)
 	pot = t.pot
@@ -44,7 +44,7 @@ func _looks() -> void:
 
 func hang(turn: float) -> void:
 	var t: Travel = k.get_node("Travel")
-	t.act("lay", [pot.id, "chain", turn])
+	t.act("lay", [pot.id, "chain", turn, Vector2.INF])
 	await wait(1.6)
 
 
@@ -244,6 +244,19 @@ func _stream() -> void:
 func job_of() -> Array:
 	var j: HandJob = f.jobs.filter(func(x: HandJob) -> bool: return x.get_script().resource_path.ends_with("/fetch.gd"))[0]
 	return [j._seen, j._at, l.water_at(j._at), j._stand, j._side, k.room_for(c.place, j._stand, c.stride.feet)]
+
+
+## hold on to its rim: it tips away from you, however it was hung up
+func _tips() -> void:
+	for d: float in [170.0, 0.0]:
+		await hang(deg_to_rad(d))
+		l.brews[pot.id] = Brew.new({water = 6000.0}, 80.0)
+		await side(180.0 if d == 0.0 else 0.0, Vector3(0, 0.20, 0.27 if d != 0.0 else -0.27))
+		await press(4.5)
+		var to := pot.global_basis.y
+		check("hung at %d: it tips away from you, and all is out" % d, ml(pot) < 60.0 and absf(pot.tip) > 1.6 and signf(to.z) == (-1.0 if d != 0.0 else 1.0), [ml(pot), pot.tip, to, f.job])
+		await wait(1.5)
+		check("and it hangs again", pot.tip == 0.0 and pot.where == "chain" and pot.global_basis.y.y > 0.99, [pot.tip, pot.where])
 
 
 func _taken_by_handle() -> void:

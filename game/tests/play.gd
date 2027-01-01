@@ -151,6 +151,11 @@ func thing(n: String) -> Item:
 	return null
 
 
+static func _sorted(all: Array) -> Array:
+	all.sort()
+	return all
+
+
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	if w.is_empty():
@@ -476,15 +481,72 @@ func _do(c: String) -> void:
 			var ev: Evening = main.kitchen.get_node("Evening")
 			var say := ["Something hot, please", "Fish, but not a dry one", "Anything with bread", "Tea. Strong.", "A soup like my mother's", "Meat! A lot", "Not too salty this time", "Something green", "Whatever smells so good", "Rice"]
 			var who := ["wanderer", "lantern", "sleeper", "door", "nest"]
+			ev.on = true                                       # they can be taken
 			for i in int(w[1]):
 				ev._slip(900 + i, say[i], who[i % 5], i)
 				ev.papers.lay(900 + i, ev.slip_place(900 + i))
+		"claim":                                            # claim N [cook]: this slip has my sign, or that of another: "claim 901 friend" is a cook who isn't there
+			if w.size() > 2 and not main.kitchen.cooks.has(77):
+				main.kitchen.add_cook(77, 1, w[2].capitalize())
+			(main.kitchen.get_node("Evening") as Evening)._claimed(int(w[1]), 77 if w.size() > 2 else main.kitchen.me())
+		"slip":                                             # slip N: looks at that slip in the rail
+			var on_rail: Vector3 = (main.kitchen.get_node("Evening") as Evening).slip_place(int(w[1])).origin
+			await _look(func() -> Vector3: return on_rail + Vector3.UP * 0.03, 0.3)
+		"missing":                                          # missing NUMBER NAME: a friend who isn't there has this tool, and I look at its empty place
+			if not main.kitchen.cooks.has(77):
+				main.kitchen.add_cook(77, 1, w[2].capitalize())
+			var has: Cook = main.kitchen.cooks[77]
+			has.head = Vector3(-0.9, 1.5, 1.8)               # on the other side of the counter
+			has.yaw = 0.0
+			var lost := main.kitchen.thing(int(w[1]))
+			lost.shelve(false)
+			lost.freeze = true
+			lost.global_transform = Transform3D(Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, 0.6), Vector3(-0.66, 1.28, 1.36))
+			lost.reset_physics_interpolation()
+			main.kitchen._hold(77, 0, lost.id, lost.easy_grip(1.0, Vector3.ZERO, Vector3.BACK))
+			await _look(func() -> Vector3: return ToolRest.home_of(lost).origin, 0.3)
+		"take":                                             # take N: as a click at it would
+			(main.kitchen.get_node("Evening") as Evening).claim(int(w[1]))
+		"signs":                                            # signs LABEL: whose sign is on which slip, by seats
+			var ev: Evening = main.kitchen.get_node("Evening")
+			print("SIGNS %s %s" % [w[1], " ".join(_sorted(ev.slips.keys()).map(func(n: int) -> String: return str(ev.sign_of(n).get("seat", "-"))))])
+		"show":                                             # show: what the dot is on, for everybody. show WHAT NAME: a friend who isn't there shows that thing
+			if w.size() > 2:
+				if not main.kitchen.cooks.has(77):
+					main.kitchen.add_cook(77, 1, w[2].capitalize())
+				Showing.at(main.kitchen)._do_show(77, "thing", thing(w[1]).id, Vector3.ZERO, Names.of(thing(w[1])))
+			else:
+				f.shows = true
+				await get_tree().process_frame
+		"shown":                                            # shown LABEL: who shows what here
+			var sh := Showing.at(main.kitchen)
+			print("SHOWN %s %s" % [w[1], " ".join(_sorted(sh.all.keys()).map(func(c: int) -> String: return "%d:%s:%s" % [main.kitchen.cooks[c].seat, sh.all[c].kind, sh.all[c].word.replace(" ", "_")]))])
+		"bigpot":                                           # bigpot LABEL: how far the cooks' big pot is tipped, degrees, and how much is in it
+			var hu := main.kitchen.thing(Tripod.POT) as Hung
+			print("BIGPOT %s %d %d" % [w[1], roundi(rad_to_deg(hu.tip)), roundi((main.kitchen.get_node("Liquids") as Liquids).brews[Tripod.POT].amount())])
+		"oldcarts":                                         # oldcarts NAME NAME ..: so many old carts are laid aside. oldcart I: the page of this one
+			for i in w.size() - 1:
+				Saved._put({game = "", cart = {day = 3 + i * 5, coins = 41 + i * 137, name = w[i + 1].replace("_", " ").replace("-", ""), parts = {Journey = {}} if i % 3 == 1 else {}}}, "%s%s/day_%d_%d.save" % [Saved.dir, Saved.ASIDE, 3 + i * 5, 1000 - i])
+		"oldcart":
+			main.hud.board._old = Saved.old()[int(w[1])]
+			main.hud.board.show_page("cart", main.hud.board._cam, false)
+			await get_tree().create_timer(0.3).timeout
+		"throws":                                           # the first press on that line
+			main.hud.board._lines.filter(func(l: Control) -> bool: return l is Chalk and l.text == "Throw away")[0].pressed.emit()
+		"stock":                                            # stock onion 2: so many are in that crate, on a journey
+			(main.kitchen.get_node("Pantry") as Pantry).gets(w[1], int(w[2]) - (main.kitchen.get_node("Pantry") as Pantry).left(w[1]))
+		"brings":                                           # brings garlic oil: the cart has crates and jars for these
+			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"needs":                                            # what is on the list here
+			print("NEEDS ", ShoppingList.needs(main.kitchen))
 		"orders":                                           # all of them before my eyes, and away again
 			main.hud.orders.turn()
 		"scorch":                                           # scorch NAME TO: it gets darker, up to there, a little every moment
 			for i in 12:
 				Morsels.at(main.kitchen).tell(thing(w[1]), {brown = lerpf(0.6, float(w[2]), i / 11.0), black = 0.0, done = 1.0})
 				await get_tree().create_timer(0.2).timeout
+		"paused":                                           # does the world wait? It does while I am alone and the slate is up
+			print("PAUSED %s with %d" % [get_tree().paused, main.kitchen.cooks.size()])
 		"page":                                             # page NAME: this page of the slate
 			main.hud.board.show_page(w[1], main.hud.board._cam if main.hud.board._cam else main.kitchen.my_cook().camera)
 			await get_tree().create_timer(0.8).timeout

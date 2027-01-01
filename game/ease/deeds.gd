@@ -6,7 +6,7 @@ class_name Deeds
 const SAYS := {
 	# nothing to say
 	"take": "", "put": "", "throw": "", "sure": "", "offer": "", "full": "", "reins": "", "reins_free": "", "tray": "", "more": "", "easy": "", "shove": "",
-	"hot": "", "embers": "", "coins": "", "lantern": "Put out the light", "hold on": "", "stand": "",
+	"hot": "", "embers": "", "coins": "", "lantern": "Put out the light", "hold on": "", "stand": "", "claim": "Cook this",
 	# the pot and what goes into it
 	"pour": "Pour into %s", "stir": "Stir %s", "stir big": "Stir %s", "dip": "Fill %s", "dip out": "Fill from %s", "drop": "Drop into %s", "add": "Add %s", "cover": "Put on %s",
 	"tip": "Tip into %s", "strew": "Sprinkle on %s", "sprinkle": "Sprinkle on %s", "scoop": "Scoop from %s", "empty": "Pour away", "raise": "Pour into %s", "draw": "Pour over %s",
@@ -24,8 +24,13 @@ const SAYS := {
 }
 
 
-## `title`: what FlatHands.job says. `named`: what it is done to, see Names
-static func line(title: String, named: String) -> String:
+## `title`: what FlatHands.job says. `named`: what it is done to, see Names. `state`: a word more about that, see Names.inside()
+static func line(title: String, named: String, state := "") -> String:
+	var t := _line(title, named)
+	return "%s, %s" % [t, state] if t and state else t
+
+
+static func _line(title: String, named: String) -> String:
 	var says: String = SAYS.get(title, title.left(1).to_upper() + title.substr(1))
 	if says == "":
 		return named

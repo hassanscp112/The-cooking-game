@@ -5,7 +5,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 res://tests/behaves.tscn -- pan pot            only these stations
 ##   godot --headless --fixed-fps 60 res://tests/behaves.tscn -- pan tomato onion   and only these foods
 
-const SECS := {pan = 45, pot = 60, dry = 60, skewer = 60, embers = 22, oven = 90, plate = 45}
+const SECS := {pan = 45, pot = 60, dry = 60, skewer = 60, embers = 22, oven = 90, plate = 45, grill = 45}
 ## what says nothing about the food: where it lies, whether a hand points at it
 const NOT := ["lies", "bed", "bed_on", "bed_line", "bumps", "own_luck", "lit", "light", "slump_at", "mark", "wet", "sides", "box", "chip_limp", "slump"]
 const OWN_CLOCK := ["dihn", "noodles", "soft_egg"]      # butter, noodles: they cook by themselves as time goes by
@@ -29,6 +29,10 @@ func _ready() -> void:
 	on = OnStation.new(k)
 	k.get_node("Guests").coming = false
 	var words := OS.get_cmdline_user_args()
+	if "names" in words:                                     # only says which foods there are
+		print("KINDS ", " ".join(kinds()))
+		get_tree().quit()
+		return
 	var where := OnStation.ALL.filter(func(s: String) -> bool: return s in words)
 	var what := kinds().filter(func(s: String) -> bool: return s in words)
 	for station: String in where if where else OnStation.ALL:
@@ -73,7 +77,7 @@ func _ask(station: String, kind: String) -> void:
 	var leaf: bool = Foods.has(kind) and Nature.of(kind).leaf
 	var some := on.pieces(kind, "whole" if leaf or not Foods.has(kind) else "cubes" if station == "skewer" else "half" if station in ["oven", "embers"] else "sliced", 2)
 	some = await on.put(station, some)
-	some = some.filter(func(o: Variant) -> bool: return is_instance_valid(o) and k.thing(o.id) != null and (not station in ["pan", "plate"] or o.inside == on.iron(station)))      # too large for a pan
+	some = some.filter(func(o: Variant) -> bool: return is_instance_valid(o) and k.thing(o.id) != null and (not station in ["pan", "plate", "grill"] or o.inside == on.iron(station)))      # too large for a pan
 	if some.is_empty() or station == "embers" and not some[0] is Food:
 		quiet.get_or_add(station, []).append(kind)
 		for o in some:
@@ -188,6 +192,8 @@ static func look(it: Item) -> Dictionary:
 	if it is Food:
 		out.worn = (it as Food).worn
 		out.chips = (it as Food).shrunk
+	if it is Limb:                                            # its crust is a picture
+		out.crust = (it as Limb).crust.brown.duplicate()
 	return out
 
 

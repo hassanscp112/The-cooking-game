@@ -242,6 +242,7 @@ const NEEDS := {
 	tea = [["tea_tin"]], bread = [["flour", "dough"]], noodles = [["flour", "dough", "noodles"]], pizza = [["flour", "dough"]], rice = [["rice"]], dolma = [["rice"]],
 	burger = [["meat"], ["bread", "flour"]], shawarma = [["marinated_beef", "marinated_chicken"]], kebab = [["meat"]], roast = [["meat"]],
 	fried = [["egg", "meat", "fish", "root", "mushroom", "aubergine", "tomato", "pepper", "chickpeas"]], cold = [["cucumber", "tomato", "chickpeas", "yogurt", "tahini", "aubergine", "root", "green"]],
+	grilled = [["meat", "fish", "aubergine", "pepper", "mushroom"]], ribs = [["lamb_ribs", "short_ribs", "lamb_rack"]], steak = [["beef", "venison", "camel"]], barbecue = [["meat"]],
 }
 
 

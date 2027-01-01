@@ -9,6 +9,7 @@ extends Node3D
 
 const PAN := "frypan"
 const BEAT := 0.12               # seconds between two sums about browning
+const WIDER := 0.05              # so far a rack of ribs may reach over the hoop of a grate
 
 var kitchen: Kitchen
 var coals := PanCoals.new()
@@ -111,13 +112,15 @@ var _brought := 0
 func _look() -> void:
 	for it: Item in kitchen.having("fries"):
 		if fries(it) and not pans.has(it.id):
-			var i := Skillet.new(it)
+			var i: Skillet = Grate.new(it) if it.card.get("open", false) else Skillet.new(it)
 			irons[it.id] = i
 			pans[it.id] = i.t
 			i.t.pool = i.pool
 			add_child(i.pool)
 			add_child(i.thick)
 			_hiss[it.id] = Vector2.ZERO
+			if i.open:                                          # it has a look of its own
+				continue
 			var m := iron().duplicate() as ShaderMaterial
 			if it.card.has("paint"):
 				m.set_shader_parameter("paint", load(it.card.paint))
@@ -154,7 +157,7 @@ func eats(thing: Item) -> Dictionary:
 		return {}
 	if thing is Egg or thing is Curd:                        # served by itself, with all that has set in it
 		return {what = "fried", how = "pan", bites = [all.bite(thing)] + holds.bites(thing)}
-	if not pans.has(thing.id) or pans[thing.id].bits.is_empty():
+	if not pans.has(thing.id) or pans[thing.id].bits.is_empty() or irons[thing.id].open:
 		return {}
 	var bites := []
 	for b: Tumble.Bit in pans[thing.id].bits:
@@ -342,9 +345,9 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 	o.ride(null)
 	o.inside = pan
 	o.afloat = true                                        # somebody else moves it, everywhere alike
-	o.by_spoon = true                                      # hot: a hand means the pan, not what is in it
+	o.by_spoon = not irons[pan.id].open                    # hot: a hand means the pan, not what is in it. From a grate one takes it by its bone
 	o.settle()
-	_shaded(o, true)
+	_shaded(o, not irons[pan.id].open)
 	if not sears.has(o.id):
 		sears[o.id] = Skillet.Sear.new()
 		var m := Morsels.at(kitchen)
@@ -402,7 +405,7 @@ func _physics_process(_dt: float) -> void:
 			var p := inv * o.global_position
 			if pan.holders and o.linear_velocity.y > -0.3:         # what was just tipped out isn't scooped up again on the way back
 				continue
-			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < (t.brim.x if o.card.get("long", false) else t.plain + 0.002) and o.linear_velocity.y < 0.6:
+			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < (t.brim.x + WIDER if irons[id].open else t.brim.x if o.card.get("long", false) else t.plain + 0.002) and o.linear_velocity.y < 0.6:
 				var v := o.linear_velocity
 				var w := o.angular_velocity
 				_take_in(pan, o, v, w)
@@ -896,7 +899,7 @@ func toss(pan: Item, on: bool) -> void:
 var _blades := {}                # number of the turner -> [where its blade was, how fast it goes]
 
 func _find_blades(dt: float) -> void:
-	for it: Item in kitchen.of("pan_turner"):
+	for it: Item in kitchen.having("flips"):
 		var at := it.drawn()
 		var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
 		var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
@@ -1573,7 +1576,7 @@ func _smokes(pan: Item, i: Skillet, dt: float, smoky: Array) -> void:
 		var s: Skillet.Sear = sears.get(b.id)
 		if s and (b.rests or b.air < 0.05) and i.heat > 0.5:
 			much = maxf(much, smoothstep(0.80, 1.05, s.brown[b.side]) * 0.8)
-	much = maxf(much, maxf(blaze.risk(pan.id), 0.5 * i.flames)) * (1.0 - 0.75 * i.steam)
+	much = maxf(maxf(much, i.drift), maxf(blaze.risk(pan.id), 0.5 * i.flames)) * (1.0 - 0.75 * i.steam)
 	if _soot.has(pan.id):
 		much = maxf(much, _soot[pan.id])
 		_soot[pan.id] -= dt * 0.16
@@ -1718,7 +1721,10 @@ func _report() -> void:
 			if absf(now - s.told) < 0.02:
 				continue
 			s.told = now
-			var what := {done = s.done, brown = s.average(), black = s.black(), gone = s.gone, melted = s.melted, how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))}
+			if i.open and o is Limb:                               # it knows itself what the fire did to it
+				(o as Limb).judged(i.how)
+				continue
+			var what := {done = s.done, brown = s.average(), black = s.black(), gone = s.gone, melted = s.melted, how = i.how, dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))}
 			if o is Egg or o is Curd:
 				what.mix = o.mix()
 			elif o is Falafel:

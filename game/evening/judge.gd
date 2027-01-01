@@ -33,6 +33,10 @@ const NO := {
 	colour = ["That is not the color.", "I asked for %s."], has = ["Where is the %s?", "I see no %s."], none = ["There is %s in it."],
 	what = ["That is not %s."], how = ["That is not how I meant it."], most = ["I counted more things."], least = ["That is all that's in it?"],
 	broth = ["That is not what I meant by broth.", "Something else was in that pot."], creamy = ["It isn't white. It never really boiled."],
+	sorts = ["I counted again. Still not three."],
+	core = ["Still pink. I said all the way through."], core_much = ["No pink left in it. Somebody fell asleep."],
+	rub = ["Where are the spices?", "Nobody rubbed anything on that."], rub_much = ["I asked for bare ones.", "What are these specks?"],
+	sauce = ["My fingers are still clean.", "Where is the sauce?"], sauce_much = ["I said no sauce.", "Somebody painted it."],
 	soft = ["I am still chewing."], cool = ["I wanted it cold."], like = ["That is not the one.", "Good memories taste different."],
 }
 ## and these are for what is wrong with it, whatever they wanted
@@ -56,7 +60,7 @@ const AND_MORE := ["That is it. And %s. Why not.", "All there. The %s came along
 const NEARLY := ["Nearly. Where is the %s?", "So close. I miss the %s.", "Good. But I see no %s."]
 const TOO_MUCH := ["Good. But I never wrote %s.", "Nearly. Who asked for %s?"]
 const CUT := ["Where did you get this meat?", "Somebody went to the village for me.", "This meat. I will dream of it.", "The butcher likes you."]      # today's cut is in it
-const FIRES := ["coals", "pan", "fireside", "spit", "oven", "stick"]
+const FIRES := ["coals", "grill", "pan", "fireside", "spit", "oven", "stick"]
 const LOUD := ["sour", "spicy", "bitter", "sweet", "fatty", "smoky"]
 ## the face for what is wrong, see travelers/face.gd
 const LOOKS := {raw = "disgusted", burnt = "burnt", salt = "salty", hard = "hard", dry = "hard", black = "burnt", salty = "salty", bland = "bland", water = "bland", muddy = "muddled", sour = "sour", spicy = "spicy", bitter = "bitter"}
@@ -208,7 +212,7 @@ static func misses(d: Dictionary, want: Dictionary) -> String:
 				if not ok:
 					return first
 			"what":
-				if d.has("what") and d.what not in w:
+				if d.has("what") and not Dish.is_a(d, w) and not (d.get("how", "") == "grill" and "kebab" in w):      # meat over coals is meat over coals
 					return k
 			"how":
 				if d.has("how") and d.how not in w:

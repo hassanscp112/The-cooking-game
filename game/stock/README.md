@@ -19,7 +19,11 @@ Eggs and butter at the pan, the mortar's sixteen bowls and the lemon juice, char
 - **Single pieces** lie in a crate of their own like any vegetable: eggs in `pan/store.gd`.
 - Coals burn only on a journey (`BURNS` in `kebab/manqal.gd`), and never below their embers (`EMBERS` in `coals.gd`).
 
+## The shopping list
+`shopping_list.gd`, a child of `evening/order_fan.gd`: in the village Tab shows what is under a third of a full crate or jar (`LOW`), at most ten lines, shop by shop, the emptiest first. What already lies in a basket or a hand gets a full dot and turns pale. What nobody sells is never on it.
+
 ## Check it
+    godot --headless --fixed-fps 60 --path . res://stock/tests/list.tscn
     godot --headless --fixed-fps 60 --path . res://stock/tests/stock.tscn
     godot --headless --fixed-fps 60 --path . res://stock/tests/unload.tscn -- _basket _a_bag_in_the_hand _what_is_full_stays      # also _an_empty_crate _walks_away _is_saved _endless. OUT=dir takes pictures
     godot --headless --fixed-fps 60 --path . res://stock/tests/eggs.tscn          # also mortar_box.tscn, coal.tscn

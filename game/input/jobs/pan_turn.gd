@@ -45,6 +45,10 @@ func title() -> String:
 	return "lay" if _laden() else "flip once" if _clicks() else "turn"
 
 
+func meant_one() -> Item:
+	return f.cook.kitchen.thing(_which) if _clicks() and not _laden() else null
+
+
 func motion() -> String:
 	return "" if _laden() or f.working() and _state == LIFT else "click" if _clicks() else "fro"
 
@@ -63,7 +67,7 @@ func pace() -> float:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or held.kind != "pan_turner" or hit.is_empty() or _frying() == null:
+	if held == null or not held.card.get("flips", false) or hit.is_empty() or _frying() == null:
 		return null
 	var k := f.cook.kitchen
 	var it := hit.collider as Item

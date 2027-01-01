@@ -11,7 +11,7 @@ class_name Places
 ##                   so everything is reached with a real arm
 ##   behind it       four metres of empty ground, then the tripod over the cooks' own fire, in the middle of the kitchen
 ##   at your left    knives and boards, the butcher's block, mortar, flour, tannour, oven
-##   at your right   the butcher's stall, pantry, rice and dolma, pan and burgers, manqal, big pot
+##   at your right   the butcher's stall, pantry, rice and dolma, pan and burgers, manqal, big pot, and back to back with the pans the grill
 ##   behind those    split wood at the left, whole animals and our horse at the right: large things that are rarely used. A row for three wagons along the left edge
 ## So food goes one way: pantry, knives, tripod, cart, travelers. Rules, measured by tests/places.tscn:
 ##   - every station's own -z, where you work, looks into the kitchen: a straight line from the tripod and from the counter ends where you stand
@@ -52,6 +52,7 @@ const GROUND := {
 	tower = {at = Vector2(5.30, 0.20), turn = 90.0, half = Vector2(0.35, 0.30), cook = Vector2(4.58, 0.20)},      # upright shawarma, its closed back to the bushes
 	cat_dish = {at = Vector2(3.75, 1.75), turn = 40.0, round = 0.35, low = true, cook = Vector2(3.26, 1.17)},      # where leftovers go, for the cats: before the cart at the left, out of every way, with room round it for six of them, and a cook at the counter sees them eat
 	manqal = {at = Vector2(-4.40, -11.35), turn = -132.0, half = Vector2(0.99, 0.25), low = true, cook = Vector2(-3.91, -10.92), helper = Vector2(-4.22, -10.58)},      # its board for bread and sumac at the cook's right, next to the counter. low: one looks over it, 0.92 m at its highest
+	grill = {at = Vector2(-5.76, -8.97), turn = 74.0, half = Vector2(0.620, 0.320), off = Vector2(-0.295, 0.0), low = true, cook = Vector2(-6.51, -9.19)},      # the barbecue: a bowl of coals on three legs, its shelf at the cook's right hand, see grill/. Back to back with the pans, so one turns round to it from the spit and the bench, where whole animals come from
 	big_pot = {at = Vector2(-2.60, -13.75), turn = 340.0, round = 0.63, cook = Vector2(-2.18, -12.87)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-8.90, -6.60), turn = -90.0, half = Vector2(1.20, 0.45), cook = Vector2(-8.05, -6.60), helper = Vector2(-8.90, -4.94)},      # whole animals and lying shawarma. The wheel is at its own +x end
 	animal_bench = {at = Vector2(-9.00, -9.30), turn = 90.0, half = Vector2(0.66, 0.26), cook = Vector2(-8.34, -9.29)},      # the raw animal lies on it, behind whoever turns the spit

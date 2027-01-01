@@ -47,6 +47,7 @@ var orders := OrderFan.new()     # every slip at once, see evening/order_fan.gd
 var guide := GuidePage.new()     # somebody shows you how to cook, see guide/
 var smell: Smell
 var _burns := Control.new()      # where it burns while you look elsewhere
+var signs := Signs.new()         # what a friend shows you
 var _word := ""                  # what you look at
 var _word_t := 0.0
 var _order_t := 0.0
@@ -123,8 +124,11 @@ func _init() -> void:
 
 func _ready() -> void:
 	orders.kitchen = kitchen
+	signs.kitchen = kitchen
+	signs.view = view
+	signs.hud = self
 	guide.hud = self
-	for c: Control in [orders, _names, _burns, _row, guide, _aim, _glass, front, _call]:
+	for c: Control in [orders, _names, _burns, signs, _row, guide, _aim, _glass, front, _call]:
 		c.set_anchors_preset(PRESET_FULL_RECT)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
@@ -209,7 +213,7 @@ func cart(what: Dictionary, asks := "") -> void:
 func _draw_cart() -> void:
 	if _cart.is_empty():
 		return
-	var day := "Day %d" % _cart.day
+	var day := "%sDay %d" % [_cart.name + "   " if _cart.has("name") else "", _cart.day]
 	var all := str(_cart.coins)
 	var a := FONT.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
 	var b := FONT.get_string_size(all, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD).x
@@ -293,6 +297,7 @@ func _turned() -> void:
 	guide.visible = _aim.visible
 	_names.visible = _on
 	_burns.visible = _on and not board.open()
+	signs.visible = _burns.visible
 	if board.open() or not _on:
 		orders.shut()
 	if board.page == "join":
@@ -333,6 +338,7 @@ func friends(now: Dictionary) -> void:
 			if _on:
 				toast("Somebody left" if now.is_empty() and Net.online else "A friend left", 3.0, true)
 	board.company_changed()
+	_glass.queue_redraw()
 
 
 func _draw_names() -> void:
@@ -523,6 +529,28 @@ func orders_at() -> Vector2:
 	return _menu_at() - Vector2(MENU * _size() * 2.0 + 24.0, 0)
 
 
+## what the dot is on, for friends: only while one is there
+func show_at() -> Vector2:
+	return orders_at() - Vector2(MENU * _size() * 2.0 + 24.0, 0)
+
+
+func can_show() -> bool:
+	return _met.size() > 0
+
+
+var _show_t := 0.0
+var _lacks_t := 0
+var _lacks_now := false
+
+
+## are you where the camp's missing things are sold? Asked about once a second
+func _lacks() -> bool:
+	if Time.get_ticks_msec() > _lacks_t:
+		_lacks_t = Time.get_ticks_msec() + 900
+		_lacks_now = not ShoppingList.needs(kitchen).is_empty()
+	return _lacks_now
+
+
 func put_away() -> void:
 	_away_t = 0.15
 	_glass.queue_redraw()
@@ -598,6 +626,10 @@ func hands(full: bool, done: Dictionary, throws := true, adds := false, puts := 
 		for w: Array in [["many", "Add one, hold for more"]] if adds else [["put", "Put down"], ["wheel", "Turn"], ["hurl", "Throw"], ["back", "Put away"]]:
 			if not done.has(w[0]) and (puts or w[0] != "put") and (throws or w[0] in ["put", "many", "wheel"]) and (turns or w[0] != "wheel") and float(_told.get(w[0], 0.0)) < 40.0:
 				now.append(w)
+	elif not done.has("list") and float(_told.get("list", 0.0)) < 40.0 and _lacks():
+		now.append(["list", "Shopping list"])
+	elif can_show() and not done.has("show") and float(_told.get("show", 0.0)) < 40.0:
+		now.append(["show", "Show a friend"])
 	if now != _tell:
 		_tell = now
 		_aim.queue_redraw()
@@ -621,14 +653,20 @@ func _draw_tell() -> void:
 		_aim.draw_string_outline(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
 		_aim.draw_string(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
 		if PadInput.on:
-			PadMarks.draw(_aim, {put = "left" if kitchen.flat and kitchen.flat.hand().number == 1 else "right", many = "right", hurl = "throw", wheel = "turn", back = "away"}[what], Vector2(x - 36.0, y))
+			PadMarks.draw(_aim, {put = "left" if kitchen.flat and kitchen.flat.hand().number == 1 else "right", many = "right", hurl = "throw", wheel = "turn", back = "away", show = "show", list = "orders"}[what], Vector2(x - 36.0, y))
+			y -= 48.0
+			continue
+		if what == "list":
+			_keycap(_aim, Rect2(x - 68.0, y - 15.0, 55.0, 30.0), "Tab")
 			y -= 48.0
 			continue
 		if what == "back":
 			_keycap(_aim, Rect2(x - 43.0, y - 15.0, 30.0, 30.0), "R")
 			y -= 48.0
 			continue
-		_inked_on(_aim, {hurl = "mouse_right", wheel = "bare"}.get(what, "mouse"), Vector2(x - 28.0, y), 3.0)
+		_inked_on(_aim, {hurl = "mouse_right", wheel = "bare", show = "bare"}.get(what, "mouse"), Vector2(x - 28.0, y), 3.0)
+		if what == "show":
+			_aim.draw_rect(Rect2(x - 32.0, y - 12.0, 8.0, 13.0), CARROT)
 		if what == "wheel":
 			_aim.draw_rect(Rect2(x - 30.0, y - 11.0, 4.0, 10.0), CARROT)
 		y -= 48.0
@@ -645,6 +683,8 @@ func _draw_tell_thumb() -> void:
 	var at := Vector2(size.x * 0.5, size.y - 25.0)
 	if w[0] == "wheel":                                      # the outermost one: over it
 		at = Vector2(clampf(b.x, _safe.position.x + long * 0.5 + 20.0, _safe.end.x - long * 0.5 - 20.0), b.y - jump_wide() - 20.0)
+	elif w[0] in ["show", "list"]:                           # under it
+		at = Vector2(minf(b.x, _safe.end.x - long * 0.5 - 20.0), b.y + MENU * _size() + 34.0)
 	elif w[0] != "many":                                     # beside it, towards the middle
 		at = b + Vector2((jump_wide() + 18.0 + long * 0.5) * (1.0 if Settings.now.left else -1.0), 10.0)
 	at = (at - Vector2(long * 0.5, 0)).round()
@@ -660,7 +700,7 @@ func _thumb_word() -> Array:
 
 
 func _button_of(what: String) -> Vector2:
-	return throw_at() if what == "hurl" else turn_at() if what == "wheel" else away_at()
+	return orders_at() if what == "list" else throw_at() if what == "hurl" else turn_at() if what == "wheel" else show_at() if what == "show" else away_at()
 
 
 func button_at(p: Vector2) -> String:
@@ -668,12 +708,16 @@ func button_at(p: Vector2) -> String:
 		return "menu"
 	if _glass.visible and p.distance_to(orders_at()) < MENU * _size() + 10.0:
 		return "orders"
+	if _glass.visible and can_show() and p.distance_to(show_at()) < MENU * _size() + 10.0:
+		return "show"
 	return "menu" if _glass.visible and p.distance_to(_menu_at()) < MENU * _size() + 20.0 else ""
 
 
 func press(b: String) -> void:
 	if b == "orders":
 		_order_t = 0.2
+	elif b == "show":
+		_show_t = 0.2
 	else:
 		_menu_t = 0.2
 	pressed_button.emit(b)
@@ -731,12 +775,16 @@ func _draw_glass() -> void:
 		_ring(s, w, d)
 		Marks.round_arrows(_glass, s, w * 0.50, Color(CHALK, d))
 	if glow and glow[0] != "many":
-		_glass.draw_arc(_button_of(glow[0]), w + 1.0, 0, TAU, 40, Color(CARROT, 0.45 + 0.55 * beat), 5.0)
+		_glass.draw_arc(_button_of(glow[0]), MENU * _size() + 1.0 if glow[0] in ["show", "list"] else w + 1.0, 0, TAU, 40, Color(CARROT, 0.45 + 0.55 * beat), 5.0)
 	var m := _menu_at()
 	var k := _size()
 	var o := 0.95 if _order_t > 0.0 or orders.on else 0.45
 	_ring(orders_at(), MENU * k, o)
 	Marks.draw(_glass, "slip", orders_at(), 3.6 * k, Color(CHALK, maxf(o, 0.6)))
+	if can_show():
+		var q := 0.95 if _show_t > 0.0 else 0.45
+		_ring(show_at(), MENU * k, q)
+		Marks.draw(_glass, "eye", show_at(), 3.6 * k, Color(CHALK, maxf(q, 0.6)))
 	_ring(m, MENU * k, 0.45 if _menu_t <= 0.0 else 0.95)
 	for i in 3:
 		_glass.draw_rect(Rect2((m + Vector2(-12, -10.5 + i * 9) * k).round(), (Vector2(24, 3) * k).round()), Color(CHALK, 0.6 if _menu_t <= 0.0 else 1.0))
@@ -765,9 +813,10 @@ func aim(what: String, fresh: bool, busy := false, way := "") -> void:
 
 ## what you look at has a name. It comes when the eye rests there for a moment. `at`: under a finger, which hides it: then over that
 ## `more`: a smaller line under that
-func named(t: String, at := Vector2.INF, more := "") -> void:
-	if more != _more:
+func named(t: String, at := Vector2.INF, more := "", tint := CHALK) -> void:
+	if more != _more or tint != _tint:
 		_more = more
+		_tint = tint
 		_aim.queue_redraw()
 	if t != _word or (at == Vector2.INF) != (_word_at == Vector2.INF):
 		_word = t
@@ -780,6 +829,12 @@ func named(t: String, at := Vector2.INF, more := "") -> void:
 
 var _word_at := Vector2.INF
 var _more := ""
+var _tint := CHALK
+
+
+## is the word under the dot there by now? A sign on a missing tool comes with it
+func word_shown() -> bool:
+	return _word != "" and _word_t > RESTS * 0.6 and not _aim_busy
 
 
 func _draw_word() -> void:
@@ -796,7 +851,7 @@ func _draw_word() -> void:
 	if _more:
 		var under := p + Vector2(0, big)
 		_aim.draw_string_outline(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, EDGE, Color(INK, a))
-		_aim.draw_string(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, Color(CHALK, a * 0.85))
+		_aim.draw_string(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, Color(_tint, a * 0.85))
 
 
 # ------------------------------------------------------------ where the finger is
@@ -901,13 +956,16 @@ const RESTS := 0.35              # seconds
 
 # ------------------------------------------------------------ something burns where you don't look
 
+## where signs at the edge of the picture stand
+func free_room() -> Rect2:
+	return _safe.grow_individual(-70, -130, -70, -size.y * 0.42) if touch else _safe.grow_individual(-70, -120, -70, -110)      # on glass the lower corners belong to the thumbs
+
+
 func _draw_burns() -> void:
 	var c := kitchen.my_cook() if kitchen else null
 	if smell == null or c == null or c.camera == null:
 		return
-	var room := _safe.grow_individual(-70, -120, -70, -110)
-	if touch:                                                # the lower corners belong to the thumbs
-		room = _safe.grow_individual(-70, -130, -70, -size.y * 0.42)
+	var room := free_room()
 	for f: Array in smell.found:
 		var at := Smell.edge(c.camera, f[0], room)
 		if at == Vector2.INF:
@@ -1262,7 +1320,8 @@ func speed(t: String) -> void:
 
 
 func _process(dt: float) -> void:
-	if _throw_t > 0.0 or _away_t > 0.0 or _order_t > 0.0:
+	if _throw_t > 0.0 or _away_t > 0.0 or _order_t > 0.0 or _show_t > 0.0:
+		_show_t -= dt
 		_throw_t -= dt
 		_away_t -= dt
 		_order_t -= dt

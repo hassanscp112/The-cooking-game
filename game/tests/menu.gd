@@ -267,6 +267,13 @@ func _pause() -> void:
 	check("cooking again", main.cooking and not main.title.on)
 
 
+func _line(text: String) -> Chalk:
+	for l in main.hud.board._lines:
+		if l is Chalk and l.text == text and not l.is_queued_for_deletion():
+			return l
+	return null
+
+
 func _no_carts() -> void:
 	for d: String in [Saved.dir + Saved.ASIDE + "/", Saved.dir]:
 		if DirAccess.dir_exists_absolute(d):
@@ -379,13 +386,72 @@ func _carts() -> void:
 	await _button(true)
 	await _button(false)
 	await wait(0.6)
-	main.hud.board._lines.filter(func(l: Control) -> bool: return l is Chalk and l.text == "Day 4")[0].pressed.emit()
+	var was := Saved._read(Saved.dir + Saved.ASIDE + "/" + Saved.old()[0].file)
+	_line("Day 4").pressed.emit()
+	await wait(0.3)
+	check("one of them has a page of its own, and COOK ON is pointed at", main.hud.board.page == "cart" and (main.hud.board._first as Chalk).text == "Cook on", main.hud.board.page)
+	var f: LineEdit = main.hud.board._lines.filter(func(l: Control) -> bool: return l is LineEdit)[0]
+	f.text = "First try"
+	f.text_changed.emit(f.text)
+	f.text_submitted.emit(f.text)
+	await wait(0.1)
+	was.cart.name = "First try"
+	check("it has a name now, and all else is as it was", Saved.old()[0].name == "First try" and Saved._read(Saved.dir + Saved.ASIDE + "/" + Saved.old()[0].file).hash() == was.hash(), Saved.old())
+	main.hud.board.back()
+	await wait(0.3)
+	check("and stands with it among the others", main.hud.board.page == "carts" and _line("First try") != null and _line("Day 4") == null)
+	var one := FileAccess.get_file_as_bytes(Saved.dir + Saved.ASIDE + "/" + Saved.old()[0].file)
+	for i in 8:                                              # many more
+		var copy := FileAccess.open("%s%s/day_9_%d.save" % [Saved.dir, Saved.ASIDE, 100 + i], FileAccess.WRITE)
+		copy.store_buffer(one)
+		copy.close()
+		Saved.rename("day_9_%d.save" % (100 + i), "Copy %d" % i)
+	main.hud.board._rewrite()
+	check("six are on a page, and a word for more", main.hud.board._lines.size() == 8 and _line("More").hint == "1 of 2", main.hud.board._lines.map(func(l: Control) -> String: return l.text if l is Chalk else ""))
+	_line("More").pressed.emit()
+	check("the rest is on the next", _line("Copy 0") != null and _line("First try") == null and _line("More").hint == "2 of 2")
+	_line("Copy 0").pressed.emit()
+	await wait(0.2)
+	_line("Throw away").pressed.emit()
+	check("one press throws nothing away", Saved.old().size() == 9 and _line("Really? For good") != null)
+	_line("Really? For good").focus_exited.emit()
+	check("and pointing at something else takes that back", _line("Throw away") != null and _line("Really? For good") == null)
+	_line("Throw away").pressed.emit()
+	_line("Really? For good").pressed.emit()
+	await wait(0.3)
+	check("two do, and one is back at the list, on the same page", Saved.old().size() == 8 and main.hud.board.page == "carts" and _line("Copy 0") == null and _line("Copy 1") != null, Saved.old().size())
+	for i in range(1, 8):
+		Saved.throw_away("day_9_%d.save" % (100 + i))
+	check("nothing else was touched", Saved.old().size() == 1 and Saved.old()[0].name == "First try" and Saved.there(), Saved.old())
+	main.hud.board._rewrite()
+	check("the page before, when this one is empty", _line("First try") != null and _line("More") == null)
+	_line("First try").pressed.emit()
+	await wait(0.3)
+	_line("Cook on").pressed.emit()
 	await wait(2.4)
 	var e: Evening = main.kitchen.get_node("Evening")
 	check("the old cart is back, one cooks", main.cooking and not t.on and Day.number == 4 and e.coins == 23, [main.cooking, t.on, Day.number, e.coins])
 	check("and the other one is laid aside", Saved.old().size() == 1 and Saved.old()[0].day == 1, Saved.old())
 	await main.leave()
 	await wait(1.0)
+	check("it keeps its name", Saved.about().get("name", "") == "First try", Saved.about())
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("OLD CARTS"))
+	await _button(true)
+	await _button(false)
+	await wait(0.6)
+	_line("Day 1").pressed.emit()
+	await wait(0.2)
+	_line("Throw away").pressed.emit()
+	_line("Really? For good").pressed.emit()
+	await wait(1.2)
+	check("the last one is thrown away: that word is gone", t.words == (["GO ON", "NEW CART", "BACK"] as Array[String]) and _line("None is left") == null, t.words)
+	main.hud.board.back()
+	await wait(0.4)
 	_no_carts()
 
 
