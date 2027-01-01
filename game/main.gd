@@ -491,15 +491,15 @@ func _hints() -> void:
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		what = "sure" if f.job == "throw" and f.sure else f.job
-	var way: String = {"pour": "down", "stir": "round"}.get(what, "")
+	var way: String = {"pour": HandJob.easiest("down"), "stir": HandJob.easiest("round")}.get(what, "")
 	if way == "" and f._job and f._job.title() == what:
-		way = f._job.motion()
+		way = "hold" if HandJob.helped() and f._job.alone(0.1) != Vector2.ZERO else f._job.motion()      # the easiest way to do it is shown, moving as well only makes it quicker
 	hud.aim(what, not f.done.has("wheel" if way == "wheel" else what), f.working(), way)
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
-	hud.named(Names.of(see) if Settings.now.names else "")
-	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, what != "take", f.laying.can_turn())
+	hud.named(Deeds.line(what, Names.of(see)) if Settings.now.names else "")
+	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, f._job == null and what in ["", "put", "throw", "sure", "offer"] or what == "put", f.laying.can_turn())
 
 
 # ------------------------------------------------------------ measuring

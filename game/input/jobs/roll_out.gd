@@ -21,6 +21,10 @@ func motion() -> String:
 	return "fro"
 
 
+func alone(t: float) -> Vector2:
+	return away_and_back(t, 0.50)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held and held.kind == "pin" and hit and hit.collider is ShapedDough and hit.collider.lies() and hit.collider.on == null:
 		return hit.collider

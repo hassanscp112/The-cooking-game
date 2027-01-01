@@ -41,6 +41,10 @@ func motion() -> String:
 	return "down"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0, 0.34)
+
+
 func _pizzas() -> Pizzas:
 	return f.cook.kitchen.get_node_or_null("Pizzas") as Pizzas
 

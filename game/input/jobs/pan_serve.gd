@@ -1,14 +1,17 @@
 extends HandJob
-## Out of the pan onto something flat: a bread, a board, a tray. Press on it and pull down: the pan leans, and what is in it slides out
-## over the rim, an egg in one piece. Let go, and the rest stays. Over a bowl or a plate it is the same pour as with everything else.
+## Out of the pan onto something flat: a bread, a board, a tray. Press on it: the pan leans, and what is in it slides out
+## over the rim, an egg in one piece. Let go, and the rest stays. Pull down and it goes faster; a click is all of it. Over a bowl or a plate it is the same pour as with everything else.
 
 var _v: Item
 var _spot := Vector3.ZERO
 var _tip := 0.0
+var _pulled := 0.0               # radians you pulled it over, and so far it leans by itself as long as you press
+var _leaned := 0.0
 var _shown := 0.0
 var _fast := 0.0
 var _t := 0.0
 var _over := false
+var _whole := false              # just a click: all of it slides out
 
 
 func title() -> String:
@@ -16,7 +19,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "down"
+	return easiest("down")
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -51,10 +54,13 @@ func _aimed(p: Vector3, top: Vector2) -> Vector3:
 
 func begin(_on: Item, _at: Vector3) -> void:
 	_tip = 0.0
+	_pulled = 0.0
+	_leaned = 0.0
 	_shown = 0.0
 	_fast = 0.0
 	_t = 0.0
 	_over = false
+	_whole = false
 
 
 func hover(_dt: float) -> Variant:
@@ -73,7 +79,13 @@ func _pose(tip: float) -> Transform3D:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
-	_tip = move_toward(_tip, 0.0, dt * 5.0) if _over else clampf(_tip + drag.y * 3.9, 0.0, 2.0)
+	_pulled = clampf(_pulled + drag.y * 3.9, -1.5, 2.0)
+	if _whole or _t > 0.35 and helped():
+		_leaned = minf(_leaned + dt * (FOOD_SLIDES if _whole else 0.9), 1.5)
+	if _whole and _t > 1.7:
+		_whole = false
+		_over = true
+	_tip = move_toward(_tip, 0.0, dt * 5.0) if _over else move_toward(_tip, tipped(_leaned, _pulled, 2.0), dt * FOOD_SLIDES)
 	var e := Glide.ease_to(_shown, _fast, maxf(_tip, 0.0 if _over else 0.22 * smoothstep(0.05, 0.25, _t)), 0.13, dt)
 	_shown = e.x
 	_fast = e.y
@@ -88,9 +100,14 @@ func near() -> float:
 	return 0.52
 
 
-func end(_moved: float, _seconds: float) -> void:
-	_over = true
+func end(moved: float, seconds: float) -> void:
+	_whole = moved < 0.03 and seconds < 0.22
+	_over = not _whole
 
 
 func busy() -> bool:
-	return _shown > 0.10
+	return _whole or _shown > 0.10
+
+
+func forget() -> void:
+	_whole = false

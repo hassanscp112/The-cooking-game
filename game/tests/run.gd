@@ -390,8 +390,12 @@ func _in_and_out() -> void:
 	await pick(ladle, Vector3(0, 0.25, 0.237))
 	await look(pot, Vector3(0, 0.08, 0))
 	await click()
+	await wait(0.8)
+	check("a click with the empty ladle is one scoop", held() == ladle and k.ask("pours", ladle), held())
+	await look(pot, Vector3(0, 0.08, 0))
+	await click()
 	await wait(0.6)
-	check("the ladle lies across the pot", ladle in k.riders(pot) and held() == null, ladle.global_position - pot.global_position)
+	check("and with the full one it stays in there: the ladle lies across the pot", ladle in k.riders(pot) and held() == null, ladle.global_position - pot.global_position)
 	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
 	await pick(ladle, Vector3(0, 0.265, 0.248))
@@ -437,13 +441,16 @@ func _putting_down() -> void:
 				if o != it and o not in it.cargo:
 					before[o] = o.global_position
 			await put(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.1))
+			if k.flat.state == FlatHands.POUR:                # there was a bowl under it: then all that is in it goes in there
+				await wait(2.5)
+				continue
 			await wait(0.3)
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine
 			for o: Item in before:
 				if o.holders:                                      # you clicked right on it: the other hand took it
 					continue
-				check("putting the %s down moves no %s" % [kind, o.kind], o.global_position.distance_to(before[o]) < 0.012, o.global_position - before[o])
+				check("putting the %s down moves no %s" % [kind, o.kind], Vector2(o.global_position.x - before[o].x, o.global_position.z - before[o].z).length() < 0.012, o.global_position - before[o])      # a carrot may turn on to its side by itself
 			if held() == null:
 				var on := it.global_position.y > 0.99 and it.global_position.y < 1.3
 				check("the %s lies on the table, or if that is full on the ground before you" % kind, on or it.global_position.y < 0.1 and it.laid and kind in ["board", "basket"], it.global_position)

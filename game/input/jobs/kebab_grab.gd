@@ -35,6 +35,10 @@ func motion() -> String:
 	return "down"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0, 0.45)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not Wraps.is_bread(held) or hit.is_empty() or not f.cook.kitchen.has_node("Manqal"):
 		return null

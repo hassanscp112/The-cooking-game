@@ -18,6 +18,55 @@ func motion() -> String:
 	return ""
 
 
+## It goes on by itself while the player only holds and doesn't move: the movement they would make otherwise, in heights of the picture a second.
+## `t`: seconds since they held still. Calm, about half as fast as one does it oneself, so moving is always worth it. ZERO: this work waits for the player.
+## FlatHands adds it to `drag`, so frame() needs to know nothing about it
+func alone(_t: float) -> Vector2:
+	return Vector2.ZERO
+
+
+## The one switch for all of it ("Helping hands" on the slate): off, and only what the player moves happens
+static func helped() -> bool:
+	return Settings.now.helps
+
+
+## the little picture for work that holding alone does too, and how one moves for it without help
+static func easiest(way: String) -> String:
+	return "hold" if helped() else way
+
+
+## so far it has to tip until the last piece is out, radians: a pan is empty on its edge, out of a bowl the last walnut only rolls when it is past that
+static func empties(it: Item) -> float:
+	var h := Hollow.of(it)
+	return 1.5 if h == null or h.brim.y - h.bottom < h.brim.x * 0.5 else 1.95
+
+
+const FOOD_SLIDES := 1.45        # radians a second at most, as long as food has to slide out of it: faster, and it flies past
+
+## How far something is tipped that leans by itself while you press: pulling tips it where you want it at once, pushing up holds it back
+static func tipped(leaned: float, pulled: float, most: float) -> float:
+	return clampf(leaned + pulled if pulled < 0.0 else maxf(leaned, pulled), 0.0, most)
+
+
+## ready-made ones for alone(): round and round, away and back, from side to side. `v`: how fast, `secs`: for once round or there and back
+static func rounds(t: float, v: float, secs := 2.0) -> Vector2:
+	return Vector2.from_angle(t * TAU / secs) * v
+
+
+static func away_and_back(t: float, v: float, secs := 1.3) -> Vector2:
+	return Vector2(0, -v * 1.57 * cos(t * TAU / secs))
+
+
+static func side_to_side(t: float, v: float, secs := 1.0) -> Vector2:
+	return Vector2(v * 1.57 * cos(t * TAU / secs), 0)
+
+
+## a way in the world as a movement in the picture
+func toward(way: Vector3) -> Vector2:
+	var v := f.cook.facing().inverse() * way
+	return Vector2(v.x, v.z).normalized()
+
+
 ## what it would work on when the player presses here with `held` in the hand (null: an empty hand), or null if it doesn't fit.
 ## `hit`: what the pointer finds (collider, position, normal), may be empty
 func fits(_held: Item, _hit: Dictionary) -> Item:
