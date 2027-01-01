@@ -442,16 +442,34 @@ def heap(b, name, at, rx, rz, many, seed=0, size=1., square=False, turn=0.):
         foods.into(b, name, M, True)
 
 
-def braid(b, at, long, what='garlic', seed=0, size=1., near=1.):
-    """bulbs on a plait of their own dry leaves: 'garlic' or 'onion'. at: the hook it hangs from"""
+REAL = foods.model                                             # plain.py puts a simpler one in its place, but what is for sale hangs where it hangs
+
+
+def _cord(b, at, long, seed=0):
+    """the twine that is left when what hung on it is sold: never quite straight, with a knot and a loose end"""
+    t = np.linspace(0, 1, 9)
+    way = np.asarray(at, float) - UP * (t * long)[:, None] + np.stack([np.sin(t * 11 + seed), t * 0, np.cos(t * 8 + seed)], -1) * (.008 * np.sin(np.pi * np.minimum(t * 1.4, 1) * .5))[:, None]
+    b.tube(way, .0065, 5, 'rope')
+    k = way[-2]
+    b.tube([k + UP * .012, k + UP * .006, k - UP * .006, k - UP * .012], [.006, .0125, .0125, .006], 6, 'rope')
+
+
+def braid(b, at, long, what='garlic', seed=0, size=1., near=1., goods=None, many=None):
+    """bulbs on a plait of their own dry leaves: 'garlic' or 'onion'. at: the hook it hangs from.
+    goods: every bulb is for sale, goods(what, where) lays it on the shelf, the highest first (stock.sell): then there are `many`, as large as real ones, tied to twine, which stays when they are gone"""
+    if goods:
+        size = .65 if what == 'garlic' else .84
     e = _dice(seed)
     at = np.asarray(at, float)
     r = (.046 if what == 'garlic' else .043) * size
-    n = int(long / (r * 1.36))
+    n = many or int(long / (r * 1.36))
     t = np.linspace(0, 1, 9)
     start = len(b.u)
-    b.tube(at - UP * (t * (long - r))[:, None] + np.stack([np.sin(t * 9 + seed), t * 0, np.cos(t * 7 + seed)], -1) * .004, .0135, 7, 'plait')
-    _plaited(b, start)
+    if goods:
+        _cord(b, at, long - r, seed)
+    else:
+        b.tube(at - UP * (t * (long - r))[:, None] + np.stack([np.sin(t * 9 + seed), t * 0, np.cos(t * 7 + seed)], -1) * .004, .0135, 7, 'plait')
+        _plaited(b, start)
     b.ring([at + v3(math.cos(a) * .020, .016 + math.sin(a) * .020, 0) for a in np.linspace(0, TAU, 11)[:-1]], .0055, 5, 'rope')
     for k in range(n):
         a = k * 2.4 + e.uniform(-.3, .3)
@@ -463,7 +481,7 @@ def braid(b, at, long, what='garlic', seed=0, size=1., near=1.):
         m = np.eye(4)
         m[:3, :3] = np.stack([x, up, np.cross(x, up)], 1) * d / (.036 if what == 'onion' else .030)
         m[:3, 3] = at + o + UP * y
-        foods.into(b, what, m, near)
+        goods(what, m) if goods else foods.into(b, what, m, near)
 
 
 def _laid(v, ax, z, x, size, end, at):
@@ -478,42 +496,45 @@ def _laid(v, ax, z, x, size, end, at):
     return m
 
 
-def chilies(b, at, long, seed=0, near=1.):
-    """threaded on a string, hanging. at: the hook"""
+def chilies(b, at, long, seed=0, near=1., goods=None, many=None):
+    """threaded on a string, hanging. at: the hook. goods, many: as in braid()"""
     at = np.asarray(at, float)
-    v = foods.model('chili', True)[0]
+    v = (REAL if goods else foods.model)('chili', True)[0]
     ax = int(np.ptp(v, axis=0).argmax())
     green = v[np.argsort(v[:, ax])]
     wide = lambda q: np.ptp(np.delete(q, ax, 1), axis=0).sum()
     end = 'hi' if wide(green[:12]) > wide(green[-12:]) else 'lo'       # its stalk is thinner than its tip
     e = _dice(seed)
-    b.tube([at, at - UP * long * .5, at - UP * long], .0035, 5, 'rope')
+    _cord(b, at, long * .97, seed) if goods else b.tube([at, at - UP * long * .5, at - UP * long], .0035, 5, 'rope')
     b.ring([at + v3(math.cos(a) * .014, .012 + math.sin(a) * .014, 0) for a in np.linspace(0, TAU, 9)[:-1]], .0035, 5, 'rope')
-    n = int(long * .84 / .017)
+    n = many or int(long * .84 / .017)
     for k in range(n):
         a = k * 2.4 + e.uniform(-.25, .25)
         o = v3(math.cos(a), 0, math.sin(a))
         z = unit(o * e.uniform(.55, .85) - UP)
         z = z if end == 'lo' else -z
         x = unit(np.cross(z, v3(math.sin(a * 1.7), .2, math.cos(a))))
-        foods.into(b, 'chili', _laid(v, ax, z, x, e.uniform(.72, .95), end, at - UP * long * (.16 + .84 * k / (n - 1)) + UP * .02 + o * .003), near)
+        m = _laid(v, ax, z, x, e.uniform(.72, .95) if not goods else .80, end, at - UP * long * (.16 + .84 * k / (n - 1)) + UP * .02 + o * .003)
+        goods('chili', m) if goods else foods.into(b, 'chili', m, near)
 
 
-def herbs(b, at, what='parsley', seed=0, size=1.4, many=3, near=1.):
+def herbs(b, at, what='parsley', seed=0, size=1.4, many=3, near=1., goods=None):
     """a bunch hung up to dry, its leaves down, a string round the stalks: 'parsley' or 'spinach'. at: the hook"""
-    v = foods.model(what, True)[0]
+    v = (REAL if goods else foods.model)(what, True)[0]
     ax = int(np.ptp(v, axis=0).argmax())
     e = _dice(seed)
     at = np.asarray(at, float)
     foot = at - UP * .085
-    b.tube([at + UP * .004, at - UP * .06, foot - UP * .03], .0045, 5, 'rope')
+    b.tube([at + UP * .004, at - UP * .06, foot - UP * .03], .0045 if not goods else .008, 5, 'rope')
     b.ring([at + v3(math.cos(a) * .014, .012 + math.sin(a) * .014, 0) for a in np.linspace(0, TAU, 9)[:-1]], .0035, 5, 'rope')
     for k in range(many):
         a = k * TAU / many + seed
         o = v3(math.cos(a), 0, math.sin(a))
-        z = unit(UP - o * e.uniform(.12, .24))
-        foods.into(b, what, _laid(v, ax, z, unit(np.cross(z, o)), size * e.uniform(.90, 1.10), 'hi', foot + o * .012), near)
-    turned(b, [(.018, -.046), (.031, -.038), (.025, -.028), (.031, -.018), (.018, -.010)], foot, 'rope', 10, 4.)      # wound round three times
+        z = unit(UP - o * (e.uniform(.12, .24) if not goods else .05 + .15 * (k % 2)))      # for sale: more of them, real ones, close together
+        m = _laid(v, ax, z, unit(np.cross(z, o)), size * (e.uniform(.90, 1.10) if not goods else 1.), 'hi', foot + o * (.012 if not goods else .007))
+        goods(what, m) if goods else foods.into(b, what, m, near)
+    thick = .62 if goods else 1.
+    turned(b, [(.018 * thick, -.046), (.031 * thick, -.038), (.025 * thick, -.028), (.031 * thick, -.018), (.018 * thick, -.010)], foot, 'rope', 10, 4.)      # wound round three times
 
 
 # ------------------------------------------------------------ for show.py: (how much room it needs, how high it hangs or None, what)

@@ -14,7 +14,7 @@ from hand import Bag, fine, unit
 from tiles import NAMES
 from household import crocks
 
-SIDES, SHARE, THREAD = 9, .56, .0085
+SIDES, SHARE, THREAD = 9, .52, .0085
 
 
 def line(p, tol):
