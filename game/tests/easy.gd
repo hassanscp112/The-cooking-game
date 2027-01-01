@@ -7,7 +7,7 @@ extends "res://tests/beginner.gd"
 
 const RINGS := [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0]
 const ROUND := 12
-const HOLDS := ["click", "still"]         # also "down", "side", "round"
+const HOLDS := ["click", "still", "trembling"]         # also "down", "side", "round"
 
 var _food: Food
 var _root := -1
@@ -165,6 +165,12 @@ func _try(what: String, hold: String, target: Callable, count: Callable, setup: 
 			f.grip = true
 			await wait(1.6)
 			f.grip = false
+		"trembling":                                                            # a finger is never quite still: a pixel this way and that in every picture
+			f.grip = true
+			for i in 96:
+				f.drag += Vector2.from_angle(i * 2.4) * 0.0014
+				await get_tree().process_frame
+			f.grip = false
 		"down", "side", "round":
 			f.grip = true
 			await wait(0.2)
@@ -321,4 +327,4 @@ func _press() -> void:
 		for hold: String in HOLDS:
 			var was: String = await _try(r[0], hold, r[1], r[2], r[3], r[4])
 			var got := float(was.get_slice(" ", was.get_slice_count(" ") - 1))
-			check("%s, %s: something happens" % [r[0], {click = "a click", still = "only holding"}.get(hold, hold)], got >= 1.0, was)
+			check("%s, %s: something happens" % [r[0], {click = "a click", still = "only holding", trembling = "holding with a finger that trembles"}.get(hold, hold)], got >= 1.0, was)

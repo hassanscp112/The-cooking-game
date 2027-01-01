@@ -21,9 +21,9 @@ const TOSS := 14.0               # so far you can aim a throw
 const LOW := 0.55                # what lies lower than this over the ground is no table's business
 const ARM := 1.75                # so near a friend can be shoved, or handed something
 const WAITS := 0.28              # seconds you hold still until the hands go on by themselves: longer than any click
-const WAITS_AGAIN := 0.55        # and after a movement of your own
+const WAITS_AGAIN := 0.30        # and after a movement of your own, once that has died away
 const RESTS := 0.25              # seconds your look rests on a bowl before both arms go out to it with a board or a pot
-const SHAKES := 0.05             # heights of the picture a second: slower than this nobody means it
+const SHAKES := 0.008           # heights of the picture: as far as a resting finger trembles, or a hand on a mouse. That is no movement
 const CATCH := 0.62              # so near a thing has to fly past an empty hand
 
 enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, WORK, HURL }
@@ -96,6 +96,7 @@ var _yaw_v := 0.0
 var _pitch_v := 0.0
 var lay_at := Vector3.INF        # a job that ends says so: it was only a click, put the thing down there
 var _still := 0.0                # seconds since you last moved while you press
+var _trembles := 0.0             # how far you moved in the last moment, heights of the picture
 var _goes := 0.0                 # and since the hands go on by themselves because of that
 var _scoops := false             # this press began with an empty ladle: a click is one scoop
 var _ending := false             # let go, but the job still finishes something by itself
@@ -227,6 +228,7 @@ func _go(to: int) -> void:
 		_well = null
 	_ending = false
 	_still = 0.0
+	_trembles = 0.0
 	_goes = 0.0
 	if not on:                                              # a job that already holds the thing ready goes straight on: no new way there
 		_r.turn_to()
@@ -2759,7 +2761,8 @@ func _rests_on(dt: float) -> bool:
 ## Nobody has to move to get work done: whoever only holds gets the movement of this work (HandJob.alone), calm and even. The first movement of
 ## your own takes over at once, and when you hold still again it goes on
 func _by_itself(dt: float) -> Vector2:
-	_still = 0.0 if drag.length() > SHAKES * dt else _still + dt
+	_trembles = _trembles * exp(-dt * 12.0) + drag.length()
+	_still = 0.0 if _trembles > SHAKES else _still + dt
 	var since := _still - (WAITS if _moved < 0.03 else WAITS_AGAIN)
 	if since < 0.0 or _ending or not _was:
 		return Vector2.ZERO
