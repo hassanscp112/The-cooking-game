@@ -13,7 +13,8 @@ const MOST := 110                # chips of one heap that are drawn in the pan, 
 const FEWEST := 7                # and never less than this
 const SEEN := Vector2(0.0072, 0.60)      # a chip in the pan looks at least this big, metres, and so much of its own size more: smaller ones are only
                                  # a dot or two of the picture, and a pan full of dots is gravel
-const PETALS := {onion = Vector3(1.30, 0.48, 1.30)}
+const PETALS := {onion = Vector3(1.30, 0.34, 1.30)}
+const BOWS := {onion = 85.0}      # and each is bent like the bulb it comes from: 1 / metres
 const BARE := ["onion", "garlic"]        # what nobody fries in its skin
 const SOON := 2.6                # a second: how fast vegetables fall apart by themselves
 
@@ -31,11 +32,13 @@ class Loose:
 class Lighter:
 	var dice: Dice
 	var most := MOST
+	var soft := true
+	var peeled := false
 	var arrays := []
 	var task := -1
 
 	func work() -> void:
-		arrays = dice.arrays(most)
+		arrays = SoftChips.arrays(dice, most, peeled) if soft else dice.arrays(most)
 
 var all := {}                    # number of a food -> Loose
 var _light := {}                 # number of a food -> Lighter, while its light mesh is being made
@@ -95,9 +98,10 @@ func frame(pan: Item, i: Skillet, sears: Dictionary, dt: float) -> void:
 			m.set_shader_parameter("lump_size", Vector3(l.half.x, l.half.y * 2.0, l.half.z) * Vector3(0.90, 1.0, 0.90))
 			var plain := not holds(food)
 			var colour: Color = food.traits.out
-			m.set_shader_parameter("flesh", Color(colour, 0.72 if plain else 0.0))
+			m.set_shader_parameter("flesh", Color(colour, (0.90 if food.kind in BARE else 0.72) if plain else 0.0))
 			m.set_shader_parameter("bare", 1.0 if food.kind in BARE else 0.0)
 			m.set_shader_parameter("petal", PETALS.get(food.kind, Vector3.ONE))
+			m.set_shader_parameter("bow", BOWS.get(food.kind, 0.0))
 			food.skin.extra_cull_margin = 0.12
 			food.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # nobody sees the shade of a crumb between crumbs
 			_lighten(food, l.some)
@@ -164,11 +168,14 @@ func _mix(t: Tumble, sears: Dictionary, dt: float) -> void:
 
 ## a mesh with fewer chips, made on another core: nothing waits for it. Out of the pan it keeps that one until it is chopped again
 func _lighten(food: Food, some: int) -> void:
-	if _light.has(food.id) or food.dice.chips.size() <= some:
+	var soft := SoftChips.can(food.dice)
+	if _light.has(food.id) or food.dice.chips.size() <= some and not soft:
 		return
 	var l := Lighter.new()
 	l.dice = food.dice
 	l.most = some
+	l.soft = soft
+	l.peeled = food.kind in BARE
 	l.task = WorkerThreadPool.add_task(l.work, false, "light chips")
 	_light[food.id] = l
 
@@ -186,7 +193,7 @@ func _lightened(kitchen: Kitchen) -> void:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l.arrays, [], {}, Dice.FORMAT)
 			m.custom_aabb = food.skin.mesh.custom_aabb
 			food.skin.mesh = m
-			(food.skin.material_override as ShaderMaterial).set_shader_parameter("count", float(l.most))
+			(food.skin.material_override as ShaderMaterial).set_shader_parameter("count", float(mini(l.most, food.dice.chips.size())))
 		return                                                  # one in a picture is enough
 
 

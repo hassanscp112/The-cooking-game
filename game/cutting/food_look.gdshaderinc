@@ -1,5 +1,8 @@
 // How every food looks, whole, cut, or chopped small (with DICED), see food.gdshader
 #include "res://cooking/browning.gdshaderinc"
+#ifndef CRUST
+#include "res://liquid/wet.gdshaderinc"
+#endif
 
 uniform sampler2D paint : source_color, filter_nearest, repeat_disable;     // upper half: skin. Below left: the inside
 #ifdef CRUST
@@ -74,6 +77,9 @@ uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, a
 
 varying vec3 place;
 varying vec3 way;
+#ifndef DICED
+varying vec2 coat_;                     // which ring of an onion, and how far across it, see cutting/rings.gd
+#endif
 #ifdef LOAF
 uniform sampler2D dough_paint : source_color, filter_linear_mipmap, repeat_enable;
 #define DOUGH_PAINT dough_paint
@@ -106,6 +112,7 @@ varying vec3 own;                       // in the space of the whole thing
 uniform vec4 flesh : source_color = vec4(0.0);      // fried in a pan (see pan/chips.gd): so small, a picture of its inside is only noise. One clear colour instead, and how much of it
 uniform float bare = 0.0;               // 1: it was peeled, no scraps of dry skin in the pan
 uniform vec3 petal = vec3(1.0);         // an onion comes apart in thin layers, that is no cube
+uniform float bow = 0.0;                // and those are bent, see pan/chips.gd
 varying flat float number;
 
 // skin: 1 where it is the outside of the vegetable
@@ -165,7 +172,10 @@ void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
 void vertex() {
 #ifdef DICED
 	place = grown * CUSTOM0.xyz + middle;
-	VERTEX = CUSTOM1.xyz + (VERTEX - CUSTOM1.xyz) * petal;
+	vec3 me_ = (VERTEX - CUSTOM1.xyz) * petal;
+	float bow_ = bow * (0.5 + fract(CUSTOM1.w * 0.6180340));
+	NORMAL = normalize(NORMAL / petal + vec3(me_.x, 0.0, me_.z * 0.4) * bow_ * NORMAL.y / petal.y);
+	VERTEX = CUSTOM1.xyz + me_ - vec3(0.0, (me_.x * me_.x + 0.4 * me_.z * me_.z) * bow_ * 0.5, 0.0);
 #ifdef IN_PAN
 	chip_in_pan(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5), CUSTOM1);
 	luck = luck_of(CUSTOM1.w);
@@ -181,6 +191,7 @@ void vertex() {
 	way = NORMAL;
 #ifndef DICED
 	soften(VERTEX, NORMAL, MODEL_MATRIX, UV2.x, nature.w);
+	coat_ = UV2;
 #endif
 	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
 	VERTEX += (sin(place.yzx * 260.0 + place.zxy * 170.0) + 0.6 * sin(place.zxy * 610.0)) * 0.0011 * over;
@@ -246,8 +257,23 @@ vec3 egg_inside(vec3 p) {
 #endif
 
 #include "res://cutting/rooms.gdshaderinc"
+#ifndef MEAT
+// soft blotches, 0 to 1
+float mottle(vec3 q) {
+	vec3 i = floor(q);
+	vec3 f = smoothstep(0.0, 1.0, q - i);
+	vec4 x = i.x + vec4(0.0, 1.0, 0.0, 1.0);
+	vec4 y = i.y + vec4(0.0, 0.0, 1.0, 1.0);
+	vec4 a = fract(sin(x * 12.9898 + y * 78.233 + i.z * 37.719) * 43758.55);
+	vec4 b = fract(sin(x * 12.9898 + y * 78.233 + (i.z + 1.0) * 37.719) * 43758.55);
+	vec4 c = mix(a, b, f.z);
+	return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
+}
+#endif
+
 #ifdef MEAT
 #include "res://meats/meat.gdshaderinc"
+#define mottle soft_noise
 #endif
 
 vec3 inside(vec3 p) {
@@ -279,6 +305,24 @@ vec3 inside(vec3 p) {
 	return rooms == 6 ? cored(c, r, p) : c;
 }
 
+// An onion: which of its coats this is, and how far across that, as the rings of a slice say it themselves (see cutting/rings.gd)
+uniform float coats = 0.0;              // 1: it has them
+vec2 coat_at(vec3 p) {
+	const float[7] EDGES = float[7](0.0, 0.27, 0.42, 0.57, 0.71, 0.85, 1.02);
+	vec2 q = lies ? p.xy : p.xz;
+	float along = lies ? p.z : p.y;
+	float t = clamp((along - ends.x) / (ends.y - ends.x), 0.0, 1.0) * 15.0;
+	int i = int(min(t, 14.0));
+	vec3 s = mix(spine[i], spine[i + 1], t - float(i));
+	float r = length((q - s.xy) / (s.z * wide)) * (1.0 + 0.035 * sin(along * 200.0));
+	for (int k = 0; k < 6; k++) {
+		if (r < EDGES[k + 1]) {
+			return vec2(float(k + 1), (r - EDGES[k]) / (EDGES[k + 1] - EDGES[k]));
+		}
+	}
+	return vec2(6.0, 1.0);
+}
+
 // Beef that is done. raw: its raw colour here, that tells lean from fat; cut: a cut face, there you see the ends of its bundles
 vec3 beef_done(vec3 p, vec3 raw, float cut) {
 	float l = dot(raw, vec3(0.45, 0.35, 0.20));
@@ -307,10 +351,10 @@ vec3 beef_done(vec3 p, vec3 raw, float cut) {
 	}
 	float seam = 1.0 - smoothstep(0.04, 0.26, b - a);
 	float speck = fract(sin(dot(q, vec3(12989.0, 78233.0, 37719.0))) * 43.758);
-	float light_ = mix(0.22 + mix(1.1, 2.8, red) * (l - 0.22), mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.16 + 0.66 * one * one - 0.34 * seam, red) + 0.14 * (speck - 0.5), cut);
+	float light_ = mix(0.22 + mix(1.1, 2.8, red) * (l - 0.22), mix(0.62 + 0.38 * one - 0.50 * seam * one, 0.34 + 0.34 * one * one - 0.20 * seam, red) + 0.16 * (speck - 0.5), cut);
 	vec3 lean = mix(done_dark, done_light, clamp(light_, 0.0, 1.0));
 	lean = mix(lean * clamp(l / 0.60, 0.80, 1.10), raw * vec3(1.00, 1.03, 1.00) + vec3(0.03, 0.02, 0.0), (1.0 - smoothstep(0.40, 0.60, raw.b / max(raw.r, 0.02))) * (1.0 - red));        // the marinade keeps its yellow red
-	return mix(lean, vec3(0.70, 0.60, 0.43) * (0.90 + 0.14 * speck), fat * 0.96);
+	return mix(lean, vec3(0.66, 0.50, 0.31) * (0.86 + 0.20 * speck), fat * 0.72);
 }
 
 void fragment() {
@@ -347,6 +391,14 @@ void fragment() {
 #ifdef DICED
 	c = chip_colour(c, step(-0.5, UV.x), number);
 #endif
+#ifdef DICED
+	bool cut_ = UV.x < -0.5 || bare > 0.5;                   // a peeled one has no skin here
+#else
+	bool cut_ = UV.x < -0.5;
+#endif
+	float fried = 0.0;
+	float juicy = 0.0;                                       // wet with its own juice: it has small lights like a tongue
+	vec3 knobs = vec3(0.0);
 	float line_ = dot(c, vec3(0.3, 0.5, 0.2));               // how it was painted, before the fire: an onion keeps its rings
 #ifndef MEAT
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
@@ -368,14 +420,35 @@ void fragment() {
 #endif
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), much);
 #endif
-	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
+	float ruddy = clamp((c.r - 1.2 * max(c.g, c.b)) / max(c.r, 0.02), 0.0, 1.0);             // red and orange food gets deeper and more orange in water. Paler it would be pink, and look like ham
+	c = mix(c, mix(mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, c * vec3(0.98, 1.08, 0.78) + vec3(0.0, 0.014, 0.0) * c.r, smoothstep(0.15, 0.45, ruddy)), over);
 	float bubble = 0.0;                                      // where its skin has lifted off
 	if (dot(abs(nature), vec4(1.0)) > 0.01) {
 		vec3 spot = place * 300.0;
 		if (nature.x > 0.0) {                                // glassy: one sees into it, so it is darker and deeper than raw, and it shines
 			float far_ = smoothstep(0.0012, 0.0036, length(fwidth(place))) * wet;      // from afar its rings are finer than the picture, and would be a crowd of dots
-			vec3 seam_ = mix(vec3(0.46, 0.27, 0.11), vec3(0.50, 0.20, 0.26), wet);       // in a soup there is light from all sides, no dark pan under it
-			c = mix(c, mix(seam_, mix(vec3(0.88, 0.76, 0.44), vec3(0.84, 0.76, 0.54), wet), mix(smoothstep(mix(0.46, 0.50, wet), mix(0.80, 0.84, wet), line_), 0.80, far_ * 0.7)), nature.x * (UV.x < -0.5 ? 0.80 + 0.12 * wet : 0.45));
+			vec3 thin_ = mix(vec3(0.90, 0.78, 0.47), vec3(0.88, 0.80, 0.58), wet);       // where a coat is thin it is pale and catches the light
+			vec3 deep_ = mix(vec3(0.57, 0.41, 0.155), vec3(0.62, 0.45, 0.19), wet);      // where it is thick one looks into pale gold. In a soup there is light from all sides, no dark pan under it
+			float pale_ = smoothstep(0.50, 0.86, line_);
+			pale_ = mix(pale_, 0.62, 0.45 - 0.20 * wet);                                              // its rings are soft steps, not printed lines
+			vec3 lean_ = vec3(0.0);
+#ifndef DICED
+			vec2 ring_ = coat_.x > 0.5 ? coat_ : (coats > 0.0 && cut_ ? coat_at(place) : vec2(0.0));
+			if (ring_.x > 0.5) {
+				float mid_ = 4.0 * ring_.y * (1.0 - ring_.y);
+				pale_ = 0.95 - (0.45 + 0.45 * fract(ring_.x * 0.618)) * smoothstep(0.10, 0.85, mid_);
+				if (coat_.x > 0.5) {
+					lean_ = normalize(place - slump_at - slump.xyz * dot(place - slump_at, slump.xyz) + vec3(0.00001)) * (ring_.y - 0.5) * 1.5;
+				}
+			}
+#endif
+#if defined(DICED) && defined(IN_PAN)
+			pale_ = mix(0.10 + 0.35 * fract(number * 0.6180340), 1.0, smoothstep(0.35, 1.0, UV.y));      // pale along its thin edge
+#endif
+			pale_ += 0.40 * (mottle(place * 130.0) - 0.5);
+			c = mix(c, cut_ ? mix(deep_, thin_, clamp(mix(pale_, 0.75, far_ * 0.3), 0.0, 1.0)) : c * vec3(1.02, 0.80, 0.72) + vec3(0.110, 0.055, 0.030), nature.x * (cut_ ? 0.86 + 0.08 * wet : 0.75));
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(lean_, 0.0)).xyz * nature.x);
+			juicy = max(juicy, 0.85 * nature.x);
 			shine = max(shine, 0.75 * nature.x);
 		}
 		if (nature.w > 0.0) {                                // wilted: dark, wet, lying on itself
@@ -386,23 +459,55 @@ void fragment() {
 			vec3 w = place * 150.0 + 1.3 * sin(place.zxy * 130.0);
 			float lump_ = (sin(w.x) * sin(w.y + 1.1) + sin(w.y * 1.3) * sin(w.z + 0.6) + sin(w.z * 0.9) * sin(w.x * 1.2 + 2.0)) / 1.8;
 			bubble = smoothstep(0.12, 0.62, lump_) * nature.y;
-			float fold = smoothstep(0.16, 0.0, abs(lump_ + 0.05)) * nature.y;
+			float crease_ = mottle(vec3(place.xz * 300.0, place.y * 95.0) + 4.0);           // fine creases along it. Round every blister they would be the lines on a map
+			if (lies) {
+				crease_ = mottle(vec3(place.xy * 300.0, place.z * 95.0) + 4.0);
+			}
+			float fold = smoothstep(0.62, 0.86, crease_) * (1.0 - bubble) * nature.y;
 			c = mix(c, c * vec3(0.74, 0.66, 0.50), nature.y * 0.55);
-			c = mix(c, mix(c, vec3(0.62, 0.50, 0.30), 0.45), bubble * 0.55);
-			c *= 1.0 - 0.45 * fold;
+			c = mix(c, mix(c, vec3(0.62, 0.50, 0.30), 0.45), bubble * 0.40);
+			c *= 1.0 - 0.40 * fold;
 			vec3 bend = vec3(cos(w.x) * sin(w.y + 1.1), cos(w.y) * sin(w.z), cos(w.z) * sin(w.x)) * nature.y;
 			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(bend, 0.0)).xyz * 0.30);
 			shine = max(shine, 0.45 * nature.y);
 		}
-		if (UV.x > -0.5 && nature.z > 0.0) {                 // it has torn: under the tears the flesh, and the skin curls back along them
-			vec3 w = place * 62.0 + vec3(0.9 * sin(place.y * 90.0), 0.7 * sin(place.z * 75.0), 0.9 * sin(place.x * 84.0));
-			float tear = abs(sin(w.x + 0.6 * w.y) + 0.8 * sin(w.z - 0.5 * w.y + 1.7)) - 0.34 * nature.z;
-			float open_ = 1.0 - smoothstep(-0.03, 0.02, tear);
-			float curl_ = (1.0 - smoothstep(0.02, 0.22, tear)) * (1.0 - open_) * nature.z;
-			vec3 flesh_ = vec3(0.60, 0.135, 0.045) * (0.80 + 0.5 * fract(sin(dot(floor(spot * 3.0), vec3(12.99, 78.23, 37.72))) * 43758.55));
-			c = mix(c, flesh_, open_);
-			c = mix(c, c * vec3(0.55, 0.42, 0.42), curl_);
-			shine = max(shine, open_ * 0.8);
+		if (UV.x > -0.5 && nature.z > 0.0) {                 // it has torn from top to bottom: the skin is as thin as paper and rolls back along each tear, under it lies wet flesh
+			vec2 flat_ = lies ? place.xy : place.xz;
+			float along_ = lies ? place.z : place.y;
+			float round_ = max(length(flat_), 0.001);
+			float turn_ = atan(flat_.y, flat_.x);
+			float t_ = (along_ - ends.x) / max(ends.y - ends.x, 0.001);
+			float in_ = -1.0;                                // metres: how deep in a tear, below 0 how far from one
+			vec2 to_ = vec2(0.0);                            // which way the nearest tear is, around it and along it
+			for (int i = 0; i < 5; i++) {                        // five, and all askew: nothing here may look like a cross
+				float s_ = fract(float(i) * 0.6180340 + 0.13);
+				float mid_ = mix(0.30, 0.70, fract(s_ * 5.3));
+				float long_ = mix(0.16, 0.42, fract(s_ * 9.7));
+				float bent = float(i) * 1.2566 + 0.9 * s_ + (t_ - mid_) * (s_ - 0.5) * 2.6 + 0.10 * sin(along_ * 310.0 + s_ * 20.0) + 0.05 * sin(along_ * 790.0 + s_ * 50.0);
+				float d_ = turn_ - bent;
+				d_ = (d_ - TAU * round(d_ / TAU)) * round_;
+				float gape_ = mix(0.0022, 0.0078, s_) * nature.z * sqrt(max(0.0, 1.0 - pow((t_ - mid_) / (long_ * (0.5 + 0.5 * nature.z)), 2.0))) - 0.0006;
+				float deep_ = gape_ - abs(d_);
+				if (deep_ > in_) {
+					in_ = deep_;
+					to_ = vec2(-sign(d_), 0.0);
+				}
+			}
+			float open_ = smoothstep(-0.0001, 0.0003, in_);
+			float roll_ = (1.0 - open_) * smoothstep(-0.0026, -0.0010, in_) * nature.z;      // the roll along its edge
+			float shade_ = open_ * (1.0 - smoothstep(0.0, 0.0016, in_));                    // and its shadow on the flesh
+			vec3 about_ = lies ? vec3(-flat_.y, flat_.x, 0.0) / round_ : vec3(-flat_.y, 0.0, flat_.x) / round_;
+			float vein = sin(turn_ * 31.0 + 2.0 * sin(along_ * 160.0)) * 0.5 + 0.5;
+			float soft_ = sin(place.x * 260.0 + 1.5 * sin(place.y * 210.0)) * sin(place.y * 240.0 + 1.3 * sin(place.z * 190.0));
+			vec3 flesh_ = mix(vec3(0.60, 0.085, 0.022), vec3(0.74, 0.20, 0.070), 0.35 + 0.30 * vein + 0.22 * soft_);
+			c = mix(c, c * vec3(0.96, 0.84, 0.78), nature.z * 0.6);                            // cooked skin is duller and more orange than raw
+			c = mix(c, c * vec3(1.12, 1.30, 1.25) + vec3(0.030, 0.012, 0.006), roll_ * smoothstep(-0.0018, -0.0010, in_));
+			c = mix(c, c * 0.62, roll_ * smoothstep(-0.0018, -0.0026, in_));
+			c = mix(c, flesh_ * (1.0 - 0.48 * shade_), open_);
+			vec3 wrinkle = vec3(soft_, sin(place.x * 420.0 + 2.0 * sin(place.z * 330.0)), sin(place.z * 390.0 + 2.0 * sin(place.y * 300.0))) * 0.10 * nature.z;
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(about_ * to_.x * roll_ * mix(-0.9, 0.9, smoothstep(-0.0026, -0.0008, in_)) + wrinkle, 0.0)).xyz);
+			shine = max(shine, mix(0.75, 1.0, open_) * nature.z);
+			juicy = max(juicy, mix(0.45, 1.0, open_) * nature.z);
 		}
 	}
 	if (bone_from.w > 0.0 && UV.x < -0.5) {
@@ -418,32 +523,67 @@ void fragment() {
 		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
 #ifdef IN_PAN
 		b = mix(b, dot(brown_from + brown_to, vec3(1.0 / 6.0)), 0.4 * apart) * mix(1.0, luck, apart);
-		vec3 spot = floor(place * 260.0);                     // a chip browns in specks, and first on its ridges
+		vec3 spot = floor(place * 800.0);                     // a chip browns in specks, and first on its ridges
 		float blotch = 1.0;
+		b += 0.22 * (smoothstep(0.3, 1.0, UV.y) - 0.35) * step(UV.x, -0.5) * smoothstep(0.05, 0.30, b);
 		float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55) * 0.55 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.45;
 #else
-		vec3 spot = floor(place * 480.0) / 480.0;             // it browns in blotches and specks, a cube on its edges first, a skin blackens in blisters
+		vec3 spot = floor(place * 1000.0) / 1000.0;           // it browns in blotches and specks, a cube on its edges first, a skin blackens in blisters
 		vec3 w = spot * vec3(330.0, 350.0, 310.0) + 1.7 * sin(spot.zxy * vec3(210.0, 190.0, 230.0));
 #ifdef MEAT
-		float blotch = 0.75 * (0.60 * soft_noise(spot * 64.0 + 3.0) + 0.28 * soft_noise(spot * 185.0) + 0.12 * soft_noise(spot * 430.0) - 0.5) + 0.35 * (0.20 - dot(c, vec3(0.3, 0.5, 0.2)));      // large and small, never a pattern. Lean meat before fat
+		vec3 run_ = spot * fibre_axes;                        // large and small, never a pattern. The ridges between its fibres first, lean meat before fat
+		float large_ = soft_noise(spot * 52.0 + 3.0);
+		float ridge_ = soft_noise(run_ * vec3(560.0, 560.0, 90.0));
+		float blotch = 0.95 * (0.50 * large_ + 0.27 * soft_noise(spot * 170.0) + 0.23 * ridge_ - 0.5) + 0.26 * (0.20 - dot(c, vec3(0.3, 0.5, 0.2)));
 #else
-		float blotch = 0.18 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0));
+		float fine_ = mottle(spot * 420.0);
+		float blotch = 1.15 * (0.44 * mottle(spot * 62.0 + 3.0) + 0.34 * mottle(spot * 165.0) + 0.22 * fine_ - 0.5);      // an even gold that is darker here and there, never spots
 #endif
 		vec3 e = abs((place - middle - box_mid) * sides) / box_half;
-		float rim = UV.x < -0.5 ? smoothstep(0.55, 1.0, max(min(e.x, e.y), min(max(e.x, e.y), e.z))) : 0.0;
+		float rim = smoothstep(0.55, 1.0, max(min(e.x, e.y), min(max(e.x, e.y), e.z)));      // edges first
+#ifdef MEAT
+		vec3 hill = vec3(0.0);
+		if (UV.x > -0.5) {                                    // and however it is shaped, its edge is round: that shows how near the next side is, a little below this one
+			vec3 up_ = normalize(way);
+			vec3 a_ = normalize(cross(up_, abs(up_.y) < 0.8 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+			vec3 b_ = cross(up_, a_);
+			vec3 in_ = place - up_ * 0.0065;
+			float mid_ = deep_at(in_).a;
+			rim = 1.0 - smoothstep(0.25, 0.92, mid_ / 0.0065);
+			hill = -(a_ * (deep_at(in_ + a_ * 0.003).a - mid_) + b_ * (deep_at(in_ + b_ * 0.003).a - mid_)) / 0.003 * rim;
+		}
+#else
+		rim *= step(UV.x, -0.5);
+		rim = max(rim, smoothstep(0.62, 1.0, length(e - e * dot(abs(normalize(way)), vec3(0.34)))) * step(UV.x, -0.5) * 0.55);
+#endif
 #ifdef MEAT
 		vec3 most = max(brown_from, brown_to);                // sliced after it was seared: a line of crust goes round the slice
 		b = max(b, max(most.x, max(most.y, most.z)) * (1.0 - smoothstep(0.0004, 0.0022, under_skin)) * step(UV.x, -0.5));
 #endif
 		float tight = UV.x > -0.5 ? max(-nature.y, 0.0) : 0.0;                             // a bird's skin: an even gold, glassy, with small blisters
-		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75 - 0.35 * tight) + 0.22 * rim) * smoothstep(0.03, 0.40, b);
+		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75 - 0.35 * tight) + 0.30 * rim) * smoothstep(0.03, 0.40, b);
 		b += bubble * 0.55 * smoothstep(0.10, 0.50, b);       // what stands up gets black first
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
 		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
 #endif
 		c = browned(c, b, grain);
-		c += vec3(0.150, 0.120, 0.100) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.22, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
+#ifdef IN_PAN
+		float ash_ = smoothstep(0.60, 0.95, grain) * 0.5;
+#elif defined(MEAT)
+		float ash_ = smoothstep(0.50, 0.85, ridge_) * (0.4 + 0.6 * large_);
+#else
+		float ash_ = smoothstep(0.48, 0.80, fine_) * (0.25 + 0.75 * smoothstep(-0.10, 0.12, blotch));
+#endif
+		c += vec3(0.115, 0.095, 0.080) * smoothstep(0.90, 1.12, b) * ash_ * (0.5 + grain);      // coal is grey on what stands up
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
+#ifndef CRUST
+		fried = smoothstep(0.06, 0.30, b) * (1.0 - smoothstep(0.90, 1.15, b)) * (1.0 - bubble * 0.5);      // fat glistens on its knobs
+#ifdef MEAT
+		knobs = vec3(large_ - soft_noise(spot * 52.0 + vec3(3.25, 3.0, 3.0)), ridge_ - soft_noise(run_ * vec3(560.0, 560.0, 90.0) + vec3(0.35, 0.0, 0.0)), large_ - soft_noise(spot * 52.0 + vec3(3.0, 3.0, 3.25)));
+		c *= 1.0 + 0.50 * (ridge_ - 0.5) * smoothstep(0.10, 0.45, b);
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(hill, 0.0)).xyz * 0.55);
+#endif
+#endif
 #ifndef IN_PAN
 		tight *= smoothstep(0.08, 0.36, b);
 		if (tight > 0.0) {
@@ -529,11 +669,30 @@ void fragment() {
 		c = mix(c, c * vec3(1.9, 2.5, 1.2) + vec3(0.010, 0.030, 0.0), leafy);
 	}
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
+	EMISSION += c * vec3(1.0, 0.84, 0.58) * 0.10 * max(nature.x, 0.0) * (1.0 - smoothstep(0.3, 0.8, dot(brown_from + brown_to, vec3(0.1667))));      // light goes through what is glassy: no dark walls between its rings
+#ifndef CRUST
+	fried = max(fried, juicy);
+	if (fried > 0.02) {                                      // small lights on hot fat, where a bump looks the right way
+		vec3 w = place * 640.0 + 2.1 * sin(place.zxy * 270.0);
+		knobs = knobs * 1.5 + 0.13 * vec3(cos(w.x) * sin(w.y + 0.8), cos(w.y) * sin(w.z + 2.1), cos(w.z) * sin(w.x + 1.3));
+		vec3 n = normalize(mat3(INV_VIEW_MATRIX) * NORMAL + mat3(MODEL_MATRIX) * knobs * fried);
+		NORMAL = normalize(mat3(VIEW_MATRIX) * n);
+		float gleam = mirror(n, normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz), 1.0).y;
+		float drops = 0.0;                                   // each light is a drop of fat of its own, large and small ones. Cut out of the bumps they would look like worms
+		for (int i = 0; i < 2; i++) {
+			vec3 q = place * (i == 0 ? 230.0 : 430.0) + float(i) * 7.3;
+			vec3 h = fract(sin(vec3(dot(floor(q), vec3(127.1, 311.7, 74.7)), dot(floor(q), vec3(269.5, 183.3, 246.1)), dot(floor(q), vec3(113.5, 271.9, 124.6)))) * 43758.55);
+			float big = mix(0.14, 0.34, h.x * h.y) * (0.6 + 0.4 * gleam);
+			drops = max(drops, smoothstep(big, big * 0.2, length(fract(q) - 0.28 - 0.44 * h)) * step(h.z, 0.02 + 0.55 * gleam * gleam));
+		}
+		EMISSION += (vec3(1.0, 0.70, 0.36) * drops * (0.06 + 0.50 * gleam) + vec3(1.0, 0.58, 0.24) * gleam * gleam * 0.09) * fried * clamp(n.y * 1.5, 0.0, 1.0);
+	}
+#endif
 	ALBEDO = c * mix(vec3(1.0), mix(vec3(0.82), vec3(0.96, 0.91, 0.82), browns * smoothstep(0.22, 0.52, dot(c, vec3(0.3, 0.5, 0.2)))), wet);      // pale meat in a broth turns golden, not grey
 #ifdef CRUST
 	EMISSION += c * vec3(2.3, 1.0, 0.36) * fire * smoothstep(0.1 - fire_round, 0.9, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, fire_way));       // the embers light it from below, a camp fire from its side
 #endif
-	SPECULAR = 0.5 * shine * (1.0 - 0.7 * browns);           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
+	SPECULAR = 0.5 * shine * (1.0 - 0.7 * max(browns, smoothstep(0.15, 0.45, ruddy)));           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
 	ROUGHNESS = 0.42;
 #ifdef LOAF
 	SPECULAR = shine;                                        // as the dough it was, see dough/shaped.gdshader

@@ -1,0 +1,42 @@
+// The inside of a pan, the same for its iron and for the oil that lies on it: where the hammer hit it, and how uneven it is.
+float speck(vec2 q) {
+	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float iron_noise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+/// the dents of the hammer. xy: which way the iron falls there, z: 0 in the middle of one .. 1 on the ridge to the next, w: its number
+vec4 dents(vec2 q) {
+	q /= 0.0165;
+	vec2 c = floor(q - 0.5);
+	float a = 9.0;
+	float b = 9.0;
+	vec2 to = vec2(0.0);
+	float which = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 o = c + vec2(float(i % 2), float(i / 2));
+		float h = speck(o);
+		vec2 d = o + 0.5 + (vec2(h, fract(h * 57.3)) - 0.5) * 0.6 - q;
+		float l = dot(d, d);
+		if (l < a) {
+			b = a;
+			a = l;
+			to = d;
+			which = h;
+		} else if (l < b) {
+			b = l;
+		}
+	}
+	float ridge = 1.0 - smoothstep(0.0, 0.55, sqrt(b) - sqrt(a));
+	return vec4(to * (1.0 - ridge), ridge, which);
+}
+
+/// it is never quite flat, so a little oil lies in it in bays and tongues and not in a circle. The same line as in pool.gd
+float uneven(vec2 q) {
+	return 0.00030 * sin(q.x * 41.0 + 1.3 + 1.4 * sin(q.y * 23.0)) * sin(q.y * 37.0 + 0.4) + 0.00021 * sin(q.x * 67.0 - q.y * 58.0 + 2.0) + 0.00008 * sin(q.x * 131.0 + 2.2 * sin(q.y * 87.0));
+}

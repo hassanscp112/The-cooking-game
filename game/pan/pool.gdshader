@@ -22,9 +22,7 @@ varying float film;                      // how high it stood a moment ago
 varying vec3 at;
 varying vec2 p;
 
-float speck(vec2 q) {
-	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
-}
+#include "res://pan/iron.gdshaderinc"
 
 /// bubbles in a net of cells: x how much of one is here, y its light
 vec2 bubbles(vec2 q, float cell, float fast) {
@@ -46,33 +44,7 @@ float ground(vec2 q) {
 	for (int i = 1; i < 8; i++) {
 		y = mix(y, mix(wall[i - 1].y, wall[i].y, clamp((r - wall[i - 1].x) / max(wall[i].x - wall[i - 1].x, 0.0001), 0.0, 1.0)), step(wall[i - 1].x, r));
 	}
-	return y + 0.00006 * (sin(q.x * 95.0 + 1.3) * sin(q.y * 88.0) + 0.6 * sin(q.x * 53.0 - q.y * 61.0));
-}
-
-/// the dents of the hammer. xy: which way the iron falls there, z: 0 in the middle of one .. 1 on the ridge to the next, w: its number
-vec4 dents(vec2 q) {
-	q /= 0.0165;
-	vec2 c = floor(q - 0.5);
-	float a = 9.0;
-	float b = 9.0;
-	vec2 to = vec2(0.0);
-	float which = 0.0;
-	for (int i = 0; i < 4; i++) {
-		vec2 o = c + vec2(float(i % 2), float(i / 2));
-		float h = speck(o);
-		vec2 d = o + 0.5 + (vec2(h, fract(h * 57.3)) - 0.5) * 0.6 - q;
-		float l = dot(d, d);
-		if (l < a) {
-			b = a;
-			a = l;
-			to = d;
-			which = h;
-		} else if (l < b) {
-			b = l;
-		}
-	}
-	float ridge = 1.0 - smoothstep(0.0, 0.55, sqrt(b) - sqrt(a));
-	return vec4(to * (1.0 - ridge), ridge, which);
+	return y + uneven(q);
 }
 
 void vertex() {
@@ -92,7 +64,12 @@ void vertex() {
 
 void fragment() {
 	float iron = ground(p);
-	float deep = high - iron;
+	float near_ = 0.0;
+	for (int i = 0; i < fizzes; i++) {          // it gathers at whatever lies in it, and climbs up on it a little
+		float far = max(0.0, length(p - fizz[i].xy) - fizz[i].z) / 0.0075;
+		near_ = max(near_, exp(-far * far) * smoothstep(0.0, 0.25, fizz[i].w));
+	}
+	float deep = high - iron + 0.00055 * near_ * smoothstep(-0.0006, 0.0002, high - iron);
 	if (deep <= 0.0) {
 		float was = film - iron;                // it has run off, and what sticks to the iron still shines
 		if (was <= 0.0) {
@@ -121,10 +98,10 @@ void fragment() {
 		foam = max(foam, strong);
 	}
 	if (foam > 0.02) {
-		vec2 small = bubbles(p + vec2(0.0, 0.0013), mix(0.0042, 0.0062, water), 2.4);
-		vec2 big = bubbles(p * 1.02, mix(0.0085, 0.0125, water), 1.5);
-		float s = step(1.0 - foam * 1.05, speck(floor(p / 0.0042) + floor(TIME * 7.0)));
-		float t = step(1.0 - foam * 0.7, speck(floor(p / 0.0085) + floor(TIME * 4.0)));
+		vec2 small = bubbles(p + vec2(0.0, 0.0013), mix(0.0031, 0.0052, water), 2.6);
+		vec2 big = bubbles(p * 1.02, mix(0.0062, 0.0112, water), 1.7);
+		float s = step(1.0 - foam * 1.05, speck(floor(p / 0.0031) + floor(TIME * 7.0)));
+		float t = step(1.0 - foam * 0.7, speck(floor(p / 0.0062) + floor(TIME * 4.0)));
 		foam = max(small.x * s * 0.8, big.x * t);
 		shine = max(small.y * s, big.y * t);
 	}
@@ -132,7 +109,8 @@ void fragment() {
 	n = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	vec4 m = mirror(n, v, 1.0);
-	float rim = 1.0 - smoothstep(0.00025, 0.0011, deep);                // it stands up a little at its edge
+	float broad = smoothstep(0.11, 0.14, wall[1].x);                    // a flat plate as wide as a tray
+	float rim = (1.0 - smoothstep(0.00025, 0.0011, deep)) * (1.0 - 0.7 * broad);                // it stands up a little at its edge
 	vec3 c = tint * tint * (0.6 + 0.4 * tint);
 	// what lies under it, bent by the waves on top
 	vec4 dent = dents(p + wave * 0.10 * smoothstep(0.0, 0.01, deep) + vec2(level.x, level.z) * deep * 0.4);
@@ -175,15 +153,15 @@ void fragment() {
 	lamp *= 1.0 - 0.7 * clamp(foam, 0.0, 1.0);
 	// what is over the pan lies in it upside down: a bright band across the far half, with a wavy border
 	float a_ = dot(p, away) + (0.0042 * sin(dot(p, side) * 80.0 + TIME * 0.9) + 0.0016 * sin(dot(p, side) * 210.0 - TIME * 1.3)) * rough + (wave.x + wave.y) * 0.08 + dot(lean, away) * 0.10;
-	float wide = smoothstep(0.11, 0.14, wall[1].x);                    // on a flat plate as wide as a tray that border would be a line from side to side: there it comes softly and in patches
+	float wide = broad;                                                // on that plate that border would be a line from side to side: there it comes softly and in patches
 	float patch_ = 0.62 + 0.38 * sin(p.x * 41.0 + sin(p.y * 33.0) * 1.6 + TIME * 0.22) * sin(p.y * 47.0 - sin(p.x * 29.0) * 1.4);
 	streak *= 1.0 - 0.6 * wide;
 	float sky = mix(smoothstep(0.006, 0.019, a_) * (1.0 - smoothstep(0.052, 0.066, a_)), smoothstep(-0.09, 0.11, a_) * patch_ * 0.9, wide) * (1.0 - 0.8 * clamp(foam, 0.0, 1.0)) * (1.0 - 0.6 * milky);
 	float edge_ = rim * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(normalize(p + vec2(1e-5)), away)));
-	float light = lamp * 1.05 + glow_ * 0.10 * (1.0 - milky) + sky * (0.13 + 0.10 * gold) + m.y * m.y * 0.03 + m.z * 0.05 + edge_ * 0.34 + streak * 0.20 + shine * 0.10;
+	float light = lamp * 1.05 + glow_ * 0.10 * (1.0 - milky) + sky * (0.045 + 0.07 * gold) * (0.75 + 1.1 * glint * (1.0 - gold)) + m.y * m.y * 0.03 + m.z * 0.05 + edge_ * 0.34 + streak * 0.20 + shine * 0.10;
 	EMISSION = mix(vec3(1.0, 0.70, 0.36), vec3(1.0, 0.86, 0.62), clamp(lamp, 0.0, 1.0)) * light + col * vec3(1.0, 0.90, 0.70) * 0.14;
-	float body = mix(0.50 + 0.30 * gold, 0.16 + 0.55 * much, milky);
-	ALPHA = clamp(smoothstep(0.0, 0.00016, deep) * (body + lamp * 0.62 + glow_ * 0.12 + sky * 0.10 + m.y * m.y * 0.08 + edge_ * 0.25 + streak * 0.22) + foam * 0.35 + shine * 0.3, 0.0, 0.96);
+	float body = mix(0.26 + 0.46 * gold + 0.16 * near_, 0.16 + 0.55 * much, milky);
+	ALPHA = clamp(smoothstep(0.0, mix(0.00016, 0.00110, broad), deep) * (body + lamp * 0.62 + glow_ * 0.12 + sky * 0.05 + m.y * m.y * 0.08 + edge_ * 0.25 + streak * 0.22) + foam * 0.35 + shine * 0.3, 0.0, 0.96);
 	}
 }
 

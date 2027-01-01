@@ -138,6 +138,8 @@ static func look(kind: String, cut := false) -> ShaderMaterial:
 			m.set_shader_parameter("over_lift", f.get("lift", 1.12))
 		if f.has("done"):
 			m.set_shader_parameter("done_tint", f.done)
+		if Nature.of(kind).rings:
+			m.set_shader_parameter("coats", 1.0)
 		_look[kind] = m
 	var out := _look[kind].duplicate() as ShaderMaterial
 	if cut and ALL[kind].get("paper", false):

@@ -343,6 +343,7 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 	o.afloat = true                                        # somebody else moves it, everywhere alike
 	o.by_spoon = true                                      # hot: a hand means the pan, not what is in it
 	o.settle()
+	_shaded(o, true)
 	if not sears.has(o.id):
 		sears[o.id] = Skillet.Sear.new()
 		var m := Morsels.at(kitchen)
@@ -354,6 +355,16 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 			sears[o.id].gave = m.all[o.id].gone * o.mass * 1000.0 * float(Larder.line(o.kind).wet) / 100.0 * 0.28
 			sears[o.id].ran = Nature.fat(o.kind) * o.mass * 10.0 * maxf(m.all[o.id].ran, smoothstep(0.15, 1.35, m.all[o.id].done))
 	_told[pan.id] = false
+
+
+## the coals under a pan don't shine through the iron
+static func _shaded(o: Item, yes: bool) -> void:
+	for n: Node in o.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if yes and g.layers == 1:
+			g.layers = Item.IN_A_POT | 4
+		elif not yes and g.layers == Item.IN_A_POT | 4:
+			g.layers = 1
 
 
 func _free(t: Tumble, id: int) -> void:
@@ -368,6 +379,7 @@ func _free(t: Tumble, id: int) -> void:
 		o.afloat = false
 		o.by_spoon = false
 		o.inside = null
+		_shaded(o, false)
 		o.settle()
 		o.reset_physics_interpolation()
 
@@ -579,6 +591,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 				o.afloat = false
 				o.by_spoon = false
 				o.settle()
+				_shaded(o, false)
 				if o is Food:
 					chips.leave(o)
 					o.drape(Transform3D(), PackedVector2Array(), PackedVector4Array(), 0.0)
@@ -1260,6 +1273,7 @@ func _run_eggs(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 			_hiss[pan.id] = Vector2(h.x, minf(1.0, h.y + 0.5))
 		e.wobble(dt, t.now.basis.inverse() * push if b.wet else (t.now.basis.inverse() * b.v - _egg_was.get(b.id, Vector3.ZERO)) / maxf(dt, 0.001) * 0.4)
 		_egg_was[b.id] = t.now.basis.inverse() * b.v
+		e.lies_in(i.sauce_is if e.on_sauce > 0.0015 or i.sauce > 0.5 and e.bound > 0.1 else Color(0.20, 0.14, 0.09), smoothstep(0.0, 0.0025, maxf(e.on_sauce, 0.004 * e.bound)), dt)
 		var way := b.at.basis.y.y
 		if not b.wet and (b.rests or b.air < 0.03) and absf(way) > 0.7 and e.turned != (way < 0.0):
 			e.set_turned(way < 0.0)
