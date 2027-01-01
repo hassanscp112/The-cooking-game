@@ -20,6 +20,7 @@ var fits := ""                   # "" it may stand here, or why not
 var spin := 0.0                  # radians its cook turns it now, from the wheel or a second finger
 var _dir := 0.0                  # the way its cook looks, a little later
 var _turn := 0.0                 # how it is turned, seen from its cook: a quarter turn or whatever they made of it
+var _rim := PackedVector2Array() # its outline, seen from it
 var _gripped := 0.0              # and how it was when the hands took hold
 var _still := 0.0                # seconds since the last turn
 var _grip_t := 0.0               # seconds since they took hold somewhere else
@@ -81,6 +82,7 @@ func ready_for(c: Cook) -> void:
 	_dir = c.yaw
 	_turned = from.basis.get_euler().y
 	_turn = snappedf(_turned, PI / 2)
+	_rim = moves.hull_of(station)
 	_gripped = _turn
 	_far = -from.origin.z
 	_side = from.origin.x
@@ -94,10 +96,11 @@ func grip_of(c: Cook, side: float, turned := INF) -> Transform3D:
 	var world := global_transform * to_it
 	var space := kitchen.get_world_3d().direct_space_state
 	var high: float = Moves.ALL[station].holds + UP
-	var at := Vector3(side * APART, high, -BEFORE)
+	var apart: float = Moves.ALL[station].get("apart", APART)
+	var at := Vector3(side * apart, high, -BEFORE)
 	var best := INF
 	for lower: float in [0.0, 0.05, 0.10, 0.16, 0.24, 0.32]:
-		var from := Vector3(side * APART, high - lower, 0.05)
+		var from := Vector3(side * apart, high - lower, 0.05)
 		var q := PhysicsRayQueryParameters3D.create(world * from, world * (from + Vector3.FORWARD * (BEFORE + 0.55)), 1 | Item.LAYER)
 		var hit := space.intersect_ray(q)
 		if hit and (hit.collider is StaticBody3D or hit.collider.card.has("hangs")) and moves.which(Vector2(hit.position.x, hit.position.z), Moves.NEAR, station) == station:
@@ -221,7 +224,7 @@ func _wanted(c: Cook) -> Transform3D:
 ## how far it reaches from its zero towards its cook when it is turned like this
 func _deep(turned: float) -> float:
 	var most := 0.0
-	for e in moves.up[station].hull as PackedVector2Array:
+	for e in _rim:
 		most = maxf(most, (Basis(Vector3.UP, turned) * Vector3(e.x, 0, e.y)).z)
 	return most
 
@@ -230,7 +233,7 @@ func _deep(turned: float) -> float:
 func _aside(turned: float) -> float:
 	var a := INF
 	var b := -INF
-	for e in moves.up[station].hull as PackedVector2Array:
+	for e in _rim:
 		var x := (Basis(Vector3.UP, turned) * Vector3(e.x, 0, e.y)).x
 		a = minf(a, x)
 		b = maxf(b, x)
@@ -257,9 +260,10 @@ func follow(dt: float) -> void:
 		for h in c.hands:
 			if h.held == self:
 				kitchen.shift(h, grip_of(c, h.side, _gripped), 0.10)
-	_turned = lerp_angle(_turned, _turn, soon)
-	_far = lerpf(_far, BEFORE + _deep(_turned), soon)
-	_side = lerpf(_side, -_aside(_turned), soon)
+	_turned = lerp_angle(_turned, _turn, soon * smoothstep(0.0, 0.30, _t))
+	var comes := soon * smoothstep(0.0, 0.30, _t)            # it starts softly, or it would come into the hands that have only just closed
+	_far = lerpf(_far, BEFORE + _deep(_turned), comes)
+	_side = lerpf(_side, -_aside(_turned), comes)
 	var was := _dir
 	var off := wrapf(c.yaw - _dir, -PI, PI)
 	_dir = wrapf(_dir + clampf(off * (1.0 - exp(-14.0 * dt)), -4.0 * dt, 4.0 * dt), -PI, PI)      # heavy: it comes round after you
@@ -318,7 +322,7 @@ func _give_way(c: Cook, to: Transform3D, dt: float) -> void:
 	var shift := _pushed(to)
 	if shift.length() < 0.004:
 		return
-	shift = shift.limit_length(maxf(6.0 * dt, 0.01))
+	shift = shift.limit_length(maxf(6.0 * dt * smoothstep(0.0, 0.5, _t), 0.004))      # what leans on a tree comes away from it softly
 	c.place = kitchen.room_for(c.place, c.place + shift, c.stride.feet, true)
 	var n := shift.normalized()
 	c.stride.v -= n * minf(0.0, c.stride.v.dot(n))

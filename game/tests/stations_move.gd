@@ -6,7 +6,7 @@ var m: Moves
 
 func tests() -> Array[Callable]:
 	m = Moves.at(k)
-	return [_by_hand, _turning, _every, _nobody_shut_in, _not_bought, _packed, _nobody_remembers, _where_to_hold]
+	return [_by_hand, _turning, _every, _nobody_shut_in, _not_bought, _packed, _with_pieces, _not_in_the_fire, _nobody_remembers, _where_to_hold]
 
 
 ## the place on a station's side that a cook standing before it can lay a hand on
@@ -46,6 +46,9 @@ func hold(secs: float) -> void:
 func about(s: String) -> Dictionary:
 	var inv := m.stands(s).affine_inverse()
 	var out := {}
+	for piece: String in OnCart.ALL:                         # the fires and the rest that stand on a table of their own
+		if m.cart.here(piece) and m.cart.haul(piece) and m._on_it(s, m.cart.line(piece).at.origin):
+			out[piece] = inv * m.cart.line(piece).at
 	for it in k.items:                                       # the big ladle swims in its pot
 		if not it is Haul and not it is BigLadle and it.holders.is_empty() and m._on_it(s, it.global_position):
 			out[it] = inv * it.global_transform
@@ -56,8 +59,13 @@ func off_by(s: String, was: Dictionary) -> Array:
 	var inv := m.stands(s).affine_inverse()
 	var worst := 0.0
 	var who := ""
-	for it: Item in was:
-		if is_instance_valid(it):
+	for it: Variant in was:
+		if it is String:
+			var far: float = (inv * m.cart.line(it).at).origin.distance_to(was[it].origin)
+			if far > worst:
+				worst = far
+				who = it
+		elif is_instance_valid(it):
 			var d: float = (inv * it.global_transform).origin.distance_to(was[it].origin)
 			if d > worst:
 				worst = d
@@ -127,7 +135,7 @@ func _turning() -> void:
 		var calm := maxf((c.hands[0].shown.origin - c.shoulder(c.hands[0].side)).length(), (c.hands[1].shown.origin - c.shoulder(c.hands[1].side)).length())
 		var least := INF
 		for i in 80:
-			f.turn = PI / 2.0 / 42.0 if i < 42 else 0.0
+			f.turn = PI / 2.0 / 42.0 / Laying.STEP * Laying.NOTCH if i < 42 else 0.0
 			await get_tree().process_frame
 			var x: Array[float] = []
 			for h in c.hands:
@@ -303,6 +311,123 @@ func _packed() -> void:
 		m.goes(s, was[s])
 
 
+## Hassan: "he reaches and first touches the middle of the fire, and this is not realistic". From the press until it is up no hand may be over anything but its edge
+func _not_in_the_fire() -> void:
+	for s: String in Moves.ALL:
+		if not m.here(s):
+			continue
+		var p := m._cook_at(s)
+		var at := m.stands(s).origin
+		var worst := 0.0
+		var seen := 0
+		var where := []
+		var hull := m.hull_of(s)
+		for aside: float in [0.0, 0.35, -0.35, INF]:
+			for h: float in [0.95, 0.75, 0.55, 0.35, 0.15]:
+				if aside == INF:                             # not by looking at its middle: then wherever it can be held
+					if seen:
+						break
+					await go_to(s)
+				else:
+					await stand(p.x, p.y, Vector3(at.x, h, at.z) + Basis(Vector3.UP, m.stands(s).basis.get_euler().y).x * aside)
+					await wait(0.12)
+				if f.job != "lift" or m.cart.of(f._hit.get("collider")) or m.which(Vector2(f._hit.position.x, f._hit.position.z)) != s:
+					continue
+				seen += 1
+				if seen > 7:
+					continue
+				f.grip = true
+				for i in 40:
+					await get_tree().process_frame
+					var inv := m.stands(s).affine_inverse()
+					for n in c.hands:
+						var q := inv * n.shown.origin
+						var g: Vector3 = inv * (f._job._edge[n.side] as Transform3D).origin if f._job and not m.up.has(s) and f._job._edge.has(n.side) else n.grip.origin      # an oven is no box: where it is held may be behind its step
+						var d := depth(hull, Vector2(q.x, q.z)) - depth(hull, Vector2(g.x, g.z))
+						if q.y < Moves.ALL[s].holds + 0.30 and d > worst:
+							worst = d
+							where = [i, n.side, q.snappedf(0.01), g.snappedf(0.01), m.up.has(s), h, aside]
+				f.grip = false
+				for n in c.hands:
+					if n.held:
+						k.release(n)
+				await wait(0.3)
+		check("%s: no hand goes further in than where it holds it" % s, worst < 0.08 and seen > 0, [worst, "%d looks" % seen, where])
+
+
+## how far inside an outline a point is, 0 outside
+static func depth(hull: PackedVector2Array, p: Vector2) -> float:
+	if not Geometry2D.is_point_in_polygon(p, hull):
+		return 0.0
+	var least := INF
+	for i in hull.size():
+		least = minf(least, p.distance_to(Geometry2D.get_closest_point_to_segment(p, hull[i], hull[(i + 1) % hull.size()])))
+	return least
+
+
+## a table of their own goes away with the fires and the knives on it, for friends and the saved game too
+func _with_pieces() -> void:
+	var o := m.cart
+	var first := _stand_all()
+	o.lift("pan")                                            # the pan stands on the knives' table now
+	o.put("pan", Transform3D(o.line("pan").at.basis, Places.on_table("cutting", 0.74, -0.05, Kitchen.TOP)))
+	var to := {cutting = flat(3.2, -2.9, 75), stoves = flat(-3.6, -7.4, -60)}
+	for s: String in to:
+		m.goes(s, to[s])
+	await wait(0.4)
+	var by := {}
+	for piece: String in ["rest_2", "breads", "pan"]:
+		by[piece] = "cutting"
+	for piece: String in ["pot_2", "burgers", "irons", "eggs"]:
+		by[piece] = "stoves"
+	for piece: String in by:
+		var at: Transform3D = o.line(piece).at
+		check("%s stands on the table that went away" % piece, m.gap(by[piece], Vector2(at.origin.x, at.origin.z)) == 0.0, at.origin)
+		check("  and so do both hands that would lift it", o.haul(piece).global_position.distance_to(at.origin) < 0.01 or piece == "pan", o.haul(piece).global_position)
+	var bed: Vector3 = o.line("pot_2").at.origin
+	check("the second pot is on its fire", Embers.BEDS[1].distance_to(bed) < 0.01 and k.of("pot").any(func(p: Item) -> bool: return Vector2(p.global_position.x - bed.x, p.global_position.z - bed.z).length() < 0.05), [Embers.BEDS[1], bed])
+	var p := m.pack()
+	check("only the pan is noted down: the others are where they belong", p.cart.pieces.keys() == ["pan"] and p.has("cutting") and p.has("stoves"), p.cart.pieces.keys())
+	var there := _stand_all()
+	var w := k.whole()
+	m.unpack({})
+	await wait(0.3)
+	check("a new game: all at home again", _far(first, _stand_all())[0] < 0.01, _far(first, _stand_all()))
+	k.become(w)
+	await wait(0.3)
+	check("a friend who comes later has them where I have them", _far(there, _stand_all())[0] < 0.01, _far(there, _stand_all()))
+	m.unpack({})
+	m.kept(JSON.parse_string(JSON.stringify(m.keep())))
+	await wait(0.2)
+	o.lift("pot_2")                                          # somebody holds the pot while the table under it is moved, and leaves
+	m.goes("stoves", to.stoves)
+	var base: Transform3D = o.up.pot_2.base
+	check("whoever holds a pot can still put it back on its table", m.gap("stoves", Vector2(base.origin.x, base.origin.z)) == 0.0, base.origin)
+	o.put("pot_2", base)
+	m.unpack({})
+	await wait(0.2)
+	check("and all is as it was", _far(first, _stand_all())[0] < 0.02, _far(first, _stand_all()))
+
+
+func _stand_all() -> Dictionary:
+	var out := {}
+	for piece: String in OnCart.ALL:
+		if m.cart.here(piece):
+			out[piece] = m.cart.line(piece).at.origin
+	for it in k.items:
+		if it.shelved and not it is Haul and not it is Trug:
+			out[it.id] = it.global_position
+	return out
+
+
+func _far(a: Dictionary, b: Dictionary) -> Array:
+	var worst := [0.0, ""]
+	for w: Variant in a:
+		if b.has(w) and a[w].distance_to(b[w]) > worst[0]:
+			worst = [a[w].distance_to(b[w]), w, a[w], b[w]]
+	return worst
+
+
 func _moved() -> Array:
 	return m.pack().keys().filter(func(s: String) -> bool: return s in Moves.ALL)
 
@@ -335,7 +460,7 @@ func _nobody_remembers() -> void:
 
 
 ## what lies there and has nothing to do with the station
-const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*", "haul *", "cauldron *._was*", "trug *._from"]      # the last three are only for as long as something is carried
+const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*", "haul *", "cauldron *._was*", "trug *._from", "Liquids/embers.gd._begin*"]      # the last three are only for as long as something is carried
 var _seen := {}
 var _found := {}
 var _where: Transform3D

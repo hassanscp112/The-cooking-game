@@ -23,6 +23,7 @@ Usually nothing, if it asks `Places` each time and keeps no place of its own: `P
 
     station_takes(station) -> [Node3D]           nodes that go along: lamps, crates, a cloth
     station_moved(station, by: Transform3D)      it was set down: multiply what you remember by `by`
+    station_lifted(station)                      it is about to come up
     station_reaches(station) -> [Vector2]        points that need room too, seen from it: a handle that swings out
 
 For a piece on the cart's table:
