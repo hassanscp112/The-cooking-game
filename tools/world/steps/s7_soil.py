@@ -2,13 +2,16 @@
 
 How nature makes soil (Jenny 1941): the climate, the life, the slope, the rock below and the time. So this step
 1. works out what a soil feels (s7_ground.py): water that runs through the ground and washes lime, salt and food out; thirst; frost that stays; how long the soil has lain there since ice, flood, ash or wearing away began it
-   anew; how far rock has turned to clay and rust; floods, hollows, dunes, salt flats, ash from volcanoes; humus.
+   anew; how far rock has turned to clay and rust; floods, hollows, dunes, salt flats, ash from volcanoes, dust blown out in front of the great ice; humus.
 2. gives every one of 27 kinds of soil (World Reference Base 2022) the limits it lives in, straight out of the books, and what the rock below adds or takes (s7_kinds.py). The soil that suffers least has the best chance.
-   Learned by numbers on the Americas: only how common each kind is, and the size of the rock's part. Nothing was fitted on the other half, but its map was looked at between rounds and made me read four limits again (salt, sand and bare rock in deserts, black earth).
+   Learned by numbers on the Americas: only how common each kind is, and the size of the rock's part. Nothing was fitted on the other half, but its map was looked at between rounds and made me read the limits of five again (salt, sand and bare rock in deserts, black earth and the dust it lies on), so the east is a fair test but not a blind one.
 3. draws the map out of those chances in patches of some 50 km that follow rocks, plains and ranges, because nature's soils lie in patches too: what sand or clay a river or the wind once laid down somewhere, no climate tells.
 4. fertile = food for plants in the ground (lime and potash, clay and humus that hold them), less what hurts: sour, salt, soda, stones, pure sand, standing water, frozen or thin ground.
 5. for one fine piece of ground the same laws again, with the sun, water and steepness of every spot (s7_slopes.py): `soil_on`.
-Measured against the real soil map (FAO and IIASA, HWSD 2, step s7_earth.py) with s7_measure.py."""
+Measured against the real soil map (FAO and IIASA, HWSD 2, made by s7_earth.py) with s7_measure.py, 2027-01-01, Americas | rest of the Earth: share of the square that is the soil we name .26 | .22 (without knowledge .07, best .62);
+mixture of soils within 100 km the same as in nature .52 | .47 (best .77 | .83); how well plants grow, likeness .75 | .67. Slopes on 18 real valleys with s7_valleys.py: forest prefers the side we call damper in all of them.
+Still wrong: black earth of Ukraine and Russia is 20 % of the ground instead of 50 (the rest there is mostly its sisters, prairie and chestnut earth); the black clay of Sudan is missing (the Nile once flooded that plain); pale forest loam of
+Russia comes out as brown clay earth; too much frozen ground in Siberia, where the rivers' step lays too much ancient ice."""
 import os, sys, time, zlib
 import numpy as np, numba as nb
 from scipy.ndimage import gaussian_filter

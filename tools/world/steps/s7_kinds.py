@@ -24,33 +24,33 @@ SOILS = {
 CODE = {v[0]: k for k, v in SOILS.items()}
 
 # how soft a limit is, in its own unit
-SOFT = dict(mean=2., cold=3., frost=.04, moist=.2, through=.5, dry=1.5, relief=.5, age=.3, weather=.3, flow=.5, fire=.4, humus=.15, summer=.4, swing=4., low=20., old=.3, dune=.25, marsh=.25, river=.25, salt=.25, scour=.25, basalt=.25, flood=.15)
+SOFT = dict(mean=2., cold=3., frost=.04, moist=.2, through=.5, dry=1.5, relief=.5, age=.3, weather=.3, flow=.5, fire=.4, humus=.15, summer=.4, swing=4., low=20., old=.3, dune=.25, marsh=.25, river=.25, salt=.25, scour=.25, basalt=.25, flood=.15, dust=.12)
 # mean, cold: C, year and coldest month. frost: 0 never, 1 always. moist: ln of rain against thirst. through: ln of mm a year that run through the ground. dry: months with empty ground. relief: ln of m inside 20 km
 # age: power of ten of years. weather: power of ten of (years x m of water x warmth). flow: power of ten of m3/s. fire: ln of km to a young volcano. summer: ln of summer rain against winter rain. low: m below the country around
-# flood: 1 beside a big river and hardly above it. old: power of ten of million years since the land was last folded. dune, marsh, river, salt, scour, basalt: 1 where step 2 or 6 found that ground
+# dust: 1 where ice-age dust lies thick. flood: 1 beside a big river and hardly above it. old: power of ten of million years since the land was last folded. dune, marsh, river, salt, scour, basalt: 1 where step 2 or 6 found that ground
 NICHES = [
     ('CR', -2.6, dict(frost=(.60, None))),
-    ('HS', -2.3, dict(frost=(None, .62), moist=(.1, None), humus=(-.6, None), relief=(None, ln(70)), low=(0, None), dry=(None, 1))), ('HS', -3.5, dict(mean=(20, None), moist=(.5, None), relief=(None, ln(20)), low=(5, None), dry=(None, 0))),
+    ('HS', -2.3, dict(frost=(None, .62), moist=(.1, None), humus=(-.6, None), relief=(None, ln(70)), low=(0, None), dry=(None, 1))), ('HS', -3.7, dict(mean=(20, None), moist=(.5, None), relief=(None, ln(20)), low=(5, None), dry=(None, 0))),
     ('PZ', -2.2, dict(mean=(None, 7), frost=(None, .58), moist=(.15, None), through=(ln(140), None))),
-    ('RT', -3.4, dict(mean=(0, 7), moist=(0, .5), age=(4.1, None), through=(ln(60), ln(260)), relief=(None, ln(120)), frost=(.25, None), swing=(22, None))),
-    ('UM', -2.4, dict(mean=(3, 18), moist=(.4, None), relief=(ln(250), None), frost=(None, .4))),
-    ('CM', -4.7, dict(mean=(4, 16), moist=(0, None), age=(None, 4.6), frost=(None, .45))), ('CM', -2.7, dict(relief=(ln(200), None), moist=(-.1, None), frost=(None, .6))), ('CM', -2.3, dict(mean=(16, None), moist=(0, None), old=(None, 2.))),
-    ('LV', -1.7, dict(mean=(7, 19), moist=(.15, .45), age=(4.1, None), through=(ln(80), ln(350)))), ('LV', -2.5, dict(mean=(11, 20), summer=(None, -.5), moist=(-.9, .2))), ('LV', -1.4, dict(mean=(-2, 6), moist=(-.1, .4), age=(None, 4.3), relief=(None, ln(150)), frost=(None, .57))), ('LV', -2.5, dict(mean=(18, None), moist=(-.9, .2), dry=(3, None), old=(None, 2.7), relief=(ln(30), ln(400)))),
-    ('PH', -1.3, dict(mean=(6, 11), moist=(.15, .4), age=(4.4, None), relief=(None, ln(120)), cold=(None, -3), swing=(26, None), dry=(None, 2))), ('PH', 0, dict(mean=(13, 21), moist=(-.15, .2), age=(4.4, None), relief=(None, ln(120)), weather=(None, 4.1), dry=(2, None))),
-    ('CH', -2.2, dict(mean=(1, 11), moist=(-.4, .1), age=(4.2, None), relief=(None, ln(120)), cold=(None, -2), dry=(None, 5))),
-    ('KS', -0.8, dict(mean=(2, 16), moist=(-1., -.3), age=(4.2, None), cold=(None, 4), dry=(5, None))),
-    ('CL', -3.5, dict(mean=(4, 24), moist=(-2.4, -.7))), ('GY', -5.6, dict(mean=(8, None), moist=(None, -1.3), low=(0, None))),
-    ('SC', -3.5, dict(moist=(None, -.9), relief=(None, ln(30)), low=(35, None))), ('SC', -4.1, dict(salt=(.5, None), moist=(None, -.2))),
+    ('RT', -3.3, dict(mean=(0, 7), moist=(0, .5), age=(4.1, None), through=(ln(60), ln(260)), relief=(None, ln(120)), frost=(.25, None), swing=(22, None))),
+    ('UM', -2.3, dict(mean=(3, 18), moist=(.4, None), relief=(ln(250), None), frost=(None, .4))),
+    ('CM', -4.9, dict(mean=(4, 16), moist=(0, None), age=(None, 4.6), frost=(None, .45))), ('CM', -2.7, dict(relief=(ln(200), None), moist=(-.1, None), frost=(None, .6))), ('CM', -2.3, dict(mean=(16, None), moist=(0, None), old=(None, 2.))),
+    ('LV', -1.8, dict(mean=(7, 19), moist=(.15, .45), age=(4.1, None), through=(ln(80), ln(350)))), ('LV', -2.6, dict(mean=(11, 20), summer=(None, -.5), moist=(-.9, .2))), ('LV', -1.4, dict(mean=(-2, 6), moist=(-.1, .4), age=(None, 4.3), relief=(None, ln(150)), frost=(None, .57))), ('LV', -2.6, dict(mean=(18, None), moist=(-.9, .2), dry=(3, None), old=(None, 2.7), relief=(ln(30), ln(400)))),
+    ('PH', -1, dict(mean=(6, 11), moist=(.15, .4), age=(4.4, None), relief=(None, ln(120)), cold=(None, -3), swing=(26, None), dry=(None, 2))), ('PH', 0, dict(mean=(13, 21), moist=(-.15, .2), age=(4.4, None), relief=(None, ln(120)), weather=(None, 4.1), dry=(2, None))),
+    ('CH', -2.7, dict(mean=(1, 11), moist=(-.4, .1), age=(4.2, None), relief=(None, ln(120)), cold=(None, -2), dry=(None, 5))), ('CH', -2.5, dict(mean=(1, 12), moist=(-.4, .1), age=(4.2, None), relief=(None, ln(120)), cold=(None, -2), dry=(None, 6), dust=(.35, None))),
+    ('KS', -0.7, dict(mean=(2, 16), moist=(-1., -.3), age=(4.2, None), cold=(None, 4), dry=(5, None))),
+    ('CL', -3.5, dict(mean=(4, 24), moist=(-2.4, -.7))), ('GY', -6, dict(mean=(8, None), moist=(None, -1.3), low=(0, None))),
+    ('SC', -3.6, dict(moist=(None, -.9), relief=(None, ln(30)), low=(35, None))), ('SC', -4.1, dict(salt=(.5, None), moist=(None, -.2))),
     ('SN', -2.3, dict(moist=(-1.4, 0), relief=(None, ln(40)), through=(None, ln(60)), low=(0, None))),
-    ('AR', -3.6, dict(moist=(None, -1.3), relief=(None, ln(70)), low=(-20, None), old=(2.5, None))), ('AR', -4.6, dict(dune=(.5, None))), ('AR', -3.4, dict(mean=(18, None), moist=(-1.5, .4), relief=(None, ln(100)), old=(2.7, None))),
-    ('RG', -4.1, dict(moist=(None, -1.), old=(None, 2.7))), ('RG', -2.6, dict(moist=(None, -.2), relief=(ln(250), None))),
-    ('LP', -3, dict(relief=(ln(500), None))), ('LP', -3.1, dict(scour=(.5, None), frost=(None, .7))), ('LP', -4.4, dict(moist=(None, -1.2), relief=(ln(90), None), low=(None, 0))),
-    ('AN', -2.2, dict(fire=(None, ln(60)), moist=(-.1, None))),
+    ('AR', -3.8, dict(moist=(None, -1.3), relief=(None, ln(70)), low=(-20, None), old=(2.5, None))), ('AR', -4.6, dict(dune=(.5, None))), ('AR', -3.4, dict(mean=(18, None), moist=(-1.5, .4), relief=(None, ln(100)), old=(2.7, None))),
+    ('RG', -4.2, dict(moist=(None, -1.), old=(None, 2.7))), ('RG', -2.6, dict(moist=(None, -.2), relief=(ln(250), None))),
+    ('LP', -3, dict(relief=(ln(500), None))), ('LP', -3.1, dict(scour=(.5, None), frost=(None, .7))), ('LP', -4.7, dict(moist=(None, -1.2), relief=(ln(90), None), low=(None, 0))),
+    ('AN', -2.1, dict(fire=(None, ln(60)), moist=(-.1, None))),
     ('AC', -2, dict(mean=(14, None), moist=(.1, None), weather=(4., None), through=(ln(180), None))), ('FR', -1.3, dict(mean=(19, None), moist=(-.1, None), weather=(4.3, None), old=(2.75, None), relief=(None, ln(300)))),
-    ('NT', -2.2, dict(mean=(16, None), moist=(-.1, .7), weather=(4., None), basalt=(.5, None), relief=(ln(70), None))), ('NT', -2.5, dict(mean=(17, None), moist=(0, .8), weather=(4., None), old=(None, 2.3), fire=(None, ln(300)))),
-    ('LX', -2.8, dict(mean=(20, None), moist=(-.7, .1), weather=(3.3, None), dry=(4, None), old=(2.6, None))), ('PT', -1.1, dict(mean=(23, None), weather=(4.8, None), relief=(None, ln(40)), old=(2.7, None), dry=(.5, None))),
-    ('VR', -2.1, dict(mean=(16, None), moist=(-1., .1), dry=(4, None), basalt=(.5, None), relief=(None, ln(250)))), ('VR', -2.9, dict(mean=(17, None), moist=(-1.6, 0), dry=(4, None), relief=(None, ln(30)), low=(5, None), flow=(1, None))),
-    ('FL', -4.2, dict(river=(.5, None))), ('FL', -3.6, dict(flood=(.5, None), relief=(None, ln(60)))),
+    ('NT', -2.2, dict(mean=(16, None), moist=(-.1, .7), weather=(4., None), basalt=(.5, None), relief=(ln(70), None))), ('NT', -2.4, dict(mean=(17, None), moist=(0, .8), weather=(4., None), old=(None, 2.3), fire=(None, ln(300)))),
+    ('LX', -2.8, dict(mean=(20, None), moist=(-.7, .1), weather=(3.3, None), dry=(4, None), old=(2.6, None))), ('PT', -1, dict(mean=(23, None), weather=(4.8, None), relief=(None, ln(40)), old=(2.7, None), dry=(.5, None))),
+    ('VR', -2, dict(mean=(16, None), moist=(-1., .1), dry=(4, None), basalt=(.5, None), relief=(None, ln(250)))), ('VR', -2.8, dict(mean=(17, None), moist=(-1.6, 0), dry=(4, None), relief=(None, ln(30)), low=(5, None), flow=(1, None))),
+    ('FL', -4.2, dict(river=(.5, None))), ('FL', -3.5, dict(flood=(.5, None), relief=(None, ln(60)))),
     ('GL', -3.3, dict(marsh=(.5, None))), ('GL', -2.2, dict(moist=(.15, None), through=(ln(80), None), relief=(None, ln(40)), low=(5, None))),
     ('PL', -2.2, dict(mean=(10, None), moist=(-.2, .35), dry=(1, 7), relief=(None, ln(40)), age=(4.6, None)))]
 
@@ -89,7 +89,7 @@ def features(X, FORMS):
     """The numbers the limits speak of, out of s7_ground.grounds. FORMS: names of the shapes of the land (step 6)."""
     f = np.array([FORMS.get(i, '') for i in range(256)])[np.clip(X['form'], 0, 255)]; is_ = lambda *n: np.isin(f, n).astype('f4')
     return dict(mean=X['mean'], cold=X['cold'], frost=X['frost'], moist=ln(np.maximum(X['moist'], .02)), through=ln(X['through'] + 20), dry=X['dry_months'], relief=ln(X['relief']), age=X['age'], weather=X['weather'], flow=X['ln_flow'], fire=ln(X['fire'] + 5),
-                humus=X['humus'], summer=X['summer_dry'], swing=X['hot'] - X['cold'], low=X['low'], old=X['old'], dune=is_('dunes'), marsh=is_('marsh', 'delta'), river=is_('river plain', 'delta'), salt=is_('salt flat'), scour=is_('lake land', 'fjord'), basalt=X['basalt'], flood=X['flood'])
+                humus=X['humus'], summer=X['summer_dry'], swing=X['hot'] - X['cold'], low=X['low'], old=X['old'], dune=is_('dunes'), marsh=is_('marsh', 'delta'), river=is_('river plain', 'delta'), salt=is_('salt flat'), scour=is_('lake land', 'fjord'), basalt=X['basalt'], flood=X['flood'], dust=X['dust'])
 
 
 def wishes(F, niches=NICHES, rock=None):
