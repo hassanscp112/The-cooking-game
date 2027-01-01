@@ -292,8 +292,8 @@ func _fit() -> void:
 
 
 func _big_enough(t: String) -> int:
-	var big := 38
-	while big > 18 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > PAGE.x - 88.0:
+	var big := 40
+	while big > 20 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > PAGE.x - 88.0:
 		big -= 1
 	return big
 
@@ -405,13 +405,13 @@ func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
 ## what they said, side by side and only what somebody really said: [[from the left, face, how many], ...]
 static func _said(p: Dictionary) -> Array:
 	var out := []
-	var wide := -15.0
+	var wide := -12.0
 	var ate := Meal.ate(p)
 	for i in 3:
 		if ate[i] > 0:
 			var many := str(ate[i])
-			out.append([wide + 15.0, SAID[i], many])
-			wide += 15.0 + 59.0 + Chalk.FONT.get_string_size(many, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+			out.append([wide + 12.0, SAID[i], many])
+			wide += 12.0 + 59.0 + Chalk.FONT.get_string_size(many, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 	for s: Array in out:
 		s[0] = roundf((PAGE.x - wide) * 0.5 + s[0])
 	return out
@@ -450,12 +450,12 @@ func _write_page(on: Control, side: int, n: int, open: bool) -> void:
 		var l := _list(foods)
 		for i: int in l[2]:
 			var word := Sketch.word(foods[i][0])
-			var big := 24 if l[1] < 3.0 else 28
-			while big > 14 and Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > PAGE.x - l[3] - 16.0:
+			var big := 28 if l[1] < 3.0 else 30
+			while big > 18 and Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > PAGE.x - l[3] - 16.0:
 				big -= 1
 			on.draw_string(Chalk.FONT, Vector2(l[3], 128 + big * 0.32 + i * l[0]), word, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
 	elif pages().is_empty():
-		on.draw_multiline_string(Chalk.FONT, Vector2(40, 200), "Cook something\nthey love", HORIZONTAL_ALIGNMENT_CENTER, PAGE.x - 80, 30, -1, Color(ink, 0.7))
+		on.draw_multiline_string(Chalk.FONT, Vector2(40, 200), "Cook something\nthey love", HORIZONTAL_ALIGNMENT_CENTER, PAGE.x - 80, 32, -1, Color(ink, 0.9))
 
 
 ## where there is one more page, its corner stands up a little

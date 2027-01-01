@@ -24,7 +24,7 @@ func _ready() -> void:
 	b = k.get_node("Burger")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _stays, _stays_finger, _stays_too, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _moved, _new_cart, _costs]:
+	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _stays, _stays_finger, _stays_too, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _ordered, _moved, _new_cart, _costs]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -804,6 +804,28 @@ func _wished() -> void:
 	var h := Dish.of(k, k.thing(high.base))
 	check("cheese and more on it: that is what they meant", Judge.misses(h, w.drip.want) == "" and Judge.misses(h, w.high.want) == "", [h.grams, h.kinds])
 	check("and it pays", Judge.judge(h, w.high).coins >= 4, Judge.judge(h, w.high))
+
+
+## somebody has ordered one burger and no other: see evening/orders.gd
+func _ordered() -> void:
+	var off := func(d: Dictionary, id: String) -> int: return Orders.off(Orders.compare(d, Orders.order(id)))
+	var plain := Dish.of(k, k.thing((await pile([whole("bun_bottom"), patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0), whole("bun_top", Vector3(-0.3, 1.4, -0.5))] as Array[Item])).base))
+	check("meat and bun and nothing else: exactly that", off.call(plain, "burger_plain") == 0, Orders.compare(plain, Orders.order("burger_plain")))
+	check("for a cheeseburger the cheese is missing", Orders.compare(plain, Orders.order("cheeseburger")).missing == ["melting_cheese"], plain.seen)
+	await _fresh()
+	var onion := Dish.of(k, k.thing((await pile(burger())).base))
+	check("cheese and onion on it: exactly that", off.call(onion, "burger_onion") == 0, [Orders.compare(onion, Orders.order("burger_onion")), onion.seen])
+	check("who wants no onion gets one thing more", Orders.compare(onion, Orders.order("cheeseburger")).extra == ["onion"] and off.call(onion, "cheeseburger") == 1, Orders.compare(onion, Orders.order("cheeseburger")))
+	check("and where is the second patty?", Orders.compare(onion, Orders.order("double")).right == [true, false, true], onion.patties)
+	await _fresh()
+	var two := burger()
+	two.remove_at(3)
+	two.insert(2, patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0))
+	var double := Dish.of(k, k.thing((await pile(two)).base))
+	check("two patties and cheese: exactly that", off.call(double, "double") == 0 and double.patties == 2, [Orders.compare(double, Orders.order("double")), double.patties])
+	await _fresh()
+	var garden := Dish.of(k, k.thing((await pile([whole("bun_bottom"), patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0), slice("tomato"), slice("cucumber"), slice("onion"), whole("bun_top", Vector3(-0.3, 1.4, -0.5))] as Array[Item])).base))
+	check("one thin slice of each is enough", off.call(garden, "burger_garden") == 0, [Orders.compare(garden, Orders.order("burger_garden")), garden.seen])
 
 
 func b_lines() -> Dictionary:

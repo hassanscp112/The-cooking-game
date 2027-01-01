@@ -54,7 +54,7 @@ float egg_mixed(vec2 p) {
 /// where its thin skirt begins: 1 in the thick of it, 0 in the lace outside
 float egg_body(float q, vec2 p) {
 	float lobes = (egg_noise(p * 82.0 + own * 9.0) - 0.5) * 0.24 + (egg_noise(p * 210.0) - 0.5) * 0.10;
-	return 1.0 - smoothstep(0.76, 0.93, q + lobes * (1.0 - 0.4 * calm));
+	return 1.0 - smoothstep(0.76 - 0.14 * calm, 0.93 + 0.05 * calm, q + lobes * (1.0 - 0.4 * calm));      // in a sauce it thins out slowly, a step there would be a grey line all round
 }
 
 /// steam under it has lifted it: a few large bubbles, each where it likes. `set_`: only what has set holds one
@@ -85,8 +85,8 @@ float egg_high(vec2 p, float q, vec4 r, float heat_, float fine_) {
 	float raw = high * (0.30 + 0.70 * sqrt(max(0.0, 1.0 - q * q * q * q)));
 	float body = mix(1.0 - smoothstep(0.66, 1.02, q), egg_body(q, p), fine_ * fine_);
 	float lump = mix(0.5, egg_lumps(p), fine_);
-	float firm_ = high * mix(0.16, 1.10, body) + 0.0016 * (lump - 0.45) * (0.45 + 0.75 * smoothstep(0.35, 0.75, q)) * body;
-	firm_ += 0.0011 * smoothstep(0.02, 0.5, body) * smoothstep(0.98, 0.5, body);            // the thick part ends in a swollen edge
+	float firm_ = high * mix(0.16 + 0.26 * calm, 1.10 - 0.14 * calm, body) + 0.0016 * (lump - 0.45) * (0.45 + 0.75 * smoothstep(0.35, 0.75, q)) * body;
+	firm_ += 0.0011 * smoothstep(0.02, 0.5, body) * smoothstep(0.98, 0.5, body) * (1.0 - 0.85 * calm);            // the thick part ends in a swollen edge
 	firm_ += 0.0006 * (lump - 0.5) * (1.0 - body);
 	firm_ = mix(firm_, high * 1.05 + 0.0022 * (lump - 0.45), beaten);
 	float h = mix(raw, firm_, set_) * rim + 0.0034 * egg_thick(p) * rim * (1.0 - 0.6 * over);

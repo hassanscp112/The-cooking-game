@@ -6,6 +6,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 |---|---|
 | `worth.gd` | **every number**: prices, how many come and when, salt limits, what everything costs that travelers bring |
 | `wishes.gd` | every wish: its words, what it wants, from which day on, who says it |
+| `orders.gd` | meals somebody orders by name, this pizza or that burger: the list, who may order what, how close a dish comes |
 | `judge.gd` | the two questions (is it good? is it what I asked for?) and every answer |
 | `kids.gd` | children: their wishes, their drawings, what they don't like, their answers, what they pay |
 | `meal.gd` | what a dish is called and when two are the same one |
@@ -54,6 +55,12 @@ Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`:
 - With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
 - `kitchen.strips`: hands put nothing down in the rail.
 
+## Words on a slip
+Hassan: "the entire theme is pixelated, but it needs to be read it." All of it is in `paper.gd`.
+- Before your eyes: the name of the dish is the largest thing, all foods below it have one size, the answer is never larger than the name. A name too long for its line takes two.
+- In the rail (`small`) a slip is a thumb high, so it has no words: the dish or a child's drawing, whose it is (its hood), and lines. The red one means it has answered.
+- A new handwriting: a plain, open one with a heavy stroke, joined letters can't be read at this size. Lay it into `art/`, name it in `HANDS-LICENSE.txt`, and give it its lines in `TALL`, `DEEP`, `TIGHT`, `BIG` and `FIRM`; `BIG` makes its small letters as high as everybody's. Look at it with `film_orders.tscn`.
+
 ## How they liked it
 Every page of the notebook counts who has eaten that dish: `ate = [loved it, found it all right, didn't like it]`, the same three as full, half and no price. `Meal.hearts(page)` makes 0 to 5 hearts of it, all right counts half.
 - The same dish is the one with the same `Meal.key`, so it counts when it went wrong, too: burnt or too salty is still that dish. Who came back for a page counts there as long as it is `Meal.near`.
@@ -74,6 +81,22 @@ A page of the notebook that can be cooked here today may be ordered again: by th
 - `slips[n].page_asked` is the page's key on every device, `e.remembers(n)` its dish. The slip draws it (`Paper._remember`), and the book on the cart's column hangs open there.
 - `Meal.rough(dish)` is all that is ever shown of it: what went in, one to three pictures for a bit, some or a lot. No steps, no grams, nothing to tick off.
 - `Meal.near(dish, that one)` judges it: cooked the same way, with what it was mostly made of. The little things may be others, and something new in it is fine.
+
+## Somebody orders one meal and no other
+About every fourth or fifth grown-up knows exactly what it wants: a Margherita, a cheeseburger with onion, or a pizza it has put together itself (`orders.gd`). Never two in a row, at most one waiting for each cook, not before the fourth wish of the first day. All others keep their loose words.
+- **A new meal is one line**, in `Orders.ALL` or in the `part.gd` of its own folder:
+
+```gdscript
+var orders := {ribs_sauced = ["Ribs with sauce", ["roast", "kebab"], ["lamb_ribs", "tomato_sauce"]]}
+#              its id         its name on the slip    what: the ways to make it     the foods that have to be in it, four at most
+```
+
+- It can be ordered as soon as the first `what` is in `makes` and every food is in the crates (`Evening.can()`), or can be made out of what is (`Orders.FROM`: falafel, patties, noodles). Nobody orders anything else.
+- Foods are names of the larder, or a group of `Orders.GROUPS` when several are one and the same for it (`cheese`, `mushroom`). `WORDS` and `SHOWN` are for those that are written or drawn under another name. What may always be in it though nobody wrote it down is in `ALWAYS` and `WITH`.
+- `Orders.compare(dish, order)` looks at `dish.seen`: what one sees in it. A patty in there is a patty and no beef, a broth made of a chicken is no chicken (`dish.juice`).
+- All of it: the price and 2 coins more, 3 for four foods or more (`Worth.ORDER`). One thing more in it: the price. One thing missing, or two too many: three quarters (`Worth.NEARLY`). Anything else is judged like every dish: good, but not what it wanted, half. Burnt, raw or dull counts as always.
+- The slip shows the dish and its foods, after the answer a tick or a stroke at each of them (`Paper._list`). Never a cross.
+- `orders.tscn` cooks every meal of the list by numbers, leaves out each food once and looks at its picture. `film_orders.tscn` draws the slips: look at a new one there.
 
 ## Children
 Somebody big may bring a child or two (`travelers/`; its kind begins with `kid_`). A child has its own slip, food and coins like everybody, but:
@@ -97,6 +120,7 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/save.tscn       # stop and go on, broken files, old carts
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
 	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=saves
+	godot --headless --fixed-fps 60 res://evening/tests/orders.tscn     # everything one can order: is it recognised, who orders what, how often, what it pays
 	evening/tests/small_four.sh [journey]                               # four cooks on a cart that begins with very little
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR

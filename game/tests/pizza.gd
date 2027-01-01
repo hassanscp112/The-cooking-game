@@ -13,7 +13,7 @@ func tests() -> Array[Callable]:
 	for i in k.items.duplicate():                            # the bakers' own things would be in the way
 		if t.gap(Vector2(i.global_position.x, i.global_position.z)) < 0.01 and z.shelf.gap(Vector2(i.global_position.x, i.global_position.z)) > 0.01 and not i.shelved:
 			k.vanish(i)
-	return [_topping, _by_hand, _baking, _cutting, _slices_to_eat, _no_square_cuts, _too_dark, _late_friend]
+	return [_topping, _by_hand, _baking, _cutting, _slices_to_eat, _ordered, _no_square_cuts, _too_dark, _late_friend]
 
 
 ## not the old one in its pot
@@ -198,6 +198,24 @@ func _cutting() -> void:
 		big = maxf(big, s.piece.area)
 		check("closed and lying still", s.global_basis.y.y > 0.999 and s.global_position.distance_to(mid) < 0.12 and absf(s.global_position.y - mid.y) < 0.004, s.global_position)
 	check("about even", small > big * 0.6, "%.4f %.4f" % [small, big])
+
+
+## somebody has ordered one pizza and no other: see evening/orders.gd
+func _ordered() -> void:
+	var p := await topped()
+	bake(p, 14.0)
+	await wait(0.2)
+	var all := Dish.of(k, p.dough)
+	var o := {name = "", what = ["pizza"], of = ["cheese", "mushroom", "black_olives"]}
+	check("sauce, cheese, olives, mushrooms: exactly that", Orders.off(Orders.compare(all, o)) == 0, [Orders.compare(all, o), all.get("seen")])
+	check("and nearly an olive pizza", Orders.compare(all, Orders.order("pizza_olives")).missing == ["green_olives"] and Orders.compare(all, Orders.order("pizza_olives")).extra == ["mushroom"], Orders.compare(all, Orders.order("pizza_olives")))
+	check("for a mushroom pizza there are olives on it", Orders.compare(all, Orders.order("pizza_mushroom")).missing.is_empty(), Orders.compare(all, Orders.order("pizza_mushroom")))
+	check("no margherita: no basil", "basil" in Orders.compare(all, Orders.order("margherita")).missing and "tomato_sauce" not in Orders.compare(all, Orders.order("margherita")).missing, Orders.compare(all, Orders.order("margherita")))
+	z.cut([p.dough] as Array[Item], p.dough.global_position, Vector3.FORWARD)
+	await wait(0.3)
+	for s: PizzaSlice in slices():
+		var half := Dish.of(k, s)
+		check("half of it is that, too", Orders.off(Orders.compare(half, o)) == 0, [Orders.compare(half, o), half.get("seen")])
 
 
 func _slices_to_eat() -> void:
