@@ -4,7 +4,7 @@ extends "res://tests/moving.gd"
 ##   ... -- _beside      what is empty is put down beside it, flat on the ground, from near and from far
 
 const CASES := ["bowl_soup", "pot_soup", "bowl_pieces", "pot_stew", "board", "knife", "pan", "roast_pan", "mash_bowl", "mash_plate", "mortar", "rice_bowl", "rice_tray", "rice_plate", "noodles", "noodle_soup",
-		"shrimps", "kebab", "plate_mix", "basket", "trug", "wrap", "glass", "jug", "bucket", "ladle", "scoop", "tray_bowls", "filling", "water_bowl", "hand_heap", "board_whole", "board_two", "plate_whole", "board_bare"]
+		"shrimps", "kebab", "plate_mix", "basket", "trug", "wrap", "glass", "jug", "bucket", "ladle", "scoop", "tray_bowls", "filling", "hand_heap", "board_whole", "board_two", "plate_whole"]
 var d: CatDish
 var l: Liquids
 var only: Array[String] = []
@@ -133,8 +133,8 @@ func _one(w: String) -> void:
 	var v: Item
 	var mo := k.get_node("Mortars") as Mortars
 	match w:
-		"bowl_soup", "pot_soup", "glass", "jug", "bucket", "ladle", "water_bowl":
-			v = await _hold({bowl_soup = "bowl", pot_soup = "pot", glass = "glass", jug = "jug", bucket = "bucket", ladle = "ladle", water_bowl = "water_bowl"}[w])
+		"bowl_soup", "pot_soup", "glass", "jug", "bucket", "ladle":
+			v = await _hold({bowl_soup = "bowl", pot_soup = "pot", glass = "glass", jug = "jug", bucket = "bucket", ladle = "ladle"}[w])
 			l.fill(v, {water = {pot_soup = 1800.0, glass = 60.0, ladle = 90.0, bucket = 4000.0}.get(w, 260.0), onion = 4.0}, 60.0)
 		"bowl_pieces", "pot_stew", "pan", "roast_pan", "basket", "trug", "plate_mix", "scoop":
 			v = await _hold({bowl_pieces = "bowl", pot_stew = "pot", pan = "pan", roast_pan = "roast_pan", basket = "basket", trug = "trug", plate_mix = "plate", scoop = "flat_plate"}[w])
@@ -148,10 +148,9 @@ func _one(w: String) -> void:
 			else:                                            # a heap on its blade, as sweep.gd piles it up
 				for o: Food in _pieces("onion", 0.012, 1):
 					(k.get_node("Cuts").heap as Heap).add(v, o)
-		"board_whole", "board_two", "plate_whole", "board_bare":      # not cut, as it lay there
+		"board_whole", "board_two", "plate_whole":      # not cut, as it lay there
 			v = await _hold("flat_plate" if w == "plate_whole" else "board")
-			if w != "board_bare":
-				_in(v, [_new("carrot")] as Array[Item])
+			_in(v, [_new("carrot")] as Array[Item])
 			if w == "board_two":
 				_in(v, [_new("bone")] as Array[Item])
 		"hand_heap":

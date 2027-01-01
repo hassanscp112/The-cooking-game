@@ -1,5 +1,5 @@
 extends "res://cats/tests/cats.gd"
-## The cats at their dish:   godot --headless --fixed-fps 60 res://catdish/tests/eating.tscn -- _each [_meal _soup _rice _noodles _sauce _bitter _bones _moved _out_of_reach _full _nobody]
+## The cats at their dish:   godot --headless --fixed-fps 60 res://catdish/tests/eating.tscn -- _each [_meal _soup _leblebi _rice _noodles _sauce _bitter _bones _moved _out_of_reach _full _nobody]
 ## Something goes into the dish: they come, eat it all up, say thank you and go again; and nobody is in the cook's way.
 
 var d: CatDish
@@ -15,7 +15,7 @@ func _each(some: Array) -> void:
 	all = k.get_node("Cats")
 	d = k.get_node("CatDish")
 	await wait(3.0)                                          # the net of ways knows every station
-	for t: String in some if some else ["_meal", "_soup", "_rice", "_noodles", "_sauce", "_bitter", "_bones", "_moved", "_out_of_reach", "_full", "_nobody"]:
+	for t: String in some if some else ["_meal", "_soup", "_leblebi", "_rice", "_noodles", "_sauce", "_bitter", "_bones", "_moved", "_out_of_reach", "_full", "_nobody"]:
 		print("--- ", t)
 		empty()
 		for c in all.cats:
@@ -111,6 +111,13 @@ func _meal() -> void:
 func _soup() -> void:
 	(k.get_node("Liquids") as Liquids).fill(d.dish, {water = 900.0, cream = 100.0}, 45.0)
 	ate("a litre of soup", await watch(90.0))
+
+
+## what swims in a soup stays behind as a thick rest: they eat that too
+func _leblebi() -> void:
+	(k.get_node("Liquids") as Liquids).fill(d.dish, {water = 350.0, chickpeas = 250.0}, 45.0)
+	await wait(0.4)
+	ate("a bowl of leblebi", await watch(90.0))
 
 
 func _rice() -> void:
