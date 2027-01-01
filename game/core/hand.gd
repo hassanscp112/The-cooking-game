@@ -658,6 +658,9 @@ func _empty_fingers() -> void:
 			fingers.pose(0.12 + push * 0.42, 0.26 + push * 0.30, 0.28 + push * 0.30, 0.30 + push * 0.30, 0.34 + push * 0.30, 0.03)
 		_:
 			fingers.speed = 9.0
+			if cook.on_log and cook.lap.is_valid():             # round the reins
+				fingers.pose(0.5, 0.78, 0.82, 0.82, 0.86)
+				return
 			var b := sin(Time.get_ticks_msec() * 0.0011 + number * 2.0) * 0.015      # never quite still
 			fingers.pose(0.18 + b, 0.16 + b, 0.20 + b * 1.3, 0.24 + b, 0.28 + b, 0.03)
 

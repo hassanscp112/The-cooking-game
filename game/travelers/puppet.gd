@@ -33,6 +33,7 @@ var toe: Array[float] = [0.0, 0.0]                 # how far the toes bend up, r
 var hand: Array[Transform3D] = [Transform3D(), Transform3D()]        # wrists
 var elbow: Array[Vector3] = [Vector3(0.40, -0.90, 0.35), Vector3(-0.40, -0.90, 0.35)]      # where the elbows point
 var close: Array[float] = [0.25, 0.25]             # hands: 0 flat, 1 fist
+var knees := 0.22                     # how far they point outwards, against to the front. On a horse a good deal more
 var tall_leg := 0.0
 var _side: Array[Dictionary] = []                  # numbers and measures of the limbs, looked up once
 var _fist: Array[float] = [-1.0, -1.0]             # how the fingers were last set
@@ -228,7 +229,7 @@ func limbs(dt := 0.0) -> void:
 	for s in 2:
 		var d := _side[s]
 		_child(d.thigh, hips.basis)
-		_reach(d.leg, foot[s].origin, hips.basis * Vector3(SIGN[s] * 0.22, 0, -1) + foot[s].basis * Vector3(0, 0, -0.6))
+		_reach(d.leg, foot[s].origin, hips.basis * Vector3(SIGN[s] * knees, 0, -1) + foot[s].basis * Vector3(0, 0, -0.6))
 		turn[d.foot] = foot[s].basis
 		_child(d.toe, foot[s].basis * Basis(Vector3.RIGHT, toe[s]))
 		turn[d.hand] = _arm(d, hand[s], turn[c] * elbow[s])

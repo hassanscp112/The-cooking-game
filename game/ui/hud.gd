@@ -495,7 +495,7 @@ func thumb_at(p: Vector2) -> String:
 		return "hand"
 	var best := ""
 	var near := jump_wide() * 1.4
-	for b: Array in [["jump", jump_at(), true], ["hurl", throw_at(), can_throw()], ["away", away_at(), can_throw()], ["turn", turn_at(), can_turn()]]:
+	for b: Array in [["jump", jump_at(), true], ["hurl", throw_at(), can_throw()], ["away", away_at(), can_put_away()], ["turn", turn_at(), can_turn()]]:
 		var d := p.distance_to(b[1])
 		if b[2] and d < near:
 			near = d
@@ -533,6 +533,37 @@ var hand_down := false:
 
 func can_throw() -> bool:
 	return _full
+
+
+func can_put_away() -> bool:
+	return _full or _backs != ""
+
+
+## What R, or the small button, does right here: "Put a kilo back". "": nothing of its own
+func backs(t: String) -> void:
+	if t != _backs:
+		_backs = t
+		_aim.queue_redraw()
+		_glass.queue_redraw()
+
+
+var _backs := ""
+
+
+func _draw_backs() -> void:
+	if _backs == "" or _aim_busy and _ring_now.is_empty():
+		return
+	var w := FONT.get_string_size(_backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	if touch:                                                # beside its button
+		var b := away_at()
+		var x := b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
+		_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, INK)
+		_aim.draw_string(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
+		return
+	var p := Vector2(roundf(size.x * 0.5 - w * 0.5) + 16.0, roundf(size.y * 0.5) + 108.0)
+	_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
+	_aim.draw_string_outline(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
+	_aim.draw_string(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
 
 
 func thrown() -> void:
@@ -677,6 +708,7 @@ func _draw_glass() -> void:
 			var at := t + Vector2(-0.46 + i * 0.22, 0.26 - sin((i + 0.4) * 0.62) * 0.52) * w
 			_glass.draw_circle(at, (0.055 + 0.018 * i) * w, Color(CHALK, d))
 		_glass.draw_circle(t + Vector2(0.42, -0.20) * w, 0.17 * w, Color(CARROT, d))
+	if can_put_away():
 		var e := 0.95 if _away_t > 0.0 else 0.55
 		_ring(away_at(), w, e)
 		Marks.draw(_glass, "away", away_at(), w * 0.10, Color(CHALK, e))
@@ -719,7 +751,11 @@ func aim(what: String, fresh: bool, busy := false, way := "") -> void:
 
 
 ## what you look at has a name. It comes when the eye rests there for a moment. `at`: under a finger, which hides it: then over that
-func named(t: String, at := Vector2.INF) -> void:
+## `more`: a smaller line under that
+func named(t: String, at := Vector2.INF, more := "") -> void:
+	if more != _more:
+		_more = more
+		_aim.queue_redraw()
 	if t != _word or (at == Vector2.INF) != (_word_at == Vector2.INF):
 		_word = t
 		_word_t = 0.0
@@ -730,6 +766,7 @@ func named(t: String, at := Vector2.INF) -> void:
 
 
 var _word_at := Vector2.INF
+var _more := ""
 
 
 func _draw_word() -> void:
@@ -743,6 +780,10 @@ func _draw_word() -> void:
 		p = Vector2(clampf(_word_at.x, w * 0.5 + 24.0, size.x - w * 0.5 - 24.0) - size.x * 0.5, maxf(_word_at.y - 92.0 * _by_screen, 60.0)).round()
 	_aim.draw_string_outline(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, EDGE, Color(INK, a))
 	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, Color(CHALK, a))
+	if _more:
+		var under := p + Vector2(0, big)
+		_aim.draw_string_outline(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, EDGE, Color(INK, a))
+		_aim.draw_string(FONT, under, _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, big - 6, Color(CHALK, a * 0.85))
 
 
 # ------------------------------------------------------------ where the finger is
@@ -877,6 +918,7 @@ func _draw_burns() -> void:
 func _draw_aim() -> void:
 	_draw_tell()
 	_draw_word()
+	_draw_backs()
 	_draw_ring()
 	_draw_finger()
 	_draw_lesson()

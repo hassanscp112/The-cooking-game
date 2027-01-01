@@ -152,6 +152,9 @@ func _fill(dt: float, drag: Vector2) -> Transform3D:
 		c = null                                             # between two crates, or over a jar: it waits
 	_trug.fill_t = maxf(_trug.fill_t, 0.3)
 	_next -= dt
+	if c and _p.first_in(c) == null:                         # on a journey it may be empty, or the next one is on its way
+		c = null
+		_got = maxi(_got, 1)
 	if c and _next <= 0.0 and (not _left or _got == 0):
 		if _trug.room(c.kind):
 			_next = EVERY

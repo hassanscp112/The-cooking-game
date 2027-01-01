@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 import foods
+import stock
 from hand import SOFT, TAU, UP, Bag, Noise, place, step, unit, v3
 from light import Door, Lamp
 
@@ -17,7 +18,7 @@ from tiles import NAMES
 from household import cloth, crocks, furniture, home, lights, wax
 from parts import leaf, seesaw, stones, wall
 
-HOUSES['grocery'] = dict(weak=40000, jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
+HOUSES['grocery'] = dict(weak=50000, most=122000, fair=(.012, .0130, .0140, .0155, .018), jars=.013, inside=(10.4, 8.0), high=3.0, ridge=7.0, door=(-3.7, -1.7, 0, 2.45), hatch=(1.35, 4.25, .95, 2.2), tree=(1.7, -1.1, .66), keeper=(3.22, 1.75, -90),
              back=(-3.0, -1.6, 0, 2.2), left=(-1.35, -.05, 1.78, 2.42), pane=(3.05, 4.15, 1.45, 2.25), hole=1.30)
 Q = math.pi / 2
 SEEDS = [NAMES.index(q) for q in ('lentils', 'peas', 'peppercorn')]
@@ -26,6 +27,7 @@ LOUD = [i for i, q in enumerate(NAMES) if q.startswith(('food', 'more')) or q in
 
 def build():
     b = Room('grocery', 11)
+    b.stocked = True                                           # every food and pot for sale is a piece that can be taken away: stock.py. Nothing edible lies here that one can't buy
     b.hang = Bag(77)                                           # what hangs on strings: a piece of its own, because it sways. Its marks: from where each thing hangs
     b.hang.from_, b.hang.called = [], []
     r = np.random.default_rng(4)
@@ -45,6 +47,9 @@ def build():
     for u, t in zip(b.u, b.t):                                  # the plaster's chips as big as a hand, not as a head
         u[t[:, 0] == NAMES.index('plaster')] *= 1.5
     b.dim = lambda p, t: np.where(np.isin(t, LOUD), np.where((np.abs(p[:, 0] + .87) < .48) & (p[:, 2] > 3.2) & (p[:, 1] < .75), .64, .72), np.where(np.isin(t, SEEDS), .80, 1.))                                 # sun-red clay and food as bright as the picture says would be louder than the real ones one takes out of the heap
+    dim = b.dim
+    water = NAMES.index('glaze')
+    b.dim = lambda p, t: np.where((t == water) & (p[:, 1] < .45) & (p[:, 2] > 3.2), .42, dim(p, t))      # the water in the tubs is dark
     b.off = .025                                               # walls, trunks and floor; every thing is held to its own share besides, see thin.fairly
     b.extra = dict(by_day=.25, by_night=1.6, daylight=[[-.9, 1.7, 2.5, 2.1, 2.2]])                                  # by day the lanterns only glimmer, see _process in game/shops/shops.gd
     b.plain = True                                             # for weak phones it is built a second time from simpler shapes: plain.py
@@ -196,6 +201,23 @@ def walls(b):
     hooks = easy(b, furniture.rail, (-.95, 1.84, d - .035), math.pi, .80, 3, 5)['hooks']
     hooks = sorted(np.asarray(hooks, float).tolist())
     easy(b, cloth.apron, hooks[1], 'brown', math.pi, 2, .80)
+    # and a longer one beside it, for what keeps on a string. All of it is for sale, from the lowest up, and low enough for every hand
+    hooks = sorted(np.asarray(easy(b, furniture.rail, (.42, 1.93, d - .035), math.pi, 1.44, 6, 8)['hooks'], float).tolist())
+    for k, (at, place_, long, n) in enumerate(zip(hooks, ('garlic_2', 'onion_3', 'parsley_2', 'chili_2', 'garlic_3', 'onion_4'), (.44, .47, 0, .46, .44, .47), (10, 9, 6, 24, 10, 9))):
+        strung(b, v3(*at) - UP * .02, place_, long, n, k)
+
+
+def strung(b, at, place_, long, n, seed=0):
+    """a string of garlic, onions or chilies, or a bunch of herbs, of which every piece can be bought. at: the nail. The stand before the door has them too"""
+    what = place_.split('_')[0]
+    near = 1.6 if what == 'parsley' else dict(onion=.9).get(what, .64) if foods.model is crocks.REAL else dict(onion=True).get(what, .44)      # a leaf is whole or it is nothing: more than 1 is foods.sprig() on the phone
+    goods = lambda kind, m: stock.sell(b, place_, kind, m, near)
+    if what == 'parsley':
+        crocks.herbs(b, at, what, seed, 1.08, n, goods=goods)
+    elif what == 'chili':
+        crocks.chilies(b, at, long, seed, goods=goods, many=n)
+    else:
+        crocks.braid(b, at, long, what, seed, goods=goods, many=n)
 
 
 # ------------------------------------------------------------ the tree
@@ -262,7 +284,9 @@ def tree(b, r):
     # somebody has knitted the tree a scarf: once round, its rims rolled, a knot, two ends with a fringe
     c = v3(tx - .04, 1.42, tz + .03)
     prof = [(.95, -.262), (1.03, -.285), (1.10, -.262), (1.115, -.20), (1.10, -.10), (1.115, .0), (1.10, .10), (1.115, .19), (1.10, .255), (1.03, .282), (.95, .26)]
-    m = np.linspace(0, TAU, 41)
+    few = foods.model is not MODEL                             # the phone's room
+    prof = [prof[i] for i in (0, 1, 3, 5, 7, 9, 10)] if few else prof
+    m = np.linspace(0, TAU, 25 if few else 41)
     fit = lambda q: tr * .98 * q * (1 + .055 * np.sin(m * 5 + .4) + .045 * np.sin(m * 3 + 1.7))
     sag = lambda y: y + .035 * np.sin(m * 2 + .6) + .012 * np.sin(m * 7 + y * 9)
     soft = b.group()
@@ -363,8 +387,7 @@ def counter(b, r):
     crocks.PLAINER[0] = True
     for k, (rr, hh, z) in enumerate(((.115, .34, .54), (.10, .29, .80), (.12, .36, 1.08))):
         crocks.jug(b, (x - .02, top, z), rr, hh, turn=k * .8, seed=(0, 9, 3)[k])
-    for z, q, k in ((1.50, 1.7, 0), (1.80, 2.1, 1), (2.03, 1.0, 2)):
-        crocks.food(b, 'pumpkin', (x - .02 - .05 * (k == 2), top, z), k * 1.9, q)
+    crocks.basket(b, (x - .02, top, 1.48), .17, .19, handle=.14, turn=.7), crocks.crock(b, (x - .02, top, 1.86), .13, .24, top='cloth', look='green', seed=12)
     crocks.crock(b, (x - .02, top, 2.33), .12, .21, top='clay', look='honey', seed=1), crocks.crock(b, (x - .02, top, 2.62), .105, .18, top='cloth', look='pale', seed=4)
     crocks.basket(b, (x - .02, top, 3.10), .20, .15, squash=(.9, 1.1))
 
@@ -397,60 +420,57 @@ def stairs(b, r):
     y0, y1, y2 = [q[2] for q in f]
     # lowest: potatoes in half a barrel, tomatoes in a crate, beetroot in a flat basket, cucumbers in a hollowed log, onions and carrots (the cart has those from the beginning, and mushrooms)
     z = -3.05
-    b.barrel((lowx + .02, y0, z), .265, .22, 18, 'wood', full=None, hoops=(.22, .78), belly=1.05)
-    b.heap((lowx + .02, y0 + .15, z), .245, .245, .05, 'straw', 1, 18, 3, .010)
-    b.pile('potato', (lowx + .02, y0 + .20, z), (.18, .18), 22, round_=True)
+    b.barrel((lowx + .02, y0, z), .235, .22, 18, 'wood', full=None, hoops=(.22, .78), belly=1.05)
+    b.heap((lowx + .02, y0 + .150, z), .216, .216, .045, 'straw', 1, 18, 4, .006, flat=.90)
+    b.pile('potato', (lowx + .02, y0 + .20, z), (.15, .15), 30, round_=True, out=.06)
     bed = lambda x, y, z, rx, rz, high, seed: b.heap((x, y, z), rx, rz, high, 'straw', seed, 18, 4, .008, flat=.80)       # straw under them: so the box looks as full as it is
-    crocks.crate(b, (lowx + .01, y0 + .035, -2.32), (.34, .15, .25), Q, .12, 'wood', seed=1, straw=.065)
-    b.pile('tomato', (lowx + .01, y0 + .15, -2.32), (.28, .19), 40, Q)
-    crocks.basket(b, (lowx, y0, -1.50), .29, .13, flare=1.10, squash=(.92, 1.15), floor=.065)
-    bed(lowx, y0 + .055, -1.50, .25, .30, .045, 3)
-    b.pile('beetroot', (lowx, y0 + .13, -1.50), (.21, .25), 33, round_=True)
-    trough(b, (lowx, y0, -.55), .95, .24, Q)
-    bed(lowx, y0 + .045, -.55, .15, .42, .050, 4)
-    b.pile('cucumber', (lowx, y0 + .12, -.55), (.36, .10), 26, Q, lies='x')
-    crocks.crate(b, (lowx + .01, y0 + .035, .62), (.32, .14, .24), Q, .10, 'grey', seed=2, straw=.060)
-    b.pile('onion', (lowx + .01, y0 + .14, .62), (.26, .18), 31, Q)
+    crocks.crate(b, (lowx + .01, y0 + .035, -2.32), (.28, .15, .21), Q, .12, 'wood', seed=1, straw=.065)
+    b.pile('tomato', (lowx + .01, y0 + .15, -2.32), (.22, .15), 38, Q, out=.045)
+    crocks.basket(b, (lowx, y0, -1.50), .245, .13, flare=1.10, squash=(.92, 1.15), floor=.065)
+    bed(lowx, y0 + .055, -1.50, .205, .255, .045, 3)
+    b.pile('beetroot', (lowx, y0 + .13, -1.50), (.17, .21), 30, round_=True, out=.045)
+    trough(b, (lowx, y0, -.55), .84, .24, Q)
+    bed(lowx, y0 + .050, -.55, .165, .385, .045, 4)
+    b.pile('cucumber', (lowx, y0 + .12, -.55), (.29, .09), 28, Q, lies='x')
+    crocks.crate(b, (lowx + .01, y0 + .035, .62), (.27, .14, .20), Q, .10, 'grey', seed=2, straw=.060)
+    b.pile('onion', (lowx + .01, y0 + .14, .62), (.21, .14), 31, Q, out=.07)
     crocks.basket(b, (lowx, y0, 1.32), .27, .14, flare=1.12, squash=(.95, 1.1), floor=.06)
     bed(lowx, y0 + .055, 1.32, .20, .23, .045, 6)
-    b.pile('carrot', (lowx, y0 + .13, 1.32), (.15, .16), 23, Q, lies='z')
+    b.pile('carrot', (lowx, y0 + .13, 1.32), (.15, .16), 28, Q, lies='z', out=.03)
     # middle
     crocks.bowl(b, (midx + .02, y1, -3.10), .21, .13, look='green', t=.013)
     bed(midx + .02, y1 + .055, -3.10, .15, .15, .035, 7)
-    b.pile('lemon', (midx + .02, y1 + .10, -3.10), (.12, .12), 20, round_=True)
+    b.pile('lemon', (midx + .02, y1 + .10, -3.10), (.12, .12), 30, round_=True, out=.035)
     crocks.crate(b, (midx, y1 + .02, -2.50), (.27, .12, .20), Q, .08, 'grey', seed=3, straw=.050)
-    b.pile('pepper', (midx, y1 + .10, -2.50), (.21, .14), 17, Q)
+    b.pile('pepper', (midx, y1 + .10, -2.50), (.21, .14), 27, Q, out=.06)
     crocks.basket(b, (midx + .02, y1, -1.82), .20, .12, floor=.075)
     bed(midx + .02, y1 + .06, -1.82, .18, .18, .030, 9)
-    b.pile('garlic', (midx + .02, y1 + .12, -1.82), (.13, .13), 21, round_=True)
+    b.pile('garlic', (midx + .02, y1 + .12, -1.82), (.13, .13), 23, round_=True)
     crocks.bowl(b, (midx + .02, y1, -1.24), .20, .080, seed=2)
-    b.pile('chili', (midx + .02, y1 + .07, -1.24), (.11, .12), 34, round_=True, lies='x')
+    b.pile('chili', (midx + .02, y1 + .07, -1.24), (.11, .12), 37, round_=True, lies='x')
     crocks.crate(b, (midx, y1 + .02, -.52), (.28, .12, .20), Q, .08, 'wood', seed=4, straw=.050)
-    b.pile('mushroom', (midx, y1 + .10, -.52), (.22, .14), 20, Q)
-    # the pots one gets here, as they stand in one's own pantry: oil and honey, filled this morning
-    for k, (dx, z) in enumerate(((.06, .06), (-.09, .16), (.05, .29), (-.08, .41), (.07, .52))):
-        if k != 2:
-            crocks.food(b, 'oil_cruet', (midx + dx, y1, z), 1.2 + k * 1.7)
-    for k, (dx, z) in enumerate(((.05, .92), (-.09, 1.03), (.06, 1.14), (-.07, 1.27), (.05, 1.40))):
-        if k != 2:
-            crocks.food(b, 'honey_pot', (midx + dx, y1, z), k * 1.1)
-    b.mark('ware_oil_2', (midx + .05, y1, .29), 90), b.mark('ware_honey_2', (midx + .06, y1, 1.14), 90)          # the one in the middle is a real one
-    for k, (what, z) in enumerate((('oil', .11), ('oil', .46), ('honey', .97), ('honey', 1.33))):
-        b.mark('also_%s_%d' % (what, 2 + k), (midx, y1 + .06, z), 90)
+    b.pile('mushroom', (midx, y1 + .10, -.52), (.22, .14), 20, Q, out=.045)
+    # three places wait for what comes to be sold later or what a traveler brings: empty boxes, about 30 x 30 cm. free_N is where the lowest would lie
+    crocks.crate(b, (midx, y1 + .004, .16), (.17, .11, .17), Q + .04, 0, 'grey', seed=21, straw=.040)
+    crocks.basket(b, (midx + .01, y1, .70), .165, .12, floor=.05)
+    crocks.crate(b, (midx, y1 + .004, 1.26), (.18, .12, .17), Q - .05, 0, 'wood', seed=23, straw=.040)
+    for k, z in enumerate((.16, .70, 1.26)):
+        b.mark('free_%d' % (k + 1), (midx, y1 + .055, z), 90)
     crocks.PLAINER[0] = True
     # highest: the store. Oil in big jars, seed and spice in open pots
     for k, (z, rr, hh) in enumerate(((-3.22, .13, .40), (-2.90, .11, .33), (1.16, .115, .34), (1.47, .13, .39))):
         crocks.jug(b, (topx + r.uniform(-.015, .015), y2, z), rr, hh, 'cork' if k != 1 else 'cloth', k * .9, 2, ('green', 'honey', 'pale', 'green')[k], k)
-    b.mark('also_oil_8', (topx, y2 + .17, 1.32), 90)
+    b.mark('also_oil_1', (topx, y2 + .17, 1.32), 90)
     for k, (z, rr, hh, full) in enumerate(((-2.50, .125, .20, 'peas'), (-2.03, .12, .22, 'lentils'), (-1.55, .125, .18, 'flour'), (-.70, .115, .17, 'peppercorn'), (-.40, .11, .20, 'turmeric'))):
         crocks.crock(b, (topx + .01, y2, z), rr, hh, full, heap=.055, seed=k + 3, turn=k * 1.3, look=('milk', 'green', 'red', 'leek', 'honey')[k])
-        if full in ('peas', 'lentils', 'flour'):                 # beside each stands a small one of it, ready to be taken
-            b.mark('ware_%s_2' % full, (topx + .03, y2, z + .235), 90)
-    b.mark('ware_black_pepper_2', (topx + .02, y2, -.94), 90), b.mark('ware_turmeric_2', (topx + .02, y2, -.17), 90)
-    b.mark('also_black_pepper_1', (topx + .01, y2 + .17, -.70), 90), b.mark('also_turmeric_1', (topx + .01, y2 + .20, -.40), 90)
+        b.mark('also_%s_1' % full.replace('peppercorn', 'black_pepper'), (topx + .01, y2 + hh, z), 90)      # out of these the small ones are filled
+    for k, (dx, z) in enumerate(((-.06, -1.35), (-.05, -1.11), (-.06, -.89), (.065, -1.23), (.06, -.99))):
+        pot(b, 'black_pepper_2', 'pepper_bowl', (topx + dx, y2, z), k * 1.7)
+    for k, (dx, z) in enumerate(((-.062, -.215), (-.055, -.085), (.062, -.225), (.06, -.10))):
+        pot(b, 'turmeric_2', 'turmeric_bowl', (topx + dx, y2, z), k * 2.3)
     crocks.crock(b, (topx, y2, .12), .125, .25, top='cloth', look='pale', seed=7), crocks.crock(b, (topx + .01, y2, .40), .11, .20, top='clay', look='honey', seed=8), crocks.crock(b, (topx, y2, .70), .12, .23, top='cloth', look='green', seed=9)
     crocks.PLAINER[0] = False
-    b.mark('also_honey_7', (topx, y2 + .12, .40), 90)
+    b.mark('also_honey_1', (topx, y2 + .12, .40), 90)
     for name, z in (('potato', -3.05), ('tomato', -2.32), ('beetroot', -1.50), ('cucumber', -.55), ('onion', .62), ('carrot', 1.32)):
         b.mark('price_' + name, (f[0][1] + .012, y0 - .058, z), 90)
     for name, z in (('lemon', -3.10), ('pepper', -2.50), ('garlic', -1.82), ('chili', -1.24), ('mushroom', -.52)):
@@ -460,15 +480,27 @@ def stairs(b, r):
 # ------------------------------------------------------------ the back wall: open sacks and a bin with grain
 def back(b, r):
     zb = -b.d + .12
-    for k, (kind, inside, x, rr, hh, sl) in enumerate((('lentils', 'lentils', -1.02, .29, .56, (.02, .05)), ('peas', 'peas', -.30, .26, .50, (-.03, .06)), ('flour', 'flour', .48, .33, .66, (.03, .04)))):
+    # grain stays off the damp floor: a low stage of boards, the big sacks at the back, and before each the small ones that were filled out of it
+    x0, x1, hi = -1.46, .84, .20
+    for k in range(6):
+        z = zb - .04 + (k + .5) * 1.46 / 6
+        b.plank((x0 + b.r.uniform(-.02, .02), hi - .022, z), (x1 + b.r.uniform(-.02, .02), hi - .022, z), 1.46 / 6 - .012, .044, UP, 'warm', 3, .006, wob=.05)
+    for x in (x0 + .16, (x0 + x1) / 2 - .1, x1 - .18):
+        b.plank((x, (hi - .044) / 2, zb - .02), (x, (hi - .044) / 2, zb + 1.38), .09, hi - .044, UP, 'wood', 2, .006, wob=.08)
+    b.plank((x0 + .01, hi - .095, zb + 1.405), (x1 - .01, hi - .095, zb + 1.405), .10, .024, (0, 0, 1), 'green', 2, .004, wob=.05)
+    b.stop(((x0 + x1) / 2, hi / 2, zb + .69), ((x1 - x0) / 2, hi / 2, .73))
+    for k, (kind, what, x, rr, hh, sl) in enumerate((('lentils', 'lentil_sack', -1.165, .235, .50, (.02, .05)), ('peas', 'pea_sack', -.60, .22, .46, (-.02, .06)), ('chickpeas', 'chickpea_sack', -.045, .235, .53, (.02, .04)), ('flour', 'flour_sack', .53, .255, .57, (.02, .04)))):
+        small = [(x + dx, dz) for dx, dz in ((-.155, .90), (.005, .89), (.16, .905), (-.08, 1.055), (.085, 1.06), (-.165, 1.215), (-.003, 1.225), (.155, 1.21))]
         z = zb + .42 - .03 * (k % 2)
-        crocks.sack(b, (x, 0, z), rr, hh, inside, k, sl, .085)
-        b.drum((x, hh * .5, z), rr * 1.03, hh * .5)
-        b.mark('ware_' + kind, (x + hh * sl[0], hh * .87 + .06, z + hh * sl[1]), 0)
-        b.mark('price_' + kind, (x, hh * .52, z + rr * 1.06 + hh * sl[1] * .6), 0)
-    for x, z, rr, hh, k in ((1.20, zb + .36, .27, .66, 5), (.86, zb + .98, .22, .54, 6)):        # and those that wait behind them, still tied
+        crocks.sack(b, (x, hi, z), rr, hh, kind, k, sl, .085)
+        b.drum((x, hi + hh * .5, z), rr * 1.03, hh * .5)
+        b.mark('also_%s_2' % kind, (x + hh * sl[0], hi + hh * .87 + .06, z + hh * sl[1]), 0)
+        b.mark('price_' + kind, (x, hi - .095, zb + 1.42), 0)
+        for i, (xx, zz) in enumerate(small):
+            stock.sell(b, kind, what, place((xx, hi, zb + zz), i * 2.1 + k, 0, 0, SMALL))
+        b.stop((x, hi + .06, zb + 1.055), (.27, .06, .24))
+    for x, z, rr, hh, k in ((1.24, zb + .40, .27, .66, 5),):      # and one that waits, still tied
         crocks.shut_sack(b, (x, 0, z), rr, hh, k, (-.03, .05))
-    b.mark('ware_chickpeas', (1.67, .005, zb + .78), 20), b.mark('price_chickpeas', (1.67, .12, zb + .945), 0)      # a small open sack on the floor beside them
         b.drum((x, hh * .42, z), rr * 1.02, hh * .42)
     # flat baskets for sieving grain hang on the wall, no two of one size, none over the other
     for x, y, q in ((-.95, 2.50, .27), (-.28, 2.72, .20), (.28, 2.38, .235), (-3.75, 1.62, .25), (-4.05, 2.22, .19)):
@@ -482,8 +514,7 @@ def back(b, r):
         b.plank((x, y - .02, z - .15), (x, y - .24, z - .14), .05, .04, (0, 0, 1), 'wood'), b.plank((x, y - .23, z - .14), (x, y - .025, z + .11), .045, .035, UP, 'wood')
     for k, (x, q, hh) in enumerate(((-3.72, .17, .20), (-3.32, .14, .15), (-2.92, .165, .24), (-1.78, .15, .19))):
         crocks.basket(b, (x, y + .02, z), q, hh, flare=1.18, handle=.15 if k == 1 else None)
-    for k, (x, q) in enumerate(((-2.55, 1.5), (-2.22, 1.15))):
-        crocks.food(b, 'pumpkin', (x, y + .02, z), k * 2.1, q)
+    crocks.crock(b, (-2.44, y + .02, z), .13, .23, top='lid', look='pale', seed=14)
     # a shelf over them that ends where the trunk stands before it
     y, dp = 1.32, .30
     for y, x0, x1, dp in ((1.30, -1.42, 1.02, .30), (1.80, -1.30, .72, .25)):
@@ -492,22 +523,28 @@ def back(b, r):
         for x in (x0 + .22, x1 - .20):
             b.plank((x, y - .02, z + .015), (x, y - .22, z + .03), .05, .04, (0, 0, 1), 'wood'), b.plank((x, y - .21, z + .03), (x, y - .025, z + dp - .04), .045, .035, UP, 'wood')
     z = -b.d + .16
-    for k, (x, rr, hh) in enumerate(((-1.24, .100, .29), (-1.00, .085, .24), (-.77, .095, .27))):
+    for k, (x, rr, hh) in enumerate(((-1.24, .100, .29), (-1.02, .085, .24))):
         crocks.jug(b, (x, 1.318, z), rr, hh, 'cork' if k % 3 else 'cloth', k * .9, seed=k + 10)
     for k, (x, rr, hh) in enumerate(((-.22, .105, .20), (.03, .090, .17), (.27, .10, .22))):
         crocks.crock(b, (x, 1.318, z), rr, hh, top=('lid', 'cloth', 'clay')[k], look=('milk', 'red', 'honey')[k], seed=k + 11)
-    for k, (dx, x) in enumerate(((.03, .52), (-.05, .67), (.02, .82))):
-        if k != 1:
-            crocks.food(b, 'honey_pot', (x, 1.318, z + dx), k * 1.3)
-    b.mark('ware_oil_3', (-.54, 1.318, z), 0), b.mark('ware_honey_3', (.67, 1.318, z), 0)
-    b.mark('also_oil_5', (-.77, 1.45, z), 0), b.mark('also_honey_4', (.03, 1.42, z), 0), b.mark('also_honey_5', (.52, 1.38, z), 0), b.mark('also_honey_6', (.82, 1.38, z), 0)
+    for k, (x, dx) in enumerate(((-.845, .03), (-.43, .03), (-.705, -.04), (-.565, .04))):
+        pot(b, 'oil_2', 'oil_cruet', (x, 1.318, z + dx), k * 1.9 + .5)
+    b.mark('also_oil_2', (-1.02, 1.45, z), 0), b.mark('also_honey_2', (.03, 1.42, z), 0)
+    for k, (dx, x) in enumerate(((.03, .52), (.02, .84), (-.05, .68))):
+        pot(b, 'honey_2', 'honey_pot', (x, 1.318, z + dx), k * 1.3)
     z = -b.d + .135
-    for k, x in enumerate((-1.18, -1.00, -.82, -.63)):
-        crocks.food(b, 'honey_pot', (x, 1.818, z + .02 * (k % 2)), k * 2.2)
-    for k, (x, rr, hh) in enumerate(((-.30, .085, .24), (-.08, .095, .28), (.15, .08, .22))):
+    for k, (x, rr, hh) in enumerate(((-1.05, .09, .25), (-.16, .095, .28), (.10, .08, .22))):
         crocks.jug(b, (x, 1.818, z), rr, hh, turn=k * 1.4, seed=k + 15)
     crocks.basket(b, (.50, 1.818, z), .13, .13)
     crocks.PLAINER[0] = False
+
+
+SMALL = .64                                                    # as large as the bag one carries home is the sack at the cart
+
+
+def pot(b, place_, kind, at, turn=0., near=True):
+    """one more that can be bought. What stands there first is taken last"""
+    stock.sell(b, place_, kind, place(at, turn), near)
 
 
 def sieve(b, at, q):
@@ -539,15 +576,14 @@ def nook(b, r):
     b.stop((x, top / 2, (z0 + z1) / 2), (.31, top / 2, (z1 - z0) / 2 + .05))
     y = top + .013
     f = x - .10
-    for name, z in (('oil', -3.10), ('honey', -2.35), ('black_pepper', -1.62), ('turmeric', -.92)):
-        b.mark('ware_' + name, (f, y, z), -90)
+    for name, z in (('oil', -3.10), ('honey', -2.35), ('black_pepper', -1.62), ('turmeric', -.92), ('salt', -.49)):
         b.mark('price_' + name, (x - .325, top - .055, z), -90)
     # beside each what it comes out of: big oil jars, honey in closed pots, two open ones with spice
     crocks.jug(b, (x + .02, y, -3.39), .125, .40, turn=.5, look='green', seed=2), crocks.jug(b, (x + .06, y, -2.82), .11, .34, 'cloth', 1.1, look='leek', seed=5)
     crocks.crock(b, (x + .06, y, -2.09), .12, .21, top='clay', look='honey', seed=2), crocks.crock(b, (x + .08, y, -2.60), .095, .18, top='cloth', look='pale', seed=3)
     crocks.crock(b, (x + .03, y, -1.33), .115, .13, 'peppercorn', heap=.05, seed=3), crocks.crock(b, (x + .03, y, -.60), .12, .12, 'turmeric', heap=.06, seed=4)
     for k, (what, z) in enumerate((('oil', -3.39), ('oil', -2.82), ('honey', -2.09), ('honey', -2.60), ('black_pepper', -1.33), ('turmeric', -.60))):
-        b.mark('also_%s_%d' % (what, 11 + k), (x, y + .12, z), -90)
+        b.mark('also_%s_%d' % (what, 3 + k), (x, y + .12, z), -90)
     for yy, dp, a0, a1 in ((1.52, .26, -3.45, -.62), (1.98, .22, -3.30, -.95)):
         b.plank((w - dp / 2 - .01, yy, a0), (w - dp / 2 - .01, yy, a1), dp, .034, UP, 'warm', 3, .006, -.012, .04)
         for z in (a0 + .3, a1 - .25):
@@ -558,22 +594,26 @@ def nook(b, r):
             for k, (z, rr, hh) in enumerate(((-3.31, .085, .25), (-3.09, .095, .28), (-2.86, .08, .23))):
                 crocks.jug(b, (xx, y_, z), rr, hh, turn=k, seed=k + 20)
             for k, z in enumerate((-2.60, -2.44, -2.28, -2.11)):
-                crocks.food(b, 'honey_pot', (xx + .02 * (k % 2), y_, z), k * 1.9)
+                pot(b, 'honey', 'honey_pot', (xx + .02 * (k % 2), y_, z), k * 1.9, .7)
             for k, z in enumerate((-1.86, -1.72, -1.58, -1.44)):
-                crocks.food(b, 'pepper_bowl', (xx - .03 + .05 * (k % 2), y_, z), k * 1.7)
+                pot(b, 'black_pepper', 'pepper_bowl', (xx - .03 + .05 * (k % 2), y_, z), k * 1.7, .8)
             for k, z in enumerate((-1.20, -1.06, -.92, -.77)):
-                crocks.food(b, 'turmeric_bowl', (xx - .03 + .05 * (k % 2), y_, z), k * 2.3)
-            for k, (what, z) in enumerate((('oil', -3.09), ('honey', -2.36), ('black_pepper', -1.65), ('turmeric', -.99))):
-                b.mark('also_%s_%d' % (what, 21 + k), (xx, y_ + .06, z), -90)
+                pot(b, 'turmeric', 'turmeric_bowl', (xx - .03 + .05 * (k % 2), y_, z), k * 2.3, .8)
         else:
             for k, (z, rr, hh) in enumerate(((-3.18, .09, .18), (-2.95, .08, .15), (-2.72, .095, .20))):
                 crocks.crock(b, (xx, y_, z), rr, hh, top=('cloth', 'clay', 'cloth')[k], look=('green', 'honey', 'red')[k], seed=k + 15)
             for k, (z, rr, hh) in enumerate(((-2.36, .08, .23), (-2.14, .09, .26), (-1.92, .075, .21))):
                 crocks.jug(b, (xx, y_, z), rr, hh, turn=k * 1.2, seed=k + 25)
             for k, z in enumerate((-1.60, -1.44, -1.28, -1.11)):
-                crocks.food(b, 'oil_cruet', (xx, y_, z), k * 1.4)
-            for k, (what, z) in enumerate((('honey', -2.95), ('oil', -2.14), ('oil', -1.36))):
-                b.mark('also_%s_%d' % (what, 31 + k), (xx, y_ + .08, z), -90)
+                pot(b, 'oil', 'oil_cruet', (xx, y_, z), k * 1.4, .7)
+    # and on the board at the hip, before the big ones, what one reaches for first
+    for what, kind, k0, all_ in (('oil', 'oil_cruet', .4, ((.02, -3.10), (-.20, -3.38), (-.21, -2.80), (-.20, -3.19), (-.21, -2.99))),
+                                 ('honey', 'honey_pot', 1., ((.0, -2.35), (-.20, -2.58), (-.21, -2.02), (-.19, -2.395), (-.21, -2.21))),
+                                 ('black_pepper', 'pepper_bowl', 2., ((.0, -1.70), (.01, -1.56), (-.20, -1.76), (-.19, -1.49), (-.20, -1.625))),
+                                 ('turmeric', 'turmeric_bowl', 3., ((.0, -.97), (.01, -.84), (-.20, -1.05), (-.19, -.78), (-.20, -.915))),
+                                 ('salt', 'salt_cellar', 4., ((.02, -.365), (-.20, -.345), (-.205, -.635), (-.195, -.49)))):
+        for k, (dx, z) in enumerate(all_):
+            pot(b, what, kind, (x + dx, y, z), k0 + k * 1.7)
     crocks.PLAINER[0] = False
     # under the window a chest to sit down on, with a cushion; a candle that has run down and a pot of sage on the sill
     easy(b, furniture.chest, (3.62, 0, -d + .40), 0, 1.36, .50, .47, 4)
@@ -604,7 +644,7 @@ def nook(b, r):
 def barrow(b, r):
     s = Bag(31)
     y = .60
-    L, W = .74, .40                                             # half its length (z), half its width (x)
+    L, W = .62, .37                                             # half its length (z), half its width (x)
     for k in range(5):
         x = -W + (k + .5) * 2 * W / 5
         s.plank((x, y, -L), (x, y, L), 2 * W / 5 - .012, .034, UP, 'warm', 2, .005, wob=.04)
@@ -620,19 +660,14 @@ def barrow(b, r):
         wheel(u, (0, 0, 0), .36, 0, 9)
         s.take(u, place((q * (W + .10), .36, -.30), Q))
     crocks.litter(s, (0, y + .02, 0), W, L, .085, 3)
-    for x, z, q, k in ((-.17, -.50, .165, 3), (.19, -.47, .145, 4), (.02, -.22, .125, 5)):      # the heavy ones at the back, over the wheels
-        crocks.food(s, 'pumpkin', (x, y + .085, z), k * 2.1, q / .072)
     m = place((-.70, 0, .62), .16)
     b.take(s, m)
     to = lambda x, yy, z: m[:3, :3] @ v3(x, yy, z) + m[:3, 3]
     b.stop(tuple(to(0, .385, 0)), (W + .10, .385, L + .08), .16)
-    b.pile('pumpkin', to(0, y + .13, .10), (.28, .56), 31, .16)
+    b.pile('pumpkin', to(0, y + .13, 0), (.26, .51), 42, .16, out=.07)
     b.mark('price_pumpkin', to(W + .032, y + .11, .15), 90 + math.degrees(.16))
-    # the big ones, that nobody can lift, sit on the floor
-    for x, z, q, k in ((-.62, -1.02, .30, 0), (-.10, -1.30, .21, 1), (.52, -.55, .17, 2)):
-        gourd(b, to(x, 0, z), q, k)
     # some have rolled off
-    b.pile('pumpkin', to(-.10, .06, 1.62) * [1, 0, 1] + UP * .06, (.12, .12), 3, .3, ware=False)
+    b.pile('pumpkin', to(-.10, .06, 1.62) * [1, 0, 1] + UP * .06, (.12, .12), 3, .3, ware='pumpkin_2')
     crocks.basket(b, to(.72, 0, -.98) * [1, 0, 1], .27, .24, floor=.12)
     c = to(.72, .2, -.98)
     b.drum(tuple(c * [1, 0, 1] + UP * .12), .29, .12)
@@ -640,19 +675,13 @@ def barrow(b, r):
     b.pile('potato', c * [1, 0, 1] + UP * .21, (.16, .16), 20, round_=True, ware='potato_2')
 
 
-def gourd(b, at, q, k):
-    """a big pumpkin, as many a one grows behind the house: the small ones' own shape"""
-    crocks.food(b, 'pumpkin', np.asarray(at) * [1, 0, 1], k * 2.1 + .4, q / .072)
-    b.drum((at[0], q * .6, at[2]), q, q * .6)
-
-
 # ------------------------------------------------------------ between door and hatch: tubs of water with green in them
-MODEL = foods.model                                             # plain.py puts a simpler one in its place
+MODEL = foods.model                                             # plain.py puts a simpler one in its place, but they stand where they stand
 
 
 def bunches(b, kind, at, r, high, rings, near):
     """the game's own bunches close together in a tub: stalks down, leaves up and out over the rim, nothing through the wall. at: the middle of its foot, r: inside its wall. rings: (how many, how far out the stalks stand, how high, lean in degrees)"""
-    v = foods.model(kind, near)[0]
+    v = MODEL(kind, 2.6)[0]
     lo, hi = v.min(0), v.max(0)
     e = np.random.default_rng(len(kind))
     for k, (n, out, foot, lean) in enumerate(rings):
@@ -671,7 +700,7 @@ def bunches(b, kind, at, r, high, rings, near):
                 if not ((np.hypot(p[:, 0], p[:, 2]) > r - .004) & (p[:, 1] < high + .006)).any():
                     break
                 m[1, 3] += .003
-            foods.into(b, kind, m, near)
+            stock.sell(b, kind, kind, m, near)
 
 
 def front(b, r):
@@ -679,11 +708,10 @@ def front(b, r):
     for x, kind, rr, hh in ((-1.12, 'spinach', .178, .42), (-.62, 'parsley', .155, .35)):
         z = zf - .34
         b.barrel((x, 0, z), rr, hh, 18, 'wood', full=None, hoops=(.2, .82), belly=1.04)
-        few = foods.model is not MODEL                           # the phone's room
-        b.leafy = getattr(b, 'leafy', []) + [((x, hh, z), .36)]
+        crocks.turned(b, [(rr - .020, 0), (.001, .001)], (x, hh * .80 + .012, z), 'glaze', 18)      # water, seen once the green is gone
         # like shingles: the outer ones lie out over the rim, the inner ones over their stalks, and on top the one that can be taken
-        rings = ((8, .04, hh - .055, 57), (5, -.03, hh - .015, 52)) if kind == 'spinach' else ((8, .035, hh - .06, 56), (6, -.012, hh - .035, 54), (3, -.055, hh - .005, 48))      # parsley has the smaller heads
-        bunches(b, kind, v3(x, 0, z), rr - .022, hh, [((n * 3 + 2) // 4 if few else n, *q) for n, *q in rings], 3.3 if kind == 'spinach' else 2.6)
+        rings = ((7, .04, hh - .055, 57), (4, -.03, hh - .015, 52)) if kind == 'spinach' else ((9, .035, hh - .06, 56), (5, -.022, hh - .025, 52))      # parsley has the smaller heads
+        bunches(b, kind, v3(x, 0, z), rr - .022, hh, rings, 2.6 if kind == 'spinach' else 2.1)
         b.drum((x, hh / 2, z), rr + .01, hh / 2)
         b.pile(kind, (x, hh + .015, z), (.01, .01), 1, math.pi / 2, round_=True, lies='stand', up=.085)      # it leans to the wall, its face to whoever stands before it
         b.mark('price_' + kind, (x, hh * .45, z - rr - .02), 180)
@@ -733,30 +761,9 @@ def above(b, r, twigs):
         h.called.append(called)
     L, D, F, K = (b.limbs[k] for k in ('left', 'desk', 'loft', 'back'))
     low = lambda line, i: np.array(line[i]) - UP * .06
-    # over the counter and the way to it: garlic and onions
-    for line, i, long, what, rr, n in ((D, 7, 1.25, 'garlic', .046, 8), (D, 9, 1.05, 'onion', .052, 7), (D, 12, 1.30, 'garlic', .046, 8), (L, 6, 1.30, 'onion', .052, 7), (L, 9, 1.10, 'garlic', .044, 7)):
-        at = low(line, i)
-        def make(q, a, long=long, what=what, rr=rr, n=n, i=i):
-            q.tube([a, a - UP * (long - .73)], .006, 5, 'rope')
-            crocks.braid(q, a - UP * (long - .70), .70, what, i, near=.4)
-        hung(at, long, make)
-    # herbs in rows along the two poles
-    for x, zs in ((-2.55, (-3.3, -2.75, -1.75, -1.2, 1.75, 2.7)), (3.42, (-.55, .05, .60))):
-        for k, z in enumerate(zs):
-            a = v3(x, float(roof(b, x)) - .33, z)
-            long = .95 + .22 * (k * 7 % 4) / 3 if x < 0 else .72
-            def make(q, a, long=long, k=k):
-                q.tube([a, a - UP * (long - .43)], .005, 5, 'rope')
-                crocks.herbs(q, a - UP * (long - .41), ('parsley', 'spinach', 'parsley')[k % 3], k, 1.5, near=.5)
-            hung(a, long, make)
-    # chilies on strings, down from the rafters by the front wall
-    for k, x in enumerate((-.62, -.15)):
-        a = v3(x, 3.55 + .1 * k, b.d - .30)
-        def make(q, a, k=k):
-            crocks.chilies(q, a, .72 + .12 * k, k, near=.7)
-        hung(a, 1.1, make)
-    # baskets on ropes: the hoist over the barrow, and two smaller ones
-    for at, y, rr, kind in ((low(L, 11), 2.42, .30, 'straw'), (low(K, 10), 2.55, .24, None), (v3(-2.55, float(roof(b, 2.55)) - .33, .55), 2.45, .22, 'straw')):
+    # no food up here: nobody could reach it (strung() has it at the front wall). Baskets on ropes: the hoist over the barrow, a smaller one, and one over the counter
+    pole = lambda x, z: v3(x, float(roof(b, x)) - .33, z)
+    for at, y, rr, kind in ((low(L, 11), 2.42, .30, 'straw'), (pole(-2.55, .55), 2.45, .22, 'straw'), (low(D, 11), 2.60, .21, 'straw')):
         def make(q, a, y=y, rr=rr, kind=kind):
             c = v3(a[0], y, a[2])
             crocks.PLAINER[0] = True

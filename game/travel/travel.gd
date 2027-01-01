@@ -492,7 +492,7 @@ var _calls := 0                  # it is on its way: 1 to the cart, -1 home
 
 ## it stands between the shafts, or steps in there
 func harnessed() -> bool:
-	return horse != null and horse.led.is_valid()
+	return horse != null and horse.led.is_valid() and horse.led.get_object() == self        # (or somebody rides it, see ride/ride.gd)
 
 
 ## it stands there and waits for its harness
@@ -534,7 +534,7 @@ func _horse_home() -> void:
 func _mind_horse(dt: float) -> void:
 	var on_it := int(poles.where == "cart") + int(pot.where == "cart")
 	_begun = maxf(0.0, _begun - dt)
-	var needs := way != null and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
+	var needs := way != null and not _horse_is_out() and (may_pack() or not home()) and not rolls.on and (on_it > 0 and packing or _begun > 0.0 or hitched or train.tied or not home())      # you begin to pack, and it sees that you are leaving: it is there when you are done
 	wanted = needs
 	if wanted and not harnessed() and _calls != 1:
 		_call_horse(true)
@@ -636,7 +636,13 @@ func something_away() -> bool:
 
 ## why the sign can't be turned now, in a few words. "": it can
 func sign_waits() -> String:
-	return "" if packing else "First put the new cart in its place" if not may_pack() else "Roll the cart to its place first" if rolls.on else "First set up this camp" if not _ever and home() else ""
+	return "" if packing else "Fetch the horse first" if _horse_is_out() else "First put the new cart in its place" if not may_pack() else "Roll the cart to its place first" if rolls.on else "First set up this camp" if not _ever and home() else ""
+
+
+## somebody rides it, or left it somewhere
+func _horse_is_out() -> bool:
+	var r := kitchen.get_node_or_null("Ride") as Ride
+	return r != null and r.away()
 
 
 func _may_sign(_who: int, road: bool) -> bool:

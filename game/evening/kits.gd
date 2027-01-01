@@ -23,6 +23,7 @@ const ALL := {
 	baskets = {things = [39511, 39512, 39513], journey = [39511]},
 	saws = {things = [Woods.SAW, Woods.LONG_SAW]},
 	barrow = {things = [Woods.BARROW]},
+	saddle = {things = Gather.SADDLE, journey = true},       # its two baskets. Without it one rides on the blanket, see ride/ride.gd
 }
 const PARTS := ["beef", "tray", "rods"]                      # these begin to come with them, but are like other gifts
 const ON := {pan = "stoves", burger = "stoves", ramen = "stoves", masgouf = "stoves", flour = "cutting"}      # what other gifts stand on, see COUNTER in core/places.gd
@@ -76,6 +77,8 @@ func begin(owned: Array, journey: bool, new: bool) -> void:
 		for number: int in things(id, journey):
 			if theirs:
 				_laid(number)
+				if new and kitchen.thing(number) == null:    # not among what the kitchen is built with: the saddle's baskets
+					lay(number)
 			else:
 				kitchen._laid = kitchen._laid.filter(func(p: Array) -> bool: return p[1] != number)
 				if new:
@@ -134,7 +137,7 @@ func give(id: String) -> void:
 ## one thing comes, at its place
 func lay(number: int) -> void:
 	match number:
-		39511, 39512, 39513:
+		39511, 39512, 39513, 39514, 39515:
 			(kitchen.get_node("Gather") as Gather).hang(number)
 			return
 		Woods.SAW, Woods.LONG_SAW, Woods.BARROW:

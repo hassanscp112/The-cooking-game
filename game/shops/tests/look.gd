@@ -2,7 +2,7 @@ extends Node
 ## Pictures of the shops' insides, in the look of the game, without the forest round them.
 ##   godot res://shops/tests/look.tscn -- OUT_DIR HOUR plain|real|there shop:camera ...      shop alone: all its cameras. shop:x,y,z,tx,ty,tz,fov: a place of your own
 ## "there": not alone but in their houses in the village, with the street before the door.
-## SOLD=tea,mortar  LOWER=manqal:0.5  in the environment: what is bought, and what is on its way down
+## SOLD=tea,mortar  LOWER=manqal:0.5  in the environment: what is bought, and what is on its way down. LEFT=0.5: so much of the goods is still there
 
 const CAMS := {
 	grocery = {street = [-1.0, 1.7, 9.0, .4, 1.9, 3.5, 70], door = [-2.7, 1.62, 3.9, .8, 1.35, -1.6, 76], way = [-2.4, 1.62, 3.3, -2.4, 1.2, -3.8, 74], left = [-.6, 1.62, 1.6, -4.6, .7, -1.3, 72], buy = [.75, 1.62, 1.2, 3.3, 1.05, 1.75, 70], tree = [-.9, 1.62, 1.1, 1.9, 1.9, -1.4, 74], nook = [2.9, 1.62, -1.6, 4.9, 1.0, -2.4, 78], up = [-1.8, 1.62, 2.2, 1.3, 4.1, -1.0, 80], back = [-2.0, 1.62, -.4, .3, .9, -3.8, 72], front = [-1.7, 1.62, -1.9, -.2, .8, 3.8, 76], fromback = [-2.3, 1.62, -3.6, .6, 1.3, 1.5, 76]},
@@ -45,7 +45,12 @@ func _ready() -> void:
 					o.hide()
 				shops[what] = Shops.make(what, a[2] == "plain")
 				see.view.add_child(shops[what])
-			shops[what].show_tops()
+			var much := OS.get_environment("LEFT")            # LEFT=0.5: half of everything is sold
+			if much and shops[what].places():
+				for p: String in shops[what].places():
+					shops[what].left(p, roundi(shops[what].on_shelf(p) * float(much)))
+			else:
+				shops[what].show_tops()
 			for id in OS.get_environment("SOLD").split(",", false):
 				shops[what].owned(id, true)
 			for l in OS.get_environment("LOWER").split(",", false):       # LOWER=manqal:0.5,mortar:1

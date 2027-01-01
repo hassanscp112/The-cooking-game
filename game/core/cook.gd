@@ -29,6 +29,7 @@ var air := 0.0                   # how high the feet are off the ground
 var sits := Callable()           # somebody wheels you about: gives the place you sit on, in the world. See wood/barrow.gd
 var gets_out := Callable()       # and what happens when you want to get up again
 var steers := false              # the walking keys belong to what you sit on, so only a jump gets you up. See travel/travel.gd
+var rides: Node                  # the horse they sit on has it: ride/ride.gd. Both legs hang down then, one at each side
 var on_log := {}                 # the log you sit on, if it is one: a line of Clearing.camp().bars. See yum/yum.gd
 var chews := 0.0                 # seconds: something is in the mouth
 var lap := Callable()            # sitting, idle hands wait here and not on the knees: lap(side) in the world. The reins, see travel/travel.gd
@@ -150,7 +151,7 @@ func table_yaw() -> float:
 
 ## where an idle hand waits: ready in front of you, or hanging down
 func rest_place(n: int, ready := 0.0) -> Transform3D:
-	if n == 1 and burden != null:
+	if n == 1 and burden != null and rides == null:          # on a horse the hand has a rein, and the basket hangs on the arm all the same
 		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
