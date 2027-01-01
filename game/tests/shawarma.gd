@@ -1,5 +1,6 @@
 extends "res://tests/moving.gd"
 ## Shawarma, lying over the coals and standing before them:   godot --headless --fixed-fps 60 res://tests/shawarma.tscn [-- _shaving ...]
+## JOURNEY=1 before it: the same on a journey, where the hands are asked other questions first
 ## (the hands and the walking come from tests/moving.gd)
 
 static var SPIT := OnTable.by("spit", Vector2(-5.13, 5.16))           # where a cook stands
@@ -19,6 +20,13 @@ func _process(_dt: float) -> void:
 	var h := f.hand() if c else null
 	if h and h.held:
 		_gap = maxf(_gap, h.shown.origin.distance_to(h.held.global_transform * (h.grip if h._bar.is_empty() or h.turning() else h._so).origin))
+
+
+func wait(secs: float) -> void:
+	if k and OS.has_environment("JOURNEY") and not Journey.on:
+		(k.get_node("Journey") as Journey).sets_out(Journey.with_both_carts().parts.Journey)
+		print("on a journey ", Journey.on)
+	await super(secs)
 
 
 func part() -> Shawarma:
@@ -223,6 +231,11 @@ func _into_a_bread() -> void:
 	await click()
 	await wait(0.8)
 	var b := f.hand().held as Flatbread
+	if Journey.on and b == null:                             # this pile isn't on the first cart, see Journey.GONE
+		b = a_bread(Vector3(-0.40, Kitchen.TOP + 0.04, 0.50))
+		k.grab(f.hand(), b, b.easy_grip(f.hand().side, Vector3.ZERO, Vector3.BACK))
+		await wait(0.6)
+		_gap = 0.0                                           # it came from afar
 	check("a bread comes along from the pile", b != null, f.hand().held)
 	if b == null:
 		return
