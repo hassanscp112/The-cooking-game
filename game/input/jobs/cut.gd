@@ -22,6 +22,7 @@ const BOARD := 0.30              # and on a cutting board, where there is nothin
 const AHEAD := Vector3(-0.50, 0, -1.0)      # how the knife lies in the hand if nothing speaks against it: away from you, a little inwards
 const PUSH := 0.045              # metres along the blade in one go: you want to go away from here with your slices
 const PAST := 0.130              # or so far on past the end of the food
+const FAR_PAST := 0.200          # and so far, slanting towards a pot, while half of the food is still uncut: that half stays
 const AWAY := 0.30               # metres you may be ahead of the knife
 const AGAIN := 0.90              # seconds since you turned round last: who goes quickly to and fro wants to cut on, not away
 const LATER := 0.45              # a push still counts for so many seconds, if the blade was going down just then
@@ -1117,6 +1118,8 @@ func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true
 			_past += maxf(0.0, go.dot(n) * out) + 1.5 * maxf(0.0, go.dot(f.cook.facing() * Vector3.FORWARD))
 		past = _past > PAST and not _rubbing() and (_cuts().heap.stub(_food) or _cuts().heap.bit(_food)) and _nothing_there(n * out) and not _more_that_way(n * out) and not _more_that_way(-n * out)
 		var away := signf(along.dot(f.cook.facing() * Vector3.FORWARD)) * _push
+		if not past and _past > FAR_PAST and away > 0.5 * absf(_slide) and not _rubbing() and _nothing_there(n * out) and not _more_that_way(n * out):
+			past = _sweeper().pot_that_way(_at, along * _push + n * _slide, 0.45) != null      # half of it is still whole, but you are plainly on your way to a pot
 		if past or not _rubbing() and (away > much and away > straight * absf(_slide) or -away > much and -away > 2.5 * absf(_slide)):
 			_later = LATER
 			_sent = along * _push + n * _slide
@@ -1152,8 +1155,12 @@ func _nothing_there(way: Vector3) -> bool:
 	return true
 
 
+func _sweeper() -> HandJob:
+	return f.jobs.filter(func(j: HandJob) -> bool: return j.has_method("pot_that_way"))[0] as HandJob
+
+
 func _away_with(first: Food, dt: float) -> Transform3D:
-	var sweep := f.jobs.filter(func(j: HandJob) -> bool: return j.has_method("pot_that_way"))[0] as HandJob
+	var sweep := _sweeper()
 	var held := _pressed
 	_later = 0.0
 	_pressed = false
