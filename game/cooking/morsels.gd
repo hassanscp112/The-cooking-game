@@ -22,6 +22,7 @@ const SLOW := Vector4(0.15, 0.10, 20.0, 1.5)     # in a pot everybody works it o
 var kitchen: Kitchen
 var all := {}                    # number -> Morsel
 var now := 0.0                   # seconds since the kitchen opened; not the clock, so that tests can run fast
+var dusting := Dusting.new()     # what was strewn on it, to be seen
 var _new := {}                   # what the friends have not heard of
 var _tell := 0.0
 var _step := 0.0
@@ -39,6 +40,9 @@ static func at(k: Kitchen) -> Morsels:
 
 
 func _ready() -> void:
+	dusting.name = "Dusting"
+	dusting.kitchen = kitchen
+	add_child(dusting)
 	kitchen.child_entered_tree.connect(_new_piece)
 	kitchen.stirred.connect(func(v: Item, _by: Item, turn: float) -> void:
 		if absf(turn) > 0.4:
@@ -130,6 +134,35 @@ func _please_season(id: int, tastes: Dictionary) -> void:
 		if not t in Flavour.ALL or not (tastes[t] is float or tastes[t] is int) or not is_finite(tastes[t]) or tastes[t] < 0.0 or tastes[t] > 200.0:
 			return
 	season(it, tastes)
+
+
+## Something dry was strewn or rubbed on it: one tastes it, and sees what it is. Anybody may call it
+func rub(it: Item, what: String, much: float) -> void:
+	if not kitchen.host():
+		if kitchen.linked():
+			_please_rub.rpc_id(1, it.id, what, much)
+		return
+	season(it, {salt = much} if what == "salt" else Flavour.of(what, much))
+	if what != "salt":
+		Flavour.add(_own(it).rubbed, {what: much})
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _please_rub(id: int, what: String, much: float) -> void:
+	var it := kitchen.thing(id)
+	if kitchen.host() and it and kitchen.cooks.has(multiplayer.get_remote_sender_id()) and Larder.has(what) and is_finite(much) and much > 0.0 and much < 200.0:
+		rub(it, what, much)
+
+
+## Something dry falls on a piece here: over a few centimetres, so what lies close by gets some of it, too
+func strew(on: Food, what: String, much: float, place: Vector3) -> void:
+	var near := dusting.around(on, place)
+	var all_ := 0.0
+	for it: Food in near:
+		all_ += near[it]
+	for it: Food in near:
+		rub(it, what, much * near[it] / all_)
+		dusting.put(it, what, much * near[it] / all_)
 
 
 ## how many millilitres it would drink now, lying in something, in so many seconds
@@ -404,6 +437,8 @@ func pack() -> Dictionary:
 	for id: int in all:
 		if not all[id].fresh():
 			out[id] = all[id].pack(now)
+	if dusting.on:
+		out["dust"] = dusting.pack()
 	return out
 
 
@@ -412,6 +447,10 @@ func unpack(what: Dictionary) -> void:
 	_shown.clear()
 	_tanned.clear()
 	_iron.clear()
+	what = what.duplicate()
+	dusting.tidy()
+	dusting.unpack(what.get("dust", {}))
+	what.erase("dust")
 	_hear(what)
 	for it in kitchen.items:
 		if it.has_method("set_cooked") and not all.has(it.id):

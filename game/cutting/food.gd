@@ -47,6 +47,10 @@ var _still_until := 0            # see keep_still(), milliseconds
 var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
 var _marked := false
+var dusted := Color(0, 0, 0, 0)     # what was strewn over it, and a sauce that sticks to it. a: how thick
+var sauced := Color(0, 0, 0, 0)
+var glazed := []                  # what a brush left on it: [colour, a: how sweet, how thick on each side of its box, how that box lay in it, how many cuts there were], see set_glaze()
+var barred := []                  # the lines a grate burnt into it, see set_bars()
 var seeds := false                # I am only what was in it: many small bodies side by side, see Knocking
 var _grown := false               # no knife has been through me: only asked for what can be smashed
 
@@ -352,6 +356,8 @@ func _unsunk(q: Vector3) -> Vector3:
 
 ## its box and its outermost points go with it. The body that others bump into only when it is a thing of its own
 func _take_shape() -> void:
+	if has_meta("shape") and not has_meta("uneaten"):
+		remove_meta("shape")
 	_half = _grown_half * worn.x
 	_half[sags] = _grown_half[sags] * worn.y
 	_pts = _grown_pts.duplicate()
@@ -492,6 +498,9 @@ func whole() -> void:
 
 ## take on a new shape. `at`: which place of the whole vegetable is my zero point now
 func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
+	for m in ["shape", "uneaten"]:
+		if has_meta(m):
+			remove_meta(m)
 	lump = l
 	mid = at
 	seeds = false
@@ -509,6 +518,14 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	_bodied = Vector3(1, 1, 0)
 	_paint.set_shader_parameter("middle", at)
 	_paint.set_shader_parameter("shrink", 1.0)
+	if dusted.a > 0.0:
+		_paint.set_shader_parameter("dust", dusted)
+	if sauced.a > 0.0:
+		_paint.set_shader_parameter("coat", sauced)
+	if barred:
+		_show_bars()
+	if glazed:
+		_show_glaze()
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
@@ -797,7 +814,65 @@ func set_brown(b: PackedFloat32Array) -> void:
 
 ## something fine was strewn over it. a: how thick it lies, 0 to 1
 func set_dust(c: Color) -> void:
+	dusted = c
 	_paint.set_shader_parameter("dust", c)
+
+
+## a sauce sticks to all of it. a: how thick
+func set_coat(c: Color) -> void:
+	sauced = c
+	_paint.set_shader_parameter("coat", c)
+
+
+## A brush went over it: so thick it lies there now, 0 to 1, on each side of its box: +x +y +z -x -y -z. hue.a: how sweet it is
+func set_glaze(thick: PackedFloat32Array, hue: Color) -> void:
+	if glazed.is_empty():
+		glazed = [hue, thick, form.transposed() * _turn, lump.faces]
+	else:
+		glazed = [hue, thick, glazed[2], lump.faces]
+	_show_glaze()
+
+
+func _show_glaze() -> void:
+	var b: PackedFloat32Array = glazed[1]
+	_paint.set_shader_parameter("basted", glazed[0])
+	_paint.set_shader_parameter("basted_turn", glazed[2])
+	_paint.set_shader_parameter("basted_to", Vector3(b[0], b[1], b[2]))
+	_paint.set_shader_parameter("basted_from", Vector3(b[3], b[4], b[5]))
+	_paint.set_shader_parameter("basted_cuts", float(glazed[3]))
+
+
+## The lines of a grate, on two of its sides at most. Each: [which way that side looks, which way the bars follow each other, where on the grate my zero
+## point lies that way, how dark], in my own space. A cut through them leaves them where they are
+func set_bars(all: Array) -> void:
+	barred = []
+	var back := form.transposed()                            # the picture is painted in the shape it grew in
+	for m: Array in all:
+		var across := back * (m[1] as Vector3)
+		var side := (back * (m[0] as Vector3)).normalized()
+		barred.append([Vector4(side.x, side.y, side.z, m[3]), Vector4(across.x, across.y, across.z, float(m[2]) - across.dot(mid))])
+	_show_bars()
+
+
+## and what one has to tell set_bars() for them to stay as they are
+func bars() -> Array:
+	return barred.map(func(m: Array) -> Array:
+		var side: Vector4 = m[0]
+		var way: Vector4 = m[1]
+		var across := Vector3(way.x, way.y, way.z)
+		return [form * Vector3(side.x, side.y, side.z), form * across, way.w + across.dot(mid), side.w])
+
+
+func _show_bars() -> void:
+	var side := PackedVector4Array()
+	var way := PackedVector4Array()
+	for m: Array in barred:
+		side.append(m[0])
+		way.append(m[1])
+	side.resize(2)
+	way.resize(2)
+	_paint.set_shader_parameter("bars_side", side)
+	_paint.set_shader_parameter("bars_way", way)
 
 
 func round_part() -> float:
@@ -897,3 +972,93 @@ func low() -> float:
 
 func pack() -> PackedByteArray:
 	return PackedByteArray()
+
+
+# ------------------------------------------------------------ eaten bite by bite: a steak, a rib, a whole leg
+
+const MOUTHFUL := 0.055          # kilos: what is lighter goes in whole
+const HEAVY := 4.6               # and more than that nobody lifts to the mouth: it has to be carved first
+
+## a piece of meat or fish one bites off from, in the hand or on a plate. What is smaller is taken whole, what is chopped by the pinch
+func by_bites() -> bool:
+	return mass >= MOUTHFUL and dice == null and ops.is_empty() and not on_body and Larder.SAME.get(kind, kind) in BITTEN and not has_method("eaten_to")
+
+
+const BITTEN := ["beef", "lamb", "lamb_ribs", "chicken", "marinated_chicken", "marinated_beef", "turkey", "venison", "camel", "brisket", "short_ribs", "beef_shank", "lamb_shank",
+		"liver", "quail", "sausage", "pastirma", "sujuk", "carp"]
+
+
+## Would a traveler take it off the counter as it is? Nobody takes raw meat for a meal. What only looks done they do take, and then they say so
+func served() -> bool:
+	if not by_bites() or mass > HEAVY:
+		return false
+	var m := Morsels.at(kitchen)
+	return m != null and (m.of(self).done > 0.12 or m.of(self).brown > 0.15)
+
+
+## How it is held to be eaten, see Ware.shape(): by its thin end, where the bone looks out, and the thick one goes to the mouth
+func bite_shape() -> Dictionary:
+	var long := _half.max_axis_index()
+	var thin := _half.min_axis_index()
+	if thin == long:
+		thin = (long + 1) % 3
+	var c := heart()
+	var a := _turn[long].normalized()
+	var low := INF
+	var high := -INF
+	for p in _pts:
+		low = minf(low, (p - c).dot(a))
+		high = maxf(high, (p - c).dot(a))
+	if high > -low:                                          # the end further from its weight is the thin one
+		a = -a
+		var was := low
+		low = -high
+		high = -was
+	return {from = c + a * high, to = c + a * low, up = _turn[thin].normalized(), half = _half[3 - long - thin]}
+
+
+## So much of it is gone, 0 to 1, from the thick end. A bite takes a real piece of it away: one sees how done it is in there
+func bitten_to(share: float) -> void:
+	if not has_meta("uneaten"):
+		set_meta("uneaten", skin.mesh)
+	skin.visible = share < 1.0
+	if share <= 0.0 or share >= 1.0:
+		skin.mesh = get_meta("uneaten")
+		if share <= 0.0:
+			remove_meta("uneaten")
+		return
+	var s := Ware.shape(self)
+	var out: Vector3 = ((s.from as Vector3) - s.to).normalized()
+	var side := out.cross(s.up).normalized()
+	var tip := (s.from as Vector3).lerp(s.to, share)
+	var rest: Lump = _halved(lump, out, tip).under
+	if rest:                                                 # what hangs on nothing any more was eaten along with it
+		rest = rest.islands()[0]
+	var left := Lump.new()
+	for i in 3 if rest else 0:                               # a mouth is round: three strips side by side, the middle one bitten off deeper
+		var strip := rest
+		if i < 2 and rest:
+			var two := _halved(rest, -side, tip + side * float(s.half) * (0.67 * i - 0.33))
+			strip = two.over
+			rest = two.under
+		if strip == null:
+			continue
+		var way := (out + side * ((i - 1) * 0.30 + 0.16 * sin(share * 31.0 + i * 2.0)) + (s.up as Vector3) * 0.30 * sin(share * 17.0 + i)).normalized()
+		var end: Lump = _halved(strip, way, tip + side * float(s.half) * 0.67 * (i - 1) - out * minf(0.010, float(s.half) * 0.25) * (1.0 - absf(i - 1))).under
+		if end:
+			left.join(end)
+	if left.p.is_empty():
+		left = lump
+	skin.mesh = left.to_mesh(mid)
+
+
+## cut in two at this place: {over: what lies on the side `n` looks to, under: the rest}. One of them is null if the cut misses it. Both in my own space
+func _halved(l: Lump, n: Vector3, at_: Vector3) -> Dictionary:
+	var dir := n * form
+	var long := dir.length()
+	dir /= long
+	var d := n.dot(_unsunk(at_)) / long + dir.dot(mid)
+	var two := l.cut(dir, d)
+	if two:
+		return two
+	return {over = l, under = null} if l.p[0].dot(dir) > d else {over = null, under = l}

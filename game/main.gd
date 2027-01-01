@@ -555,12 +555,14 @@ func _hints() -> void:
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
+	elif see and f._job and f._job.title() == what and f._job.meant_one():
+		see = f._job.meant_one()
 	var says := f._job.says() if f._job and not f.working() else ""
 	var lost := Missing.look(f) if Settings.now.names and says == "" else {}
 	if lost:
 		hud.named(lost.word, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, lost.more, Cook.COLORS[lost.cook.seat % 4].lightened(0.45) if lost.cook else Marks.CHALK)
 	else:
-		hud.named((says if says else Deeds.line(what, Names.of(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if f._job and not f.working() else "")
+		hud.named((says if says else Deeds.line(what, Names.of(see), Names.inside(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if f._job and not f.working() else "")
 	hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, f._job == null and what in ["", "put", "throw", "sure", "offer"] or what == "put", f.laying.can_turn())
 

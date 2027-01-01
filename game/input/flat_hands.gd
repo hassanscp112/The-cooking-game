@@ -482,6 +482,10 @@ func _turn(dt: float) -> void:
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
 		_after_low = _job.low() if state == WORK else 0.0
+		if _peek and state == WORK:                            # you were bent over it already when you began: you stay as near as that
+			_after_near = minf(_after_near, _peek.near)
+			c.lean_near = _after_near
+			_after_low = maxf(_after_low, _peek.low)
 		c.lean_low = _after_low
 		var d := goal - c.head
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
@@ -516,8 +520,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
-		_peek = _look_in() if c.lean_to == Vector3.INF and _after == Vector3.INF else {}
-		if _peek:
+		_peek = _look_in() if c.lean_to == _after else {}        # both are INF, or you are still bent over what you worked at
+		if _peek and _after != Vector3.INF:
+			c.lean_near = minf(_after_near, _peek.near)
+			c.lean_low = maxf(_after_low, _peek.low)
+		elif _peek:
 			c.lean_near = _peek.near
 			c.lean_low = _peek.low
 			c.lean_to = _peek.at
@@ -574,7 +581,7 @@ func _leans_in() -> bool:
 ## Something with a mouth or a door that you look into while you stand still, such as the oven: you go down on your knees a little, or you would
 ## only see its floor. A part says so with peeks(cook, hit, already) -> {at, near, low}, or {} if you don't look into it
 func _look_in() -> Dictionary:
-	if not state in [FREE, CARRY] or by_finger and grip or _hit.is_empty() or _peek.is_empty() and walk != Vector2.ZERO:
+	if not state in [FREE, CARRY] or by_finger and grip or _hit.is_empty() or not is_instance_valid(_hit.collider) or _peek.is_empty() and walk != Vector2.ZERO:      # what one saw a moment ago may just have been eaten
 		return {}
 	for part: Node in cook.kitchen.who("peeks"):
 		var w: Dictionary = part.peeks(cook, _hit, not _peek.is_empty())
@@ -2931,7 +2938,7 @@ func _on_ground(want: Vector3) -> void:
 		if there and there.collider.has_meta("no_put"):
 			round_it = true
 			continue
-		if there.is_empty() or there.collider is Item or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
+		if there.is_empty() or there.collider is Item and not there.collider.card.has("tray") or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
 			continue
 		var y: float = there.position.y
 		var p := Vector3(at_.x, y + 0.33, at_.y)

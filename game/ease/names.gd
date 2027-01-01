@@ -18,7 +18,7 @@ const OTHER := {
 	spit_wheel = "Spit wheel", tower_wheel = "Spit wheel", tannour_cushion = "Bread cushion", tannour_hook = "Bread hook",
 	pan_turner = "Turner", pepper_bowl = "Black pepper", turmeric_bowl = "Turmeric", sumac_bowl = "Sumac",
 	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Cloth", dish = "Dish", tray = "Tray", mince = "Minced meat",
-	pepper = "Pepper", falafel_mould = "Falafel mould", stone_mortar = "Mortar", stone_pestle = "Pestle", small_rice_sack = "Rice sack",
+	pepper = "Pepper", sheep = "Lamb", falafel_mould = "Falafel mould", stone_mortar = "Mortar", stone_pestle = "Pestle", small_rice_sack = "Rice sack",
 	sack_scoop = "Scoop", kebab = "Kebab", saffron_cup = "Saffron", pomegranate_rind = "Rind", meat = "Beef",
 }
 const FISH := ["mangar", "carp", "bunni", "shabbout"]
@@ -44,6 +44,24 @@ static func of(it: Item) -> String:
 		return _jug(it)
 	var own: Variant = it.card.get("called")
 	return own if own is String else said(it.kind)
+
+
+## how far meat and fish are inside, as soon as a fire has seen them: "raw inside", "pink inside", "done" ... Else nobody can know before the first cut.
+## Of a whole animal that hasn't been taken apart: the part that needs longest
+static func inside(it: Item) -> String:
+	var m := Morsels.at(it.kitchen) if it and it.kitchen else null
+	if m == null:
+		return ""
+	if it is Animal:
+		var least: Limb = null
+		for l in (it as Animal).here():
+			if least == null or m.of(l).done < m.of(least).done:
+				least = l
+		return inside(least) if least else ""
+	if it is not Food or not Steaks.has_inside(it.kind):
+		return ""
+	var o := m.of(it)
+	return Steaks.word(it.kind, o.done, o.brown, o.black) if o.done >= 0.04 or o.brown >= 0.05 else ""
 
 
 static func said(kind: String) -> String:

@@ -137,6 +137,7 @@ const ALL := {
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	amba = {tastes = {salt = 2.5, sour = 14.0, spicy = 4.0, fragrant = 6.0}, fills = 0.4, gives = 1.0, flows = true},      # sour mango with turmeric
 	masgouf_sauce = {tastes = {salt = 0.8, savoury = 5.0, sour = 4.0, sweet = 3.0, fragrant = 1.0}, fat = 6.0, fills = 0.5, gives = 1.0, flows = true},
+	bbq_sauce = {tastes = {sweet = 13.0, sour = 8.0, savoury = 6.0, spicy = 2.5, fragrant = 3.0, salt = 4.0}, fills = 0.5, gives = 1.0, flows = true},      # tomato, date syrup and pomegranate, boiled down
 	# ---- sprinkled. So little of it is used that it needs no cooking
 	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},
@@ -145,6 +146,7 @@ const ALL := {
 	onion_sumac = {tastes = {sour = 6.0, spicy = 2.5, savoury = 2.0, fragrant = 5.0}, wet = 80.0, fills = 0.6, gives = 0.6, fresh = true},      # raw rings rubbed with sumac
 	pickles = {tastes = {salt = 1.8, sour = 9.0, spicy = 1.0}, wet = 90.0, fills = 0.5, gives = 0.6, fresh = true},      # turnip and cucumber out of salt water, pink from beetroot
 	sumac = {tastes = {sour = 60.0, fragrant = 20.0}, secs = 20.0, lasts = 9.0, fresh = true, fills = 0.0, gives = 1.0},
+	meat_rub = {tastes = {salt = 24.0, fragrant = 45.0, spicy = 16.0, sweet = 8.0, savoury = 8.0}, fills = 0.0, gives = 1.0},      # paprika, cumin, black pepper, dried garlic and salt
 	cumin = {tastes = {fragrant = 130.0, bitter = 15.0}, fills = 0.0, gives = 1.0},
 	coriander_seed = {tastes = {fragrant = 90.0}, fills = 0.0, gives = 1.0},
 	cardamom = {tastes = {fragrant = 220.0}, fills = 0.0, gives = 1.0},

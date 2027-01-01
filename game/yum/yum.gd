@@ -358,7 +358,7 @@ func _handful(it: Item) -> Node3D:
 		var some: Node3D = p.handful(it) if p.has_method("handful") else null
 		if some:
 			return some
-	return lump(Ware.of(it, "scoop").lump)
+	return lump(Ware.lump_of(it, Ware.of(it, "scoop").lump))
 
 
 static func lump(c: Color, big := 1.0) -> MeshInstance3D:

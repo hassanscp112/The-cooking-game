@@ -43,6 +43,9 @@ var fizz: Array[Vector4] = []
 var steam := 0.0                 # 1: a lid lies on it and the steam cooks from above
 var above := 0.0                 # 0 to 1: it stands in an oven, and the dome bakes from above and from the sides
 var flames := 0.0                # the oil burns, 0 to 1, see PanBlaze
+var how := "pan"                 # so food is called that gets done in it, see Morsel.how
+var open := false                # bars instead of a floor: nothing stays in it, see grill/grate.gd
+var drift := 0.0                 # smoke that comes from somewhere else: fat that fell into the coals
 
 
 ## How brown a piece is, on each of the six sides of its box: +x +y +z -x -y -z
@@ -355,7 +358,7 @@ func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, hot: float, l: Vector3
 		var much := 0.55 * s.melted + 0.25 if n.melts > 0.0 else minf(0.66, thick.depth(l.x, l.z) / maxf(b.tall * 1.3, 0.004))
 		if much > s.coat + 0.01:
 			s.coat = move_toward(s.coat, much, dt * 0.16)
-			(o.skin.material_override as ShaderMaterial).set_shader_parameter("coat", Color(sauce_is, s.coat))
+			o.set_coat(Color(sauce_is, s.coat))
 
 
 ## torn cheese by the handful: it runs together and lies there as one soft sheet, like every thick sauce
