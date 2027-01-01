@@ -89,7 +89,7 @@ def goods(with_heaps=True):
         strung(b, v3(x, top[1] - .012, D + (.108 if 'chili' in ware else .088)), ware, long, n, k)
     b.lamps = [Lamp((-.62, under(-.62, .95) - .45, D + .95), .9), Lamp((4.92, under(4.92, 1.) - .45, D + 1.0), .8)]
     b.doors = [Door((0, 4.6, D + 7.0), (9, 0, 0), (0, 4.6, 0), (0, 0, -1), SKY)]
-    b.eyes = [np.array([x, y, D + z]) for x in np.arange(-1.9, 4.7, .2) for z in (1.15, 1.5, 2.1) for y in (.9, 1.35, 1.75)]
+    b.eyes = [np.array([x, y, D + z]) for x in np.arange(-5.9, 6., .25) for z in (.8, 1.15, 1.5, 2.1) for y in (.9, 1.35, 1.75)] + [np.array([x, 1.62, D + z]) for x in (-5.6, 5.6) for z in (-.25, .1, .5)] * 8
     return room.laid(b, 'porch', with_heaps)
 
 

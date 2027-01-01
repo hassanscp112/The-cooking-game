@@ -270,7 +270,7 @@ def make(name, quick, glb):
         meats = np.isin(T[q][:, 0], FOOD)
         V_, UV_, C_, W_, TR_ = thin(*corners(P[q], U[q], B[q], T[q], S[q], L[q]), .006, ~meats, meats, .018, .0045)
         most -= len(TR_)
-    for fair in FAIR:
+    for fair in b.h.get('fair', FAIR):
         bits, at = [], 0
         for o in np.unique(off):
             q = off == o
