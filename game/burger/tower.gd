@@ -95,6 +95,7 @@ var base := 0                    # number of the lowest piece
 var foot := Vector2(0.05, 0.05)  # half its size
 var foot_form: Form              # its top, as seen from where the pile begins
 var layers: Array[Layer] = []
+var counted := -1                # so many there were when it got its name
 var high := 0.0                  # of the whole pile
 var sway := Vector2.ZERO         # how far its top is out of the middle
 var sway_v := Vector2.ZERO

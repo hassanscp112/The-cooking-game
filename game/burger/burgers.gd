@@ -127,6 +127,12 @@ func eaten_from(thing: Item, share: float) -> void:
 		o.skin.mesh = own.seen(o.skin.transform).mesh(whole, o.kind in ["bun_top", "bun_bottom"]) if share > 0.0 else whole
 
 
+## What a hand means that points at this, when it takes food: a closed burger is one thing. See Towers.meant()
+static func meant(k: Kitchen, it: Item) -> Item:
+	var b := k.get_node_or_null("Burger") as Burgers if it else null
+	return b.towers.meant(it) if b else it
+
+
 ## the pan a patty lies in and its place there: [Item, Tumble.Bit], or []
 func lies(p: Item) -> Array:
 	var fry := frying()

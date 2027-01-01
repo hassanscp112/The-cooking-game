@@ -5,8 +5,6 @@ extends HandJob
 
 const HOLDS := 0.40
 
-const SOFT := 0.25
-
 var _want: Item
 var _lid := false                # a finished one
 var _all: Item                   # what a click takes
@@ -25,7 +23,7 @@ func _towers() -> Towers:
 
 
 func says() -> String:
-	return "Burger" if _lid else ""
+	return Names.of(_pile) if _lid and is_instance_valid(_pile) else ""
 
 
 func meant_one() -> Item:
@@ -45,26 +43,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if layers.size() == 1 and base.kind == "bun_bottom":
 		return null
 	_lid = _towers().lid_of(base) != 0
-	_want = _sticks(it, base, layers)
+	_want = _towers().sticks(it, base, layers)
 	if not _lid and base.inside == null and _want == it:
 		return null
 	_all = base if _lid or base.inside else _want
 	_pile = base
 	return base
-
-
-## cheese that has run down over something comes along with that
-func _sticks(it: Item, base: Item, layers: Array[Tower.Layer]) -> Item:
-	var b := f.cook.kitchen.get_node_or_null("Burger") as Burgers
-	while b.melts.has(it.id) and b.melts[it.id].much > SOFT:
-		var i := layers.find_custom(func(l: Tower.Layer) -> bool: return l.id == it.id)
-		if i < 0:
-			break
-		var j := layers[i].on[0] if layers[i].on else -1        # -1: the lowest piece
-		it = f.cook.kitchen.thing(layers[j].id) if j >= 0 else base
-		if it == null:
-			return base
-	return it
 
 
 func begin(_on: Item, _at: Vector3) -> void:

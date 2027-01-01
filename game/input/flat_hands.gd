@@ -1007,6 +1007,7 @@ func _see_for_plate(it: Item) -> bool:
 	var v := hand().held
 	if not one_free() or not Plates.is_one(v) or not _hit or _hit.collider is Pantry.Crate:
 		return false
+	it = Burgers.meant(cook.kitchen, it)
 	var o := it if Plates.fits_on(v, it) else _find_small()
 	if o is Food and o.on_body or not _for_plate(v, o):
 		return false

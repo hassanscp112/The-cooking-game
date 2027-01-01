@@ -10,7 +10,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_ball, _takes, _whole, _full_hand, _under, _refills]
+	return [_ball, _takes, _whole, _full_hand, _under, _refills, _plated]
 
 
 func _fresh() -> void:
@@ -256,3 +256,64 @@ func _refills() -> void:
 	bowl().fill_with(Burgers.mince(200.0))
 	await wait(2.4)
 	check("it is filled again", bowl().mix.grams() > Burgers.FULL - 5.0, bowl().mix.grams())
+
+
+func _plate() -> Item:
+	return Plates.at(k).own()[-1]
+
+
+func _closed() -> Item:
+	var bun := whole("bun_bottom", room() + Vector3.UP * 0.012)
+	var t := b.towers
+	await wait(0.4)
+	for o: Item in [patty(room() + Vector3.UP * 0.4, 110.0, 0.0095, 1.0), slice("cheese_block"), slice("onion"), whole("bun_top", room() + Vector3.UP * 0.2)]:
+		t.put(bun, t.arrange(bun, [o] as Array[Item], Vector2.ZERO))
+		await wait(0.1)
+	await wait(0.5)
+	return bun
+
+
+## onto a plate: with the burger in the hand, and with the plate in the other one
+func _plated() -> void:
+	var bun := await _closed()
+	var v := _plate()
+	v.global_transform = Transform3D(Basis(), room(0.98, -0.20) + Vector3.UP * 0.01)
+	bun.global_position = room(0.80, -0.24) + Vector3.UP * 0.01
+	await wait(0.6)
+	await at(func() -> Vector3: return b.towers.top(bun).origin + Vector3.UP * 0.05, 0.9)
+	check("the burger in the hand", hold() == bun, hold())
+	await look(func() -> Vector3: return v.global_position + Vector3.UP * 0.012)
+	check("over a plate", f.job == "drop", [f.job, said()])
+	await click()
+	await wait(1.5)
+	var t: Tower = b.towers.all.get(bun.id)
+	check("it stands on the plate, whole", hold() == null and bun in k.riders(v) and t and t.layers.size() == 4, [hold(), k.riders(v), t.layers.size() if t else -1])
+	check("upright, in its middle", bun.global_basis.y.y > 0.97 and Vector2(bun.global_position.x - v.global_position.x, bun.global_position.z - v.global_position.z).length() < 0.04, [bun.global_basis.y.y, bun.global_position - v.global_position])
+	check("whoever gets the plate gets a burger", Dish.of(k, v).what == "burger", Dish.of(k, v).what)
+	# the plate carried
+	await at(func() -> Vector3: return v.global_transform * Vector3(0, 0.026, -0.135), 1.0)
+	check("one takes the plate with it", hold() == v and bun in v.cargo, [hold(), v.cargo])
+	if hold() == v:
+		await at(func() -> Vector3: return room(0.95, -0.20), 1.3)
+		check("and sets it down, nothing has fallen", hold() == null and b.towers.all.has(bun.id) and b.towers.all[bun.id].layers.size() == 4 and bun in k.riders(v), [hold(), k.riders(v)])
+	await _fresh()
+	bun = await _closed()
+	bun.global_position = room(0.80, -0.24) + Vector3.UP * 0.01
+	await wait(0.5)
+	await take(v)
+	await look(func() -> Vector3: return b.towers.top(bun).origin + Vector3.UP * 0.05)
+	check("a plate in one hand, the look on a burger", f.job == "plate" and said() == "Put burger on the plate", [f.job, said()])
+	await click()
+	await wait(1.8)
+	t = b.towers.all.get(bun.id)
+	check("it comes onto the plate, whole", bun in v.cargo and t and t.layers.size() == 4, [v.cargo, bun.holders, t.layers.size() if t else -1])
+	check("and it counts", Dish.of(k, v).what == "burger", Dish.of(k, v).what)
+	# somebody eats it from there
+	await at(func() -> Vector3: return room(0.95, -0.20), 1.3)
+	for share: float in [0.3, 0.6]:
+		Ware.less(v, share)
+	var bread := bun.skin.mesh.get_aabb().get_volume()
+	check("one eats it off the plate bite by bite", bread < 0.8 * (bun.get_meta("whole") as Mesh).get_aabb().get_volume() and t.layers.size() == 4, [bread, (bun.get_meta("whole") as Mesh).get_aabb().get_volume() if bun.has_meta("whole") else -1.0])
+	Ware.less(v, 1.0)
+	await wait(0.3)
+	check("and then it is gone", not bun.skin.visible and (not b.towers.all.has(bun.id) or t.layers.is_empty()), [bun.skin.visible, t.layers.size()])

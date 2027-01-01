@@ -202,6 +202,39 @@ func lid_of(on: Item) -> int:
 
 
 const LIDS := ["bun_top", "loaf_1", "loaf_2", "loaf"]
+const STICKS := 0.25               # cheese that has run so far sticks to what it lies on
+
+
+## What a hand takes that points at this: all of a pile that has its lid on or still lies on the iron, else this piece. Cheese that has run down over
+## something comes along with that. `it` itself if it is in no pile
+func meant(it: Item) -> Item:
+	var base := base_of(it)
+	if base == null or base == it:
+		return it
+	if base.inside or lid_of(base):
+		return base
+	return sticks(it, base, all[base.id].layers)
+
+
+func sticks(it: Item, base: Item, layers: Array[Tower.Layer]) -> Item:
+	var b := get_parent() as Burgers
+	while b.melts.has(it.id) and b.melts[it.id].much > STICKS:
+		var i := layers.find_custom(func(l: Tower.Layer) -> bool: return l.id == it.id)
+		if i < 0:
+			break
+		var j := layers[i].on[0] if layers[i].on else -1        # -1: the lowest piece
+		it = kitchen.thing(layers[j].id) if j >= 0 else base
+		if it == null:
+			return base
+	return it
+
+
+## what people call it: a bun with meat in it is a burger
+func _called(t: Tower, on: Item) -> void:
+	if not on.kind in ["bun_bottom", "loaf_1", "loaf_2"]:
+		return
+	var full := lid_of(on) != 0 and t.layers.size() > 1
+	on.holds_what = "" if not full else "Burger" if t.layers.any(func(l: Tower.Layer) -> bool: return kitchen.thing(l.id) is Patty) else "Sandwich"
 
 
 # ---------------------------------------------------------------- putting on
@@ -466,7 +499,11 @@ func _one(t: Tower, dt: float) -> void:
 				_split(t, i)
 	if t.layers.is_empty():
 		all.erase(t.base)
+		on.holds_what = "" if on is not Patty else on.holds_what
 		return
+	if t.layers.size() != t.counted:
+		t.counted = t.layers.size()
+		_called(t, on)
 	var at := root(t)
 	t.frame(at, dt)
 	var hidden: bool = not on.holders.is_empty() or on.by_spoon

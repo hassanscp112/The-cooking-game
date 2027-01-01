@@ -25,7 +25,7 @@ const SAYS := {
 
 
 ## what is flat and hot: nobody drops anything into that
-const FLAT := {"Iron plate": "Lay on the iron", "Bread iron": "Lay on the iron", "Grate": "Lay on the grate"}
+const FLAT := {"Iron plate": "Lay on the iron", "Bread iron": "Lay on the iron", "Grate": "Lay on the grate", "plate": "Lay on the plate"}
 
 
 ## `title`: what FlatHands.job says. `named`: what it is done to, see Names. `state`: a word more about that, see Names.inside()
