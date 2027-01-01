@@ -4,7 +4,7 @@ from numba import njit, prange
 from scipy import ndimage
 from scipy.spatial import cKDTree
 import ground_flow as gf
-from ground_rivers import depth, pieces, soft_step, wander, width
+from ground_rivers import depth, ends, pieces, soft_step, wander, width
 
 @njit(cache=True)
 def _bed(a, b, wa, wb, R, x0, y0, dx, n, m):
@@ -65,7 +65,8 @@ class Bed:
         s.up = np.full(n, -1, np.int64); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[s.to[o]] = o
         k = (s.to >= 0) & (s.up >= 0); small = k & (np.arange(n) >= big)
         for _ in range(8): y = s.p.copy(); y[small] = .5 * s.p[small] + .25 * s.p[s.to[small]] + .25 * s.p[s.up[small]]; s.p = y
-        for _ in range(20): y = s.q.copy(); y[small] = .5 * s.q[small] + .25 * s.q[s.to[small]] + .25 * s.q[s.up[small]]; s.q = np.where(s.to >= 0, np.minimum(y, 1.5 * s.q), s.q)
+        same = s.up[s.to[small]] == np.flatnonzero(small)      # where a brook meets a bigger one it stays as it is
+        for _ in range(20): y = s.q.copy(); y[small] = .5 * s.q[small] + .25 * np.where(same, s.q[s.to[small]], s.q[small]) + .25 * s.q[s.up[small]]; s.q = np.where(s.to >= 0, np.minimum(y, 1.5 * s.q), s.q)
         wander(s, np.arange(n) < big, seed + 70); s.turn[:big] = R.turn
         stair = soft_step((s.S - .03) / .05); l = s.w * np.minimum(2.5, .25 / np.maximum(s.S, .02)); r = s.steps % 1.; s.level = s.z - s.bank; s.stair = stair; s.lift = stair * s.S * l * (soft_step((r - .72) / .28) - r)
 
@@ -91,13 +92,13 @@ class Bed:
         """the bed itself. Gives ground, water level (nan: dry), flow, how far from the water's edge"""
         n, m = z.shape; water = np.full((n, m), np.nan, 'f4'); flow = np.zeros((n, m), 'f4')
         if not len(s.p): return z, water, flow, np.full((n, m), 1e9)
-        i, j, t, u = pieces(s, 1.5); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); R = np.minimum(2. + 6. * s.bank[i], 14.); wa, wb = mix(s.w, t), mix(s.w, u); at_ = lambda v, p: v[np.clip(((p[:, 1] - y0) / dx + .5).astype(int), 0, n - 1), np.clip(((p[:, 0] - x0) / dx + .5).astype(int), 0, m - 1)]
+        i, j, t, u = pieces(s, 1.5); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); R = np.minimum(2. + 6. * s.bank[i], 14.); we, be = ends(s, s.w), ends(s, s.bank); wa, wb = s.w[i] + (we[i] - s.w[i]) * t, s.w[i] + (we[i] - s.w[i]) * u; at_ = lambda v, p: v[np.clip(((p[:, 1] - y0) / dx + .5).astype(int), 0, n - 1), np.clip(((p[:, 0] - x0) / dx + .5).astype(int), 0, m - 1)]
         for _ in range(2):                                     # a brook that comes to a deeper river comes down to it in time
             la, lb = mix(s.level, t), mix(s.level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], np.clip(over / .9 + 2, R, 32.), x0, y0, dx, n, m); s.level = np.minimum(s.level, at_(low, s.p))
             for p in np.argsort(-s.level, kind='stable'):
                 if s.to[p] >= 0: s.level[s.to[p]] = min(s.level[s.to[p]], s.level[p])
         who, at, off, far = _bed(mix(s.p, t), mix(s.p, u), wa, wb, R, x0, y0, dx, n, m)
-        on = who >= 0; k = who[on]; f = at[on]; f = t[k] + f * (u[k] - t[k]); a, b = i[k], j[k]; v = lambda q: q[a] + (q[b] - q[a]) * f; w, lev, turn, bank = v(s.w), v(s.level), v(s.turn), v(s.bank); d = np.abs(off[on]); side = np.sign(off[on]) * turn
+        on = who >= 0; k = who[on]; f = at[on]; f = t[k] + f * (u[k] - t[k]); a, b = i[k], j[k]; v = lambda q: q[a] + (q[b] - q[a]) * f; w, lev, turn, bank = s.w[a] + (we[a] - s.w[a]) * f, v(s.level), v(s.turn), s.bank[a] + (be[a] - s.bank[a]) * f; d = np.abs(off[on]); side = np.sign(off[on]) * turn
         x = np.minimum(2 * d / w, 1.); pool = np.sin(6.2832 * v(np.stack([s.pools, s.pools]).T[:, 0])); r = v(s.steps) % 1.; stair = v(s.stair); deep = depth(w) * (1 + .45 * pool * (1 - stair)) * (1 - x ** np.clip(1.5 + w / 6, 2, 5)) * np.clip(1 + .8 * side * x, .15, 2.) * (1 + stair * (1.2 * np.exp(-((r - .55) / .2) ** 2) - .45)) + .04 * (1 - x)
         edge = np.maximum(d - w / 2, 0); wide = np.maximum(bank * np.clip(1.6 - 1.1 * side, .5, 4.) + .3, 1.5); up = np.minimum(edge / wide, 1); q = lev + bank * (up * .35 + .65 * up * up * (3 - 2 * up)) + .9 * np.maximum(edge - wide, 0) + .05; lev = lev + v(s.lift); bed = np.where(d < w / 2, lev - deep, q)
         y = z.copy(); y[on] = np.where(d < w / 2, np.minimum(bed, z[on]), np.minimum(soft_min(z[on], q, .12), z[on])); wet = np.zeros((n, m), bool); y[on] = np.where(d < w / 2, y[on], np.minimum(y[on], low[on])); y[~on] = np.minimum(y[~on], low[~on]); wet[on] = (edge < wide * .6) & (y[on] < lev - .01); wet &= ~still
