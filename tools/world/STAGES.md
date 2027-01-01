@@ -21,13 +21,13 @@ Makes sst, ice, current, tide; `sun(lat, month)` (daily mean sunlight, length of
 - Proof: sst and ice against the real ones by month; the warm water off Norway and the cold off Peru and Namibia come out by themselves.
 
 ## Make the winds blow: `steps/s4_wind.py`
-Makes wind, pressure, air, rain_rough, storms. Needs height, land, sst, ice (test: the real ones).
+Makes wind, wind_up, pressure, air, rain_rough, storms. Needs height, land, sst, ice (test: the real ones).
 - First choice: a real weather model instead of rules of thumb. The open JAX-GCM (`pip install jcm`, Apache licence) with its SPEEDY physics runs on a CPU and takes any land and mountains. It needs `jax==0.10.2 jaxlib==0.10.2 flax==0.12.10`; its T30 and T63 data of the Earth are inside the package, the rest it would fetch from huggingface.co, which our network doesn't allow. Mean of several years after one or two to settle. Land surface (reflection, wetness, snow) must come out of our layers and not out of the Earth's files, or it won't work on our worlds. Notes of the first try: `/mnt/project-files/world-system/notes/wind.md`.
 - Keep a light way of your own in the same file (pressure from heat, wind from pressure and turning), for quick looks and as a check.
 - Proof: wind, pressure and air against the real ones by month; the monsoon turns round over India, trade winds and westerlies lie where they should.
 
 ## Run the water cycle: `steps/s5_water.py`
-Makes temp, rain, snow, evap, wet, runoff. Needs wind, air, rain_rough, sst, ice, height, land (test: the real ones; never use the real rain_rough as the answer, it is only there for the joining).
+Makes temp, rain, snow, evap, wet, runoff. Needs wind, wind_up, storms, air, rain_rough, sst, ice, height, land (test: the real ones; never use the real rain_rough as the answer, it is only there for the joining).
 - The sea evaporates, the wind carries the water, it falls where air rises: at the meeting of winds, in storms, on slopes against the wind; behind the mountains it is dry. Forests give water back, so it gets far inland. Snow lies and melts, the ground fills and dries. Every drop is counted: what falls is what rose.
 - Fine detail from the mountains on grid f: that is what makes rain shadows, wet slopes and dry valleys.
 - Proof: rain and temp against the real ones, year and month, and the 60 places. The water balance closes.

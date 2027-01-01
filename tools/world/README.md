@@ -13,7 +13,7 @@ So every step is a law of nature and not a drawing, and **every step is proven o
 - `score.py`: how near we are to the Earth. `look.py`: pictures of layers. `run.py`: the whole system, one world. `places.json`: 60 places and 23 rivers to check.
 - `earth.py`: how the real data was made.
 
-Data: `/mnt/project-files/world-system/worlds/` (`WORLDS`). `earth/real/`: height, land, biome, realm, temp, rain, rain_rough, air, wind, pressure, sst, ice. `mirror/`: the Earth with east and west exchanged, height and land only. What you make lands in `~/.cache/worlds` (`WORLDS_MINE`), never in the shared folder: the director puts finished layers there.
+Data: `/mnt/project-files/world-system/worlds/` (`WORLDS`). `earth/real/`: height, land, biome, realm, temp, rain, rain_rough, air, wind, wind_up, pressure, storms, sst, ice, evap, snow. `mirror/`: the Earth with east and west exchanged, height and land only. What you make lands in `~/.cache/worlds` (`WORLDS_MINE`), never in the shared folder: the director puts finished layers there.
 
 ## Working on one step
 `w = World('earth', use='real')` gives you the measured Earth for everything before your step, so nobody waits for anybody. Where nothing was measured (rock, soil), use the newest version of that step or a plain guess, and say so.
