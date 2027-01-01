@@ -83,7 +83,7 @@ func _process(dt: float) -> void:
 		if not _cards.has(n):
 			var p := Paper.new()
 			var s: Dictionary = e.slips[n]
-			p.put(s.by, s.say, "", 1.0, e.remembers(n), s.get("draws", ""), s.get("side", -1))
+			p.put(s.by, s.say, "", 1.0, e.remembers(n), s.get("draws", ""), s.get("side", -1), s.get("order", {}))
 			p.rotation = 0.03 * sin(n * 2.7 + 1.0)
 			add_child(p)
 			_cards[n] = p

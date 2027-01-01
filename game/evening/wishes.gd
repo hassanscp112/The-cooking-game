@@ -7,6 +7,7 @@ class_name Wishes
 ##   from    not before this day                   no      its own answer when it isn't so
 ##
 ## Nobody asks for what the cart can't cook, that is what makes and foods are for.
+## Now and then somebody wants one meal and no other, a pizza with olives and corn: orders.gd
 
 const WORDS := {soup = "soup", tea = "tea", bread = "bread", cold = "cold food", noodles = "noodles", fried = "out of a pan", kebab = "kebab", rice = "rice", dolma = "dolma",
 	masgouf = "fish from the fire", roast = "a roast", pizza = "pizza"}
@@ -138,7 +139,7 @@ static func word(what: String) -> String:
 
 
 ## A wish for somebody who has just come. `can`: {makes, foods, day, book: pages of the notebook that can be cooked, last: the dish the
-## door had, recent: ids nobody should say again so soon, asked: somebody is just waiting for a dish out of the book}.
+## door had, recent: ids nobody should say again so soon, asked: somebody is just waiting for a dish out of the book, ordered: how many wait for an order, cooks}.
 ## What comes back: {id, say, want, no?, page?: key of the dish it asks for}
 static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dictionary:
 	if Kids.is_one(who):                                     # they have their own, and none of these
@@ -153,6 +154,9 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 	var known := _known(who, can, r)
 	if known:
 		return known
+	var order := Orders.pick(who, can, r)
+	if order:
+		return order
 	if can.get("rain", false) and r.randf() < 0.6:           # everybody wants the same in the rain
 		var wet: String = ["wet_hood", "wet_socks", "fog"][r.randi() % 3]
 		return {id = wet, say = ALL[wet].say, want = ALL[wet].want}

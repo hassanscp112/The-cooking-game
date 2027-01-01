@@ -416,6 +416,7 @@ func _what_it_is() -> void:
 	check("a bowl of them is noodles", d.what == "noodles", d.what)
 	check("well done, and springy", d.right > 0.9 and d.chewy > 0.5, [d.right, d.chewy])
 	check("with its broth", d.kinds.has("bone") and d.grams > 400.0, [d.kinds, d.grams])
+	check("who has ordered them with an egg sees that there is none", Orders.compare(d, Orders.order("noodles_egg")).right == [true, false] and Orders.compare(d, Orders.order("noodles_egg")).extra.is_empty(), [Orders.compare(d, Orders.order("noodles_egg")), d.seen])
 	Morsels.at(k).tell(n.in_it(v), {done = 0.3})
 	n.in_it(v).set_cooked(0.3)
 	check("half cooked ones are raw", Dish.of(k, v).raw > 0.9, Dish.of(k, v).raw)
