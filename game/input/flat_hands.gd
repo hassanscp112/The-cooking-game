@@ -321,7 +321,7 @@ func frame(dt: float) -> void:
 	match state:
 		FREE:
 			_idle(dt)
-			if down and _meant():
+			if down and _by_side():
 				_begin()
 		TAKING:
 			_take(dt)
@@ -332,7 +332,7 @@ func frame(dt: float) -> void:
 				wait = _clear_of(dt, h, wait)
 			_carry(dt, wait if wait != null else _in_hand(dt, h), _soon(h, 0.27 + 0.04 * h.held.mass))
 			if down:
-				if _meant():
+				if _by_side():
 					_use()
 			elif tray.pot:
 				if tray.goes_on():
@@ -1505,7 +1505,7 @@ func _arm(p: Vector3, side: float) -> Vector3:
 
 ## Each hand has a button of its own (`sides`). The right one's does whatever fits here, like the only button of a mouse, so that nobody needs the other one.
 ## The left one's is for the left hand alone: it takes, and puts down again. False: that is done with this press, or there is nothing to do for it
-func _meant() -> bool:
+func _by_side() -> bool:
 	if not sides or side < 0 or _touched:
 		return true
 	if state == FREE:
