@@ -12,6 +12,7 @@ var starch := 1.0                # what makes the water milky, and the rice stic
 var loose := 0.0                 # 0 as it was cooked, one block .. 1 every grain by itself
 var broken := 0.0                # stirred too hard
 var crust := 0.0                 # how brown it is on the hot floor, see Browning
+var toast := 0.0                 # and how brown all the rest: dry grains in a hot pan, once somebody stirs them
 var heat := 15.0
 var stands := 0.0                # turned over in one piece: 1 stands like a cake, 0 it is a heap like any other
 var sunk := 0.0                  # 1: water stands over it, there it lies flat
@@ -111,7 +112,7 @@ func put(h: Dictionary, at: Vector2, wide: float) -> void:
 	var g := weigh(h.parts)
 	var had := grams()
 	var t := g / maxf(g + had, 0.001) if had > 0.05 else 1.0
-	for p: String in ["done", "starch", "loose", "broken", "heat"]:      # golden pieces keep their colour, but this floor is no hotter for it
+	for p: String in ["done", "starch", "loose", "broken", "heat", "toast"]:      # golden pieces keep their colour, but this floor is no hotter for it
 		if h.has(p):
 			set(p, lerpf(get(p), h[p], t))
 	if t > 0.03:
@@ -175,7 +176,7 @@ func _with(got: Dictionary, before: float, mid: Array) -> Dictionary:
 	var f := clampf(got.ml / maxf(before, 0.001), 0.0, 1.0)
 	if f > 0.985:
 		f = 1.0
-	var h := {parts = {}, ml = got.ml, share = got.share, tint = got.tint, done = done, starch = starch, loose = loose, broken = broken, heat = heat, crust = got.tint.a}
+	var h := {parts = {}, ml = got.ml, share = got.share, tint = got.tint, done = done, starch = starch, loose = loose, broken = broken, heat = heat, crust = got.tint.a, toast = toast}
 	var s: Color = got.share
 	var m: Color = mid[0]
 	for k: String in parts.keys():
@@ -210,6 +211,7 @@ func clear() -> void:
 	loose = 0.0
 	broken = 0.0
 	crust = 0.0
+	toast = 0.0
 	boiled = false
 	stands = 0.0
 	whole = 0.0
@@ -236,6 +238,26 @@ func wet() -> float:
 	return clampf(drunk / maxf(grams() * 0.25, 1.0), 0.0, 1.0) * (1.0 - smoothstep(0.5, 1.0, done) * 0.7)
 
 
+## dry as it came out of the sack: over a fire it gets toasted, not cooked
+func dry() -> bool:
+	return sunk <= 0.0 and drunk <= thirst() * 0.15
+
+
+## how much of it lies on the hot floor, 0 to 1
+func on_floor() -> float:
+	var wide := minf(heap.rim.x, 0.10) * 0.75
+	return clampf(0.0026 * PI * wide * wide * 1e6 / maxf(heap.ml, 1.0), 0.05, 1.0)
+
+
+## Somebody works it with a spoon: what lay on the iron comes up, and the pale ones go down
+func mixes_toast(len: float) -> void:
+	var q := 1.0 - exp(-len * 7.0)
+	var floor_ := on_floor()
+	var all := lerpf(toast, crust, floor_)
+	toast = lerpf(toast, all, q)
+	crust = lerpf(crust, all, q)
+
+
 ## Dry rice runs like sand. Washed and cooked well it is loose again once it has been turned; unwashed it sticks; mush sinks flat
 func steep() -> float:
 	var l := look_of(parts)[0] as Color
@@ -247,7 +269,7 @@ func steep() -> float:
 	return lerpf(s, 14.0, stands * stands)
 
 
-const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands", "rested", "whole", "round"]
+const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands", "rested", "whole", "round", "toast"]
 
 
 func pack() -> Array:
@@ -259,7 +281,7 @@ func pack() -> Array:
 
 func unpack(w: Array) -> void:
 	parts = w[0].duplicate()
-	for i in KEEP.size():
+	for i in mini(KEEP.size(), w[1].size()):
 		set(KEEP[i], w[1][i])
 	heap.steep = steep()
 	heap.unpack(w[2])

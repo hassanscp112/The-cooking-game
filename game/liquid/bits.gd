@@ -65,6 +65,7 @@ class Bit:
 	var tips := Vector2.ZERO     # and how far it should be
 	var rise := 0.0              # the soup comes up here and takes it along, metres a second
 	var lies := false            # on the bottom, or on something that does
+	var floor_ := 0              # and how many are under it
 	var out := true              # it looks out of the soup
 	var hurry := 6.0             # how soon it goes along with the soup
 	var spring := 110.0          # and how soon it is back at the top
@@ -561,9 +562,10 @@ func _swim(v: Item, mine: Array, dt: float, boil: float) -> void:
 			p *= far / maxf(p.length(), 0.001)
 			b.p = p
 			b.lies = false
+			b.floor_ = 0
 			b.tips = Vector2.ZERO
 			if b.thing:
-				_touch(b, wide, dt)
+				_touch(b, wide, high, dt)
 				p = b.p
 			# up and down
 			b.level = lerpf(b.level, b.lift + top.slosh.dot(p) * wide, quick * 1.6)
@@ -707,7 +709,7 @@ var _ladles := []                # in the vessel it is about: where the ladle is
 
 
 ## It bumps into the others: beside each other they give way, the lighter one more, and what comes from above lies down on what is there
-func _touch(b: Bit, wide: float, dt: float) -> void:
+func _touch(b: Bit, wide: float, high: float, dt: float) -> void:
 	var soft := 1.0 - exp(-dt * 16.0)
 	var q := b.p * wide
 	var push := Vector2.ZERO
@@ -737,11 +739,16 @@ func _touch(b: Bit, wide: float, dt: float) -> void:
 					b.y += minf(up * soft, 0.35 * dt)
 					b.vy = maxf(b.vy, minf(o.vy, 0.0))
 				b.lies = b.lies or o.lies
+				b.floor_ = maxi(b.floor_, o.floor_ + 1)
 				b.tips += d * e * minf(0.55, o.flat / maxf(b.wide + b.arm, 0.004))
-				if b.under and not o.lies or e > 0.75:               # a heavy one slides off what floats
+				if not o.lies or not o.under and o.y < high + o.ride - 0.004:      # what floats carries nobody, also when it is held down: it slides off
+					push += d * 0.10 * dt
+				elif b.floor_ > 1:                                   # and nothing stays on top of a tower
+					push += d * (0.03 + 0.03 * b.floor_) * dt
+				elif e > 0.75:
 					push += d * 0.06 * dt
-			elif b.y > 0.0 and o.under and not b.under:          # something heavy lies on an onion: that goes down a little
-				b.vy -= minf(o.mass / maxf(b.mass, 0.001), 3.0) * 1.2 * dt
+			elif b.y > 0.0 and not b.under:                      # something lies on an onion: that goes down a little
+				b.vy -= minf(o.mass / maxf(b.mass, 0.001), 3.0) * (1.2 if o.under else 0.6) * dt
 		else:
 			push += d * minf((sqrt(sqrt(1.0 - w * w * w * w)) - e) * far * soft, 0.30 * dt) * o.mass / (b.mass + o.mass)
 	for l: Array in _ladles:                                 # nothing goes through a ladle: its bowl pushes what is beside it, its handle what floats higher up
@@ -827,6 +834,7 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 	b.sink = 0.0
 	b.falls = falls
 	o.visible = true
+	_shaded(o, true)
 	if falls:
 		b.place = at + Vector3(_rng.randfn(0, 0.006), 0.004, _rng.randfn(0, 0.006))
 		b.speed = speed * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, 0.03), _rng.randf_range(0.0, 0.08), _rng.randfn(0, 0.03))
@@ -862,7 +870,7 @@ func _measure(b: Bit, o: Item) -> void:
 	b.flat = half[half.min_axis_index()]
 	b.size = maxf((half.x + half.y + half.z - b.flat) * 0.5, 0.004)
 	b.long = maxf(half.x, maxf(half.y, half.z))
-	b.little = b.long < 0.057 and (b.long < 0.04 or b.flat < 0.02)        # an onion or a big slice of meat can also be fished out by hand
+	b.little = b.long < 0.057 and (b.long < 0.04 or b.flat < 0.02) and not o is BoiledEgg        # an onion, an egg or a big slice of meat can also be fished out by hand
 	b.down = b.flat * 2.0 + 0.030
 	b.mass = maxf(o.mass, 0.001)
 	b.wide = b.size
@@ -958,10 +966,23 @@ func let_go(id: int) -> void:
 	if b == null:
 		return
 	things.erase(id)
+	var o: Variant = b.thing
+	if is_instance_valid(o):
+		_shaded(o, false)
 	wake(b.home)
 	_in[b.home].erase(b)
 	_flying.erase(b)
 	b.close.clear()
+
+
+## the coals under a pot don't shine through it
+func _shaded(o: Item, yes: bool) -> void:
+	for n: Node in o.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if yes and g.layers == 1:
+			g.layers = Item.IN_A_POT | 4
+		elif not yes and g.layers == Item.IN_A_POT | 4:
+			g.layers = 1
 
 
 ## this vessel is gone

@@ -39,7 +39,7 @@ void fragment() {
 	vec3 crust = mix(vec3(0.17, 0.075, 0.022), vec3(0.034, 0.024, 0.019), smoothstep(0.35, 0.85, stuck + patch * 0.35 - 0.1));
 	crust *= 0.55 + 1.5 * smoothstep(0.3, 0.8, texture(grit, w * 21.0 + 0.4).b);
 	float free = heap > 0.0 ? smoothstep(heap, heap + 0.004, up) : 1.0;
-	dried *= free;
+	dried *= free * (level > low + 0.004 ? smoothstep(0.004, 0.020, up) : 1.0);      // nothing dries under the soup, on the bottom it was a grey star
 	burnt *= free;
 	float all = max(dried, burnt);
 	ALBEDO = mix(col, crust, burnt / max(all, 0.001) * step(0.001, burnt));

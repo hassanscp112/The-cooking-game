@@ -384,7 +384,7 @@ func _physics_process(_dt: float) -> void:
 		var inv := pan.global_transform.affine_inverse()
 		var mid := pan.global_position
 		for o: Item in kitchen.free_ones():
-			if o.position.distance_squared_to(mid) > 0.16 or not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
+			if o.position.distance_squared_to(mid) > 0.16 or not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes"):
 				continue
 			var p := inv * o.global_position
 			if pan.holders and o.linear_velocity.y > -0.3:         # what was just tipped out isn't scooped up again on the way back
@@ -602,12 +602,16 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	_melt(iron_, dt)
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
-		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
+		var o := kitchen.thing(b.id)
+		o.global_transform = t.place(b).orthonormalized()
+		if o is Handful:
+			(o as Handful).tumbles = b.air > Tumble.LEFT and not b.rests
 	chips.frame(pan, iron_, sears, dt)
 	_lie_down(pan, iron_, dt)
 	if t.flown:
 		blaze.tossed(pan, iron_)
 	if pan.mine():
+		_hops(pan, iron_, dt)
 		if t.flown and _others():
 			_hear_flown.rpc(pan.id, _throw(t, t.flown))
 		for b in t.out.duplicate():
@@ -635,6 +639,18 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	_boils(pan, iron_, dt, hot)
 	_sizzle(pan, iron_, dt, hot)
 	_smokes(pan, iron_, dt, smoky)
+
+
+## Nuts and corn in a hot pan that is nearly dry: now and then one jumps, turns over and lies down on another side
+func _hops(pan: Item, i: Skillet, dt: float) -> void:
+	if i.heat < 0.42 or i.water() > 2.0 or i.fat() > 12.0:
+		return
+	for b in i.t.bits:
+		if b.rests and not b.under and not b.glued and b.flat < 0.03:
+			var n: float = Nature.of(kitchen.thing(b.id).kind).toasts
+			if n > 0.0 and _rng.randf() < dt * 0.5 * n * smoothstep(0.42, 0.70, i.heat):
+				i.t.turn_over(b, Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU), _rng.randf_range(0.40, 0.62))
+				Sfx.play("grain_tick", b.at.origin, _rng.randf_range(0.20, 0.45), _rng.randf_range(0.55, 0.85))
 
 
 var _hangs := {}                 # number of a limp piece -> how far it lies down over what is under it, 0 to 1
@@ -1634,6 +1650,10 @@ func _report() -> void:
 			var what := i.due.duplicate()
 			i.due.clear()
 			soups.fill(pan, what, i.brew.heat)
+		for gone: int in i.empty:
+			if kitchen.host() and kitchen.thing(gone):
+				kitchen.vanish(kitchen.thing(gone), true)
+		i.empty.clear()
 		if soups and i.brew and i.scorch > 0.55 and i.heat > 0.42:
 			for k: String in i.brew.parts.keys():
 				if Skillet.sort(k) == Skillet.PULPY:
@@ -1675,6 +1695,9 @@ func _show(id: int, s: Skillet.Sear) -> void:
 		o.set_brown(s.brown)
 	elif o.has_method("look"):
 		o.look(s.done, s.brown)
+	else:
+		Nature.tan(o, s.average())
+		Nature.wear(o)
 
 
 ## how loud it is, what spits and how it steams

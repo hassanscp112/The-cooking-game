@@ -6,11 +6,13 @@ extends RigidBody3D
 ## What lies in it or on it is its cargo: that stays put until the thing is tipped, then it slides to the low side and over the lip.
 
 const LAYER := 2                 # loose things
+const IN_A_POT := 8              # what swims in a soup is drawn on this layer: every lamp reaches it but the coals, for there is a pot in between
 const CARRIED := 8               # things in somebody's hand: only a look can find them, nothing bumps into them
 
 var id := 0
 var kind := ""
 var card := {}
+var holds_what := ""              # the word under the dot, where the kind alone doesn't say what it is: "Cumin" for a spice bowl, see ease/names.gd
 var skin: MeshInstance3D
 var holders: Array[Hand] = []
 var cargo: Array[Item] = []
@@ -200,6 +202,7 @@ func shelve(on: bool) -> void:
 
 
 var shelved := false
+var homes_by := 0                             # until then (Time.get_ticks_msec) it is on its way home by itself: nobody catches it, see ease/homeward.gd
 var on_the_road := false                      # it lies on a cart that rolls, see journey.gd: that says where it is
 
 

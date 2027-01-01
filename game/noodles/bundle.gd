@@ -21,9 +21,11 @@ var flour := 0.0                 # 0..1 dry flour on it
 var wide_ := 1.0                 # cut ones are wider than thick
 var cooked := 0.0                # 0 raw, 1 done, 2 a mush
 var wet := 0.0                   # 0..1 it has been in water
+var brown := Vector2.ZERO        # as in Browning: fried in a pan they get golden and crisp. Its underside, its top
 var puller := 0                  # the cook who has it between both hands
 var stage := HELD
 var on := 0                      # number of what it lies in, or of the sticks it hangs on
+var _rode := false
 var out := 99.0                  # seconds since it came out of the water: it drips and steams
 var strands: Strands
 var _how := ""                   # hands, hand, lies, in: what its strings are doing
@@ -114,10 +116,22 @@ func set_cooked(done: float) -> void:
 	cooked = done
 
 
+## it fries. A nest that lies there gets dark below and stays pale on top until somebody tosses it
+func look(done: float, by: PackedFloat32Array) -> void:
+	cooked = done
+	var round_ := (by[0] + by[2] + by[3] + by[5]) * 0.25
+	brown = Vector2(maxf(by[4], round_), maxf(by[1], round_))
+	brown += Vector2(brown.y, brown.x) * 0.15
+	if brown.x + brown.y > 0.04:
+		wet = minf(wet, 1.0 - minf(maxf(brown.x, brown.y) * 2.0, 0.7))
+
+
 ## between two hands, or in something: nothing falls and nobody has to be told where it is
 func settle() -> void:
-	afloat = on != 0
-	by_spoon = on != 0
+	if on != 0 or _rode:                                     # else it may lie in a pan: that moves it, see pan/frying.gd
+		afloat = on != 0
+		by_spoon = on != 0
+	_rode = on != 0
 	super()
 	if puller or on:
 		collision_layer = 0
@@ -138,12 +152,12 @@ func _physics_process(dt: float) -> void:
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([count, long, grams, salt, flour, wide_, cooked, wet, puller, on, stage])
+	return var_to_bytes([count, long, grams, salt, flour, wide_, cooked, wet, puller, on, stage, brown])
 
 
 func unpack(data: PackedByteArray) -> void:
 	var a: Variant = bytes_to_var(data)
-	if not a is Array or a.size() != 11:
+	if not a is Array or a.size() < 11:
 		return
 	count = clampi(a[0], 1, 2048)
 	long = clampf(a[1], 0.05, 3.0)
@@ -156,6 +170,7 @@ func unpack(data: PackedByteArray) -> void:
 	puller = a[8]
 	on = a[9]
 	stage = a[10]
+	brown = a[11] if a.size() > 11 else Vector2.ZERO
 	while strands.live < mini(count, Strands.G):
 		strands.live = mini(strands.live * 2, Strands.G)
 	settle()
@@ -523,7 +538,7 @@ var _drip := 0.0
 
 
 func _look() -> void:
-	var now := [count, snappedf(thick(), 0.0001), snappedf(_rope(), 0.001), snappedf(cooked, 0.02), snappedf(wet, 0.05), snappedf(flour, 0.02), _how, stage, skin.material_overlay != null, strands.live]
+	var now := [count, snappedf(thick(), 0.0001), snappedf(_rope(), 0.001), snappedf(cooked, 0.02), brown.snappedf(0.02), snappedf(wet, 0.05), snappedf(flour, 0.02), _how, stage, skin.material_overlay != null, strands.live]
 	if now == _dressed:
 		return
 	_dressed = now
@@ -546,9 +561,10 @@ func _look() -> void:
 	var mush := Color(0.80, 0.70, 0.50)
 	var c := raw.lerp(done, smoothstep(0.1, 1.0, cooked)).lerp(mush, smoothstep(1.2, 2.0, cooked))
 	strands.tell("colour", c)
+	strands.tell("brown", brown if nested else Vector2.ONE * (brown.x + brown.y) * 0.5)
 	(_body.material_override as ShaderMaterial).set_shader_parameter("colour", c)
 	(_body.material_override as ShaderMaterial).set_shader_parameter("fine", maxf(plump(), 0.0022))
-	strands.tell("clear", smoothstep(0.2, 1.0, cooked))
+	strands.tell("clear", smoothstep(0.2, 1.0, cooked) * (1.0 - smoothstep(0.1, 0.5, (brown.x + brown.y) * 0.5)))
 	strands.tell("lit", 0.35 if skin.material_overlay else 0.0)
 
 

@@ -53,7 +53,7 @@ const ALL := {
 	corn = {tastes = {sweet = 6.0}, secs = 20.0, lasts = 4.0, wet = 65.0, fills = 1.8, gives = 0.3, fresh = true, limp = 0.1, toasts = 0.5},
 	basil = {tastes = {fragrant = 16.0, sweet = 1.0}, over = {fragrant = 4.0, bitter = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	vine_leaf = {tastes = {sour = 3.0, fragrant = 1.0, salt = 1.5}, secs = 60.0, lasts = 3.0, wet = 40.0},
-	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, wet = 60.0, fresh = true},
+	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, secs = 50.0, lasts = 6.0, wet = 60.0, fresh = true, limp = 0.35},
 	pomegranate_rind = {tastes = {bitter = 14.0}, secs = 40.0, lasts = 9.0, wet = 30.0},      # nobody eats that
 	falafel = {tastes = {savoury = 2.5, fragrant = 1.0}, raw = {bitter = 1.0}, secs = 38.0, lasts = 2.5, fat = 3.0, wet = 45.0, fills = 3.0, soaks = 14.0, stews = ""},      # what it was mixed from counts, see Falafel.mix
 	# ---- out of the forest
@@ -74,8 +74,8 @@ const ALL := {
 	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 100.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0, stews = "soup"},
 	patty = {tastes = {savoury = 7.5, fragrant = 0.5}, raw = {savoury = 2.0}, secs = 62.0, lasts = 2.6, fat = 21.0, wet = 45.0, risky = true, fills = 2.0, stews = "soup", curls = 0.0},      # minced beef and a little fat of the tail
 	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5, limp = 0.55, renders = 62.0, clear = 0.8},
-	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
-	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup"},
+	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup", skin = "crisps"},
+	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0, stews = "soup", skin = "crisps"},
 	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0, limp = 0.0, renders = 4.0},
 	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, falls = 1.05, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4, stews = "soup"},
 	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6, stews = "soup", curls = 0.0},
@@ -132,7 +132,7 @@ const ALL := {
 	turmeric = {tastes = {bitter = 20.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
 	onion_sumac = {tastes = {sour = 6.0, spicy = 2.5, savoury = 2.0, fragrant = 5.0}, wet = 80.0, fills = 0.6, gives = 0.6, fresh = true},      # raw rings rubbed with sumac
 	pickles = {tastes = {salt = 1.8, sour = 9.0, spicy = 1.0}, wet = 90.0, fills = 0.5, gives = 0.6, fresh = true},      # turnip and cucumber out of salt water, pink from beetroot
-	sumac = {tastes = {sour = 60.0, fragrant = 20.0}, fills = 0.0, gives = 1.0},
+	sumac = {tastes = {sour = 60.0, fragrant = 20.0}, secs = 20.0, lasts = 9.0, fresh = true, fills = 0.0, gives = 1.0},
 	cumin = {tastes = {fragrant = 130.0, bitter = 15.0}, fills = 0.0, gives = 1.0},
 	coriander_seed = {tastes = {fragrant = 90.0}, fills = 0.0, gives = 1.0},
 	cardamom = {tastes = {fragrant = 220.0}, fills = 0.0, gives = 1.0},

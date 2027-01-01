@@ -62,6 +62,8 @@ var _push := Vector3.ZERO
 var _spots := PackedVector2Array()
 var _laid := 0                   # so many lie on a heap that is too big to roll
 var _mat := ShaderMaterial.new()
+var _leaps := {}                 # who jumps on a hot dry floor: its number -> [seconds in the air, how fast it went up, how high it is]
+var _tan := 0.0                  # how toasted they are drawn
 
 
 func _init(l: Lot, what: String) -> void:
@@ -114,6 +116,7 @@ static func big_in(parts: Dictionary) -> String:
 # ---------------------------------------------------------------- the space beside the kitchen
 
 func _wake() -> void:
+	_leaps.clear()
 	if rolls:
 		return
 	rolls = true
@@ -228,6 +231,7 @@ func _add(p: Vector3) -> void:
 
 
 func _drop(i: int) -> void:
+	_leaps.clear()
 	if rolls:
 		PhysicsServer3D.free_rid(_all[i])
 		_all.remove_at(i)
@@ -408,6 +412,9 @@ func frame(dt: float, shut: bool) -> void:
 		if rolls:
 			_sleep()
 			_show()
+		elif _leaps or browned():
+			_leap(dt)
+			_show()
 		return
 	_wake()
 	var down := at.basis.inverse() * (Vector3.DOWN * PULL - _push * PULL / 9.8)
@@ -436,6 +443,34 @@ func frame(dt: float, shut: bool) -> void:
 		elif p.y < float(_wall[0][1]) - r or d > rim.x + r * 3.0:
 			_back(i)
 	_show()
+
+
+## one of them jumps: it is being toasted, and the floor is hot. The others don't notice
+func hop() -> void:
+	if n == 0 or awake > 0.0:
+		return
+	var i := _rng.randi() % n
+	for more in 2:                                           # rather one that nobody lies on
+		var o := _rng.randi() % n
+		if _at[o].y > _at[i].y:
+			i = o
+	if not _leaps.has(i):
+		_leaps[i] = [0.0, _rng.randf_range(0.30, 0.75), 0.0]
+
+
+func _leap(dt: float) -> void:
+	for i: int in _leaps.keys():
+		var j: Array = _leaps[i]
+		j[0] += dt
+		j[2] = j[1] * j[0] - 4.9 * j[0] * j[0]
+		_turn[i] = Basis(Vector3(sin(i), 0.3, cos(i)).normalized(), 14.0 * dt) * _turn[i]
+		if j[2] <= 0.0:
+			_leaps.erase(i)
+
+
+## it is browner than it was when this was drawn
+func browned() -> bool:
+	return absf(_tan - lot.toast - lot.crust) > 0.02
 
 
 ## is this little enough for each of them to roll?
@@ -490,14 +525,21 @@ static func colour(what: String, done: float, hue: float) -> Color:
 
 
 func _colour(i: int) -> Color:
-	return colour(kind, lot.done, _hue[i])
+	var c := colour(kind, lot.done, _hue[i])
+	if lot.toast + lot.crust < 0.02:
+		return c
+	var b := maxf(lot.toast, lot.crust * 0.8) * lerpf(0.62, 0.98, fposmod(_hue[i] * 9.7, 1.0))      # never all alike
+	return Browning.colour(c.linear_to_srgb(), b).srgb_to_linear()
 
 
 func _show() -> void:
 	var s := 1.0 if most == 0 else r / 0.0055
+	_tan = lot.toast + lot.crust
 	for i in n:
 		var b := _turn[i]
 		var p := _at[i]
+		if _leaps.has(i):
+			p.y += _leaps[i][2]
 		var k := i * 16
 		_buf[k] = b.x.x * s
 		_buf[k + 1] = b.y.x * s
