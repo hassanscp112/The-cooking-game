@@ -93,23 +93,24 @@ func street() -> void:
 
 ## a box out of the cart, in at the door, and onto the shelf
 func carries() -> void:
-	var w := plan("grocery", 1)
+	var w := plan("grocery", 3)
 	s = m.stalls.grocery
 	var d := mark("door")
 	await comes(w.out - 0.8, Vector2(d.x + 3.0, d.z - 5.0))
-	await films("takes", 4.6, 48.0, func(t: float) -> Array:
+	var b := GoodsCart.beside(GoodsCart.BIG, w.box)
+	await films("takes", 4.6, 48.0, func(_t: float) -> Array:
 		var q := r.farmer.global_position
 		var g := r.farmer.cart.global_transform
-		var eye: Vector3 = g * Vector3(-3.3, 0, 1.6)
-		return [up(eye, 1.7), q + Vector3.UP * 0.95])
-	var stand: Vector2 = FarmerWay.stops("grocery")[1].at
-	while CartLine.secs() < w.fill - 2.6:
+		var eye: Vector3 = g * (b + Vector3(signf(b.x) * 1.7, 0, 1.9))
+		return [up(eye, 1.65), q + Vector3.UP * 0.95])
+	var stand: Vector2 = FarmerWay.stops("grocery")[3].at
+	while CartLine.secs() < w.fill - 1.9:
 		await get_tree().process_frame
 	var f_ := r.farmer
 	var back := (s.centre - stand).normalized()
-	await films("fills", 7.0, 52.0, func(_t: float) -> Array:
-		var eye := stand + back * 1.7 + back.orthogonal() * 1.25
-		return [Vector3(eye.x, f_.global_position.y + 1.7, eye.y), f_.global_position.lerp(Vector3(stand.x, f_.global_position.y, stand.y), 0.6) + Vector3(-back.x, 2.0, -back.y) * 0.45])
+	var eye := stand + back * 2.0 - back.orthogonal() * 1.2
+	await films("fills", 7.0, 54.0, func(_t: float) -> Array:
+		return [Vector3(eye.x, f_.global_position.y + 1.6, eye.y), f_.global_position.lerp(Vector3(stand.x, f_.global_position.y, stand.y), 0.6) + Vector3(-back.x * 0.35, 0.95, -back.y * 0.35)])
 
 
 func shopping() -> void:

@@ -58,6 +58,8 @@ static func stops(shop: String) -> Array:
 
 
 const CELL := 0.2
+const LOW := 0.12                                            # it steps over what is no higher than that,
+const ROUND := 0.24                                          # and keeps so far from everything else
 
 
 ## Worked out once, when the shop is there: its shelves
@@ -128,8 +130,18 @@ static func finds_stops(shop: String, places: Dictionary) -> void:
 	_times()
 
 
+## Room to stand, and both feet on the floor. A cook may climb onto a low shelf, but with a box in its arms it goes round it
 static func _free(p: Vector2) -> bool:
-	return Clearing.room_for(p, Clearing.high(p), true).distance_to(p) < 0.02
+	var floor_ := Clearing.high(p)
+	if Clearing.room_for(p, floor_, true).distance_to(p) > 0.02:
+		return false
+	for r: Variant in Clearing._things(p, floor_):
+		if r is Vector4:
+			if r.w > floor_ + LOW and p.distance_to(Vector2(r.x, r.y)) < r.z + ROUND:
+				return false
+		elif maxf(r.a[1], r.b[1]) + r.r > floor_ + LOW and p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(r.a[0], r.a[2]), Vector2(r.b[0], r.b[2]))) < r.r + ROUND:
+			return false
+	return true
 
 
 ## metres to the cart's planks and wheels, and to the horse
