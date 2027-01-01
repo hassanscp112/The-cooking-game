@@ -9,6 +9,7 @@ extends Node
 ## on ANGLE HIGH FAR [FOV]     the camera goes along with it, ANGLE degrees round from its front        soft     it does that softly
 ## puts KIND X Z DEGREES     somebody more, at this place of the world, and from now on this one is meant        goes X Z     walks there
 ## holds WIDE HIGH FRONT LEAN     its hands are so far apart, so high and so far in front (metres), with a stick in each or a crate between them; how far it bends
+## leads OUT HIGH  its right hand holds a rope there that runs forward, as one leads a horse
 ## stays           the camera stays where it is now and only turns after it        off DEGREES SECS    the camera looks away so far        ago SECS      the clock of the day goes on so much
 ## cost NAME       draws and triangles from here, and how many of them are the people        says TEXT       prints a Godot expression about the one who is meant
 
@@ -123,6 +124,11 @@ func _do(c: String) -> void:
 					box(keeper, at * Vector3(k, 1, 1) + Vector3(0, -0.02, 0.55), Vector3(0.018, 0.018, 0.85))
 			if crate:
 				box(keeper, at * Vector3(0, 1, 1) + Vector3(0, 0, -0.06), Vector3(at.x - 0.03, 0.14, 0.17))
+		"leads":
+			var reins := Vector3(float(w[1]), float(w[2]), -0.12)
+			var r := 0 if Puppet.SIGN[0] > 0 else 1
+			keeper.hands[r].go(func() -> Transform3D: return keeper.grip(r, reins, Vector3(-0.1, 0.1, -1), Vector3(-1, 0, 0)), 0.3)
+			box(keeper, reins + Vector3(0, 0, 0.35), Vector3(0.012, 0.012, 0.45))
 		"goes":
 			keeper.walk(keeper.way_to(Vector3(float(w[1]), 0, float(w[2]))), keeper.yaw)
 		"on":
