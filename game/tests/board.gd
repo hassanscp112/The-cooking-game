@@ -185,7 +185,7 @@ func uncut() -> Array:
 
 
 func thickest() -> float:
-	return all().reduce(func(m: float, o: Food) -> float: return maxf(m, o.thin()), 0.0)
+	return all().reduce(func(m: float, o: Food) -> float: return maxf(m, o.thin() if o.ops.size() < 2 else 0.0), 0.0)
 
 
 func lay_four() -> void:
