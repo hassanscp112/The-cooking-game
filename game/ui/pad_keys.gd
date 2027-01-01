@@ -152,10 +152,12 @@ func _draw() -> void:
 				_sheet.draw_rect(Rect2(at + Vector2(3, 3), CELL - Vector2(6, 6)), PadMarks.CARROT)
 			_sheet.draw_string(Chalk.FONT, at + Vector2(0, 38), _letter(Vector2i(x, y)), HORIZONTAL_ALIGNMENT_CENTER, CELL.x, 36, PadMarks.INK if here else Marks.CHALK)
 	var all := [["yes", "Write"], ["rub", "Rub out"], ["menu", "Done"]] if _rows == DIGITS else [["yes", "Write"], ["rub", "Rub out"], ["gap", "Gap"], ["throw", "ABC"], ["menu", "Done"]]
-	var x := r.position.x + EDGE + 18.0
 	var y := r.position.y + EDGE + _rows.size() * CELL.y + 26.0
-	var gap := (wide - EDGE * 2.0) / all.size()
+	var of := func(a: Array) -> float: return (54.0 if a[0] == "throw" else 41.0) + Chalk.FONT.get_string_size(a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var gap: float = (wide - EDGE * 2.0 - all.reduce(func(sum: float, a: Array) -> float: return sum + of.call(a), 0.0)) / all.size()
+	var x := r.position.x + EDGE + gap * 0.5
 	for a: Array in all:
-		PadMarks.draw(_sheet, a[0], Vector2(x, y), false, true)
-		_sheet.draw_string(Chalk.FONT, Vector2(x + (30.0 if a[0] == "throw" else 24.0), y + 8.0), a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(Marks.CHALK, 0.85))
-		x += gap
+		var half := 24.0 if a[0] == "throw" else 17.0
+		PadMarks.draw(_sheet, a[0], Vector2(x + half, y), false, true)
+		_sheet.draw_string(Chalk.FONT, Vector2(x + half * 2.0 + 7.0, y + 8.0), a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(Marks.CHALK, 0.85))
+		x += of.call(a) + gap

@@ -114,3 +114,30 @@ func rides() -> void:
 	await secs(0.5)
 	check("and one walks", c.stride.v.length() > 1.0, c.stride.v.length())
 	h.left(Vector2.ZERO)
+
+
+## pictures of the ring and of the reins, into the folder OUT. Needs a screen (xvfb-run, see tests/pad_shots.gd)
+func shots() -> void:
+	RenderingServer.render_loop_enabled = true
+	main.hud.visible = true
+	c.place = Vector2(0.9, -2.6)
+	await secs(0.3)
+	h.c = c
+	await h.human(leg_, func() -> bool: return job_() == "a_travel_pack.gd")
+	await secs(0.5)
+	await _snap_("ring")
+	await ready_cart()
+	h.left(Vector2(0, -1))
+	await secs(0.4)
+	h.left(Vector2.ZERO)
+	for i in 12:
+		await secs(0.15)
+		if main.hud._way == "drive":
+			await secs(0.5)
+			break
+	await _snap_("reins")
+
+
+func _snap_(title: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("OUT").path_join(title + ".png"))
