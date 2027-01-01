@@ -212,6 +212,11 @@ func _far() -> void:
 		check("  and it took no longer than the way", secs < 5.0, secs)
 	# and it goes somewhere else the same way
 	var goal := Vector3(0.25, Kitchen.TOP, 0.15)
+	for it in k.items.duplicate():                           # what an earlier part left lying there would be meant instead, and the other hand takes it
+		if it is Food and it != f.hand().held and not it.holders and it.global_position.distance_to(goal) < 0.35:
+			it.home = Transform3D(Basis(), Vector3(-1.05, Kitchen.TOP + 0.03, 0.05))
+			k.go_home(it)
+	await wait(0.4)
 	await stand(-2.5, 4.5, goal)
 	var held := f.hand().held
 	await tap(at(goal))
