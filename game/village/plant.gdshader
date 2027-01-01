@@ -4,7 +4,8 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, shadows_disabled, depth_draw_always;
 
 #include "res://look/evening.gdshaderinc"
-uniform sampler2D sheet : source_color, filter_nearest_mipmap, repeat_disable;
+uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
+uniform float soft = 0.7;                                     // so much blurrier than it could be: sharper leaves twinkle in the wind
 uniform float lamp_power = 0.0;
 varying vec3 at;
 
@@ -16,8 +17,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 c = texture(sheet, UV);
-	if (c.a < 0.42) {
+	vec4 c = texture(sheet, UV, soft);
+	if (c.a < 0.16) {
 		discard;
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
@@ -27,5 +28,5 @@ void fragment() {
 	vec3 sunny = sun_light * mix(vec3(0.62), vec3(1.25, 1.15, 0.55), through) * (mix(0.35, 1.0, COLOR.r) * sun_sees(at)) * left.y;
 	EMISSION = c.rgb * (COLOR.r * left.x * from_sky(vec3(0.0, 0.4, 0.0)) + sunny + vec3(1.0, 0.60, 0.28) * (2.6 * COLOR.a * lamp_power));
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
-	ALPHA = 1.0;
+	ALPHA = smoothstep(0.16, 0.62, c.a);                     // a leaf thinner than a dot is a breath of green there, not a dot that comes and goes
 }

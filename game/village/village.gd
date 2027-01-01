@@ -71,6 +71,8 @@ func _ready() -> void:
 	_crown.set_shader_parameter("sheet", load("res://assets/village/crown.png"))
 	_crown.render_priority = 102
 	night.lit(_crown, SPOT)
+	for m: ShaderMaterial in [_green, _crown]:
+		m.set_shader_parameter("soft", 0.2 if weak else 1.0)      # a phone's picture has only the coarse dots
 	night.lit(_land, SPOT)
 	_carpets()
 	_water.shader = preload("res://look/stream.gdshader")
@@ -124,7 +126,7 @@ func _ready() -> void:
 		if first == "Plug":
 			_plugs[String(n.name).get_slice("_", 1)] = one
 			continue
-		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN}.get(first, INF)])
+		_pieces.append([one, one.transform * n.mesh.get_aabb(), n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if first == "Hills" else PackedVector3Array(), {Tufts = TALL, Plants = GREEN * Fineness.reach}.get(first, INF)])
 		if plainer.has(String(n.name)) and not Clearing.all_near:
 			_fine.add(one, plainer[String(n.name)], (FROM_WEAK if weak else FROM).get(first, (FROM_WEAK if weak else FROM)[""]))
 		if first not in ["Brook", "Glass", "Hills", "Tufts", "Plants", "Crowns"]:
@@ -260,6 +262,7 @@ func _carpets() -> void:
 		var p: Array = how[n]
 		for k: Array in [["many", float(p[0])], ["gap", p[2]], ["ahead", p[3]], ["from", p[4]], ["broad", p[5]]]:
 			m.set_shader_parameter(k[0], k[1])
+		m.set_shader_parameter("soft", 0.2 if weak else 0.8)
 		night.lit(m, SPOT)
 		var one := MeshInstance3D.new()
 		one.name = "Carpet_" + (n if n else "near")
