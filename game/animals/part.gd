@@ -20,6 +20,7 @@ const SPECIES := {
 	calf = {meat = "veal", tastes = {all = "beef"}, holds = FOUR_LEGS, look = RED},
 	hen = {meat = "chicken", tastes = {all = "chicken"}, holds = {}, look = BIRD},
 	duck = {meat = "duck", tastes = {all = "chicken"}, holds = {}, look = BIRD},
+	turkey = {meat = "turkey", tastes = {all = "turkey"}, holds = {}, look = BIRD},
 	# the giant from the pond, when its kettle is off (fishing/giant.gd): it never lies on the cart. Held under its body with both arms, laid down on its side
 	mangar = {meat = "mangar", tastes = {all = "carp"}, holds = {middle = ["front"], loin = ["tail"]}, look = FISH, fish = true},
 }
@@ -53,7 +54,9 @@ func _read(s: String, about: Dictionary) -> void:
 		var grams: float = p.volume * 1050.0
 		all += grams
 		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = "soft", food = true, goes_in = true, any_way = true,
-			solid = _solid(p, about.has("fish")), grips = _grips(p)}
+			solid = _solid(p, about.has("fish")), grips = _grips(p, about.look == BIRD)}
+		if p.name in ["breast", "saddle"]:
+			cards[k].felt = _felt(p)
 		if p.name.begins_with("shoulder"):                       # its shank slants. Level in the fist, or the meat hangs down from it and no wrist likes that
 			var on: Vector3 = cards[k].grips[0].to - cards[k].grips[0].bar
 			cards[k].carry = Vector3(12.0 - rad_to_deg(atan2(on.y, -on.z)), 0, 0)
@@ -118,6 +121,7 @@ func _cut(k: String) -> void:
 	var body: String = SPECIES[of].meat + "_breast"
 	cards[k] = cards[body].duplicate()
 	cards[k].erase("own")
+	cards[k].erase("felt")
 	cards[k].merge({mass = bird.mass, solid = bird.solid, grips = bird.grips, trug = true}, true)
 	foods[k] = foods[body].duplicate()
 	foods[k].in_width = foods[body].sheet.z                        # its skin is on the whole picture, its inside is that of the breast
@@ -210,19 +214,42 @@ static func _solid(p: Dictionary, fish := false) -> Array:
 	return out
 
 
+## the same for the fingers that lie on it, closer to its skin: the bodies above are slimmer than a breast is, and a finger went in up to its first joint
+static func _felt(p: Dictionary) -> Array:
+	var s: Array = p.spine
+	var lo: float = p.ends[0]
+	var hi: float = p.ends[1]
+	var out := []
+	for k in 5:
+		var a: int = [1, 4, 7, 9, 11][k]
+		var b: int = [4, 7, 9, 11, 14][k]
+		var r: float = (s[a][2] + s[b][2]) * 0.5
+		out.append({bar = Vector3(s[a][0], s[a][1], clampf(lerpf(lo, hi, a / 15.0), lo + r * 0.9, hi - r * 0.9)), to = Vector3(s[b][0], s[b][1], clampf(lerpf(lo, hi, b / 15.0), lo + r * 0.9, hi - r * 0.9) + 0.001), r = r})
+	return out
+
+
 ## a long one by its shank, a drumstick and a wing by their thin end, the others from above
-static func _grips(p: Dictionary) -> Array:
+static func _grips(p: Dictionary, bird := false) -> Array:
 	var s: Array = p.spine
 	var end: float = p.ends[1]
 	var long := end - float(p.ends[0])
 	if p.name.begins_with("shoulder"):                         # folded, it is short: exactly where it is thin
 		var step := long / 15.0
 		return [{bar = Vector3(s[14][0], s[14][1], end - step), to = Vector3(s[11][0], s[11][1], end - step * 4.0), r = maxf(s[12][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
-	if long > 0.33 and int(p.axis) == 2:
+	if long > 0.33 and int(p.axis) == 2 and not bird:          # the breast of a big bird is as long as a leg of lamb, but no shank
 		return [{bar = Vector3(s[14][0], s[14][1], end - 0.035), to = Vector3(s[11][0], s[11][1], end - 0.135), r = maxf(s[13][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
-	if long < 0.20 and p.name.trim_suffix("_b") == "leg":
-		return [{bar = Vector3(s[15][0], s[15][1], end - 0.002), to = Vector3(s[12][0], s[12][1], end - 0.045), r = 0.013, back = Vector3(0, 1, 0), diag = 10.0}]
+	if bird and p.name.trim_suffix("_b") == "leg":
+		var big := maxf(1.0, long / 0.20)
+		return [{bar = Vector3(s[15][0], s[15][1], end - 0.002), to = Vector3(s[12][0], s[12][1], end - 0.045 * big), r = 0.013 * big, back = Vector3(0, 1, 0), diag = 10.0}]
 	if int(p.axis) == 1:                                       # a side of ribs by its backbone
 		return [{bar = Vector3(s[14][0], end - 0.030, -0.075), to = Vector3(s[14][0], end - 0.030, 0.075), r = 0.028}]
-	var mid := Vector3(s[8][0], s[8][1], lerpf(p.ends[0], end, 0.5))
-	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.112)}]
+	var at := 8
+	var trunk: bool = p.name in ["breast", "saddle"]
+	if bird:                                                   # where it is thickest: from there it falls away under the palm, whichever way the hand comes
+		for n in range(3, 11):
+			at = n if s[n][2] > s[at][2] else at
+	var mid := Vector3(s[at][0], s[at][1], lerpf(p.ends[0], end, at / 15.0))
+	var ball := {ball = mid, r = clampf(s[at][2] * (maxf(1.0, p.wide[1]) if bird or trunk else minf(p.wide[0], p.wide[1])), 0.013, 0.112 if not trunk else 0.160)}
+	if trunk:
+		ball.long = Vector3.BACK
+	return [ball]

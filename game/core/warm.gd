@@ -167,7 +167,7 @@ func left() -> int:
 
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventKey:
+	if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > PadInput.REST:
 		_touched = _now()
 
 

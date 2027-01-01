@@ -150,8 +150,7 @@ func _process(dt: float) -> void:
 		var t: Traveler = g.who[n]
 		if not _seen.has(n):
 			_seen[n] = {slip = false, coins = false}
-			t.thinks.connect(func(_f: String) -> void: _says(n))
-			t.helps.connect(side.on_helps.bind(n))
+			_listen(t, n)
 		var s: Dictionary = _seen[n]
 		if g._meals.has(n):                                  # where its bowl goes in the end. Bread leaves nothing: then beside the slip
 			if g._meals[n].has("back"):
@@ -169,6 +168,14 @@ func _process(dt: float) -> void:
 	for n: int in _seen.keys():
 		if not g.who.has(n):
 			_over(n)
+
+
+## once for each: whoever sat here in the menu already is known when the cooking starts
+func _listen(t: Traveler, n: int) -> void:
+	if not t.has_meta("heard"):
+		t.set_meta("heard", true)
+		t.thinks.connect(func(_f: String) -> void: _says(n))
+		t.helps.connect(side.on_helps.bind(n))
 
 
 # ------------------------------------------------------------ who comes when
@@ -797,6 +804,9 @@ func _lamplight(dt: float) -> void:
 
 func _remember_fresh() -> void:
 	_fresh = kitchen.whole()
+	if _fresh.parts.has("Guests"):                           # the two in the menu sit there already; who stays says title.gd
+		_fresh.parts.Guests = _fresh.parts.Guests.duplicate()
+		_fresh.parts.Guests.who = []
 	gifts.kits.remember()
 
 
@@ -810,10 +820,9 @@ func begin() -> void:
 	var c: Dictionary = w.get("cart", Journey.with_both_carts() if Saved.journey and Saved.both_carts else {})
 	var same: bool = w.get("game", "") == Saved.game() and w.get("whole", {})
 	if same:
-		_become(w.whole)
+		_become(_with_early(w.whole))
 	else:
-		_become(_fresh)
-		_send_home()
+		_become(_with_early(_fresh))
 	on = true
 	dark = false
 	var journey := kitchen.get_node_or_null("Journey") as Journey
@@ -847,6 +856,31 @@ func begin() -> void:
 	for p in kitchen.parts:                                  # what a piece of the kitchen wants to remember by itself
 		if p != self and p.has_method("kept") and c.get("parts", {}).has(str(p.name)):
 			p.kept(c.parts[str(p.name)])
+
+
+## Whoever sat by the fire in the menu stays there when the cooking starts, and is the first to be served. In a saved game somebody may be on the way to that seat:
+## then that one takes another
+func _with_early(whole: Dictionary) -> Dictionary:
+	var g := guests()
+	if g == null or g.early.is_empty() or not whole.get("parts", {}).has("Guests"):
+		return whole
+	var w := whole.duplicate()
+	w.parts = w.parts.duplicate()
+	w.parts.Guests = w.parts.Guests.duplicate()
+	var there: Array = w.parts.Guests.who.duplicate(true)
+	var has := func(n: int) -> bool: return there.any(func(o: Array) -> bool: return o[0] == n)
+	for l: Array in g.pack().who:
+		if not g.early.has(l[0]) or has.call(l[0]) or l[17] and not has.call(l[17][0]):
+			continue
+		for o: Array in there:
+			if not l[17] and o[1] == l[1] and not o[5] and o[2] not in NOT_BY_THEMSELVES:
+				var free := range(g.seats.size()).filter(func(i: int) -> bool: return not there.any(func(p: Array) -> bool: return p[1] == i) and not g.who.values().any(func(t: Traveler) -> bool: return t.seat_no == i))
+				o[1] = free[0] if free else o[1]
+		l[12] = true                                         # its slip is at the counter
+		l[13] = 0.0
+		there.append(l)
+	w.parts.Guests.who = there
+	return w
 
 
 ## things in a hand were in the hand of somebody who isn't here now
@@ -984,8 +1018,7 @@ func _after(list: Array, cups := {}) -> void:
 			_seen[n] = {slip = false, coins = s[10]}
 			if s[12] != INF:
 				_seen[n].back = s[12]
-			t.thinks.connect(func(_f: String) -> void: _says(n))
-			t.helps.connect(side.on_helps.bind(n))
+			_listen(t, n)
 		if s[9]:
 			_seen[n].said = true
 		if s[8]:

@@ -57,9 +57,9 @@ void soften(inout vec3 v, inout vec3 n, mat4 model, float ring, float wilt) {
 		float fine_ = sin(x * 430.0 + own_luck * 3.0) * sin(z * 390.0 - own_luck);
 		float sunk = rim * (0.30 + 0.45 * worn.z) * s;
 		h = mix(h, -slump_size.x, sunk * t);                                         // the edge on top hangs down
-		h += slump_size.x * (0.20 * wave + 0.10 * fine_) * s * t * (1.0 - 0.7 * rim); // and it is no board any more
-		side *= 1.0 + s * (0.10 * (1.0 - t) - 0.04) + worn.z * rim * (0.17 * wave + 0.08 * fine_) + s * 0.05 * wave * rim;
-		n = normalize(n + out_ * sunk * t * 0.9 * max(na, 0.0) + (out_.yzx * wave * 0.10 + out_.zxy * fine_ * 0.10) * s);
+		h += slump_size.x * (0.20 * wave + 0.04 * fine_) * s * t * (1.0 - 0.7 * rim); // and it is no board any more
+		side *= 1.0 + s * (0.10 * (1.0 - t) - 0.04) + worn.z * rim * (0.15 * wave + 0.020 * fine_) + s * 0.05 * wave * rim;
+		n = normalize(n + out_ * sunk * t * 0.9 * max(na, 0.0) + (out_.yzx * wave * 0.10 + out_.zxy * fine_ * 0.04) * s);
 	}
 	if (ring > 0.5 && rings > 0.0) {                                                 // each goes its own way, and bends out of round
 		float k = fract(ring * 0.6180340 + own_luck * 0.37);

@@ -5,7 +5,7 @@ extends Node3D
 ## what it eats, whom it likes and who comes along the road is told to everybody.
 
 const LIKES := ["carrot", "beetroot", "loaf_1", "loaf_2", "walnut", "parsley"]
-const HATES := ["onion", "meat", "chicken", "mushroom", "garlic", "chili", "dough"]
+const HATES := ["onion", "meat", "chicken", "liver", "sausage", "pastirma", "venison", "mushroom", "garlic", "chili", "dough"]
 const SMELLS := 2.3                               # so near its mouth it notices what somebody holds
 const BITES := 0.09                               # and with its end so near it can eat it
 const HEAD := 0.42                                # nobody's own head is nearer to its head
@@ -125,7 +125,7 @@ func _step(at: Vector3, loud: float) -> void:
 static func on_stones(p: Vector2) -> bool:
 	if _cobbles.is_empty():
 		var half: float = Clearing.camp().road_half
-		for road: Array in [Clearing.camp().road, VillageLand.info().road]:
+		for road: Array in [Clearing.camp().road, VillageLand.info().get("road", [])]:
 			for i in road.size() - 1:
 				var a := Vector2(road[i][0], road[i][1])
 				var b := Vector2(road[i + 1][0], road[i + 1][1])

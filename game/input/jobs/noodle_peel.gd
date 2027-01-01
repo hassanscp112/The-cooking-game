@@ -24,6 +24,10 @@ func motion() -> String:
 	return "side"
 
 
+func alone(t: float) -> Vector2:
+	return side_to_side(t, 0.45)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is BoiledEgg or held.shell <= 0.0 or hit.is_empty():
 		return null
