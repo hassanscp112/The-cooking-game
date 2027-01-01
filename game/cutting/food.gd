@@ -38,6 +38,9 @@ var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
 var _pts := PackedVector3Array()  # its outermost points
 var _half := Vector3.ONE * 0.02  # half size of the box around it
+var _seen := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)      # how it lay when somebody last asked for its outline
+var _rim := PackedVector2Array() # that outline from above, in the world, and how high up and low down it goes
+var _rise := Vector2.ZERO
 var _grown_pts := PackedVector3Array()      # the same two before cooking changed them
 var _grown_half := Vector3.ONE * 0.02
 var _bodied := Vector3(1, 1, 0)  # the shape its body was last made for
@@ -201,10 +204,33 @@ func press(own: Vector3, much: float) -> void:
 
 
 func _lowest() -> float:
-	var y := INF
-	for q in _pts:
-		y = minf(y, (global_transform * q).y)
-	return y
+	return _lies_so().x
+
+
+## Its outline from above, in the world: a dozen points instead of hundreds. Everybody who cuts asks for it in every picture, for all
+## that lies there: as long as it doesn't move it is the same one
+func rim() -> PackedVector2Array:
+	_lies_so()
+	return _rim
+
+
+func _lies_so() -> Vector2:
+	var t := global_transform
+	if t != _seen:
+		_seen = t
+		_rise = Vector2(INF, -INF)
+		var flat := PackedVector2Array()
+		for q in t * _pts:
+			flat.append(Vector2(q.x, q.z))
+			_rise = Vector2(minf(_rise.x, q.y), maxf(_rise.y, q.y))
+		_rim = Geometry2D.convex_hull(flat) if flat.size() > 3 else flat
+		if _rim.is_empty():
+			_rim = flat
+	return _rise
+
+
+func _new_shape() -> void:
+	_seen = Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 
 ## No knife goes through it for a moment, on this table: its shape is changing. Say it again every frame
@@ -426,6 +452,7 @@ func _take_shape() -> void:
 	_pts = _grown_pts.duplicate()
 	for i in _pts.size():
 		_pts[i] = _sunk(_pts[i])
+	_new_shape()
 	_wide = maxf(_half.x, maxf(_half.y, _half.z))
 	_thin = minf(_half.x, minf(_half.y, _half.z)) * 2.0
 	_body_worn()
@@ -592,6 +619,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	if form != Basis():
 		for i in _pts.size():
 			_pts[i] = form * _pts[i]
+	_new_shape()
 	if is_whole:
 		if _hull.get_parent():
 			remove_child(_hull)
@@ -706,6 +734,7 @@ func mound(up: Vector3, wide: float) -> void:
 		var out := x * cos(a) + z * sin(a)
 		_pts.append(c + out * r * 0.95)
 		_pts.append(c + out * r * 0.55 + up * high)
+	_new_shape()
 	var h := ConvexPolygonShape3D.new()
 	h.points = _pts
 	h.margin = 0.0008
@@ -902,11 +931,7 @@ func reach() -> float:
 
 ## how far a place is from its outline, seen from above. 0: over it
 func beside(w: Vector3) -> float:
-	var flat := PackedVector2Array()
-	for q in _pts:
-		var v := global_transform * q
-		flat.append(Vector2(v.x, v.z))
-	var rim := Geometry2D.convex_hull(flat)
+	var rim := self.rim()
 	var at := Vector2(w.x, w.z)
 	if Geometry2D.is_point_in_polygon(at, rim):
 		return 0.0
@@ -941,6 +966,15 @@ func long_way() -> Vector3:
 
 ## how far it reaches along a flat direction, in the world: from, to
 func span(dir: Vector3) -> Vector2:
+	if absf(dir.y) < 0.0001:
+		var from := INF
+		var to := -INF
+		var way := Vector2(dir.x, dir.z)
+		for q in rim():
+			var s := q.dot(way)
+			from = minf(from, s)
+			to = maxf(to, s)
+		return Vector2(from, to)
 	var local := dir * global_basis
 	var at := global_position.dot(dir)
 	var lo := INF
@@ -953,10 +987,7 @@ func span(dir: Vector3) -> Vector2:
 
 
 func top() -> float:
-	var y := -INF
-	for q in _pts:
-		y = maxf(y, (global_transform * q).y)
-	return y
+	return _lies_so().y
 
 
 ## and how low

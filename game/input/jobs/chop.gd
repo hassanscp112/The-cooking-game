@@ -92,15 +92,24 @@ func _long_edge() -> float:
 ## the slices that lie together here, one next to the other, of whatever they are
 func _gather(first: Food, most := INF) -> Array[Food]:
 	var out: Array[Food] = [first]
-	var h: Heap = _cuts().heap
 	var all: Array[Food] = []
-	for it in f.cook.kitchen.items:
-		var o := it as Food
-		if o and o != first and _times(o) <= most and absf(o.global_position.y - first.global_position.y) < 0.05 and _flat(o.global_position - first.global_position).length() < 0.45 \
-				and _belongs(o, o.root == first.root) \
-				and f.cook.kitchen.vessel_at(o.global_position, o) == null:
+	var from := first.global_position
+	var vessels := _vessels(from)
+	for o: Food in f.cook.kitchen.every(Food):
+		var d := o.global_position - from
+		if o != first and absf(d.y) < 0.05 and d.x * d.x + d.z * d.z < 0.2025 and _times(o) <= most and _belongs(o, o.root == first.root) \
+				and not _in_one(o, vessels):
 			all.append(o)
-	all.sort_custom(func(p: Food, q: Food) -> bool: return p.global_position.distance_squared_to(first.global_position) < q.global_position.distance_squared_to(first.global_position))
+	all.sort_custom(func(p: Food, q: Food) -> bool: return p.global_position.distance_squared_to(from) < q.global_position.distance_squared_to(from))
+	var spots := PackedVector2Array()                           # all of it looked up once: with sixty pieces that are thousands of questions
+	var far := PackedFloat32Array()
+	var size := PackedFloat32Array()
+	var taken := PackedByteArray()
+	taken.resize(all.size())
+	for o in all:
+		spots.append(Vector2(o.global_position.x, o.global_position.z))
+		far.append(o.reach() * 0.85)
+		size.append(o.volume())
 	var much := first.volume()
 	var room := MUCH
 	var i := 0
@@ -109,10 +118,13 @@ func _gather(first: Food, most := INF) -> Array[Food]:
 		i += 1
 		if a.volume() > BIG:
 			room = STACK
-		for o in all:
-			if not o in out and _flat(o.global_position - a.global_position).length() < TOUCH + (o.reach() + a.reach()) * 0.85 and much + o.volume() < room * 1.1:
-				out.append(o)
-				much += o.volume()
+		var at := Vector2(a.global_position.x, a.global_position.z)
+		var near_ := TOUCH + a.reach() * 0.85
+		for k in all.size():
+			if taken[k] == 0 and spots[k].distance_to(at) < near_ + far[k] and much + size[k] < room * 1.1:
+				taken[k] = 1
+				out.append(all[k])
+				much += size[k]
 				if out.size() >= MANY:
 					break
 	return out
@@ -152,9 +164,11 @@ func _coarser() -> Food:
 	var mine: float = _pile.reduce(func(sum: float, o: Food) -> float: return sum + _times(o), 0.0) / maxi(1, _pile.size())
 	var best: Food = null
 	var least := mine - 3.0
+	var board := _wood(_pile[0])
+	var vessels := _vessels(_mid)
 	for o: Food in f.cook.kitchen.every(Food):
-		if o in _pile or _times(o) > least or not _belongs(o, _mine(o)) or _flat(o.global_position - _mid).length() > 0.42 \
-				or not _level_with(o) or _wood(o) != _wood(_pile[0]) or f.cook.kitchen.vessel_at(o.global_position, o):
+		if _flat(o.global_position - _mid).length() > 0.42 or absf(o.global_position.y - _floor) > 0.25 or _times(o) > least or o in _pile or not _belongs(o, _mine(o)) \
+				or not _level_with(o) or _wood(o) != board or _in_one(o, vessels):
 			continue
 		if best == null or _times(o) < _times(best) or _times(o) == _times(best) and _flat(o.global_position - _mid).length() < _flat(best.global_position - _mid).length():
 			best = o
@@ -168,9 +182,10 @@ func _left_over() -> Food:
 	if _slicer == null:
 		return null
 	var best: Food = null
+	var board := _wood(_pile[0])
 	for o: Food in f.cook.kitchen.every(Food):
-		if not o in _pile and o.cuts + int(o.root != o.id) > 0 and _mine(o) and takes(o) and not _belongs(o, true) and o.holders.is_empty() and o.inside == null and o.carrier == null and o.on_body == null \
-				and _level_with(o) and _wood(o) == _wood(_pile[0]) and (best == null or o.volume() > best.volume()):
+		if _flat(o.global_position - _mid).length() < 0.60 and not o in _pile and o.cuts + int(o.root != o.id) > 0 and _mine(o) and takes(o) and not _belongs(o, true) and o.holders.is_empty() and o.inside == null and o.carrier == null and o.on_body == null \
+				and _level_with(o) and _wood(o) == board and (best == null or o.volume() > best.volume()):
 			best = o
 	return best
 
@@ -185,12 +200,12 @@ func _take_more() -> void:
 	var much: float = _pile.reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0)
 	var line := PackedVector2Array()
 	for food in _pile:
-		line.append_array(_outline(food, food.global_transform))
+		line.append_array(food.rim())
 	line = Geometry2D.convex_hull(line)
 	for o: Food in f.cook.kitchen.every(Food):
 		if much >= MUCH or _pile.size() >= MANY:
 			return
-		if o in _pile or not _belongs(o, _mine(o)) or much + o.volume() > MUCH * 1.1 or not _level_with(o) or f.cook.kitchen.vessel_at(o.global_position, o):
+		if _flat(o.global_position - _mid).length() > 0.42 or o in _pile or not _belongs(o, _mine(o)) or much + o.volume() > MUCH * 1.1 or not _level_with(o) or f.cook.kitchen.vessel_at(o.global_position, o):
 			continue
 		var c := o.global_transform * o.heart()
 		var gap := INF
@@ -346,43 +361,61 @@ func _rim() -> PackedVector2Array:
 
 
 ## all of it stays on its board, or at least on the table
-func _keep_on(p: Vector3, rim: PackedVector2Array) -> Vector3:
-	var base := _wood(_pile[0])
-	if base == null:
+func _keep_on(p: Vector3, room: Array) -> Vector3:
+	if room.is_empty():
 		return f.cook.kitchen.table_at(Vector2(p.x, p.z)).keep(p, maxf(_hi - _lo, 0.05) * 0.5)
+	var q: Vector3 = room[1] * p
+	q.x = clampf(q.x, room[2].x, room[3].x)
+	q.z = clampf(q.z, room[2].y, room[3].y)
+	return room[0] * q
+
+
+## where the middle of a heap with this outline may be: [the board, and back, from, to]. Empty: there is no board
+func _room_on(base: Item, rim: PackedVector2Array) -> Array:
+	if base == null:
+		return []
 	var t: Vector3 = base.card.tray
 	var inv := base.global_transform.affine_inverse()
-	var q := inv * p
 	var lo := Vector2(INF, INF)
 	var hi := -lo
 	for v in rim:
 		var w := inv.basis * Vector3(v.x, 0, v.y)
 		lo = lo.min(Vector2(w.x, w.z))
 		hi = hi.max(Vector2(w.x, w.z))
-	var room := Vector2(t.x, t.z) - Vector2.ONE * 0.006
-	q.x = clampf(q.x, minf(-room.x - lo.x, 0.0), maxf(room.x - hi.x, 0.0))
-	q.z = clampf(q.z, minf(-room.y - lo.y, 0.0), maxf(room.y - hi.y, 0.0))
-	return base.global_transform * q
+	var half := Vector2(t.x, t.z) - Vector2.ONE * 0.006
+	return [base.global_transform, inv, Vector2(minf(-half.x - lo.x, 0.0), minf(-half.y - lo.y, 0.0)), Vector2(maxf(half.x - hi.x, 0.0), maxf(half.y - hi.y, 0.0))]
+
+
+## the pots and bowls round here: looked up once, and not for every piece again
+func _vessels(at: Vector3) -> Array[Item]:
+	var out: Array[Item] = []
+	for v in f.cook.kitchen.items:
+		if absf(v.global_position.x - at.x) < 0.9 and absf(v.global_position.z - at.z) < 0.9 and v.is_vessel():
+			out.append(v)
+	return out
+
+
+## is this piece over one of them? See Kitchen.vessel_at()
+func _in_one(o: Food, vessels: Array[Item]) -> bool:
+	for v in vessels:
+		if Vector2(o.global_position.x - v.global_position.x, o.global_position.z - v.global_position.z).length() < v.card.solid[0].wall[-1][0] and o.global_position.y > v.global_position.y - 0.02:
+			return true
+	return false
 
 
 ## Beside what else lies there, the half that isn't chopped for example, never in it: the shortest way out of all of them
-func _beside(p: Vector3, mine: PackedVector2Array) -> Vector3:
-	var base := _wood(_pile[0])
+func _beside(p: Vector3, mine: PackedVector2Array, base: Item, room: Array) -> Vector3:
 	var high := _floor + _pile_high()
 	var there: Array[PackedVector2Array] = []
 	var real: Array[bool] = []                                  # its true outline, not only a circle round it
 	for it in f.cook.kitchen.items:
-		if it == base or it.holders or it.inside or it.carrier or it.afloat or it is Food and it in _pile or _flat(it.global_position - p).length() > 0.30:
+		if _flat(it.global_position - p).length() > 0.30 or it == base or it.holders or it.inside or it.carrier or it.afloat or it is Food and it in _pile:
 			continue
 		var o := PackedVector2Array()
 		if it is Food:
-			var low := INF
-			for q: Vector3 in it._pts:
-				var v: Vector3 = it.global_transform * q
-				low = minf(low, v.y)
-				o.append(Vector2(v.x, v.z))
-			if low > high or it.top() < _floor + 0.002:
+			if it.low() > high or it.top() < _floor + 0.002:
 				continue
+			o = it.rim()
 		elif absf(it.global_position.y - _floor) < 0.05:
 			for k in 8:
 				o.append(Vector2(it.global_position.x, it.global_position.z) + Vector2.from_angle(TAU * k / 8.0) * it.wide())
@@ -395,42 +428,68 @@ func _beside(p: Vector3, mine: PackedVector2Array) -> Vector3:
 	var ways := PackedVector2Array()
 	for k in 24:
 		ways.append(Vector2.from_angle(TAU * k / 24.0))
+	var own := PackedFloat32Array()                              # how far the heap itself reaches back from there
+	for d in ways:
+		var near_ := INF
+		for q in mine:
+			near_ = minf(near_, q.dot(d) - 0.006)
+		own.append(near_)
 	var past: Array[PackedFloat32Array] = []
 	for o in there:
 		var row := PackedFloat32Array()
-		for d in ways:
+		for k in 24:
 			var far := -INF
-			var near_ := INF
 			for q in o:
-				far = maxf(far, q.dot(d))
-			for q in mine:
-				near_ = minf(near_, q.dot(d) - 0.006)
-			row.append(far - near_)
+				far = maxf(far, q.dot(ways[k]))
+			row.append(far - own[k])
 		past.append(row)
-	var best := p
+	var here := Vector2(p.x, p.z)
+	var close := PackedFloat32Array()                            # how deep it is in each of them where it is now. Below zero: so far it may go before it can touch that one
+	for row in past:
+		var into := INF
+		for k in 24:
+			into = minf(into, row[k] - here.dot(ways[k]))
+		close.append(into)
+	var best := here
 	var least := INF
-	for step in 21:
-		if step * 0.008 >= least:                               # nothing further away can be better
+	for step in 9:                                              # first roughly, all round
+		if step * 0.02 >= least:                                # nothing further away can be better
 			break
-		for way: Vector2 in ways if step else ways.slice(0, 1):
-			var to := p + Vector3(way.x, 0, way.y) * step * 0.008
-			var cost := step * 0.008
-			var on := Vector2(to.x, to.z)
-			for n in past.size():
-				var into := INF
-				for k in 24:
-					into = minf(into, past[n][k] - on.dot(ways[k]))
-					if into <= 0.0:                              # they don't touch
-						break
-				cost += maxf(into, 0.0) * (20.0 if real[n] else 6.0)
-				if cost >= least:
-					break
-			if cost < least:
-				cost += _flat(_keep_on(to, mine) - to).length() * 20.0      # not over the edge of the board
+		for k in range(0, 24 if step else 1, 3):
+			var on := here + ways[k] * step * 0.02
+			var cost := _in_the_way(on, here, p.y, ways, past, real, close, room, least)
 			if cost < least:
 				least = cost
-				best = to
-	return best
+				best = on
+	for by: float in [0.010, 0.005]:                            # then exactly, around the best of those
+		var from := best
+		for k in range(0, 24, 3):
+			var on := from + ways[k] * by
+			var cost := _in_the_way(on, here, p.y, ways, past, real, close, room, least)
+			if cost < least:
+				least = cost
+				best = on
+	return Vector3(best.x, p.y, best.y)
+
+
+## how bad it would be for the heap to lie there: the way, what it would run into, and the edge of the board. No need to know it exactly from `least` on
+func _in_the_way(on: Vector2, here: Vector2, y: float, ways: PackedVector2Array, past: Array[PackedFloat32Array], real: Array[bool], close: PackedFloat32Array, room: Array, least: float) -> float:
+	var s := on.distance_to(here)
+	var to := Vector3(on.x, y, on.y)
+	var cost := s + _flat(_keep_on(to, room) - to).length() * 20.0      # not over the edge of the board
+	for n in past.size():
+		if cost >= least:
+			break
+		if close[n] + s <= 0.0:
+			continue
+		var row := past[n]
+		var into := INF
+		for k in 24:
+			into = minf(into, row[k] - on.dot(ways[k]))
+			if into <= 0.0:                                      # they don't touch
+				break
+		cost += maxf(into, 0.0) * (20.0 if real[n] else 6.0)
+	return cost
 
 
 func _measure() -> void:
@@ -474,7 +533,9 @@ func _plan_heap() -> void:
 		_from.append(food.global_transform)
 	_heap_up()
 	var rim := _rim()
-	_mid = _keep_on(_beside(_keep_on(_mid, rim), rim), rim)
+	var base := _wood(_pile[0])
+	var room := _room_on(base, rim)
+	_mid = _keep_on(_beside(_keep_on(_mid, room), rim, base, room), room)
 	_mid.y = _floor
 	var now := Vector2(INF, -INF)
 	var then := Vector2(INF, -INF)
@@ -552,7 +613,7 @@ func _together() -> bool:
 		if not food.is_heap():
 			return false
 		all += food.volume() * food.bulky() * 1.1
-		line.append_array(_outline(food, food.global_transform))
+		line.append_array(food.rim())
 	var board := _wood(_pile[0])
 	if board and _over_edge(board, line) > -0.004:
 		return false

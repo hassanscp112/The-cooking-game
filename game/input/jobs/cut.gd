@@ -403,7 +403,7 @@ func _pull_in(first: Food) -> void:
 	var there: Array[PackedVector2Array] = [_outline(first, end)]
 	for it in f.cook.kitchen.items:
 		if it is Food and it != first and it.holders.is_empty() and it.inside == null and _flat(it.global_position - board.global_position).length() < 0.36 and absf(it.global_position.y - first.global_position.y) < 0.10:
-			there.append(_outline(it, it.global_transform))
+			there.append(it.rim())
 	var blade := _blade.rotated(Vector3.UP, _round_blade)
 	var mid := (end * first.heart()).dot(blade)
 	var go: Variant = _room_for_it(first, _round, board, blade, mid, there, 0)
@@ -601,6 +601,30 @@ func _around() -> Array[Food]:
 					and absf(it.global_position.x - _at.x) < 0.45 and absf(it.global_position.z - _at.z) < 0.45:
 				_near.append(it)
 	return _near.filter(func(o: Food) -> bool: return o.holders.is_empty() and o.inside == null and o.carrier == null) as Array[Food] if is_instance_valid(_food) and _food.on_body == null else [_food] as Array[Food]
+
+
+var _sorted: Array[Food] = []
+var _sorted_at := -1
+var _sorted_for := -1
+
+## Of what lies around here, all that this knife still has to cut: no slices of what is being cut. Looked through again every few pictures,
+## with a full board that is a lot of questions
+func _to_cut() -> Array[Food]:
+	if _sorted_at == Engine.get_process_frames() / 4 and _sorted_for == _root and _sorted.all(func(o: Variant) -> bool: return is_instance_valid(o) and o.holders.is_empty() and o.inside == null and o.carrier == null):
+		return _sorted
+	_sorted_at = Engine.get_process_frames() / 4
+	_sorted_for = _root
+	_sorted = []
+	var heap: Heap = _cuts().heap
+	var all := _around()
+	var open := {_root: true}
+	for o in all:
+		if not heap.slice(o):
+			open[o.root] = true
+	for o in all:
+		if not (open.has(o.root) and heap.slice(o)) and _level_with(o) and _mine_to_cut(o):
+			_sorted.append(o)
+	return _sorted
 
 
 ## does it lie where the knife works? The tail of a big fish hangs down over the edge of the board
@@ -1080,10 +1104,9 @@ func _not_past(p: Vector3) -> Vector3:
 		return p
 	var n := _blade.cross(Vector3.UP)
 	var all := _food.span(n)
-	for food in _around():
-		if _mine_to_cut(food) and not (_cuts().heap.slice(food) and _fresh(food)) and _level_with(food):
-			var span := food.span(n)
-			all = Vector2(minf(all.x, span.x), maxf(all.y, span.y))
+	for food in _to_cut():
+		var span := food.span(n)
+		all = Vector2(minf(all.x, span.x), maxf(all.y, span.y))
 	var s := p.dot(n)
 	return p + n * (clampf(s, all.x - 0.012, all.y + 0.012) - s)
 
@@ -1370,8 +1393,8 @@ func _along_blade(to: Vector3, n: Vector3) -> float:
 	var all: Array[Vector2] = []
 	var next := Vector2.ZERO
 	var far := NEXT
-	for food in _around():
-		if food != _food and (not _mine_to_cut(food) or _cuts().heap.slice(food) and _fresh(food)) or not _level_with(food):
+	for food: Food in [_food] + _to_cut():
+		if food == _food and not all.is_empty():
 			continue
 		var span := food.span(n)
 		var over := food.span(_blade)
