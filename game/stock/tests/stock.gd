@@ -9,7 +9,7 @@ var st: Stock
 
 func tests() -> Array[Callable]:
 	super()
-	return [_endless, _sets_off, _crates, _sacks_and_jars, _strews, _bought] + ([_pictures] if OS.get_environment("SHOTS") else []) + [_clean_up]
+	return [_endless, _sets_off, _crates, _sacks_and_jars, _strews, _bought, _nothing_left, _every_way] + ([_pictures] if OS.get_environment("SHOTS") else []) + [_clean_up]
 
 
 ## a picture of every crate: full, half full and with two in it. SHOTS=DIR and a screen
@@ -186,3 +186,53 @@ func _bought() -> void:
 	st.gets("peas", 500.0)
 	await wait(0.5)
 	check("filled for the first time", p.left("tomato") == 4 and seen("tomato") == [3, 1] and absf(st.has("peas") - 500.0) < 8.0, [p.left("tomato"), seen("tomato"), st.has("peas")])
+
+
+## Nothing in any crate, sack or bowl, and no coins: whoever comes wishes for something that the forest gives for nothing
+func _nothing_left() -> void:
+	e.coins = 0
+	for cr in p.crates:
+		if cr.counted:
+			for it: Item in k.items.duplicate():
+				if it.kind == cr.kind:
+					k.vanish(it)
+			p.gets(cr.kind, -cr.left)
+	for id: String in Worth.WARES:
+		for it in st.vessels(id):
+			st._sets(it, 0.0)
+	await wait(0.5)
+	var can := e.can()
+	check("nothing is left", can.foods.all(func(f: String) -> bool: return f in ["spoon"]), can.foods)
+	check("but soup one can always cook", "soup" in can.makes, can.makes)
+	var r := RandomNumberGenerator.new()
+	var odd := {}
+	var what := {}
+	for day in [1, 4, 30]:
+		for who: String in ["lantern", "wanderer", "sleeper", "nest", "miller", "door", "kid_egg", "kid_pot", "kid_light", "kid_pillow", "kid_bee", "kid_spoon"]:
+			for i in 60:
+				var w := Wishes.pick(who, can.merged({day = day, last = {}, recent = [], big = {}}, true), r)
+				what[w.id] = true
+				if w.want.get("has", []) or w.want.get("what", ["soup"]).all(func(m: String) -> bool: return m not in can.makes):
+					odd[w.id] = w
+	check("and nobody asks for what isn't there", odd.is_empty(), odd)
+	print("       they wish for: ", what.keys())
+	# the forest's mushrooms
+	var m := k.make("mushroom", k.new_id(), Transform3D(Basis(), Vector3(0.3, 1.1, 0.0))) as Item
+	await wait(0.3)
+	can = e.can()
+	check("mushrooms out of the forest are enough", "mushroom" in can.foods and "fried" not in can.makes or k.has_node("Frying"), [can.foods, can.makes])
+	k.vanish(m)
+
+
+## what every way of cooking needs has the right names: with all foods each of them can be done, and with none only soup and fish
+func _every_way() -> void:
+	main.to_front()
+	await wait(0.1)
+	Saved.start_new(true, false)
+	await start_again()
+	again()
+	await wait(0.5)
+	var can := e.can()
+	var all: Array = can.foods + Worth.WARES.keys().map(func(id: StringName) -> String: return String(id))
+	check("with everything there each can be made", can.makes.all(func(w: String) -> bool: return Worth.can_make(w, all)) and Worth.NEEDS.keys().all(func(w: String) -> bool: return w in can.makes), can.makes)
+	check("with nothing only soup, and fish out of the pond", can.makes.filter(func(w: String) -> bool: return Worth.can_make(w, [])) == ["soup", "masgouf"], can.makes.filter(func(w: String) -> bool: return Worth.can_make(w, [])))

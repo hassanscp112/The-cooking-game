@@ -246,9 +246,16 @@ func can() -> Dictionary:
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
 	for k: String in soup.stocked() if soup else []:
 		foods[k] = true
+	if Stock.counts and stock:                               # a burger without buns is none
+		var with := foods.keys() + Worth.WARES.keys().filter(func(id: String) -> bool: return stock.place(id) != null and stock.enough(id))
+		makes = makes.filter(func(m: String) -> bool: return Worth.can_make(m, with))
+	var kept_here := {}                                      # what this cart has a crate or a sack for
+	for kind: String in Pantry.lines() if pantry else {}:
+		if pantry.has(kind):
+			kept_here[Larder.SAME.get(kind, kind)] = true
 	var book := []                                           # what is in the notebook and can be cooked here today
 	for p: Dictionary in pages:
-		if p.dish.get("what", "soup") in makes and not (pantry and Array(Meal.foods(p.dish)).any(func(f: String) -> bool: return Pantry.lines().has(f) and not there.call(f))):
+		if p.dish.get("what", "soup") in makes and Array(Meal.foods(p.dish)).all(func(f: String) -> bool: return foods.has(f) or not kept_here.has(f) and not Pantry.lines().has(f)):
 			book.append(p)
 	var asked := slips.values().any(func(s: Dictionary) -> bool: return s.get("page_asked", "") != "" and s.by != "door")
 	return {makes = makes, foods = foods.keys(), day = Day.number, book = book, last = last, recent = recent, asked = asked, rain = JourneyRain.now > 0.5}

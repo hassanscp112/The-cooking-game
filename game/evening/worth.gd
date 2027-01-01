@@ -229,6 +229,19 @@ static func ware(id: String) -> Dictionary:
 	return WARES.get(id, {})
 
 
+## Where food runs out: what each way of cooking can't do without, one of every list. Names of foods, of groups (Judge.GROUPS), and of sacks and tins as they are
+## in WARES. What isn't here can be made of whatever the forest and the pond give for nothing: soup always, and fish over the fire
+const NEEDS := {
+	tea = [["tea_tin"]], bread = [["flour", "dough"]], noodles = [["flour", "dough", "noodles"]], pizza = [["flour", "dough"]], rice = [["rice"]], dolma = [["rice"]],
+	burger = [["meat"], ["bread", "flour"]], shawarma = [["marinated_beef", "marinated_chicken"]], kebab = [["meat"]], roast = [["meat"]],
+	fried = [["egg", "meat", "fish", "root", "mushroom", "aubergine", "tomato", "pepper", "chickpeas"]], cold = [["cucumber", "tomato", "chickpeas", "yogurt", "tahini", "aubergine", "root", "green"]],
+}
+
+
+static func can_make(what: String, foods: Array) -> bool:
+	return NEEDS.get(what, []).all(func(one: Array) -> bool: return one.any(func(g: String) -> bool: return Wishes.there(g, foods)))
+
+
 ## what one can buy there. "" for all shops
 static func for_sale(shop := "") -> Array:
 	return WARES.keys().map(func(id: StringName) -> String: return String(id)).filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id) or Cards.all.has(WARES[id].get("thing", ""))))

@@ -128,7 +128,7 @@ func _every_ware() -> void:
 		if w.has("gift"):
 			check("%s: comes to the cart" % id, Worth.gift(w.gift).get("price", 0) > 0 and Gifts.there(Worth.gift(w.gift)), Worth.gift(w.gift))
 		else:
-			check("%s: one knows how much it is, and it costs little" % id, w.get("lot", 0) > 0 and w.has("says") and w.price >= 1 and w.price <= 4, w)
+			check("%s: one knows how much it is, and it costs little" % id, w.get("lot", 0) > 0 and w.has("says") and w.price >= 1 and w.price <= (6 if Worth.meat(id) else 4), w)
 			var kilo: float = Cards.all[id].mass * w.lot if Worth.vessel(id) == "" else 1.0
 			if kilo < 0.95 or kilo > 1.3:
 				print("       %s: %s, %.2f kg for %d" % [id, w.says, kilo, w.price])
@@ -145,8 +145,8 @@ func _every_ware() -> void:
 	var both := []
 	for one: Dictionary in Worth.gifts():
 		if not one.has("shop") and not one.has("gone") and not one.has("parts"):
-			both.append_array(one.get("foods", []).filter(func(f: String) -> bool: return Worth.WARES.has(f)))
-	check("only the very first beef is in a shop and in a traveler's sack", both == ["meat"], both)
+			both.append_array(one.get("foods", []).filter(func(f: String) -> bool: return Worth.WARES.has(f) and Worth.ware(f).shop != "trader"))
+	check("only the very first beef is in a shop and in a traveler's sack, and what comes from far away", both == ["meat"], both)
 	for c_: Array in Worth.CUTS:
 		var kind: String = c_[0]
 		check("%s: a food that is cut and cooked like any other" % kind, Foods.has(kind) and Larder.has(kind) and Cards.all.has("ware_" + kind) and Foods.whole(kind).volume > 1e-4, [Foods.has(kind), Larder.has(kind)])

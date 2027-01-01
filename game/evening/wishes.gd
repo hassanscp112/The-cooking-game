@@ -226,6 +226,8 @@ static func fits(w: Dictionary, who: String, can: Dictionary) -> bool:
 		return false
 	if w.get("want", {}).get("least", 0) > 0 and can.has("foods") and _many(can.foods) < w.want.least:      # "a bit of everything", and the cart has carrots and onions
 		return false
+	if can.has("foods") and w.get("foods", []) and not w.get("want", {}).get("has", []).all(func(g: String) -> bool: return there(g, can.foods)):      # liver, with onions
+		return false
 	return not w.has("foods") or w.foods.any(func(g: String) -> bool: return there(g, can.get("foods", [])))
 
 

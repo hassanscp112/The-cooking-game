@@ -33,6 +33,9 @@ func _starts() -> void:
 	Saved.start_new(false)
 	await start_again()
 	g.crowd.on = false
+	await wait(0.3)
+	(k.get_node("Day") as Day).set_to(13.0, 1)               # the village has bought something over night, and by now the farmer has been here
+	await wait(1.5)
 
 
 func _shops_are_open() -> void:
@@ -227,5 +230,7 @@ func _new_cart() -> void:
 	for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"]:
 		check("%s hangs there again" % id, hangs(id) == [true, false], hangs(id))
 	check("a new cart: nothing is bought", not Worth.for_sale().any(func(id: String) -> bool: return m.has(id) and id not in Pantry.MORNING), y().owned)
-	check("and every shelf is full again", m.stalls.values().all(func(st: Stall) -> bool: return st.shelves.values().all(func(h: Shelf) -> bool: return h.left == h.most)), m.stalls.values().map(func(st: Stall) -> Dictionary: return st.counts()))
+	(k.get_node("Day") as Day).set_to(13.0, 1)
+	await wait(1.5)
+	check("and every shelf is full again by noon", m.stalls.values().all(func(st: Stall) -> bool: return st.shelves.values().all(func(h: Shelf) -> bool: return h.left == h.most)), m.stalls.values().map(func(st: Stall) -> Dictionary: return st.counts()))
 	check("the shops are still there", m.stalls.size() == 3 and m.stalls.values().all(func(st: Stall) -> bool: return is_instance_valid(st.keeper)))
