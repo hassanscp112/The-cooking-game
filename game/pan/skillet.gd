@@ -288,9 +288,9 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 		var left := 1.0 - s.gave / maxf(all, 0.01) if all > 0.0 else 0.0
 		s.gone = maxf(s.gone, 1.0 - left)
 		if o is Food and not o is Falafel:
-			if float(line.wet) >= 55.0 and not line.risky:   # vegetables: as long as water comes out of them they only turn soft and clear, not brown
-				for i in 6:
-					s.wet[i] = maxf(s.wet[i], minf(0.92, left * 1.15 - 0.12))
+			var damp := Nature.damp(kind, 1.0 - left)
+			for i in 6:
+				s.wet[i] = maxf(s.wet[i], damp)
 			_melt(b, o, s, kind, hot if on or under > 0.0 else 0.0, l, dt)
 			_give_way(b, o, s)
 		if float(line.fat) > 5.0 and on and hot > 0.4:

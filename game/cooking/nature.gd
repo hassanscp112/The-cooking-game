@@ -90,7 +90,13 @@ static func drained(kind: String, done: float, how: String) -> float:
 		return 0.0
 	if how == "pot":
 		return (0.55 if n.leaf else 0.45 if n.meat else 0.15) * smoothstep(0.0, 1.0, done)
-	return clampf(done * 0.62, 0.0, 1.0)
+	return clampf(done * (0.62 if n.leaf or how == "pan" else 0.34), 0.0, 1.0)
+
+
+## how wet its outside stays, as Browning wants it: as long as water comes out of a vegetable it only turns soft, not brown
+static func damp(kind: String, gone: float) -> float:
+	var n := of(kind)
+	return clampf((1.0 - gone) * 1.15 - 0.12, 0.0, 0.92) if n.wet >= 55.0 and not n.meat else 0.0
 
 
 ## seconds until a cheese this thick (metres) has run apart, in a good hot pan
@@ -99,7 +105,7 @@ static func runs_in(thick: float) -> float:
 
 
 ## How it has changed its shape: x how wide, y how high, 1 as it was cut, z: how ragged its outline is.
-## `gone`: what part of its water, `melted`: what part of it is sauce, or of a cheese how far it has run
+## `gone`: what part of its water, `melted`: what part of it is sauce, or of a cheese how far it has run. `wet`: water carries it, there nothing sinks down
 static func shape(kind: String, done: float, gone: float, melted: float, wet := false) -> Vector3:
 	var n := of(kind)
 	if n.runs > 0.0:
@@ -113,9 +119,11 @@ static func shape(kind: String, done: float, gone: float, melted: float, wet := 
 	var flat: float = 0.44 if n.meat else lerpf(0.34, 0.15, maxf(n.limp, melted))      # how much of that one sees in its width. Meat draws together and gets thick, an onion sinks down
 	if n.leaf:
 		flat = 0.37
+	if wet and not n.leaf:                                   # water carries it: it only gets smaller
+		flat = 1.0 / 3.0
 	var wide := pow(left, flat)
 	var high := left / (wide * wide)
-	var sag := 1.0 - 0.30 * s * (0.3 if n.meat else 1.0)                            # and then it gives way under its own weight
+	var sag := 1.0 - (0.06 if wet else 0.30) * s * (0.3 if n.meat else 1.0)         # and then it gives way under its own weight
 	return Vector3(wide / pow(sag, 0.30), high * sag, 0.85 * melted + 0.25 * s * smoothstep(0.6, 1.0, float(n.limp)))
 
 

@@ -346,6 +346,7 @@ void fragment() {
 #ifdef DICED
 	c = chip_colour(c, step(-0.5, UV.x), number);
 #endif
+	float line_ = dot(c, vec3(0.3, 0.5, 0.2));               // how it was painted, before the fire: an onion keeps its rings
 #ifndef MEAT
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	if (fibres > 0.0) {
@@ -367,8 +368,7 @@ void fragment() {
 	if (dot(nature, vec4(1.0)) > 0.01) {
 		vec3 spot = place * 300.0;
 		if (nature.x > 0.0) {                                // glassy: one sees into it, so it is darker and deeper than raw, and it shines
-			float vein = dot(c, vec3(0.3, 0.5, 0.2));
-			c = mix(c, mix(vec3(0.46, 0.34, 0.15), vec3(0.80, 0.70, 0.42), smoothstep(0.15, 0.62, vein)), nature.x * (UV.x < -0.5 ? 0.80 : 0.45));
+			c = mix(c, mix(vec3(0.34, 0.20, 0.10), vec3(0.78, 0.68, 0.42), smoothstep(0.50, 0.84, line_)), nature.x * (UV.x < -0.5 ? 0.80 : 0.45));
 			shine = max(shine, 0.75 * nature.x);
 		}
 		if (nature.w > 0.0) {                                // wilted: dark, wet, lying on itself

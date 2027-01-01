@@ -22,6 +22,7 @@ var ops_shown := 0                # and how many of these can be seen by now
 var shrunk := 1.0                 # its water is gone: so much smaller its chips look
 var worn := Vector3(1, 1, 0)      # cooking changed its shape: how wide and how high it is now, and how ragged, see Nature.shape
 var limp := 0.0                   # 0 firm .. 1 it lies down over whatever is under it
+var carried := false              # water carries it: soft, but it doesn't hang
 var sags := 1                     # which axis of its box it sank down along
 var sag_way := Vector3.UP         # and that axis, in its own space
 var ringed := false              # its rings are single ones
@@ -260,11 +261,12 @@ func wear(done: float, gone: float, melted: float, wet := false) -> void:
 	if on_body:
 		return
 	var to := _shape_of(done, gone, melted, wet)
-	var soft := maxf(Nature.soft(kind, done, wet), to.z if Nature.of(kind).runs > 0.0 else melted)
+	var soft := _soft_of(done, to, melted, wet)
 	var skin_now := Nature.look(kind, done, melted)
 	if skin_now.distance_squared_to(_nature) > 0.0004:
 		_nature = skin_now
 		_paint.set_shader_parameter("nature", skin_now)
+	carried = wet
 	if dice or ops:
 		set_shrunk(pow(to.x * to.x * to.y, 1.0 / 3.0))
 		limp = soft
@@ -283,6 +285,10 @@ func wear(done: float, gone: float, melted: float, wet := false) -> void:
 ## a part of an animal keeps its bones, see Limb
 func _shape_of(done: float, gone: float, melted: float, wet: bool) -> Vector3:
 	return Nature.shape(kind, done, gone, melted, wet)
+
+
+func _soft_of(done: float, shape: Vector3, melted: float, wet: bool) -> float:
+	return maxf(Nature.soft(kind, done, wet), shape.z if Nature.of(kind).runs > 0.0 else melted)
 
 
 ## which way it goes down: a slice always gets thinner, a chunk sinks along whatever looks up. `up`: in its own space
@@ -314,7 +320,7 @@ func _look_worn() -> void:
 	_paint.set_shader_parameter("curled", curled)
 	_paint.set_shader_parameter("rings", clampf(0.22 * smoothstep(0.35, 0.9, limp) + strewn, 0.0, 1.0))
 	_paint.set_shader_parameter("worn", worn)
-	_paint.set_shader_parameter("slump", Vector4(_turn[sags].x, _turn[sags].y, _turn[sags].z, limp))
+	_paint.set_shader_parameter("slump", Vector4(_turn[sags].x, _turn[sags].y, _turn[sags].z, limp * (0.25 if carried and _nature.w <= 0.0 else 1.0)))
 	_paint.set_shader_parameter("slump_at", heart())
 	_paint.set_shader_parameter("slump_size", Vector2(half[sags] * worn.y, maxf(half[(sags + 1) % 3], half[(sags + 2) % 3]) * worn.x))
 	_paint.set_shader_parameter("own_luck", fposmod(id * 0.618034, 1.0) * 6.2832)

@@ -352,7 +352,7 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 			sears[o.id].gone = m.all[o.id].gone
 			sears[o.id].melted = m.all[o.id].melted
 			sears[o.id].gave = m.all[o.id].gone * o.mass * 1000.0 * float(Larder.line(o.kind).wet) / 100.0 * 0.28
-			sears[o.id].ran = Nature.fat(o.kind) * o.mass * 10.0 * smoothstep(0.15, 1.35, m.all[o.id].done)
+			sears[o.id].ran = Nature.fat(o.kind) * o.mass * 10.0 * maxf(m.all[o.id].ran, smoothstep(0.15, 1.35, m.all[o.id].done))
 	_told[pan.id] = false
 
 
