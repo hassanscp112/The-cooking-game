@@ -17,7 +17,7 @@ from parts import braid, bundle, lantern, leaf, seesaw, stones, string_of, tag, 
 from room import HOUSES, Room, feet
 from tiles import NAMES
 
-HOUSES['butcher'] = dict(weak=38000, jars=.013, weak_swung=8000, inside=(9.6, 8.6), high=3.0, ridge=5.2, door=(-4.2, -1.7, 0, 2.6), hatch=(-.5, 4.1, .95, 2.4), keeper=(.35, .26, 0))
+HOUSES['butcher'] = dict(weak=44000, jars=.013, weak_swung=8000, inside=(9.6, 8.6), high=3.0, ridge=5.2, door=(-4.2, -1.7, 0, 2.6), hatch=(-.5, 4.1, .95, 2.4), keeper=(.35, .26, 0))
 WET, SLOT = (-4.12, -3.82), (-3.35, -2.25, 1.45, 2.15)                                  # where the brook comes through the walls, and the hole on the cold side that lets in some day
 Z0, Z1, X1 = .68, 1.28, 3.25                                                          # the counter: its butcher's edge, its edge to whoever buys, its right end
 ZC = .97                                                                              # what lies on it lies round this line
@@ -32,10 +32,12 @@ RAIL = (2.38, -3.95)                                                            
 def build():
     b = Room('butcher', 12)
     rounder(b)
+    b.stocked = True                                           # every piece on the counter can be bought and is gone then: stock.py
+    b.near = True                                             # one looks at them from half a metre
     b.swung = Bag(5)                                          # what hangs on hooks is a piece of its own: it swings (game/village/butcher)
     b.hooks = []                                              # where each of them hangs, and how long it is
     b.steel = []                                               # where blades hang: from, to. There the iron is ground bright
-    b.dim = lambda p, t: (1 - .30 * ((t == NAMES.index('dark')) & (p[:, 1] < .9) & (p[:, 2] < Z1 + .05) & (p[:, 2] > Z1 - .12))) * (1 + .15 * ((t == NAMES.index('iron')) & np.any([np.all((p > lo) & (p < hi), 1) for lo, hi in b.steel], 0)))      # ox blood is a deep red
+    b.dim = lambda p, t: (1 - .30 * ((t == NAMES.index('dark')) & (p[:, 1] < .9) & (p[:, 2] < Z1 + .05) & (p[:, 2] > Z1 - .12))) * (1 - .30 * ((t == NAMES.index('leaf')) & (p[:, 1] > .9) & (p[:, 1] < 1.1))) * (1 + .15 * ((t == NAMES.index('iron')) & np.any([np.all((p > lo) & (p < hi), 1) for lo, hi in b.steel], 0)))      # ox blood is a deep red
     w, d, h, crown = b.w, b.d, b.h['high'], b.h['ridge']
     r = np.random.default_rng(6)
     hull = lambda x: h + (crown - h) * np.clip(1 - (np.abs(x) / w) ** 2, 0, 1) ** .6
@@ -204,32 +206,56 @@ def counter(b, r):
     b.mark('counter', (.35, top, zs), 0)
     b.mark('slate', (1.42, top, zs), 0)
     b.mark('bell', (1.0, top, ZC - .18), 0)
-    price = lambda k, x: b.mark('price_' + k, (x, .80, Z1 + .035), 0)
-    # boards with ferns under the lamb and the chicken
-    for x, half, kind, many, t in ((-3.62, (.36, .19), 'lamb', 8, .04), (-2.62, (.34, .19), 'chicken', 7, -.05)):
-        s = Own(int(x * -100))
-        s.plank((-half[0], .014, 0), (half[0], .014, 0), half[1] * 2, .028, UP, 'warm', 1, .006, wob=.05)
-        for k in (-1, 1):
-            s.plank((-half[0], .034, k * (half[1] - .008)), (half[0], .034, k * (half[1] - .008)), .030, .016, (0, 0, 1), 'wood', wob=.1)
-        for k in range(12):
-            leaf(s, v3(r.uniform(-.8, .8) * half[0], .030, r.uniform(-.7, .7) * half[1]), v3(r.normal(), .02, r.normal()), UP, .17, .06, 'leaf', .12)
-        b.take(s, place((x, top, ZC), t))
-        b.pile(kind, (x, top + .045, ZC), (half[0] * .66, half[1] * .36), many, t, lies='z' if kind == 'chicken' else None)
-        price(kind, x)
+    # everything for sale, in one row: each piece of it is one that can be bought, and then it is gone (stock.py). Under it a board or a dish that looks right when it is empty
+    def sell(kind, x, many, half, up=.05, t=0., lies=None, round_=False, rows=None, out=.06):
+        b.pile(kind, (x, top + up, ZC), half, many, t, lies=lies, round_=round_, out=out, rows=rows)
+        b.mark('price_' + kind, (x, .80, Z1 + .035), 0)
+    board(b, r, -4.47, top, (.235, .225), .05, 'dark')
+    sell('sausage', -4.47, 6, (.098, .095), .045, .05, rows=(2, 2))
+    board(b, r, -3.93, top, (.25, .225), -.03, 'warm', ferns=12)
+    sell('lamb', -3.93, 8, (.140, .085), .05, -.03, rows=(3, 2))
+    board(b, r, -3.38, top, (.245, .23), .04, 'grey', ferns=7)
+    sell('lamb_shank', -3.38, 7, (.150, 0), .05, .04, rows=(4, 1))
+    board(b, r, -2.85, top, (.235, .225), -.05, 'warm', ferns=11)
+    sell('chicken', -2.85, 6, (.115, .088), .04, -.05, rows=(3, 2), out=.10)
+    dish(b, (-2.33, top, ZC), .205, 'honey', 3)
+    sell('chicken_fillet', -2.33, 6, (.105, 0), .02, .08, rows=(3, 1))
     # today's cut: a round block under its own lamp
-    b.lathe([(.215, 0), (.232, .02), (.228, .064), (.21, .076), (.001, .074)], 16, (-1.72, top, ZC), 'warm', .02, squash=(1.45, 1.))
-    b.mark('ware_cut', (-1.72, top + .075, ZC), 0), price('cut', -1.72)
-    # a wide pot of tail fat
-    x = -.98
-    crocks.bowl(b, (x, top, ZC), .155, .14, look='honey', seed=2, t=.012)
-    crocks.mound(b, (x, top + .068, ZC), .125, .012, 'linen', seed=3)
-    b.pile('tail_fat', (x, top + .085, ZC), (.035, .035), 4, round_=True, lies='x', up=.05), price('tail_fat', x)
+    b.lathe([(.215, 0), (.232, .02), (.228, .064), (.21, .076), (.001, .074)], 16, (-1.75, top, ZC), 'warm', .02, squash=(1.40, 1.))
+    b.mark('ware_cut', (-1.75, top + .075, ZC), 0), b.mark('price_cut', (-1.75, .80, Z1 + .035), 0)
+    crocks.bowl(b, (-1.20, top, ZC), .165, .11, look='green', seed=2, t=.012)
+    sell('tail_fat', -1.20, 6, (.055, .055), .06, lies='x', round_=True)
+    dish(b, (-.74, top, ZC), .215, 'milk', 4)
+    sell('liver', -.74, 4, (.080, 0), .02, -.10, rows=(2, 1), out=.10)
+    board(b, r, 1.95, top, (.235, .23), .04, 'warm', ferns=9)
+    sell('meat', 1.95, 8, (.148, .095), .05, .04, rows=(3, 2))
+    board(b, r, 2.47, top, (.235, .23), -.04, 'dark')
+    sell('beef_shank', 2.47, 8, (.145, .080), .05, -.04, rows=(3, 2))
     # bones for soup in a flat basket
-    x = 2.30
-    crocks.basket(b, (x, top, ZC + .02), .28, .13, 1.10)
-    crocks.mound(b, (x, top + .05, ZC + .02), .25, .015, 'straw', seed=1, rough=.012)
-    b.pile('bone', (x, top + .09, ZC + .02), (.13, .13), 14, round_=True), price('bone', x)
-    meat.parcel(b, (2.96, top, ZC - .02), 1., 14, .25), meat.parcel(b, (2.98, top + .088, ZC - .03), .8, 15, -.2)
+    crocks.basket(b, (2.98, top, ZC), .245, .12, 1.10)
+    crocks.mound(b, (2.98, top + .035, ZC), .215, .015, 'straw', seed=1, rough=.012)
+    sell('bone', 2.98, 9, (.08, .08), .06, round_=True, out=.13)
+
+
+def board(b, r, x, top, half, t, tile, ferns=0, z=ZC):
+    """a board with a low rim all round, so that nothing rolls off, and ferns on it under what is pale or red"""
+    s = Own(int(x * -100) % 997)
+    s.plank((-half[0], .014, 0), (half[0], .014, 0), half[1] * 2, .028, UP, tile, 1, .006, wob=.05)
+    for k in (-1, 1):
+        s.plank((-half[0], .036, k * (half[1] - .009)), (half[0], .036, k * (half[1] - .009)), .030, .018, (0, 0, 1), 'wood', wob=.1)
+        s.plank((k * (half[0] - .009), .035, -half[1] + .019), (k * (half[0] - .009), .035, half[1] - .019), .026, .018, (1, 0, 0), 'wood', wob=.1)
+    for k in range(ferns):
+        a = r.uniform(0, TAU)
+        d = v3(math.cos(a), .02, math.sin(a))
+        leaf(s, v3(r.uniform(-1, 1) * (half[0] - .085), .030, r.uniform(-1, 1) * (half[1] - .105)) - d * .085, d, UP, .17, .06, 'leaf', .12)
+    b.take(s, place((x, top, z), t))
+
+
+def dish(b, at, r, look, seed):
+    """a wide platter of glazed clay with a flat floor, longer than it is deep"""
+    clay, pour = crocks._look(look, seed)
+    p = [(r * .80, 0), (r * .84, .004), (r * .93, .020), (r, .036), (r * 1.005, .041), (r * .985, .043), (r * .95, .036), (r * .88, .019), (r * .82, .0125), (r * .5, .0115), (.001, .0115)]
+    crocks.turned(b, p, at, clay, scale=4., squash=(1.12, .98), glaze=pour and (pour, .0075, .0015), wob=.003)
 
 
 def hung(b, piece, at, turn=0., size=1., hook=.10, r=.03, lean=0.):
@@ -699,7 +725,10 @@ def front(b, r):
                                 (a + 3.12, meat.dried.alone(37), 3.0, 1.12, .018), (a + 3.36, meat.dried.alone(38), .2, 1.12, .018), (a + 3.72, meat.roast.alone(39, 6, .27), 2.6, .92, .055), (a + 4.16, meat.links.alone(40, 6), .2, 1.1, .010)):
         hung(b, piece, (x, y, z), t, size, .05, rr)
     crock(b, (a + .22, lo - .02, d - .22), .10, .24), crock(b, (a + .45, lo - .02, d - .26), .08, .17, 1), tub(b, (c - .30, lo - .02, d - .24), .12, .20, .4), crocks.jug(b, (c - .62, lo - .02, d - .23), .10, .25, 'cloth', look='milk', seed=9)
-    meat.parcel(b, (a + 3.05, lo - .02, d - .25), 1., 21, .2)
+    meat.parcel(b, (a + 2.86, lo - .02, d - .25), 1., 21, .2)
+    for k, x in enumerate((1.68, 3.02)):                         # in the window, for what a trader brings from far away
+        board(b, r, x, lo - .02, (.24, .185), (.03, -.04)[k], ('dark', 'warm')[k], 8, d - .265)
+        b.mark('free_%d' % (k + 1), (x, lo + .008, d - .265), 180), b.mark('price_free_%d' % (k + 1), (x, lo - .075, d - .53), 180)
     crocks.bowl(b, (a + 1.5, lo - .02, d - .25), .20, .10, 'flour', .05, seed=11, t=.012)
     # the bench on the right with a fleece on it
     zb = 2.45

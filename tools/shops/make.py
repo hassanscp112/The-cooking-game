@@ -271,10 +271,15 @@ def make(name, quick, glb):
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, whole, (v, uv, c, w, tri))
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
+    weak = None
+    if shelves and not getattr(b, 'plain', False):             # for the phone the room is thinned as always, and every piece of the goods for itself
+        few = stock.fewer(shelves)
+        *q, _ = rougher(v, uv, c, w, tri, b.h.get('weak', 22000) - len(few[4]), n, b.h.get('jars'))
+        weak = (*stock.join([(*q[:4], q[5]), few]), np.concatenate([q[4], np.zeros_like(few[0]) + [0, 1, 0]]))
+        print('%-8s %6d for a weak phone, %d of them for sale' % (name, len(weak[4]), len(few[4])))
     if shelves:                                                # in the same piece too
         v, uv, c, w, tri = stock.join([(v, uv, c, w, tri), shelves])
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
-    weak = None
     if getattr(b, 'plain', False):
         import plain
         weak = plain.room(name, quick, like=stock.told(b) if shelves else None)

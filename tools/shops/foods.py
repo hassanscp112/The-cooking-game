@@ -11,7 +11,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, '..', '..', 'game')
-F, C, P, K = 'assets/food/%s', 'cutting/art/%s', 'pantry/art/%s', 'kebab/%s'
+F, C, P, K, M = 'assets/food/%s', 'cutting/art/%s', 'pantry/art/%s', 'kebab/%s', 'meats/art/%s'
 FOODS = {
     'carrot': (F % 'food.glb', 'Carrot', F % 'carrot.png', 40, 128), 'onion': (F % 'food.glb', 'Onion', F % 'onion.png', 42, 128),
     'mushroom': (F % 'food.glb', 'Mushroom', F % 'mushroom.png', 40, 128), 'potato': (F % 'food.glb', 'Potato', F % 'potato.png', 34, 128),
@@ -24,18 +24,22 @@ FOODS = {
     'lamb': (K % 'food.glb', 'Lamb', K % 'lamb.png', 90, 128), 'tail_fat': (K % 'food.glb', 'Tail_Fat', K % 'tail_fat.png', 70, 128),
     'chicken': (C % 'foods.glb', 'Chicken', C % 'chicken.png', 100, 128), 'bone': (C % 'foods.glb', 'Bone', C % 'bone.png', 66, 128),
     'meat': (F % 'food.glb', 'Meat', F % 'meat.png', 100, 128),
+    'sausage': (M % 'meats.glb', 'Sausage', M % 'sausage.png', 300, 128),
 }
 # These came later. They lie on pages of their own behind all others, so that the numbers of the old ones stay as they are (see goods.py)
 S = 'pantry/art/spices.%s'
 MORE = {
     'cloth': ('market/art/market.glb', 'Cloth', 'market/art/market.png', 160, 128),
     'oil_cruet': (S % 'glb', 'Oil_Cruet', S % 'png', 200, 256), 'honey_pot': (S % 'glb', 'Honey_Pot', S % 'png', 200, 256),
+    'beef_shank': (M % 'meats.glb', 'BeefShank', M % 'beef_shank.png', 130, 128), 'lamb_shank': (M % 'meats.glb', 'LambShank', M % 'lamb_shank.png', 130, 128),
+    'liver': (M % 'meats.glb', 'Liver', M % 'liver.png', 110, 64), 'chicken_fillet': (M % 'meats.glb', 'ChickenFillet', M % 'chicken_fillet.png', 110, 64),
     'pepper_bowl': (S % 'glb', 'Pepper_Bowl', S % 'png', 140, 256), 'turmeric_bowl': (S % 'glb', 'Turmeric_Bowl', S % 'png', 140, 256),
 }
 FOODS |= MORE
 # triangles for one that lies where a nose comes close: from 16 corners round on the ink sees a round thing and not its faces
 NEAR = {'carrot': 68, 'onion': 76, 'mushroom': 80, 'potato': 66, 'beetroot': 68, 'pepper': 104, 'garlic': 88, 'spinach': 90, 'parsley': 104, 'cucumber': 58, 'tomato': 68, 'lemon': 70, 'chili': 30,
-        'pumpkin': 130, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100}
+        'pumpkin': 130, 'cloth': 120, 'oil_cruet': 180, 'honey_pot': 160, 'pepper_bowl': 100, 'turmeric_bowl': 100,
+        'lamb': 120, 'chicken': 130, 'meat': 130, 'bone': 96, 'tail_fat': 90, 'sausage': 320, 'liver': 130, 'chicken_fillet': 130, 'beef_shank': 160, 'lamb_shank': 150}
 _kept = {}
 
 
@@ -238,9 +242,10 @@ def tiles(more=False):
         c = np.pad(np.asarray(c, float) / 255, ((2, 2), (2, 2), (0, 0)), 'edge')
         if not free:
             pages.append(np.zeros((256, 256, 3)))
-            spots = [(len(pages) - 1, x, y) for y in range(0, 256, dots) for x in range(0, 256, dots)]
+            spots = [(len(pages) - 1, x, y, dots) for y in range(0, 256, dots) for x in range(0, 256, dots)]
             free = spots + free
-        k, x, y = free.pop(0)
+        k, x, y, room = free.pop(0)
+        free = [(k, x + i, y + j, dots) for j in range(0, room, dots) for i in range(0, room, dots) if i or j] + free      # a small one takes only its part of it
         pages[k][y:y + dots, x:x + dots] = c
         where[name] = (k, x / 256, y / 256, dots / 256, [float(a) for a in lo], [float(a) for a in hi])
     return pages, where
