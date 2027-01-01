@@ -123,7 +123,7 @@ void fragment() {
 	float gold = 1.0 - exp(-deep * 190.0);
 	vec3 amber = c * mix(vec3(1.12, 1.02, 0.7), vec3(1.10, 1.30, 1.6), gold);
 	float much = 1.0 - exp(-deep * mix(48.0, 300.0, max(cloud * water + cloud * 0.4, sauce)));
-	vec3 clear = below * mix(vec3(1.0), vec3(1.5, 1.0, 0.4), gold) + amber * (0.24 + 0.72 * gold) * (1.0 + (0.42 * side_light - 0.16 * dent.z) * (1.0 - 0.6 * gold)) + amber * glint * 0.05 * (1.0 - 0.7 * smoothstep(0.004, 0.015, deep));
+	vec3 clear = below * mix(vec3(1.0), vec3(1.5, 1.0, 0.4), gold) + amber * (0.46 + 0.58 * gold) * (1.0 + (0.42 * side_light - 0.16 * dent.z) * (1.0 - 0.6 * gold)) + amber * glint * 0.05 * (1.0 - 0.7 * smoothstep(0.004, 0.015, deep));
 	float milky = clamp(max(max(water, sauce), cloud * 1.2 - 0.12), 0.0, 1.0);      // water, juice and sauce are not clear
 	vec3 col = mix(clear, c * mix(1.25, 0.85, much), milky);
 	col = mix(col, c * 0.45 + mix(vec3(0.46, 0.35, 0.19), vec3(0.82, 0.70, 0.46), shine), clamp(foam * 0.50 + shine * 0.55, 0.0, 1.0));
@@ -162,7 +162,7 @@ void fragment() {
 	float edge_ = rim * (0.35 + 0.65 * smoothstep(-0.2, 0.9, dot(normalize(p + vec2(1e-5)), away)));
 	float light = lamp * 0.62 + glow_ * 0.10 * (1.0 - milky) + sky * (0.045 + 0.07 * gold) * (0.75 + 1.1 * glint * (1.0 - gold)) + m.y * m.y * 0.03 + m.z * 0.05 + edge_ * 0.50 + streak * 0.20 + shine * 0.10;
 	EMISSION = mix(vec3(1.0, 0.70, 0.36), vec3(1.0, 0.86, 0.62), clamp(lamp, 0.0, 1.0)) * light + col * vec3(1.0, 0.90, 0.70) * 0.14;
-	float body = mix(0.20 + 0.52 * gold + 0.16 * near_, 0.16 + 0.55 * much, milky);
+	float body = mix(0.34 + 0.42 * gold + 0.14 * near_, 0.16 + 0.55 * much, milky);
 	ALPHA = clamp(smoothstep(0.0, mix(0.00016, 0.00110, broad), deep) * (body + lamp * 0.45 + glow_ * 0.12 + sky * 0.05 + m.y * m.y * 0.08 + edge_ * 0.25 + streak * 0.22) + foam * 0.35 + shine * 0.3, 0.0, 0.96);
 	}
 }

@@ -9,7 +9,7 @@ uniform sampler2D paint : source_color, filter_nearest_mipmap, repeat_disable;
 uniform float fat = 0.7;                 // how much of it lies in there, 0 dry
 uniform float shine = 1.0;               // how much of a mirror that fat is: on a wide flat plate a lamp would lie in it like a moon
 uniform vec2 edge = vec2(0.105, 0.128);   // the fat ends here, metres from the middle
-uniform vec3 iron : source_color = vec3(0.325, 0.300, 0.285);
+uniform vec3 iron : source_color = vec3(0.275, 0.244, 0.222);
 uniform vec3 warmth = vec3(0.24, 0.20, 0.175);
 uniform vec4 crusts[8];                  // what stuck to it: x, z, how wide, how black
 varying float r;

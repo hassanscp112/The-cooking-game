@@ -694,7 +694,7 @@ void fragment() {
 			float big = mix(0.14, 0.34, h.x * h.y) * (0.6 + 0.4 * gleam);
 			drops = max(drops, smoothstep(big, big * 0.2, length(fract(q) - 0.28 - 0.44 * h)) * step(h.z, 0.02 + 0.55 * gleam * gleam));
 		}
-		EMISSION += (vec3(1.0, 0.70, 0.36) * drops * (0.06 + 0.50 * gleam) + vec3(1.0, 0.58, 0.24) * gleam * gleam * 0.09) * fried * clamp(n.y * 1.5, 0.0, 1.0);
+		EMISSION += (vec3(1.0, 0.70, 0.36) * drops * (0.06 + 0.50 * gleam) + vec3(1.0, 0.58, 0.24) * gleam * gleam * 0.14) * fried * clamp(n.y * 1.5, 0.0, 1.0);
 	}
 #endif
 	ALBEDO = c * mix(vec3(1.0), mix(vec3(0.82), vec3(0.96, 0.91, 0.82), browns * smoothstep(0.22, 0.52, dot(c, vec3(0.3, 0.5, 0.2)))), wet);      // pale meat in a broth turns golden, not grey
