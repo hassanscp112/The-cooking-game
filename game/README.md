@@ -62,6 +62,29 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Menu | Esc | three lines, or the phone's back |
 | In the menus | point and click, or arrows and Enter, or a controller | tap |
 
+### With a controller
+
+Everything above goes with a controller too. The first button or stick that is touched takes over, a key or a hand on the mouse takes it back, at any moment.
+
+| Cooking | | In menus | |
+|---|---|---|---|
+| Left stick | walk; pressed in: run, until one stands still | Left stick, arrows | the next line |
+| Right stick | look; while a hand works it moves that hand | A | yes (on Nintendo's the right one) |
+| Right trigger (or X) | the right hand: everything a mouse button does | B | back |
+| Left trigger | the left hand: takes with that hand, puts down what it has | LB, RB | turn the pages of the book |
+| RB | throw; held, the arm waits drawn back | Start | puts the slate away |
+| LB held and right stick, or arrows left and right | turn what one holds | **Writing** | the letters come as a board: A writes, X rubs out, Y a gap, RB capitals, Start done |
+| A | jump, off the cart too | | |
+| B | what one holds goes back to its place | **On the cart's bench** | |
+| Y | the things in both hands change places | Left stick | drives like WASD; pressed in: gallop |
+| Arrow up (or Back, or the touchpad) | every waiting order | A | gets off |
+| Start | the slate | | |
+
+- `input/pad.gd` (`PadInput`) is all of it. It sets the same few words of `FlatHands` as the mouse does, so a new part needs nothing of its own. What a job does with the mouse's way (`drag`) comes from the right stick.
+- `input/soft_aim.gd` slows the look a little over things one can take. "Look speed" on the page Settings is the stick's own as long as a controller plays, "Rumble" stands on the page Comfort.
+- Pictures: `PadInput.on` says whether a controller plays, `PadMarks.draw` draws a button as it looks on this one (Xbox, PlayStation, Nintendo; no brand's sign). Never write a key's name on the glass without asking it.
+- `ui/pad_keys.gd` the board with letters, for any `LineEdit` on the slate and in the book.
+
 The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
 
 Together: one player chooses COOK. The others choose JOIN and pick that kitchen from the list on the same Wi-Fi, or type its code of six digits from anywhere (it stands on the slate, Esc). How that works and what a build needs for it: `../tools/online/README.md`.
@@ -201,6 +224,12 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/out_of_pot.tscn  # a cup out of a pot comes alone, over the rim and not through the wall; every kind in every vessel. `-- _other_vessels` with PART=0..3: a quarter each
     bash tests/out_of_pot_two.sh                                 # two players at one pot: each takes only its own thing, the pot stays for both
+    godot --headless --fixed-fps 60 res://tests/pad.tscn -- _each_hand _cutting      # cooking with a controller alone, by a thumb that is a fifth of a second late; the parts: tests() in pad.gd
+    godot --headless --fixed-fps 60 res://tests/pad_menu.tscn   # start, settings, a friend's number, the book, with a controller
+    godot --headless --fixed-fps 60 res://tests/pad_ride.tscn -- packs journey       # the road with a controller: packs, rides, sits
+    godot --headless --fixed-fps 60 res://tests/pad_dish.tscn [-- journey]           # one soup from the crate until a traveler has eaten it, with a controller alone
+    tests/pad_two.sh                                         # a friend with a controller at somebody else's cart
+    OUT=/tmp/pad xvfb-run -a godot res://tests/pad_shots.tscn                      # pictures of all its hints and pages
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     godot --headless --fixed-fps 60 res://ease/tests/ease.tscn    # putting away one of every kind, all orders, the burning sign, names, comfort. PART=0/4 with `-- _all_away`: a quarter of the kinds
     godot --headless --fixed-fps 60 res://ease/tests/tidy.tscn    # "Tidy the table": what goes home, what stays, and that nothing else in the kitchen changes. On a journey: tidy_journey.tscn

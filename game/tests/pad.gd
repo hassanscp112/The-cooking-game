@@ -14,7 +14,7 @@ func _what_is_there() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_what_is_there, _takes_over, _walking, _looking, _each_hand, _a_long_press, _quick_hands, _throws, _turns, _put_back, _pouring, _stirring, _kneading, _cutting, _station, _orders, _slate, _a_number, _fine_things, _more_fine_things]
+	return [_what_is_there, _takes_over, _walking, _looking, _each_hand, _a_long_press, _two_tools, _quick_hands, _throws, _turns, _put_back, _pouring, _stirring, _kneading, _cutting, _station, _orders, _slate, _a_number, _fine_things, _more_fine_things]
 
 
 func _process(dt: float) -> void:
@@ -223,15 +223,21 @@ func _each_hand() -> void:
 	check("and the right one what the right hand has", c.hands[0].held == null and a.global_position.y > 0.5, [c.hands[0].held, a.global_position])
 
 
+## puts one down where nothing stands before it, and aims at it
+func _seen(kind: String) -> Item:
+	for x: float in [0.38, 0.56, 0.24, 0.10]:
+		var a := await lay(kind, x)
+		await before(a)
+		if await human(func() -> Vector3: return a.global_transform * a.shapes_middle(), at_it.bind(a), 3.0) >= 0.0:
+			return a
+	return null
+
+
 ## a trigger comes up late: meanwhile one already looks somewhere else
 func _a_long_press() -> void:
-	var a := await lay("carrot", 0.38)
-	await before(a)
-	var t := await human(func() -> Vector3: return a.global_transform * a.shapes_middle(), at_it.bind(a))
-	if false: print("       ", [t, f.job, f.over, a, f.state, f._hit.get("collider"), off(a.global_position)])
+	var a := await _seen("carrot")
 	pull(0, true)
 	await wait(0.30)
-	if false: print("       ", [t, f.job, f.over, a, f.state, f._hit.get("collider"), off(a.global_position)])
 	right(Vector2(0.8, -0.3))
 	await wait(0.18)
 	pull(0, false)
@@ -240,9 +246,7 @@ func _a_long_press() -> void:
 	check("it stays in the hand although one looks away before the trigger is up", c.hands[0].held == a, c.hands[0].held)
 	await squeeze(0)
 	await wait(0.8)
-	a = await lay("carrot", 0.38)
-	await before(a)
-	await human(func() -> Vector3: return a.global_transform * a.shapes_middle(), at_it.bind(a))
+	a = await _seen("carrot")
 	pull(0, true)
 	await wait(0.5)
 	f.look_to(Vector3(0.56, Kitchen.TOP, -0.12))
@@ -250,6 +254,35 @@ func _a_long_press() -> void:
 	pull(0, false)
 	await wait(0.8)
 	check("held all the way, it is put down where one lets go", c.hands[0].held == null, c.hands[0].held)
+
+
+## before the counter, looking at a place where one can only put something down
+func _free_place() -> void:
+	for x: float in [0.9, 0.6, 0.3, 0.1, -0.2, -0.5, -0.8]:
+		for z: float in [-0.3, -0.15, 0.0]:
+			await stand(x - 0.1, Kitchen.TABLE.y * -0.5 - 0.62, Vector3(x, Kitchen.TOP, z))
+			await wait(0.1)
+			if f.job == "put" and f.over == null:
+				return
+
+
+## a tool in each hand: each trigger puts down its own
+func _two_tools() -> void:
+	var two: Array[Item] = []
+	for it in k.items:
+		if it.kind == "knife" and it.global_position.y > 0.7 and absf(it.global_position.x) < 1.6 and absf(it.global_position.z) < 0.7:
+			two.append(it)
+	for n in 2:
+		await before(two[n])
+		check("the %s into the %s hand" % [two[n].kind, ["right", "left"][n]], await takes(n, two[n]), [c.hands[0].held, c.hands[1].held])
+	await _free_place()
+	await squeeze(1)
+	await wait(1.0)
+	check("the left trigger lays down what the left hand has", c.hands[1].held == null and c.hands[0].held == two[0], [c.hands[0].held, c.hands[1].held])
+	await _free_place()
+	await squeeze(0)
+	await wait(1.0)
+	check("the right one its own", c.hands[0].held == null, [c.hands[0].held, c.hands[1].held])
 
 
 ## both triggers, one right after the other

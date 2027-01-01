@@ -71,7 +71,11 @@ func press(n: int, p: Callable, there: Callable, secs := 0.12) -> bool:
 	if t < 0.0:
 		print("       can't aim: job %s over %s hit %s, %s off" % [f.job, f.over, f._hit.get("collider"), h.off(p.call())])
 		return false
+	if OS.has_environment("TRACE"):
+		print("       press %d: job %s over %s state %d, %.1f s" % [n, f.job, f.over, f.state, t])
 	await h.squeeze(n, secs)
+	if OS.has_environment("TRACE"):
+		print("       then: job %s over %s state %d hands %s %s" % [f.job, f.over, f.state, c.hands[0].held, c.hands[1].held])
 	await h.wait(0.7)
 	return true
 
