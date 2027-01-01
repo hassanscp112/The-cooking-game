@@ -3,6 +3,7 @@ extends Node3D
 ## The flat iron pans of embers on three feet that carry the cart's pots, one for each: BEDS. What stands on one asks `under()` how hot it gets.
 
 static var BEDS: Array[Vector3] = [Places.on_counter("pot").origin, Places.on_counter("pot_2").origin]
+const NOWHERE := Vector3(1000.0, 0.0, 1000.0)
 const TALL := 0.052
 const WIDE := 0.205
 const ASIDE := 0.10              # a pot this far out of the middle gets half the heat
@@ -68,6 +69,13 @@ func _exit_tree() -> void:
 func stands(i: int, to: Transform3D) -> void:
 	beds[i].transform = to
 	BEDS[i] = to.origin
+
+
+## A new cart has none, see evening/kits.gd: then there is nothing to see of it, nothing stands on it and nothing gets warm there
+func shows(i: int, yes: bool) -> void:
+	beds[i].visible = yes
+	(beds[i].get_node("Body") as StaticBody3D).collision_layer = 1 if yes else 0
+	BEDS[i] = beds[i].position if yes else NOWHERE
 
 
 ## pan, lugs and feet

@@ -10,6 +10,8 @@ extends "res://tests/play.gd"
 ##   child KIND WISH  somebody comes whose slip is a child's, see Kids.ALL
 ##   flag NAME        and on another device: after NAME
 ##   eve WORD         one line about the whole evening, to compare the devices
+##   road DIR         like cart, but a journey                           kit ID   on the host: it is brought, paid, untied and carried to its flag, the short way
+##   lying WORD       one line about what lies and stands about, to compare the devices
 
 const PATIENCE := 42.0                                       # real seconds
 
@@ -93,6 +95,32 @@ func _do(c: String) -> void:
 		"cart":
 			Saved.dir = out.path_join(w[1]) + "/"
 			Saved.start_new(false)
+		"road":
+			Saved.dir = out.path_join(w[1]) + "/"
+			Saved.start_new(false, true)
+		"kit":
+			var y := _evening().gifts
+			y.bring(0, w[1])
+			while y.slots[0].get("how", "") != "waits":
+				await get_tree().process_frame
+			var price: int = Worth.gift(w[1]).price
+			_evening()._all(_evening()._into_jar, [PackedInt32Array(), price, price])
+			y._in_bowl(0, price)
+			y.cut(0)
+			while k.thing(Gifts.FIRST) == null:
+				await get_tree().process_frame
+			k.thing(Gifts.FIRST).global_position = y.place(w[1]).origin + Vector3.UP * 0.02
+			while not w[1] in y.owned:
+				await get_tree().process_frame
+		"lying":
+			var all := {}
+			for it in k.items:
+				if (it.id < 7000 or it.id >= 39500 and it.id < 39900) and not it is Food and it.kind != "walnut" and it.global_position.y > -10.0:
+					var at := it.global_position if it is Trug else it.home.origin
+					all[str(it.id)] = [it.kind] + [at.x, at.y, at.z].map(func(x: float) -> String: return "%.2f" % x)
+			var l: Liquids = k.get_node("Liquids")
+			print("LYING %s " % w[1], JSON.stringify({things = all, tables = k.tables.map(func(t: Table) -> String: return t.spot), coals = l.embers.beds.map(func(b: Node3D) -> bool: return b.visible), rest = ToolRest.alone,
+				laid = k._laid.map(func(p: Array) -> int: return p[1]), full = l.brews.keys().filter(func(id: int) -> bool: return k.thing(id) != null and l.brews[id].amount() > 50.0).map(func(id: int) -> Array: return [id, l.brews[id].parts.keys()])}, "", true))
 		"calm":
 			(k.get_node("Guests") as Guests).coming = true
 			await get_tree().process_frame

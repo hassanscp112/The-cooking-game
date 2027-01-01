@@ -58,7 +58,7 @@ func _ready() -> void:
 	await _wait(3.0)
 	_check("a journey with both carts", main.cooking and Journey.on and Journey.warm() and j.kitchen_cart.stage == KitchenComes.DONE and j.roof == Journey.DONE)
 	var e := main.kitchen.get_node("Evening") as Evening
-	_check("nobody brings the kitchen a second time, and the rest is still to be found", e.gifts.owned == (["kitchen"] as Array[String]) and not e.gifts.everything)
+	_check("nobody brings the kitchen a second time, all small kits are there, and the rest is still to be found", "kitchen" in e.gifts.owned and Kits.ids().all(func(id: String) -> bool: return id in e.gifts.owned) and "cushions" not in e.gifts.owned and not e.gifts.everything)
 	if to:
 		await _wait(6.0)
 		main.view.view.get_texture().get_image().save_png(to[0] + "/both.png")

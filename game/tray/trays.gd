@@ -13,11 +13,18 @@ var kitchen: Kitchen
 func _ready() -> void:
 	if not kitchen.tables.any(func(t: Table) -> bool: return t.spot == TrayStand.SPOT):
 		stand(line()[0], line()[1])
+	lay()
+
+
+## each on its table. The second one waits on the knives' table, and a new cart has that later than its tray, see evening/kits.gd
+func lay() -> void:
 	for i in MANY:
 		var at := home(i)
-		if at != Transform3D() and not kitchen.by_id.has(FIRST + i):
+		if at == Transform3D() or kitchen.by_id.has(FIRST + i) or not kitchen.tables.any(func(t: Table) -> bool: return t.gap(Vector2(at.origin.x, at.origin.z)) <= 0.0):
+			continue
+		if not kitchen._laid.any(func(p: Array) -> bool: return p[1] == FIRST + i):
 			kitchen._laid.append(["carry_tray", FIRST + i, at])
-			kitchen.make("carry_tray", FIRST + i, at)
+		kitchen.make("carry_tray", FIRST + i, at)
 
 
 ## middle and turn of the stand

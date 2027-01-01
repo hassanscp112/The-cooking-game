@@ -30,6 +30,8 @@ The hands are in `input/jobs/journey_*.gd` and `a_kitchen_*.gd`.
 
 **The pot of a new journey** hangs there with 9 litres of cold plain water (`_plain_water()`, only in `sets_out()`): it boils after about 85 seconds over the fire. The endless game is not touched by it.
 
+**What is on the open cart on the first morning** is as little as in the endless game: a board, a knife, three bowls, salt, carrots, onions and a basket. Beef, more knives, the jug, the tray, a second basket, the rods, the saws and the wheelbarrow are brought one by one (`next_gift()`, `../evening/kits.gd`), and `place_of()` says where each lies. What the kitchen cart brings (`KitchenComes.BRINGS`) is the same as before.
+
 **The roof** (`Journey.roof`): `NONE`, then `LOOSE` as soon as its rope is cut, then `DONE`. A traveler sets the bundle down beside the cart (`roof_stands()`). Cut open there are two things: the roof, folded together on its four hoops, and the shelf. The roof is set onto one end of the cart and pulled along it: hoop after hoop drops into its place and the cloth opens behind them (`journey_roof.gd`). The shelf is hung up beside it (`journey_shelf.gd`). `Journey.stands` has two entries, roof and shelf, `pulled` says how far the roof is, `hung` from which end. `shelved()` brings the six places, `covered()` keeps things dry.
 
 **No room:** the cart has ten places. What comes after that stands on the ground beside the shelf's place (`Journey.ground`, the host says which) and stays there, also when there is room later: a cook holds the button on the crate and both hands lift it over (`lift_crate()`, `input/jobs/journey_crate.gd`). A sack is simply taken.

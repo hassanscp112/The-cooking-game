@@ -58,7 +58,7 @@ func _nothing(when: String) -> void:
 	check(when + ": no piece of the journey", there.is_empty() and (j == null or not j.on and j.get_child_count() == 0), [there, j.get_children() if j else []])
 	check(when + ": no bundle and no roof to buy", k.items.all(func(it: Item) -> bool: return not it.kind in ["build_load"] + RoofPart.KINDS) and e.gifts.next_one() != "roof", e.gifts.next_one())
 	var h: Hearth = k.get_parent().find_children("*", "Hearth", true, false)[0]
-	check(when + ": the fire burns by itself, the cooking cart stands there", h.flame > 0.3 and k.tables[0].half == Kitchen.TABLE and k.of("pot").size() > 0, [h.flame, k.tables[0].half])
+	check(when + ": the fire burns by itself, the cooking cart stands there", h.flame > 0.3 and k.tables[0].half == Kitchen.TABLE and k.of("cauldron").size() == 1, [h.flame, k.tables[0].half])
 
 
 func _write(when: String) -> void:
