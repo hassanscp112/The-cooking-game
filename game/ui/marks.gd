@@ -32,6 +32,7 @@ const PICTURES := {
 	clock = ["..#####..", ".#..#..#.", "#...#...#", "#...###.#", "#.......#", ".#.....#.", "..#####.."],
 	finger = ["...##....", "...##....", "...##....", "...####..", ".########", ".########", "..######.", "..######."],
 	heart = [".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."],
+	half_heart = [".##....", "####...", "####...", "####...", ".###...", "..##...", "...#..."],
 	pencil = [".....##..", "....####.", "...####..", "..####...", ".####....", "####.....", "##.......", "#........"],
 	letter = ["#########", "#.#####.#", "##.###.##", "###.#.###", "####.####", "#########", "#########"],
 	stones = ["...###...", ".##...##.", "##.....##", "#.......#", "##.....##", ".##...##.", "...###..."],
@@ -84,3 +85,12 @@ static func line(on: CanvasItem, a: Vector2, b: Vector2, c: Color, thick := 3.0,
 		var h := sin(i * 12.9898 + seed_ * 78.233) * 43758.5453
 		p.append(a.lerp(b, float(i) / n) + side * (fposmod(h, 1.0) - 0.5) * 2.2)
 	on.draw_polyline(p, c, thick)
+
+
+## two arrows that run round after each other: turn it
+static func round_arrows(on: CanvasItem, middle: Vector2, r: float, c: Color) -> void:
+	for from: float in [0.0, PI]:
+		on.draw_arc(middle, r, from + 0.2, from + 1.95, 14, c, r * 0.26)
+		var root := middle + Vector2.from_angle(from + 1.95) * r
+		var out := Vector2.from_angle(from + 1.95)
+		on.draw_colored_polygon(PackedVector2Array([root + out * r * 0.42, root + out.orthogonal() * r * -0.62, root - out * r * 0.42]), c)

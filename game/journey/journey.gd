@@ -14,7 +14,9 @@ const LAMPS := [Vector3(-OpenCart.HALF.x - 0.06, 1.93, 0.36), Vector3(OpenCart.H
 const GONE := [1, 2, 4, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 6006, 6007, 6011, 6012, 6013, 6014, 39861]      # the second pots and boards, cream, bread, nuts, what doubles in the second rest: they are for later
 const FIXED := ["rest", "tray"]              # what stands fast on the open cart and goes where it goes: the rest with the knives, the tray with salt and spoon
 const TABLES := ["cutting", "stoves", "end_right"]
-const SLATE := Vector3(-OpenCart.HALF.x + 0.02, OpenCart.TOP + Slate.HANGS, 0.10)      # on a post of its own: between the two poles, so that none stands before it, beside the shelf, and inside of the back board when that is folded up
+## The slate looks along the cart to where one cooks and serves, like on the food cart (Hassan, 2027-01-01: "It should be the other direction"). On a post of its
+## own between the two poles, beside the shelf, and inside of the back board when that is folded up
+const SLATE := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-OpenCart.HALF.x + 0.065, OpenCart.TOP + Slate.HANGS, 0.10))
 const ROOM := 10                             # so many crates go on the open cart
 
 static var on := false
@@ -221,7 +223,7 @@ func _dress() -> void:
 	if slate:
 		_slate = slate.transform
 		slate.held_by("post")
-		slate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), SLATE)
+		slate.transform = SLATE
 
 
 func _undress() -> void:
@@ -732,7 +734,7 @@ func comes_back() -> void:
 	_light(LAMPS)
 	var slate := kitchen.get_node_or_null("Slate") as Slate
 	if slate:
-		slate.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), SLATE)
+		slate.transform = SLATE
 		slate.held_by("post")
 	for i in range(2, _hung.size()):
 		_hooks()[i].transform = NOWHERE
