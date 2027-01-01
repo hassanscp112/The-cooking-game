@@ -74,7 +74,7 @@ def spread_out(H, bed, grow, live, area_side, years, flow, sea, calve, wrap, sin
     return H, sunk, speed, n
 
 
-def colder(lat, sea_km, open_km, land=4., high=12., near_sea=3., within=900., dry=1500., least=.3, start=30.):
+def colder(lat, sea_km, open_km, land=4., high=13., near_sea=3., within=900., dry=1500., least=.3, start=20.):
     """Summers of an ice age, where no ice lies: `land` C colder at the equator, `land + high` from 60 degrees on, `near_sea` more near the sea, because cold seas freeze over
     or lose their warm currents (Tierney and others 2020). sea_km: way to the sea, open_km: to the deep sea that is free of ice all year today; far from it little snow is left.
     Gives the change in C and what is left of snow and rain."""
@@ -88,17 +88,20 @@ def ice(bed, temp, fall, ground, side, years, deep=1500., sea=0., start=None, wr
     return spread_out(H, bed.astype('f4'), g, live, float(side), float(years), flow, float(sea), calve, wrap, 3000. if sinks else 0., 50) + (g,)
 
 
-def ice_age(bed, temp, fall, ground, lat, side, sea=-110., stages=6, years=12000, back=8., reach=500., start=None, wrap=True, ok=None, drier=.06, colds={}, frozen=None, dust=3., dust_km=1200., parched=.6, **kw):
+def ice_age(bed, temp, fall, ground, lat, side, sea=-110., stages=7, years=12000, back=8., reach=500., start=None, wrap=True, ok=None, drier=.06, colds={}, frozen=None, dust=10., dust_km=1000., parched=1., **kw):
     """The greatest ice of an ice age. The ice cools its own surroundings (`back` C, `reach` km around), that is how it gets far into lands that would melt it alone.
-    Dust from dry ground around makes snow dark, so it melts faster (Krinner and others 2006: why Siberia stayed free of ice)."""
+    Dust from dry ground around makes snow dark, so it melts faster (Krinner and others 2006: why Siberia stayed free of ice).
+    Gives thickness, how far the ground sank, the mean speed while the ice grew (m/a), the change in C, what is left of the snow, the share of the time that ice lay there, what it gained or melted a year on the whole (m)."""
     from scipy.ndimage import gaussian_filter as gf, distance_transform_edt as edt
     lie = np.zeros(bed.shape, 'f4') if start is None else start; m = ('nearest', 'wrap') if wrap else 'nearest'; pad = bed.shape[1] // 2 if wrap else 1; km = side / 1000
     way = lambda x: edt(np.pad(~x, ((0, 0), (pad, pad)), mode='wrap' if wrap else 'edge'))[:, pad:-pad] * km
     deep = bed < sea - 300; cold, left = colder(lat, way(bed < 0), way(deep & (np.abs(lat) < 60 if frozen is None else frozen < .5)), **colds)
     thirst = np.clip(temp + 5, 0, None).sum(0) * 4.2; bare = gf(((fall.sum(0) < parched * thirst) & (bed > 0)).astype('f4'), dust_km * 1000 / side / 2, mode=m)      # Oudin's formula with a middling sun
+    fast, stay, more = (np.zeros(bed.shape, 'f4') for _ in range(3))
     for i in range(stages):
-        near = gf((lie > 50).astype('f4'), reach * 1000 / side / 2, mode=m); d = (cold - back * np.maximum(near, (lie > 50) * .5)).astype('f4'); lie, sunk, speed, n, g = ice(bed, temp + d, fall * left * np.exp(drier * d), ground, side, years, sea=sea, start=lie, wrap=wrap, ok=ok, dark=1 + dust * bare, **kw)
-    return lie, sunk, speed, d, left
+        near = gf((lie > 50).astype('f4'), reach * 1000 / side / 2, mode=m); d = (cold - back * np.maximum(near, (lie > 50) * .5)).astype('f4'); lie, sunk, speed, n, g = ice(bed, temp + d, fall * left * np.exp(drier * d), ground, side, years, sea=sea, start=lie, wrap=wrap, ok=ok, dark=1 + dust * bare, **kw); fast += speed / stages; stay += (lie > 50) / stages
+        l = np.clip((bed - sunk + lie + 500) / 250, 0, len(LEVELS) - 1.001); j = l.astype(int); take = lambda q: np.take_along_axis(g, q[None], 0)[0]; more += np.where(lie > 0, np.clip(take(j) * (j + 1 - l) + take(j + 1) * (l - j), -8, 3), 0) / stages
+    return lie, sunk, fast, d, left, stay, more
 
 
 def polar(a, north, side=20., n=920):
@@ -115,3 +118,46 @@ def unpolar(north, south, side=20.):
     from scipy.ndimage import map_coordinates
     la, lo = np.meshgrid(lats(H), lons(W), indexing='ij'); n = north.shape[0]; rho = 2 * 6371 * np.sin(np.radians(90 - abs(la)) / 2) / side; t = np.radians(lo); x = rho * np.sin(t) + (n - 1) / 2; c = (n - 1) / 2
     return np.where(la > 0, map_coordinates(north, [rho * np.cos(t) + c, x], order=1), map_coordinates(south, [-rho * np.cos(t) + c, x], order=1)).astype('f4')
+
+
+def over_edge(a, lies, n=2):
+    """Carries the values of iced cells n cells out over the ice's edge, so that the finer map knows how high the ice stood at the coast."""
+    from scipy.ndimage import uniform_filter as mean
+    a, k = np.where(lies, a, 0).astype('f4'), lies.astype('f4')
+    for i in range(n): w = mean(k, 3, mode=('nearest', 'wrap')); new = (k == 0) & (w > 1e-6); a = np.where(new, mean(a * k, 3, mode=('nearest', 'wrap')) / np.maximum(w, 1e-6), a); k[new] = 1
+    return a, k > 0
+
+
+def scour(z, age, soft, rough, ns, ew, sea, power=10., sheet=3., passes=3, till=.12):
+    """What all ice ages together took from the ground. z ground (m), age: fine maps of the ice as the coarse map knows it (see age_maps in s6_rivers): top its surface, H thick, speed (m a
+    year), warm C at its surface, stay share of the time it lay there, gain m of ice a year. soft 1 is middling rock, rough about -1 to 1 (joints and bands of rock, where ice plucks or not),
+    ns, ew (by row) size of a cell in m, sea its height then.
+    Between mountains ice gathers in the valleys like water: what falls above has to pass, so it runs fast there and digs fjords and trough lakes, deepest where most ice passes, with a sill at
+    the end. Over low hills it moves as one sheet and planes them off. Thin ice on high plateaus is frozen to the ground and does nothing.
+    power, sheet: m dug for every m a year of speed, in valleys and under sheets. till: share that stays on land near the ice's edge. Gives ground, loose ground laid down."""
+    from scipy.ndimage import gaussian_filter as gf
+    from s6_flow import steps_of, ways, gather_dry
+    top, thick, warm, stay = age['top'], age['H'], age['warm'], age['stay']; new = z.copy(); lies = thick > 20; cell = ns; h, w = z.shape
+    if not lies.any(): return z, np.zeros_like(z)
+    far = steps_of(float(ns), np.broadcast_to(np.asarray(ew, 'f8'), (h,)).copy()); area = np.repeat(ns * np.broadcast_to(ew, (h,)), w); blank = np.zeros(h * w, np.float64)
+    for i in range(passes):
+        flat = gf(new, 20e3 / cell); fine = np.where(lies, np.maximum(top - new, 0), 0); face = np.where(lies, np.maximum(top + .5 * (new - flat), new), new); ends = (~lies | (new < sea - 600)).ravel().astype('u1')
+        down, level, order = ways(face.astype('f4').ravel(), ends, far, .3); gain = (age['gain'] * lies).ravel() * area; through = gather_dry(np.maximum(gain, 0), np.maximum(-gain, 0), down, order).reshape(h, w)
+        tongue = np.minimum(through / (cell * np.maximum(fine, 150)), 1500); tongue = .5 * tongue + .5 * gf(tongue, .7)
+        hill = np.sqrt(gf((new - flat) ** 2, 20e3 / cell)); c = np.clip(hill / (.12 * np.maximum(thick, 400)) - .3, 0, 1)
+        bed = np.clip((warm + .02 * fine + 5) / 8, 0, 1)                                                # is the ice at its bed warm enough to slide?
+        dig = bed * stay * soft * (c * power * tongue * np.clip(1 + .5 * rough, .3, 2) + (1 - c) * sheet * np.minimum(age['speed'], 300) * np.clip(.6 + 1.4 * rough, 0, 3)) / passes; floor = sea - .8 * fine      # ice that floats does not dig
+        new = np.maximum(new - dig, np.minimum(floor, new)).astype('f4')
+        flat = gf(new, 12e3 / cell); new += (flat - new) * .3 * (1 - c) * bed * stay * np.clip(fine / 1500, 0, 1)
+    gone = np.maximum(z - new, 0); w = np.clip(1 - stay * 1.2, 0, 1) * lies * np.clip((warm + 16) / 8, 0, 1)
+    if till <= 0: return new, np.zeros_like(z)
+    edge = gf(w, 20e3 / cell) * np.clip(1 + 2.4 * gf(rough, 2), .2, 3) * (new > sea); s = 350e3 / cell / 2
+    near = lambda a: gf(gf(a, s), s) if max(a.shape) < 4 * s else _far(a, s)
+    laid = edge * near(gone * till) / np.maximum(near(edge), 2e-3); laid = np.minimum(laid, 160)
+    return new + laid, laid
+
+
+def _far(a, s):
+    """A very wide soft mean, done on fewer cells."""
+    from scipy.ndimage import gaussian_filter as gf, zoom
+    k = max(1, int(s // 6)); h, w = a.shape; p = np.pad(a, ((0, -h % k), (0, -w % k)), mode='edge'); b = gf(p.reshape(p.shape[0] // k, k, -1, k).mean((1, 3)), s * 1.41 / k); return np.repeat(np.repeat(b, k, 0), k, 1)[:h, :w]

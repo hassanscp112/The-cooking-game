@@ -3,13 +3,16 @@
 Rivers cut by  E = K * sqrt(Q) * slope  (stream power, Q in m3 a year, K in 1/a and by hardness of the rock), solved backwards in time (Braun and
 Willett 2013), and lay part of what they carry down again on the way (G, Yuan and others 2019). What they carry fills lakes from the inflow,
 then closed basins as flat pans, then builds deltas into the sea. What was taken away makes the crust float up, what was laid down pushes it in."""
-import heapq
+import heapq, threading
 import numpy as np
 from numba import njit, prange
 from s6_flow import DX, DY, ways, gather, hollows
 
 
-@njit(cache=True)
+alone = threading.Lock()          # parallel loops of numba must not run in two threads at once
+
+
+@njit(cache=True, nogil=True)
 def pull(far, w, down, order):
     """Distance from every cell to the one it drains to, m."""
     out = np.ones(len(down), np.float32)
@@ -22,7 +25,7 @@ def pull(far, w, down, order):
     return out
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def cut(h0, down, order, F, wide, area, G, dist, steep, rounds):
     """One step of time. h0 ground (already lifted), F how strongly each cell is tied to the one below (K sqrt(Q) dt / dist), wide m2 that drain through a cell.
     steep: no slope stays steeper than this. Gives the new ground and, for every cell, the m3 of ground that arrive at it from above.
@@ -46,7 +49,7 @@ def cut(h0, down, order, F, wide, area, G, dist, steep, rounds):
     return h, load
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def pan(h, load, pits, area, hh, w):
     """Ground that arrives in a closed basin fills it from the bottom, level."""
     for p in pits:
@@ -70,7 +73,7 @@ def pan(h, load, pits, area, hh, w):
         for c in cells: h[c] = max(h[c], lev)
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def delta(h, load, sea, area, far, rough, zero, keep, slope, reach, top):
     """Ground that arrives at the sea builds outward from the mouth, nearest water first, up to `top` m above the sea's height `zero` (below it: waves keep the shelf that deep).
     keep: share that stays near the coast, the rest goes down to the deep sea. slope: how the building's top falls seaward. rough: what makes lobes uneven."""
@@ -97,7 +100,7 @@ def delta(h, load, sea, area, far, rough, zero, keep, slope, reach, top):
     return new
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def shores(z, sea, zero, hh):
     """The sea now: what was sea and is still under water, and what sank and lies beside it. Low ground inland is no sea."""
     n = len(z); w = n // hh; out = np.zeros(n, np.uint8); stack = np.empty(n, np.int32); m = 0
@@ -151,7 +154,8 @@ def bands(z, cell, seed, wide=12e3, long=160e3, over=90e3):
     from scipy.ndimage import gaussian_filter as gf
     m = ('nearest', 'wrap'); gy, gx = np.gradient(gf(z.astype('f4'), over / 3 / cell, mode=m)); yy, xx, xy = (gf(a, over / cell, mode=m) for a in (gy * gy, gx * gx, gy * gx))
     turn = .5 * np.arctan2(2 * xy, xx - yy); clear = np.hypot(xx - yy, 2 * xy) / (xx + yy + 1e-12); r = np.random.default_rng(seed)      # direction in which the ground falls, on the whole
-    a = drawn_out(gf(r.normal(size=z.shape), max(wide / cell / 3, .5), mode=m).astype('f4'), np.sin(turn).astype('f4'), np.cos(turn).astype('f4'), int(long / cell / 2)); a = gf(a, .5, mode=m) - gf(a, 3 * wide / cell, mode=m)
+    with alone: a = drawn_out(gf(r.normal(size=z.shape), max(wide / cell / 3, .5), mode=m).astype('f4'), np.sin(turn).astype('f4'), np.cos(turn).astype('f4'), int(long / cell / 2))
+    a = gf(a, .5, mode=m) - gf(a, 3 * wide / cell, mode=m)
     return np.clip(a / np.sqrt(gf(a * a, 60e3 / cell, mode=m) + 1e-9) / 1.6, -1, 1) * np.clip(clear * 1.6 - .3, 0, 1)
 
 
@@ -174,8 +178,9 @@ class Ground:
         k = 1 / 3.1557e7; own = s.run * s.area * k; dry = np.maximum(s.thirst + s.run, 0) * s.area * k; known = np.where(s.z > s.zero, s.room, 0)
         s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven)
 
-    def step(s, years, rounds=5, float_up=True):
-        s.water(1); before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
+    def step(s, years, rounds=5, float_up=True, look=True):
+        if look: s.water(1)
+        before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
         h0 = s.z + np.where(s.sink > 0, 0, s.lift * years).astype('f4'); closed = (s.sink > 0) & (s.ends == 0); h0[closed] += s.lift[closed] * years
         wet = np.maximum(s.q, 0) * 3.1557e7; F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')
         h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w)

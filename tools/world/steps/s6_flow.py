@@ -11,7 +11,7 @@ from numba import njit, prange
 DY = np.array([-1, -1, -1, 0, 0, 1, 1, 1]); DX = np.array([-1, 0, 1, -1, 1, -1, 0, 1])
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def steps_of(ns, ew):
     """Distance in m to the 8 neighbours for every row. ns in m, ew in m by row."""
     d = np.empty((len(ew), 8))
@@ -20,29 +20,58 @@ def steps_of(ns, ew):
     return d
 
 
-@njit(cache=True)
+SPOT = np.zeros(64, np.int64)                                            # which bit of 64 is set: a table for the lowest one (de Bruijn)
+for _i in range(64): SPOT[((0x03f79d71b4cb0a89 << _i) & 0xffffffffffffffff) >> 58] = _i
+BINS = 64 ** 3; FINE = 25.                                               # the queue of ways() sorts heights in bins of 4 cm, from -1000 m to 9485 m
+
+
+@njit(cache=True, nogil=True)
+def _first(x):
+    return SPOT[((x & (~x + np.uint64(1))) * np.uint64(0x03f79d71b4cb0a89)) >> np.uint64(58)]
+
+
+@njit(cache=True, nogil=True)
+def _push(c, z, head, tail, after, b0, b1, b2):
+    b = min(max(int((z + 1000.) * FINE), 0), BINS - 1); after[c] = -1; one = np.uint64(1)
+    if head[b] < 0:
+        head[b] = c; b0[b >> 6] |= one << np.uint64(b & 63); b1[b >> 12] |= one << np.uint64(b >> 6 & 63); b2[0] |= one << np.uint64(b >> 12)
+    else: after[tail[b]] = c
+    tail[b] = c
+
+
+@njit(cache=True, nogil=True)
+def _pop(head, after, b0, b1, b2):
+    i = _first(b2[0]); j = i << 6 | _first(b1[i]); b = j << 6 | _first(b0[j]); c = head[b]; head[b] = after[c]; one = np.uint64(1)
+    if head[b] < 0:
+        b0[j] &= ~(one << np.uint64(b & 63))
+        if b0[j] == 0:
+            b1[i] &= ~(one << np.uint64(j & 63))
+            if b1[i] == 0: b2[0] &= ~(one << np.uint64(i))
+    return c
+
+
+@njit(cache=True, nogil=True)
 def ways(z, sink, far, uneven=0.):
     """z ground (flat array h*w), sink 1 where water ends (sea, lakes without a way out), far from steps_of.
     down: cell it drains to (-1 at sinks), level: how high water has to stand here to get away, order: from the sinks upward."""
     h, n = len(far), len(z); w = n // h
-    down = np.full(n, -1, np.int32); level = np.full(n, np.inf, np.float32); order = np.empty(n, np.int32); rank = np.full(n, 2 ** 31 - 1, np.int32); seen = np.zeros(n, np.uint8); m = 0
-    heap = [(np.float32(0), np.int32(0), np.int32(0))]; heap.pop(); tick = 0
+    down = np.full(n, -1, np.int32); level = np.full(n, np.inf, np.float32); order = np.empty(n, np.int32); rank = np.full(n, 2 ** 31 - 1, np.int32); seen = np.zeros(n, np.uint8); m = 0; left = 0
+    head = np.full(BINS, -1, np.int32); tail = np.empty(BINS, np.int32); after = np.empty(n, np.int32); b0 = np.zeros(4096, np.uint64); b1 = np.zeros(64, np.uint64); b2 = np.zeros(1, np.uint64)
     for c in range(n):
         if sink[c]:
             seen[c] = 1; level[c] = z[c]; r, x = c // w, c % w; edge = False
             for k in range(8):
                 rr = r + DY[k]
                 if 0 <= rr < h and not sink[rr * w + (x + DX[k]) % w]: edge = True; break
-            if edge: heap.append((z[c], np.int32(tick), np.int32(c))); tick += 1
-    heapq.heapify(heap)
-    while heap:
-        _, _, c = heapq.heappop(heap); order[m] = c; rank[c] = m; m += 1; r, x = c // w, c % w
+            if edge: _push(c, z[c], head, tail, after, b0, b1, b2); left += 1
+    while left > 0:
+        c = _pop(head, after, b0, b1, b2); left -= 1; order[m] = c; rank[c] = m; m += 1; r, x = c // w, c % w
         for k in range(8):
             rr = r + DY[k]
             if rr < 0 or rr >= h: continue
             q = rr * w + (x + DX[k]) % w
             if seen[q]: continue
-            seen[q] = 1; down[q] = c; level[q] = max(z[q], level[c]); heapq.heappush(heap, (z[q], np.int32(tick), np.int32(q))); tick += 1
+            seen[q] = 1; down[q] = c; level[q] = max(z[q], level[c]); _push(q, z[q], head, tail, after, b0, b1, b2); left += 1
     # outside of hollows water takes the steepest way, not the first one found
     for i in range(m):
         c = order[i]
@@ -60,7 +89,7 @@ def ways(z, sink, far, uneven=0.):
     return down, level, order[:m]
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def gather(own, down, order):
     """What passes every cell when every cell adds its own."""
     a = own.astype(np.float64).copy()
@@ -70,7 +99,7 @@ def gather(own, down, order):
     return a
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def gather_dry(own, loss, down, order):
     """The same for water that gets lost on its way: loss is what the sun can take from every cell (m3/s)."""
     a = own.astype(np.float64).copy()
@@ -80,7 +109,7 @@ def gather_dry(own, loss, down, order):
     return a
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def marshes(z, level, sink, hh, high=6., deep=3.):
     """Share of every cell that stands under water: all of it in lakes, and where a river runs through land as flat as itself (the Sudd, the Pantanal) as much as lies no more than `high` m over it."""
     n = len(z); w = n // hh; out = np.zeros(n, np.float32)
@@ -95,7 +124,7 @@ def marshes(z, level, sink, hh, high=6., deep=3.):
     return out
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def roots(down, order):
     """The cell where the water of every cell ends."""
     e = np.full(len(down), -1, np.int32)
@@ -103,7 +132,7 @@ def roots(down, order):
     return e
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def hollows(z, level, down, order, far, area, dry, q, cut, deep=1.):
     """Looks at every hollow (ground that would stand under water before it can run out) and decides whether water gets out of it.
     dry: m3/s a cell loses when it is open water instead of land. q: water passing. cut: km of dam a river has cut through, for the root of 1 m3/s.
@@ -147,3 +176,50 @@ def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0.):
         if not over.any() and not len(new): break
         sink[new] = 1; room[new] = most[k]
     return down, level, order, q, sink, room
+
+
+@njit(cache=True, nogil=True)
+def closed_lakes(z, pits, q, loss, flat, hh):
+    """Fills every closed basin from its bottom until the sun takes as much as the rivers bring. q: m3/s that arrive at the pit, loss: m3/s a cell of open water loses.
+    Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground that is under water in wetter times, `flat` times as much water."""
+    n = len(z); w = n // hh; stand = np.full(n, -1e9, np.float32); pan = np.zeros(n, np.uint8); seen = np.zeros(n, np.int32); cells = np.empty(n, np.int32)
+    for t in range(len(pits)):
+        p = pits[t]; heap = [(z[p], np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; lev = z[p]; lake = -1
+        while heap:
+            h, c = heapq.heappop(heap)
+            if h < lev - .01: break                                  # over the pass
+            lev = max(lev, h)
+            if lake < 0 and a + loss[c] > q[p]: lake = m             # the lake of today holds the cells before this one
+            a += loss[c]
+            if a > q[p] * flat + loss[p]: break
+            cells[m] = c; m += 1; r, x = c // w, c % w
+            for k in range(8):
+                rr = r + DY[k]
+                if rr < 0 or rr >= hh: continue
+                o = np.int32(rr * w + (x + DX[k]) % w)
+                if seen[o] != t + 1: seen[o] = t + 1; heapq.heappush(heap, (z[o], o))
+        if lake < 0: lake = m
+        top = z[cells[lake - 1]] + .5 if lake > 0 else -1e9
+        for i in range(m):
+            c = cells[i]; pan[c] = 1
+            if i < lake: stand[c] = top
+    return stand, pan
+
+
+@njit(cache=True, nogil=True)
+def coarser(down, q, sea, hh, k):
+    """The same net on cells k times bigger. Every big cell speaks for the biggest river in it, and drains to the big cell whose biggest river that one joins first (Eilander and others 2021).
+    Gives down and the flow. sea: 1 for big cells that are sea; rivers end there."""
+    n = len(down); w = n // hh; H, W = hh // k, w // k; mouth = np.full(H * W, -1, np.int64); best = np.full(H * W, -1., np.float32); to = np.full(H * W, -1, np.int32); flow = np.zeros(H * W, np.float32)
+    for c in range(n):
+        b = (c // w) // k * W + (c % w) // k
+        if q[c] > best[b]: best[b] = q[c]; mouth[b] = c
+    for b in range(H * W):
+        if sea[b] or mouth[b] < 0: continue
+        c = mouth[b]; flow[b] = q[c]
+        while True:
+            c = down[c]
+            if c < 0: break
+            o = (c // w) // k * W + (c % w) // k
+            if o != b and (mouth[o] == c or sea[o]): to[b] = o; break
+    return to, flow
