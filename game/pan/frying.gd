@@ -116,6 +116,7 @@ func _look() -> void:
 			pans[it.id] = i.t
 			i.t.pool = i.pool
 			add_child(i.pool)
+			add_child(i.thick)
 			_hiss[it.id] = Vector2.ZERO
 			var m := iron().duplicate() as ShaderMaterial
 			if it.card.has("paint"):
@@ -126,6 +127,7 @@ func _look() -> void:
 	for id: int in pans.keys():
 		if kitchen.thing(id) == null:
 			irons[id].pool.queue_free()
+			irons[id].thick.queue_free()
 			for m: Dictionary in [pans, irons, _hiss, _told, tossing, _calm]:
 				m.erase(id)
 
@@ -159,7 +161,16 @@ func eats(thing: Item) -> Dictionary:
 		if kitchen.thing(b.id):
 			bites.append(all.bite(kitchen.thing(b.id)))
 			bites.append_array(holds.bites(kitchen.thing(b.id)))
-	return {what = "fried", how = "pan", bites = bites}
+	var said := {what = "fried", how = "pan", bites = bites}
+	var i: Skillet = irons[thing.id]
+	if i.brew and i.pulp() > 0.5:                              # and the sauce it lies in, without the fat that stays in the pan
+		var b := Brew.new({}, i.brew.heat)
+		var what := i.brew.everything()
+		for k: String in Skillet.FAT:
+			what.erase(k)
+		b.add(what, i.brew.heat)
+		said.brew = b
+	return said
 
 
 func seat(v: Item, at: Vector3) -> Vector3:
@@ -227,10 +238,10 @@ func pack() -> Dictionary:
 	var out := {irons = {}, lies = {}, sears = {}, stores = stores.map(func(s: PanStore) -> Array: return s.pack()), holds = holds.all.duplicate(true), blaze = blaze.pack()}
 	for id: int in pans:
 		var i: Skillet = irons[id]
-		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts, i.sauce, i.specks]
+		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts, i.scorch, i.specks]
 		out.lies[id] = _how_it_lies(id)
 	for id: int in sears:
-		out.sears[id] = [sears[id].brown, sears[id].wet, sears[id].done]
+		out.sears[id] = [sears[id].brown, sears[id].wet, sears[id].done, sears[id].gone, sears[id].melted, sears[id].ran, sears[id].gave]
 	return out
 
 
@@ -245,13 +256,18 @@ func unpack(w: Dictionary) -> void:
 			i.juice = w.irons[id][1]
 			i.greased = w.irons[id][2]
 			i.crusts.assign(w.irons[id][3])
-			i.sauce = w.irons[id][4]
+			i.scorch = clampf(w.irons[id][4], 0.0, 1.0)
 			i.specks = w.irons[id][5]
 	for id: int in w.sears:
 		var s := Skillet.Sear.new()
 		s.brown = w.sears[id][0]
 		s.wet = w.sears[id][1]
 		s.done = w.sears[id][2]
+		if w.sears[id].size() > 6:                            # older games don't know it
+			s.gone = w.sears[id][3]
+			s.melted = w.sears[id][4]
+			s.ran = w.sears[id][5]
+			s.gave = w.sears[id][6]
 		sears[id] = s
 	_late = w.lies.duplicate()
 	holds._late = w.holds.duplicate(true)
@@ -294,7 +310,8 @@ func _empty() -> void:
 		for b: Tumble.Bit in pans[id].bits.duplicate():
 			_free(pans[id], b.id)
 		irons[id].juice = 0.0
-		irons[id].sauce = 0.0
+		irons[id].due.clear()
+		irons[id].scorch = 0.0
 		irons[id].specks = 0.0
 		irons[id].greased = 0.40
 		irons[id].crusts.clear()
@@ -332,14 +349,21 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 		if m and m.all.has(o.id):                            # it has been in a pot or on a skewer before
 			sears[o.id].done = m.all[o.id].done
 			sears[o.id].brown.fill(m.all[o.id].brown)
+			sears[o.id].gone = m.all[o.id].gone
+			sears[o.id].melted = m.all[o.id].melted
+			sears[o.id].gave = m.all[o.id].gone * o.mass * 1000.0 * float(Larder.line(o.kind).wet) / 100.0 * 0.28
+			sears[o.id].ran = Nature.fat(o.kind) * o.mass * 10.0 * maxf(m.all[o.id].ran, smoothstep(0.15, 1.35, m.all[o.id].done))
 	_told[pan.id] = false
 
 
 func _free(t: Tumble, id: int) -> void:
 	t.drop(id)
 	var o := kitchen.thing(id)
+	_hangs.erase(id)
+	_wore.erase(id)
 	if o is Food:
 		chips.leave(o)
+		o.drape(Transform3D(), PackedVector2Array(), PackedVector4Array(), 0.0)
 	if o:
 		o.afloat = false
 		o.by_spoon = false
@@ -360,12 +384,12 @@ func _physics_process(_dt: float) -> void:
 		var inv := pan.global_transform.affine_inverse()
 		var mid := pan.global_position
 		for o: Item in kitchen.free_ones():
-			if o.position.distance_squared_to(mid) > 0.16 or not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
+			if o.position.distance_squared_to(mid) > 0.16 or not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes"):
 				continue
 			var p := inv * o.global_position
 			if pan.holders and o.linear_velocity.y > -0.3:         # what was just tipped out isn't scooped up again on the way back
 				continue
-			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < t.plain + 0.002 and o.linear_velocity.y < 0.6:
+			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < (t.brim.x if o.card.get("long", false) else t.plain + 0.002) and o.linear_velocity.y < 0.6:
 				var v := o.linear_velocity
 				var w := o.angular_velocity
 				_take_in(pan, o, v, w)
@@ -535,6 +559,8 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	var t := iron_.t
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	iron_.brew = soups.brews.get(pan.id) if soups else null
+	if not kitchen.host():
+		iron_.arrived()
 	iron_.above = 0.0
 	for p in kitchen.who("from_above"):
 		iron_.above = maxf(iron_.above, p.from_above(pan.global_position))
@@ -555,6 +581,9 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 				o.settle()
 				if o is Food:
 					chips.leave(o)
+					o.drape(Transform3D(), PackedVector2Array(), PackedVector4Array(), 0.0)
+			_hangs.erase(t.bits[i].id)
+			_wore.erase(t.bits[i].id)
 			t.drop(t.bits[i].id)
 	if t.bits.is_empty() and not t.awake:
 		t.frame(pan.drawn(), dt)
@@ -574,11 +603,18 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	_melt(iron_, dt)
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
-		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
+		var o := kitchen.thing(b.id)
+		o.global_transform = t.place(b).orthonormalized()
+		if o is Egg and (o as Egg).on_sauce > 0.0:
+			o.global_position += t.now.basis.y * (o as Egg).on_sauce
+		if o is Handful:
+			(o as Handful).tumbles = b.air > Tumble.LEFT and not b.rests
 	chips.frame(pan, iron_, sears, dt)
+	_lie_down(pan, iron_, dt)
 	if t.flown:
 		blaze.tossed(pan, iron_)
 	if pan.mine():
+		_hops(pan, iron_, dt)
 		if t.flown and _others():
 			_hear_flown.rpc(pan.id, _throw(t, t.flown))
 		for b in t.out.duplicate():
@@ -606,6 +642,56 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	_boils(pan, iron_, dt, hot)
 	_sizzle(pan, iron_, dt, hot)
 	_smokes(pan, iron_, dt, smoky)
+
+
+## Nuts and corn in a hot pan that is nearly dry: now and then one jumps, turns over and lies down on another side
+func _hops(pan: Item, i: Skillet, dt: float) -> void:
+	if i.heat < 0.42 or i.water() > 2.0 or i.fat() > 12.0:
+		return
+	for b in i.t.bits:
+		if b.rests and not b.under and not b.glued and b.flat < 0.03:
+			var n: float = Nature.of(kitchen.thing(b.id).kind).toasts
+			if n > 0.0 and _rng.randf() < dt * 0.5 * n * smoothstep(0.42, 0.70, i.heat):
+				i.t.turn_over(b, Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU), _rng.randf_range(0.40, 0.62))
+				Sfx.play("grain_tick", b.at.origin, _rng.randf_range(0.20, 0.45), _rng.randf_range(0.55, 0.85))
+
+
+var _hangs := {}                 # number of a limp piece -> how far it lies down over what is under it, 0 to 1
+var _bed := {}                   # number of a pan -> where it was when they were last told
+
+## what has gone soft lies down: over the iron, up its wall, over the pieces under it
+func _lie_down(pan: Item, i: Skillet, dt: float) -> void:
+	var t := i.t
+	var moved: bool = t.awake or _bed.get(pan.id, Transform3D()) != t.now
+	_bed[pan.id] = t.now
+	var inv := t.now.affine_inverse()
+	for b in t.bits:
+		var o := kitchen.thing(b.id) as Food
+		if o == null or o.dice or o.limp < 0.08:
+			continue
+		var was: float = _hangs.get(b.id, -1.0)
+		var goal := 1.0 if b.rests or b.air < 0.03 else 0.0
+		var now := move_toward(maxf(was, 0.0), goal, dt * (5.0 if goal > 0.0 else 12.0))
+		if now == was and not moved and _wore.get(b.id, -1.0) == o.limp:
+			continue
+		_hangs[b.id] = now
+		_wore[b.id] = o.limp
+		var l := inv * b.at.origin
+		var others: Array[Vector4] = []
+		for x in t.bits:
+			if x == b or x.wet:
+				continue
+			var p := inv * x.at.origin
+			if p.y < l.y - 0.0008 and Vector2(p.x - l.x, p.z - l.z).length() < b.flat + x.flat:
+				others.append(Vector4(p.x, p.z, x.flat, p.y + x.tall))
+		if others.size() > Food.BUMPS:
+			others.sort_custom(func(m: Vector4, n: Vector4) -> bool: return Vector2(m.x - l.x, m.y - l.z).length_squared() < Vector2(n.x - l.x, n.y - l.z).length_squared())
+		var bumps := PackedVector4Array(others.slice(0, Food.BUMPS))
+		bumps.resize(Food.BUMPS)
+		o.drape(t.now, chips._inside(pan, t), bumps, now)
+
+
+var _wore := {}
 
 
 # ---------------------------------------------------------------- telling the others
@@ -803,9 +889,11 @@ func _find_blades(dt: float) -> void:
 		_blades[it.id] = [at, v if v.length() < 4.0 and it.holders else Vector3.ZERO]
 
 
+var also := {}                   # number of a pan -> [[where, how fast] ...]: whatever else somebody pushes through it just now, as if it were a turner
+
 ## those that are down on the iron of this pan. A finger above the food they only wait to see what is meant
 func _in_here(pan: Item) -> Array:
-	var out := []
+	var out: Array = also.get(pan.id, []).duplicate()
 	var inv := pan.drawn().affine_inverse()
 	var t: Tumble = pans[pan.id]
 	for id: int in _blades:
@@ -828,6 +916,7 @@ func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
 	for b in i.t.bits:
 		if (b.at.origin - (k[0] as Transform3D).origin).length() < b.flat + 0.045:
 			chips.stir(b.id, v.length() * dt)
+			_mash(i, b, v.length() * dt)
 	for b in i.t.bits:                                        # through an egg that is still soft
 		var e := kitchen.thing(b.id) as Egg
 		if e and e.landed and e.mid < 0.75:
@@ -838,6 +927,21 @@ func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
 				if pan.mine() and e.crumbles():
 					_scramble(pan, b, e)
 					return
+
+
+## a turner that goes over a soft potato makes mash of it, and helps a tomato to fall apart. `much`: metres it went
+func _mash(i: Skillet, b: Tumble.Bit, much: float) -> void:
+	var o := kitchen.thing(b.id) as Food
+	var s: Skillet.Sear = sears.get(b.id)
+	if o == null or s == null or o is Falafel or b.air > 0.03:
+		return
+	o.unring(much * 1.5)
+	var n := Nature.of(o.kind)
+	var soft := Nature.soft(o.kind, s.done) if n.melts <= 0.0 else smoothstep(0.4, 1.0, s.done)
+	if n.mashes <= 0.0 or soft < 0.75 or s.melted >= 1.0:
+		return
+	i.crush(b, o, s, minf(1.0 - s.melted, much * 0.55 * (soft - 0.5)) * float(n.mashes), i.t.now.affine_inverse() * b.at.origin)
+	s.shown = -1.0
 
 
 ## The turner has gone through it: it is soft lumps from now on. Whoever has the pan says into which
@@ -1174,11 +1278,28 @@ func _run_eggs(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 				b.half = c[0]
 				b.box = c[1]
 				b.flat = c[0].x
-				b.at = t.now * l * b.box
+				e.on_sauce = _carries(i, Vector2(l.origin.x, l.origin.z), e.broad())
+				b.at = t.now * l.translated(Vector3.DOWN * e.on_sauce) * b.box
 				t.wake()
 				if pan.mine():
 					e.global_transform = (t.now * l).orthonormalized()
 					holds.close(pan, i, e)
+		else:
+			var lies := b.air < 0.03 and absf(way) > 0.7
+			e.on_sauce = lerpf(e.on_sauce, _carries(i, Vector2(l.origin.x, l.origin.z), e.broad()) if lies else 0.0, 1.0 - exp(-dt * (12.0 if lies else 30.0)))
+
+
+const SINKS := 0.80              # the sauce comes up round it a little
+
+## so high over the iron the sauce in the pan carries something broad and light, metres
+func _carries(i: Skillet, at: Vector2, wide: float) -> float:
+	if i.sauce < 0.5:
+		return 0.0
+	var high := 0.0
+	for k in 7:
+		var p := at + Vector2.from_angle(TAU * k / 6.0) * wide * 0.6 * float(k > 0)
+		high += minf(i.thick.depth(p.x, p.y), PanSauce.MOST) / 7.0
+	return high
 
 
 var _egg_was := {}
@@ -1211,7 +1332,9 @@ func _puddle(pan: Item, i: Skillet, x: Array, some: Array, push: Vector3, dt: fl
 		var mine_ := gap * 0.5 if (o[0] as Tumble.Bit).wet else gap - (o[1] as Egg).broad()
 		if gap < 0.15:
 			near.append(Vector3(to.x, to.y, mine_ - 0.002))
-	l.origin = Vector3(c.x, t.ground(c.length()).x, c.y)
+	var sauce := _carries(i, c, e.broad())                    # opened over a sauce it lies on top of it
+	e.bound = maxf(e.bound, smoothstep(0.003, 0.009, sauce)) if e.edge() < 0.5 else e.bound
+	l.origin = Vector3(c.x, t.ground(c.length()).x + sauce, c.y)
 	b.hold = l * b.box
 	b.seat = b.hold
 	b.glued = true
@@ -1357,23 +1480,52 @@ func _melt(i: Skillet, dt: float) -> void:
 
 func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 	var b := i.brew
-	var ml := (b.amount() if b else 0.0) + i.juice + i.sauce * 0.7
+	_settle_sauce(pan, i, dt)
+	var ml := i.fat() + i.free_water()
 	i.pool.frame(pan.drawn(), ml, (i.t.speed - was) / maxf(dt, 0.001) * (0.55 if tossing.has(pan.id) else 0.25), dt)
 	if i.pool.visible:
-		var wet := i.water() / maxf(ml, 0.01)
+		var wet := i.free_water() / maxf(ml, 0.01)
 		var c := b.colour() if b and b.amount() > 0.5 else i.juice_is
 		if b and i.juice > 0.0:
-			c = c.lerp(i.juice_is, i.juice / ml * 0.8)
+			c = c.lerp(i.juice_is, minf(i.juice / maxf(ml, 0.01), 1.0) * 0.8)      # the sauce holds most of the juice, so there can be more of it than runs free
 		if i.sauce > 0.5:
-			c = c.lerp(i.sauce_is, clampf(i.sauce * 1.6 / ml, 0.0, 0.95))
+			c = c.lerp(i.sauce_is.lerp(Color(0.86, 0.42, 0.10), 0.45), (0.35 + 0.45 * wet) * clampf(i.sauce / 25.0, 0.0, 1.0))
 		c = c.lerp(Color(0.95, 0.36, 0.06), 0.7 * i.flames)
-		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet, i.specks, clampf(i.sauce * 1.6 / maxf(ml, 0.01), 0.0, 1.0))
+		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet, i.specks, 0.30 * wet * clampf(i.sauce / 25.0, 0.0, 1.0))
 	_spatter(pan, i, (i.t.speed - was).y / maxf(dt, 0.001))
 	var m: ShaderMaterial = pan.skin.material_override
 	m.set_shader_parameter("fat", 0.25 + 0.75 * i.greased)
 	var spots := PackedVector4Array(i.crusts)
 	spots.resize(Skillet.CRUSTS)
 	m.set_shader_parameter("crusts", spots)
+
+
+## The thick part of it: where it lies, and who goes through it
+func _settle_sauce(pan: Item, i: Skillet, dt: float) -> void:
+	if i.sauce < 0.3 and i.thick.ml <= 0.0:
+		return
+	var inv := i.t.now.affine_inverse()
+	for k: Array in i.t.blades:
+		var at := inv * (k[0] as Transform3D)
+		var v: Vector3 = inv.basis * ((k[1] as Vector3) - i.t.speed)
+		i.thick.plough(Transform2D(atan2(at.basis.x.z, at.basis.x.x), Vector2(at.origin.x, at.origin.z)), Vector2(v.x, v.z) * dt, Vector2(0.040, 0.046))
+		i.scorch = maxf(0.0, i.scorch - Vector2(v.x, v.z).length() * dt * 0.5)
+	if i.t.awake:
+		for b in i.t.bits:
+			var v := inv.basis * (b.v - i.t.speed - i.t.spin.cross(b.at.origin - i.t.now.origin))
+			if b.air < 0.03 and v.length() > 0.02:
+				var l := inv * b.at.origin
+				i.thick.plough(Transform2D(0.0, Vector2(l.x, l.z)), Vector2(v.x, v.z) * dt, Vector2(b.flat, b.flat) * 0.8, 0.5)
+	var up := i.pool.up if i.pool.visible else (Vector3.UP * i.t.now.basis)
+	var lean := Vector2(up.x, up.z) / maxf(up.y, 0.3)
+	var wells := PackedVector4Array()                        # an egg presses a hollow into it
+	for b in i.t.bits:
+		var e := kitchen.thing(b.id) as Egg
+		if e and e.landed and b.air < 0.03 and wells.size() < PanSauce.WELLS:
+			var l := inv * i.t.place(b)
+			wells.append(Vector4(l.origin.x, l.origin.z, e.broad(), l.origin.y - i.t.ground(Vector2(l.origin.x, l.origin.z).length()).x + e.on_sauce))
+	i.thick.wells(wells)
+	i.thick.frame(i.t.now, i.sauce, i.runny, -lean, smoothstep(0.24, 0.42, i.heat) * (0.35 + 0.65 * i.runny), i.sauce_is, i.scorch, clampf(i.fat() / 14.0, 0.0, 1.0), dt)
 
 
 var _threw := {}                 # number of a pan -> how fast it went up
@@ -1387,7 +1539,7 @@ func _spatter(pan: Item, i: Skillet, _push: float) -> void:
 		return
 	_threw[pan.id] = 0.0
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
-	var ml := i.fat() + i.juice + i.sauce
+	var ml := i.fat() + i.free_water() + i.sauce
 	if soup == null or ml < 4.0:
 		return
 	var c := Color(1.0, 0.80, 0.34).lerp(i.sauce_is, clampf(i.sauce * 1.6 / ml, 0.0, 0.95))
@@ -1495,7 +1647,7 @@ func _compare() -> void:
 	for id: int in irons:
 		var i: Skillet = irons[id]
 		if i.heat > 0.02:
-			_hear_iron.rpc(id, PackedFloat32Array([i.heat, i.juice, i.sauce, i.specks, i.greased]))
+			_hear_iron.rpc(id, PackedFloat32Array([i.heat, i.juice, i.scorch, i.specks, i.greased]))
 
 
 @rpc("authority", "unreliable_ordered", "call_remote", 6)
@@ -1505,7 +1657,7 @@ func _hear_iron(id: int, w: PackedFloat32Array) -> void:
 	var i: Skillet = irons[id]
 	i.heat = lerpf(i.heat, clampf(w[0], 0.0, 1.0), 0.5)
 	i.juice = lerpf(i.juice, clampf(w[1], 0.0, 300.0), 0.5)
-	i.sauce = lerpf(i.sauce, clampf(w[2], 0.0, 300.0), 0.5)
+	i.scorch = lerpf(i.scorch, clampf(w[2], 0.0, 1.0), 0.5)
 	i.specks = clampf(w[3], 0.0, 1.0)
 	i.greased = clampf(w[4], 0.0, 1.0)
 
@@ -1521,9 +1673,21 @@ func _report() -> void:
 		var off := i.steamed()
 		if soups and off > 0.0 and i.brew:
 			for k: String in i.brew.parts.keys():
-				if k not in Skillet.FAT:
+				if Skillet.sort(k) == Skillet.WATERY:
 					soups.steam_off(pan, k, off)
 					break
+		if soups and i.due and i.brew:                          # what came out of the food is in the pan for everybody: it can be poured out, and eaten
+			var what := i.due.duplicate()
+			i.due.clear()
+			soups.fill(pan, what, i.brew.heat)
+		for gone: int in i.empty:
+			if kitchen.host() and kitchen.thing(gone):
+				kitchen.vanish(kitchen.thing(gone), true)
+		i.empty.clear()
+		if soups and i.brew and i.scorch > 0.55 and i.heat > 0.42:
+			for k: String in i.brew.parts.keys():
+				if Skillet.sort(k) == Skillet.PULPY:
+					soups.turn(pan, k, "burnt", float(i.brew.parts[k]) * 0.01 * i.scorch)
 		if all == null:
 			continue
 		var greedy := 1.0 + 2.0 * (1.0 - smoothstep(0.35, 0.6, i.heat))      # in oil that is not hot enough it only gets greasy
@@ -1535,11 +1699,11 @@ func _report() -> void:
 			var drinks := 0.0 if o is Egg or o is Curd and o.kind == "curd" else all.thirst(o, 0.5) * greedy
 			if drinks > 0.05 and i.fat() > 1.0 and i.pool.depth(0, 0) >= 0.0:
 				all.soak(o, soups.soak(pan, minf(drinks, i.fat() * 0.2)))
-			var now := s.done + s.average() * 3.0 + s.black()
+			var now := s.done + s.average() * 3.0 + s.black() + s.melted + s.gone * 0.5
 			if absf(now - s.told) < 0.02:
 				continue
 			s.told = now
-			var what := {done = s.done, brown = s.average(), black = s.black(), how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))}
+			var what := {done = s.done, brown = s.average(), black = s.black(), gone = s.gone, melted = s.melted, how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))}
 			if o is Egg or o is Curd:
 				what.mix = o.mix()
 			elif o is Falafel:
@@ -1561,6 +1725,9 @@ func _show(id: int, s: Skillet.Sear) -> void:
 		o.set_brown(s.brown)
 	elif o.has_method("look"):
 		o.look(s.done, s.brown)
+	else:
+		Nature.tan(o, s.average())
+		Nature.wear(o)
 
 
 ## how loud it is, what spits and how it steams

@@ -26,12 +26,14 @@ uniform float mush = 0.0;                // the grains run together
 uniform float shine = 0.0;               // wet or oily
 uniform float holes = 0.0;               // the steam has made itself ways out
 uniform float crust = 0.0;               // how brown the layer on the hot floor is
+uniform float toast = 0.0;               // and all the rest: dry grains that somebody stirred in a hot pan
 uniform vec3 cake = vec3(0.1, 0.05, 0.0);   // turned over in one piece: how wide it is, how high its top is, and how much that is so
 uniform float cut = 0.0;                 // 1: somebody has taken some of the cake, its top is as high as the pictures say
 uniform float soft = 0.0;                // 1: cooked. Soft grains lie close and shade each other less
 varying vec2 at;
 varying float high;
 varying vec2 uv_;
+varying vec3 leans;                      // which way its top looks, in the vessel
 
 float wide_at(float y) {
 	for (int i = 0; i < walls - 1; i++) {
@@ -77,11 +79,15 @@ void vertex() {
 		NORMAL = normalize(mix(NORMAL, t < 0.60 || t >= 0.84 ? mix(n, m, cut) : n, cake.z));
 	}
 	high = h;
+	leans = NORMAL;
 	VERTEX = vec3(at.x, h, at.y);
 }
 
 void fragment() {
 	vec2 u = at / tile;
+	if (abs(normalize(leans).y) < 0.5 && cake.z < 0.01) {  // in a tipped scoop it stands steep: seen from above its grains would be long streaks there
+		u = vec2(abs(leans.x) > abs(leans.z) ? at.y : at.x, high) / tile;
+	}
 	float solid = cake.z * step(length(at), cake.x * 1.019);
 	if (solid > 0.5 && length(at) > cake.x * 0.965) {      // its side
 		u = vec2(atan(at.y, at.x) * cake.x, high) / tile;
@@ -111,6 +117,7 @@ void fragment() {
 	s = mix(s, 0.66 + 0.30 * s, solid);                    // pressed flat by the pot
 	c *= mix(vec3(0.22), vec3(0.62, 0.55, 0.43), soft) + mix(vec3(0.86), vec3(0.44, 0.50, 0.58), soft) * s;
 	float brown = cake.z > 0.5 && cut > 0.5 ? 0.0 : tint.a < 0.34 ? 0.0 : tint.a * (0.80 + 0.36 * own);      // a little of it lies on top in pieces, see crust.gdshader
+	brown = max(brown, toast * (0.62 + 0.72 * own));       // no two grains lay on the iron equally long
 	if (solid > 0.5) {                                     // golden here, brown there, and paler down its side
 		vec2 w = at * 21.0;
 		float n = 0.5 + 0.25 * sin(w.x + 2.1 * sin(w.y * 0.7)) + 0.25 * sin(w.y * 1.3 + 1.7 * sin(w.x * 0.9));

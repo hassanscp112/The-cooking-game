@@ -35,6 +35,7 @@ func _ready() -> void:
 	garnish.kitchen = kitchen
 	garnish.noodles = self
 	add_child(garnish)
+	kitchen.left.connect(_out_of_pan)
 	kitchen.make("scallions", STICKS + 3, Places.on_counter("scallions", 0.002))
 
 
@@ -70,10 +71,18 @@ const OFTEN := 0.25
 ## The host watches the eggs in every pot: a raw one becomes a boiled one, and that goes on cooking in its shell
 func _physics_process(dt: float) -> void:
 	_look_at += dt
-	if _look_at < OFTEN or not kitchen.host():
+	if _look_at < OFTEN:
 		return
 	var step := _look_at
 	_look_at = 0.0
+	for b: NoodleBundle in kitchen.every(NoodleBundle):      # thrown in from afar: they lie in there like those somebody lowered
+		if b.on == 0 and b.mine() and b.puller == 0 and b.holders.is_empty() and not b.inside and not b.shelved and b.linear_velocity.length() < 0.6:
+			for v in kitchen.items:
+				if v != b and v.is_vessel() and v.round_part() > 0.055 and v.card.solid[0].has("wall") and kitchen._lies_in(v, b):
+					say("into", [b.id, v.id])
+					break
+	if not kitchen.host():
+		return
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	var all := Morsels.at(kitchen)
 	if soups == null or all == null:
@@ -274,7 +283,10 @@ func _do(what: String, w: Array, who: int) -> void:
 		"into":
 			var v := kitchen.thing(w[1])
 			if b and v and v.card.solid[0].has("wall"):
-				_into(b, v)
+				if Frying.fries(v):
+					_to_fry(b, v, who)
+				else:
+					_into(b, v)
 		"lift":
 			var s := kitchen.thing(w[2])
 			if b and s is NoodleSticks and b.on and w[3] is float:
@@ -340,6 +352,25 @@ func _into(b: NoodleBundle, v: Item) -> void:
 	b.on = v.id
 	b.inside = v
 	b.settle()
+
+
+## onto hot iron: there they are a piece like any other, one can toss them
+func _to_fry(b: NoodleBundle, pan: Item, who: int) -> void:
+	_let_go(b)
+	b.on = 0
+	b.inside = null
+	b.global_transform = pan.drawn() * Transform3D(Basis(), Vector3(0, 0.02, 0))
+	b.set_boss(who)
+	b.settle()
+	b.reset_physics_interpolation()
+	if b.mine():
+		b.fly(Vector3.DOWN * 0.2, Vector3.ZERO)
+
+
+## tipped out of the pan over a bowl
+func _out_of_pan(o: Item, _pan: Item, into_: Item) -> void:
+	if o is NoodleBundle and into_ and o.mine() and into_.card.solid[0].has("wall") and not Frying.fries(into_):
+		say("into", [o.id, into_.id])
 
 
 func _lift(b: NoodleBundle, id: int, s: Item, grams: float, who: int) -> void:

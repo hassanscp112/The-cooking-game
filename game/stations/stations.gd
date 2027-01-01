@@ -40,6 +40,10 @@ const BODY := {
 		solid = [[Vector3(0, 0.71, 0), Vector3(1.05, 0.22, 0.36)], [Vector3(0, 0.27, 0.20), Vector3(1.08, 0.27, 0.18)], [Vector3(-0.95, 0.27, -0.16), Vector3(0.13, 0.27, 0.23)], [Vector3(-0.295, 0.27, -0.16), Vector3(0.09, 0.27, 0.22)],
 			[Vector3(0.335, 0.27, -0.16), Vector3(0.09, 0.27, 0.22)], [Vector3(0.96, 0.27, -0.16), Vector3(0.12, 0.27, 0.23)], [Vector3(0.957, 1.36, 0.397), 0.014, 0.36]],
 		feet = [Rect2(-1.12, -0.38, 2.24, 0.82)]},
+	meats = {mesh = "Stall", lamp = Vector3(0.838, 1.690, -0.075), file = "res://meats/art/stall",      # three steps of cold stone, see meats/ and tools/stations/meat_stall.py
+		solid = [[Vector3(0, 0.70, 0), Vector3(0.93, 0.18, 0.43)], [Vector3(0, 0.945, 0.143), Vector3(0.90, 0.065, 0.287)], [Vector3(0, 1.075, 0.287), Vector3(0.90, 0.065, 0.143)],
+			[Vector3(0, 0.185, 0.03), Vector3(0.80, 0.018, 0.18)], [Vector3(-0.935, 1.47, 0.44), Vector3(0.026, 0.30, 0.03)], [Vector3(0.935, 1.47, 0.44), Vector3(0.026, 0.30, 0.03)], [Vector3(0, 1.786, 0.434), Vector3(0.97, 0.028, 0.033)]],
+		feet = [Rect2(-0.95, -0.44, 1.90, 0.91)]},
 }
 const POST := Vector3(-0.185, 1.80, -0.085)                  # the bakers' lamp, from the foot of its post
 const COLOUR := Color("ffbd7c")                              # a little yellower than the cart's, or clay and wood look the same
@@ -49,7 +53,7 @@ const BEFORE := 0.40                                         # so many hours bef
 const AFTER := 0.25                                          # and so long after them it goes out in the morning
 const APART := 0.09                                          # each one so much later than the one before
 const WIDE := Vector2(3.2, 2.0)                              # so much ground one picture in ground.png shows, in metres
-const CELLS := {Stump = 0, Trough = 1, Hearth = 2, Wagon = 3, Post = 4, Knives = 0, Stoves = 2}
+const CELLS := {Stump = 0, Trough = 1, Hearth = 2, Wagon = 3, Post = 4, Knives = 0, Stoves = 2, Stall = 0}
 
 var kitchen: Kitchen
 var _lamps := []                                             # {skin, light, foot (Transform3D), mesh, at}
@@ -65,7 +69,7 @@ static func has(spot: String) -> bool:
 ## a table gets its body, its solid shapes and its lantern
 static func dress(t: Table) -> void:
 	var b: Dictionary = BODY[t.spot]
-	t.add_child(_skin(b.mesh))
+	t.add_child(_skin(b.mesh, b.get("file", "")))
 	t.add_child(_light(b.lamp))
 	var solid := StaticBody3D.new()
 	solid.collision_layer = 1
@@ -110,11 +114,13 @@ static func _shape(on: StaticBody3D, s: Shape3D, at: Vector3) -> void:
 	on.add_child(c)
 
 
-static func _skin(mesh: String) -> MeshInstance3D:
-	var m := Paint.part(MODEL.replace("stations.glb", "kitchen.glb") if mesh in NEW else MODEL, mesh)
+static func _skin(mesh: String, file := "") -> MeshInstance3D:
+	if file == "":                                           # the body of a newer station lies in its own folder
+		file = (MODEL.replace("stations.glb", "kitchen.glb") if mesh in NEW else MODEL).trim_suffix(".glb")
+	var m := Paint.part(file + ".glb", mesh)
 	var paint := ShaderMaterial.new()                        # one each: their lanterns are not lit at the same time
 	paint.shader = preload("res://stations/body.gdshader")
-	paint.set_shader_parameter("paint", load(PAINT.replace("stations.png", "kitchen.png") if mesh in NEW else PAINT))
+	paint.set_shader_parameter("paint", load(file + ".png"))
 	m.name = "Body"
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -210,7 +216,7 @@ func _look_round() -> void:
 	var post := kitchen.get_node_or_null("Bakers_Lamp")
 	if post:
 		who.append(post)
-	if who.size() == _lamps.size():
+	if who.size() == _lamps.size() and _lamps.all(func(l: Dictionary) -> bool: return is_instance_valid(l.light)):      # one may have gone in the moment another came
 		return
 	_lamps.clear()
 	for n: Node3D in who:

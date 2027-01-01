@@ -12,6 +12,9 @@ var black := 0.0                 # and what part of the outside is burnt, 0 to 1
 var dry := 0.0                   # 0 juicy, 1 like a shoe
 var gave := 0.0                  # what part of its taste has gone into a soup
 var fine := 0.0                  # 0 as it was cut, 1 crushed to a paste or a powder
+var gone := 0.0                  # what part of its water it has lost: it sinks down and draws together, see Nature
+var melted := 0.0                # and what part of it has become sauce or soup
+var ran := 0.0                   # what part of its fat has run out. Only the host knows
 var how := ""                    # what cooked it last: pot, coals, pan, fireside, spit, oven, stick
 var tastes := {}                 # what was strewn or rubbed on it, amounts for the whole piece, see Flavour
 var soaked := {}                 # what it drank: {broth = 3, oil = 1, "~salt" = 0.1 ...} as in a Brew
@@ -38,7 +41,7 @@ func set_heat(degrees: float, now: float) -> void:
 ## a cut goes through: `share` of it is the new piece. What belongs to the whole surface or the inside is the same in both
 func cut(share: float) -> Morsel:
 	var m := Morsel.new()
-	for p: String in ["done", "brown", "black", "dry", "gave", "fine", "how", "warm", "warm_at"]:
+	for p: String in ["done", "brown", "black", "dry", "gave", "fine", "gone", "melted", "ran", "how", "warm", "warm_at"]:
 		m.set(p, get(p))
 	m.mix = mix.duplicate()                                  # only the shares count in there
 	for which: String in ["tastes", "soaked"]:
@@ -52,17 +55,17 @@ func cut(share: float) -> Morsel:
 
 
 func known() -> Vector4:
-	return Vector4(done, brown, warm, Brew.amount_of(soaked))
+	return Vector4(done + melted, brown, warm, Brew.amount_of(soaked))
 
 
 func pack(now: float) -> Array:
 	return [snappedf(done, 0.01), snappedf(brown, 0.01), snappedf(black, 0.01), snappedf(dry, 0.01), snappedf(gave, 0.01), snappedf(fine, 0.01),
-			how, tastes.duplicate(), soaked.duplicate(), mix.duplicate(), snappedf(heat(now), 0.5)]
+			how, tastes.duplicate(), soaked.duplicate(), mix.duplicate(), snappedf(heat(now), 0.5), snappedf(gone, 0.01), snappedf(melted, 0.01)]
 
 
 static func from(a: Array, now: float) -> Morsel:
 	var m := Morsel.new()
-	if a.size() != 11:
+	if a.size() < 11:
 		return m
 	m.done = clampf(a[0], 0.0, 2.0)
 	m.brown = clampf(a[1], 0.0, Browning.COAL)
@@ -75,6 +78,9 @@ static func from(a: Array, now: float) -> Morsel:
 	m.soaked = a[8]
 	m.mix = a[9]
 	m.set_heat(a[10], now)
+	if a.size() > 12:                                        # older games don't know it
+		m.gone = clampf(a[11], 0.0, 1.0)
+		m.melted = clampf(a[12], 0.0, 1.0)
 	return m
 
 

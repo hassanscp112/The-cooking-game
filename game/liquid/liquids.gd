@@ -100,7 +100,8 @@ var _rng := RandomNumberGenerator.new()
 func counter_pieces() -> Dictionary:
 	var out := {}
 	for i in embers.beds.size():
-		out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
+		if embers.beds[i].visible:
+			out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
 	return out
 
 
@@ -194,6 +195,7 @@ func _other_one(id: int) -> void:
 			m[id].queue_free()
 		m.erase(id)
 	_naps.erase(id)
+	bits._were.erase(id)
 
 
 ## this vessel is gone, and its soup with it
@@ -226,8 +228,11 @@ func _forget(id: int) -> void:
 	_unheard = _unheard.filter(func(m: Array) -> bool: return m[1] != id and m[2] != id)
 
 
-## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START
+## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START. The table's second jug has water in it, also
+## on a cart where the first one hasn't come yet
 func _at_first(v: Item) -> Array:
+	if v.id == 3 and v.kind == "jug":
+		return START.jug_2
 	var before := kitchen.items.filter(func(o: Item) -> bool: return o.kind == v.kind and o.id < v.id).size() if START.has(v.kind) else 0
 	return START.get(v.kind if before == 0 else "%s_%d" % [v.kind, before + 1], v.card.get("filled", [{}, 20.0]))
 
@@ -794,7 +799,7 @@ func _rests_there(v: Item, dt: float, hot: Array) -> float:
 
 func _lay_down(v: Item, steams: Array) -> void:
 	var top: Surface = tops.get(v.id)
-	if top == null or not top.visible or not v.holders.is_empty() or v.card.has("dips") or v.card.has("pool") or not top.still(_pause(top, false) < 0.5) or bits.any_in(v.id):
+	if top == null or not top.visible or not v.holders.is_empty() or v.card.has("dips") or v.card.has("pool") or not top.still(_pause(top, false) < 0.5) or not bits.still(v.id):
 		return
 	for m: Dictionary in [_drip, _rate, _over, _under, _dipped, _gush, _runs_off, _calm]:
 		if m.has(v.id):
@@ -892,7 +897,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 			elif bits.of_things(v.id):                           # what is left lies on the bottom, and moves with it
 				tops[v.id].place(v, h, 20.0, dt)
 				tops[v.id].visible = false
-			bits.swim(v, b, dt, false)
+			bits.swim(v, b, dt)
 		if crusts.has(v.id):
 			crusts[v.id].stands(-1.0, 0.0, Color.BLACK, stew.stuck.get(v.id, 0.0), dt)
 		return
@@ -904,7 +909,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 	top.visible = ml > 0.5 and not under_soup
 	_overflow(v, b, h, dt)
 	if not top.visible or b.amount() < 0.5:
-		bits.swim(v, b, dt, false)
+		bits.swim(v, b, dt)
 		return
 	var stands := b.amount() + _taken(v, h, b.amount())
 	var moved := not top.rests(v, stands)
@@ -949,7 +954,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 		_bubbles_of(v).frame(top, f, boil, f.shown, f.thick, owed)
 	top.boil = boil
 	top.show_brew(b, owed)
-	bits.swim(v, b, owed, wild)
+	bits.swim(v, b, owed, boil)
 
 
 ## what one sees and hears of thick soup, of what dries on the wall and of what burns at the bottom
@@ -989,6 +994,20 @@ func _taken(v: Item, h: Hollow, ml: float) -> float:
 				own = d.x * clampf(inverse_lerp(h.bottom, maxf(d.y, h.bottom + 0.005), h.level(ml + s + own, 0.0)), 0.0, 1.0)
 			s += own
 	return s
+
+
+## the ladles that are in this vessel now, for Bits
+func ladles_in(v: Item) -> Array:
+	var out := []
+	for id: int in _spoon:
+		if is_same(_spoon[id][2], v):
+			var l := kitchen.thing(id) as Item
+			if l:
+				var grip: Dictionary = l.card.grips[0]
+				var from := l.global_transform * (grip.get("bar", Vector3.ZERO) as Vector3) - v.global_position
+				var to := l.global_transform * (grip.get("to", Vector3.UP) as Vector3) - v.global_position
+				out.append([l.global_position - v.global_position, from, from.direction_to(to), Hollow.of(l).brim.x * 0.8])
+	return out
 
 
 ## how many seconds may lie between two pictures of this one
@@ -1175,7 +1194,10 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds))      # tea lets the light through
 	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
 	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
-	s.mat.set_shader_parameter("grain", Vector4(gr.r, gr.g, gr.b, minf(swim * 1.5, 0.7)))
+	var balls := _mostly_balls(b)
+	s.mat.set_shader_parameter("grain", Vector4(gr.r, gr.g, gr.b, 0.0 if balls else minf(swim * 1.5, 0.7)))
+	if balls:
+		_balls_fall(v, lip, speed, rate * dt * swim, across * h.brim.x * lerpf(0.22, 0.62, full))
 	var fuller := 0.5
 	var goal := _goes_to(lip, speed, v)
 	if goal >= 0:
@@ -1362,11 +1384,43 @@ func under(p: Vector3, but: Item) -> Dictionary:
 
 
 ## rice and lentils that went beside lie there for a while
+## what most of that is that swims in it, if it is so big that one sees them fall one by one: chickpeas, peas. Else ""
+func _mostly_balls(b: Brew) -> String:
+	var all := b.swim_ml()
+	for k: String in ["chickpeas", "peas"]:
+		if all > 1.0 and b.grams_of(k) / Brew.DENSE + b.water_in(k) > all * 0.5 and b.done_of(k) < (1.7 if k == "chickpeas" else 1.3):
+			return k
+	return ""
+
+
+func _balls_fall(v: Item, lip: Vector3, speed: Vector3, ml: float, wide: Vector3) -> void:
+	var g := Grains.at(kitchen)
+	if g == null:
+		return
+	var kind := _mostly_balls(brews[v.id])
+	var r: float = Balls.KINDS[kind].r
+	_balls_due = minf(_balls_due + ml / (float(Balls.KINDS[kind].ml) * 0.7), 9.0)
+	while _balls_due >= 1.0:
+		_balls_due -= 1.0
+		var p := lip + wide * _rng.randf_range(-0.5, 0.5) + Vector3.UP * r * _rng.randf_range(0.0, 1.2)
+		var q := speed + Vector3(_rng.randfn(0, 0.03), _rng.randfn(0, 0.04), _rng.randfn(0, 0.03))
+		var u := under(p, v)
+		var t := Balls.lasts(q.y, p.y - float(u.y))
+		u = under(p + Vector3(q.x, 0, q.z) * t, v)
+		var wet := u.has("surface") or u.has("pool")
+		t = g.singles[kind].fling(p, q, maxf(p.y - float(u.y) - r * 0.6, 0.0), Balls.colour(kind, brews[v.id].done_of(kind), _rng.randf()), (g._sinks(u.item) if u.has("item") else GrainRain.WET) if wet else 0.15 if u.has("item") else Grains.LIES * _rng.randf_range(0.6, 1.2))
+		if wet and u.has("item") and _rng.randf() < 0.3:
+			g.plop_later(t, p + Vector3(q.x, 0, q.z) * t, u.item, 0.25)
+
+
+var _balls_due := 0.0
+
+
 func _stay_there(b: Brew, at: Vector3, ml: float) -> void:
 	var g := Grains.at(kitchen)
 	var some := ml * b.swim_ml() / maxf(b.amount(), 1.0)
-	if g and some > 0.0:
-		(g.peas if b.grams_of("chickpeas") / Brew.DENSE + b.water_in("chickpeas") > b.swim_ml() * 0.5 else g.rain).pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
+	if g and some > 0.0 and not _mostly_balls(b):            # those have fallen there themselves
+		g.rain.pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
 
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
@@ -1831,7 +1885,10 @@ var _slipping := {}                                       # food on its way down
 
 ## it came to rest on a ladle that stands in a pot
 func _on_ladle(o: Item) -> bool:
-	for l in _vessels:
+	for one: Variant in _vessels:
+		if not is_instance_valid(one):                       # packed away in this very moment
+			continue
+		var l: Item = one
 		if l.card.has("dips") and l.holders.is_empty():
 			var d := o.global_position - l.global_position
 			if d.y > 0.0 and d.y < 0.10 and Vector2(d.x, d.z).length() < l.wide() + 0.02:
@@ -1849,6 +1906,22 @@ func _stands_in(o: Item, high: float, room: float) -> bool:
 		if s.y - s.x > room:
 			return false
 	return o.global_position.y + lump.along(o.global_basis.inverse() * Vector3.UP).x < high - 0.012
+
+
+## a small thing falls in there that is no piece of its own yet: rings, a splash and its sound
+func plop_at(at: Vector3, home: int, hard: float, size: float, rings := true) -> void:
+	if not tops.has(home) or kitchen.thing(home) == null:
+		return
+	var top: Surface = tops[home]
+	top.rises = 1.2
+	at.y = top.high
+	if rings:                                                # too many at one place dig a hole
+		top.ring(top.spot(at), 0.03 + 0.05 * hard)
+	drops.splash(at, _looks(kitchen.thing(home)), hard, size)
+	var now := Time.get_ticks_msec()
+	if now - _plopped > 45:
+		_plopped = now
+		sounds.shot("plop", at, 0.25 + 0.4 * hard, _rng.randf_range(1.05, 1.3))
 
 
 func _plop(o: Item, home: int) -> void:
@@ -1907,12 +1980,13 @@ func _float(o: Item, v: Item, dt: float) -> void:
 	u.z = lerpf(u.z, go.y, grip)
 	if not aground:
 		u.y = lerpf(u.y, clampf((y - mid.y) * 9.0, -0.5, 0.35), 1.0 - exp(-dt * 12.0))
-	var spin := Vector3(sin(o.id * 1.7 + Time.get_ticks_msec() * 0.0011) * 0.35, -top.flow.turn * 0.7 if top.flow else 0.0, cos(o.id * 2.3 + Time.get_ticks_msec() * 0.0013) * 0.35)
+	var goes := minf(go.length() * 9.0, 1.0)                 # it never turns by itself: only what the soup carries along turns a little
+	var spin := Vector3(sin(o.id * 1.7) * 0.5, -top.flow.turn * 0.25 if top.flow else 0.0, cos(o.id * 2.3) * 0.5) * goes
 	if top.flow and (top.flow.busy > 0.03 or go.length() > 0.004) or absf(y - mid.y) > 0.004:
 		o.sleeping = false
 	if not o.sleeping:
 		o.linear_velocity = u.limit_length(1.3)
-		o.angular_velocity = o.angular_velocity.lerp(spin * (0.3 + go.length() * 8.0), 1.0 - exp(-dt * 4.0))
+		o.angular_velocity = o.angular_velocity.lerp(spin, 1.0 - exp(-dt * 5.0))
 
 
 ## food in hot soup gives its colour away, bit by bit. Only the host works it out

@@ -70,6 +70,10 @@ static var KINDS := {
 	marinated_chicken = {colour = Color(0.88, 0.58, 0.16), tint = 5.0, thick = 0.4, fat = 5.0, cloud = 0.7, rich = 0.8, eye = Color(0.96, 0.52, 0.08)},      # its yogurt and spices wash off
 	marinated_beef = {colour = Color(0.68, 0.40, 0.12), tint = 5.0, thick = 0.5, fat = 5.0, cloud = 0.8, eye = Color(0.96, 0.48, 0.08)},
 	sujuk = {colour = Color(0.80, 0.38, 0.10), tint = 7.0, thick = 0.3, fat = 12.0, cloud = 0.7, eye = Color(0.94, 0.30, 0.04)},
+	beef_shank = {colour = Color(0.64, 0.43, 0.12), tint = 4.0, thick = 0.5, fat = 5.0, cloud = 0.65, rich = 2.0},      # its marrow melts
+	liver = {colour = Color(0.52, 0.37, 0.19), tint = 5.0, thick = 0.5, fat = 1.0, cloud = 0.95, rich = 0.7},
+	sausage = {colour = Color(0.76, 0.50, 0.18), tint = 4.0, thick = 0.3, fat = 9.0, cloud = 0.7, rich = 0.8, eye = Color(0.95, 0.56, 0.12)},
+	pastirma = {colour = Color(0.74, 0.37, 0.12), tint = 7.0, thick = 0.4, fat = 4.0, cloud = 0.8, eye = Color(0.93, 0.36, 0.06)},      # its crust of fenugreek and paprika washes off
 	tail_fat = {colour = Color(0.94, 0.86, 0.60), tint = 1.0, thick = 0.1, fat = 30.0, cloud = 0.5, rich = 0.5},
 	carp = {colour = Color(0.90, 0.83, 0.62), tint = 3.0, thick = 0.3, fat = 1.5, cloud = 0.7, rich = 0.6},
 	shrimp = {colour = Color(0.90, 0.50, 0.26), tint = 3.0, thick = 0.2, fat = 0.5, cloud = 0.5, rich = 2.5},
@@ -102,6 +106,7 @@ var _eye := Broths.EYE
 var _sum := -1.0
 var _colour := Color.BLACK
 var _thin := Color.BLACK
+var _pure := Color.BLACK
 var _thick := 0.0
 var _fat := 0.0
 var _cloud := 0.0
@@ -200,6 +205,12 @@ func thin() -> Color:
 	return _thin
 
 
+## what gives it its colour, without the water: a little beetroot in a pot of water is that red, only weaker. Together with the water's own colour it was mauve
+func pure() -> Color:
+	_know()
+	return _pure
+
+
 func thick() -> float:
 	_know()
 	return _thick
@@ -295,6 +306,10 @@ func _know() -> void:
 	_sum += _swim
 	_eye = Broths.unpaint(e / eyes) if eyes > 0.0 else Broths.EYE
 	if w > 0.0:
+		var clean := KINDS.water.colour as Color
+		var t := minf(float(parts.get("water", 0.0)) * float(KINDS.water.tint), w)
+		var p := (c - Vector3(log(clean.r + 0.02), log(clean.g + 0.02), log(clean.b + 0.02)) * t) / (w - t) if w - t > 0.001 * w else Broths.paint(clean)
+		_pure = Broths.unpaint(p)
 		c /= w
 		c2 /= w
 		_thin = Color(exp(c2.x) - 0.02, exp(c2.y) - 0.02, exp(c2.z) - 0.02)

@@ -177,7 +177,7 @@ func _buckets() -> void:
 
 func _bowl_back() -> void:
 	l.brews[pot.id] = Brew.new({broth = 14000.0}, 90.0)
-	var it := k.thing(6)
+	var it: Item = k.of("bowl")[-1]                        # the one on top of its pile
 	for a: float in [0.0, 30.0, -30.0]:
 		l.brews[it.id] = Brew.new()
 		await own(it)

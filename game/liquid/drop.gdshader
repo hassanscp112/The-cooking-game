@@ -6,8 +6,10 @@ uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 varying vec3 at;
 varying vec3 n_;
 varying vec3 tint;
+varying float clear;
 
 void vertex() {
+	clear = 1.0 - smoothstep(0.10, 0.18, max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b)));
 	tint = COLOR.rgb * COLOR.rgb * (0.6 + 0.4 * COLOR.rgb) * vec3(1.12, 0.94, 0.80);      // the lantern shines through it
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	n_ = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -21,7 +23,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = tint * (1.0 + 0.3 * face);
 	EMISSION = lamp * (m.x * 0.5 + m.y * 0.10) + tint * 0.14;
-	ALPHA = 1.0;
+	ALPHA = mix(1.0, clamp(0.30 + 0.45 * (1.0 - smoothstep(0.2, 0.75, face)) + m.x, 0.0, 1.0), clear);      // of water only the rim and the light in it can be seen
 }
 
 void light() {

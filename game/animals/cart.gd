@@ -1,6 +1,6 @@
 class_name AnimalCart
 extends Table
-## The hand cart with the straw: the raw animals lie on it, one of each large kind and two of each bird, and one takes what one feels like.
+## The hand cart with the straw: the raw animals lie on it, one of each large kind, two hens, a duck and a turkey, and one takes what one feels like.
 ## Who has taken one finds another there after a while. A table like any other for everybody who asks the kitchen for one.
 
 const TOP := 0.46                            # the same numbers are in tools/art/animals_cart.py
@@ -9,7 +9,7 @@ const HALF_ := Vector2(0.80, 0.46)
 
 ## where each of them lies: [kind, x, z, degrees]. Its neck looks to its own -z. The large ones lie along the cart, the birds with their shanks to the cook
 const SLOTS := [["sheep", -0.27, 0.045, 90.0], ["goat", -0.29, 0.300, 90.0], ["calf", -0.25, -0.275, 90.0],
-	["hen", 0.385, 0.235, 7.0], ["hen", 0.625, 0.255, -9.0], ["duck", 0.40, -0.175, -5.0], ["duck", 0.655, -0.160, 8.0]]
+	["hen", 0.385, 0.235, 7.0], ["hen", 0.625, 0.255, -9.0], ["duck", 0.40, -0.175, -5.0], ["turkey", 0.645, -0.170, 8.0]]
 
 
 static func make() -> AnimalCart:
