@@ -68,6 +68,14 @@ func _drawings() -> void:
 		plain.set_pixel(k + 1, 4, Color(Sketch.INK, 0.95))
 		plain.set_pixel(4, k + 1, Color(Sketch.INK, 0.95))
 	check("the check finds one", _crossed(plain))
+	var hearts := [[[1, 0, 0], 5.0], [[0, 1, 0], 2.5], [[7, 2, 1], 4.0], [[1, 2, 9], 1.0], [[1, 0, 8], 0.5], [[1, 0, 30], 0.0], [[9, 1, 0], 5.0]]
+	for h: Array in hearts:
+		check("hearts for %s" % [h[0]], Meal.hearts({ate = h[0]}) == h[1], Meal.hearts({ate = h[0]}))
+	check("a page from an older save: one loved it", Meal.hearts({}) == 5.0 and Meal.ate({}) == [1, 0, 0])
+	for p: Dictionary in load("res://tests/book_pages.gd").new(10).pages:
+		var said := Notebook._said(p)
+		var last: Array = said[-1]
+		check("who said what fits under the drawing of %s" % p.name, said[0][0] >= 14.0 and last[0] + 59.0 + Chalk.FONT.get_string_size(last[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x <= Notebook.PAGE.x - 14.0, said)
 	check("a food nobody has drawn yet is still something", not Sketch.draw_food("something_new").is_invisible())
 	check("two parts of an egg are one egg", Sketch.list({what = "fried", kinds = {egg_white = 0.5, egg_yolk = 0.3}}) == PackedStringArray(["egg"]))
 	check("what a food is called", Sketch.word("vine_leaf") == "vine leaf", Sketch.word("vine_leaf"))
