@@ -5,6 +5,7 @@ extends Node3D
 
 const LONG := 0.72
 const END := Vector3(3.062, 0.066, 0)            # there the rope goes round the pole, seen from the hinge of the shafts: at its very end, further back it would cross it
+const AHEAD := 0.080                             # so far before the rings of the two collars that is
 const SLIDES := 0.11                             # over the top of a bridge the horses come nearer to the cart: so far the rope slides back on it
 const THICK := 0.024                             # half as high as the pole is there
 const WIDE := 0.052                              # and half as wide
@@ -67,14 +68,20 @@ func pole_end() -> Vector3:
 
 ## where the rope has it now
 func holds() -> Vector3:
-	return Vector3(clampf((shafts().affine_inverse() * middle()).x + 0.080, END.x - SLIDES, END.x), END.y, END.z)
+	return Vector3(clampf((shafts().affine_inverse() * middle()).x + _before, END.x - SLIDES, END.x), END.y, END.z)
+
+
+var _before := AHEAD             # so far before the two rings it has the pole
 
 
 ## So deep under the two rings the rope carries the pole, its middle: as deep as it reaches. One horse may stand half a metre higher than the other, on the bank of
 ## the road, and then its end is the shorter one
 func low() -> float:
-	var from := 0.0
+	var from := -THICK - 0.02                                 # it lies on the rope: where that is taut, a little over the line between the rings
 	var to := 0.34
+	_before = AHEAD
+	while _before > 0.0 and _way_round(from) > LONG - 0.003:  # one stands so much higher that it is taut: it slides back on the pole
+		_before = maxf(0.0, _before - 0.01)
 	for i in 9:
 		var q := (from + to) * 0.5
 		if _way_round(q) < LONG - 0.003:
@@ -96,7 +103,7 @@ func _way_round(q: float) -> float:
 	var cart := train.t.cart
 	var a := turned(q)
 	var at := cart.global_transform * Transform3D(Basis.from_euler(Vector3(0, a.x, a.y)), (cart.get_node("Shafts") as Node3D).position)
-	var x := clampf((at.affine_inverse() * middle()).x + 0.080, END.x - SLIDES, END.x)
+	var x := clampf((at.affine_inverse() * middle()).x + _before, END.x - SLIDES, END.x)
 	var p := _under(at, Vector3(x, END.y, END.z))
 	return ring(1).distance_to(p[0]) + p[0].distance_to(p[1]) + p[1].distance_to(ring(0) + Vector3.DOWN * 0.018)
 

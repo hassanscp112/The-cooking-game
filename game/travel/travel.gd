@@ -91,6 +91,7 @@ var _late := false               # what lies on the cart was on the road already
 var _fresh := false              # what we just heard is how it is right now
 var _pose := Transform3D()
 var _leans := Vector2.ZERO       # so far beside the middle of the track the hinge of the shafts is, where the ground is higher on one side
+var _fits := Vector2.ZERO        # and so far from the track the horses go there, so that their collars are at the ends of the shafts uphill and downhill too
 var _iron: ShaderMaterial
 var _tilt := Soft.new(Vector2.ZERO, 1.5, 0.45)            # pitch and roll: it nods when it stops
 var _was_yaw := 0.0
@@ -410,7 +411,7 @@ func _harness_at(more := 0.0, n := 0) -> Array:
 		return [base() * Vector3(HORSE + more, 0, 0), -PI / 2]
 	var p := way.at(s + HORSE + more)
 	var yaw := _horse_yaw(s)
-	return [Vector3(p.x, 0, p.y) + Basis(Vector3.UP, yaw).x * train.beside(n, more), yaw]
+	return [Vector3(p.x + _fits.x, 0, p.y + _fits.y) + Basis(Vector3.UP, yaw).x * train.beside(n, more), yaw]
 
 
 ## It looks where the shafts look: from their hinge to its middle, so it never stands askew between them. On the side of a hill the cart leans, and the hinge with it
@@ -419,6 +420,29 @@ func _horse_yaw(far: float) -> float:
 	var b := way.at(far - OpenCart.AXLES)
 	var d := way.at(far + HORSE) - ((a + b) * 0.5 + (a - b).normalized() * OpenCart.HALF.x + _leans)
 	return Horse.yaw_to(Vector3(d.x, 0, d.y))
+
+
+## The shafts are as long as they are: where the cart or the horse stands on a slope, its middle has to be a little nearer or further than on flat ground.
+## How far from its place on the track that is
+func _fitting(hinge: Vector3) -> Vector2:
+	var p := way.at(s + HORSE)
+	var yaw := _horse_yaw(s)
+	var d := Vector2(-sin(yaw), -cos(yaw))
+	var collar := Vector2(-Harness.TIP.z, Harness.TIP.y)
+	var flat := _reach(collar.y - 0.80) - collar.x            # the hinge is 0.80 high
+	var loins := horse.bones.rest[horse.bones.at.body]        # a horse leans with the ground about them
+	var round_it := Vector2(-loins.z, loins.y)
+	var far := 0.0
+	for n in train.many():
+		var q := p - d.orthogonal() * train.beside(n, 0.0)
+		var steep := atan2(Clearing.high(q + d * 0.6) - Clearing.high(q - d * 0.6), 1.2)
+		var at := round_it + (collar - round_it).rotated(steep)
+		far += (_reach(Clearing.high(q) + at.y - hinge.y) - at.x - flat) / train.many()
+	return Vector2(hinge.x, hinge.z) + d * (HORSE - OpenCart.HALF.x + far) - p
+
+
+static func _reach(up: float) -> float:
+	return sqrt(maxf(0.0, Vector2(OpenCart.TIP.x, OpenCart.TIP.y).length_squared() - up * up))
 
 
 ## It comes when all is on the cart, walks round it and steps back between the shafts. If it isn't needed after all it goes back to its place
@@ -1361,6 +1385,7 @@ func _place_all(dt: float) -> void:
 	if way == null:
 		_pose = base()
 		_leans = Vector2.ZERO
+		_fits = Vector2.ZERO
 		_bend = 0.0
 		_tables(true)
 		cart.reset_physics_interpolation()
@@ -1392,6 +1417,7 @@ func _place_all(dt: float) -> void:
 		_pose = base().interpolate_with(_pose, smoothstep(START, START + 0.8, s))
 	var root := _pose * (cart.get_node("Shafts") as Node3D).position
 	_leans = Vector2.ZERO if rolls.on else Vector2(root.x, root.z) - (a + b) * 0.5 - d * OpenCart.HALF.x
+	_fits = _fits.lerp(Vector2.ZERO if rolls.on or not harnessed() else _fitting(root), 1.0 - exp(-(2.0 + 2.5 * absf(v)) * dt))
 	_tables(home())
 	if home():
 		if _rolled:
