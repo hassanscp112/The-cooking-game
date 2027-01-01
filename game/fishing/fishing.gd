@@ -17,7 +17,7 @@ const LIKES := {
 	"fish": [0.0, 0.0, 0.3, 0.0, 0.3, 1.8],
 }
 const SORTS := {fish = ["small_fish", "bunni", "carp", "carp_open", "shabbout", "shrimp", "mangar_front", "mangar_middle", "mangar_loin", "mangar_tail"],
-	bread = ["bread", "flatbread", "loaf", "samoon", "rice", "noodles", "bulgur", "flour"], dough = ["dough", "minced", "mince"], meat = ["meat", "beef", "lamb", "chicken", "tail_fat", "lamb_ribs"],
+	bread = ["bread", "flatbread", "loaf", "samoon", "rice", "noodles", "bulgur", "flour"], dough = ["dough", "minced", "mince"], meat = ["meat", "beef", "lamb", "chicken", "tail_fat", "lamb_ribs", "brisket", "short_ribs", "beef_shank", "lamb_shank", "liver", "turkey", "quail", "venison", "camel", "sausage", "pastirma", "chicken_fillet", "hen_wing", "turkey_drum", "lamb_rack", "tomahawk"],
 	green = ["parsley", "spinach", "mint", "dill", "thyme", "wild_garlic", "sorrel", "mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "vine_leaf", "berry", "blackberry", "raspberry", "blueberry", "walnut"]}
 const HOURS := {morning = 1.25, day = 0.85, evening = 1.25, night = 0.9}      # they bite best at dawn and at dusk
 const FIRST := 6900              # numbers of the rods: below everybody's own ones, above what lies on the table

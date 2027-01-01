@@ -81,6 +81,21 @@ def welded(v, uv, c, w, n, tri):
     return mean(v), mean(uv), mean(c), mean(w), None if n is None else n[first], t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
 
 
+def lanterns(v, t, tile):
+    """which triangles belong to a lantern: its horn and every small thing at it. Thinned like the rest its bars sink into the horn, and what still looks out are two dark specks like eyes"""
+    of = pieces(v, t)
+    lo, hi = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9)
+    p = v[t]
+    np.minimum.at(lo, of, p.min(1)), np.maximum.at(hi, of, p.max(1))
+    size, mid = (hi - lo).max(1), (lo + hi) / 2
+    horn = np.zeros(len(lo), bool)
+    horn[of[tile[t[:, 0]] == HORN]] = True
+    on = np.zeros(len(lo), bool)
+    for k in np.nonzero(horn & (size < .6))[0]:
+        on |= (size < .5) & ((mid > lo[k] - .05) & (mid < hi[k] + .05)).all(1)
+    return on[of]
+
+
 def turned(v, t):
     """which triangles belong to something turned on a wheel or coopered: a jar, a bowl, a tub, a small barrel. As broad as it is deep, not flat, and where one looks: not on the floor, not in the loft. With its ears and its cloth"""
     of = pieces(v, t)
@@ -109,8 +124,10 @@ def rougher(v, uv, c, w, tri, goal, n=None, jars=None):
         t = t[lengths(v, t) > crumbs]
         if jars:
             if not len(keep):
+                h = lanterns(v, t, np.round(w[:, 0]).astype(int) % 64)
+                keep, t = np.asarray(fairly(v, uv * .1, a, t[h], .0015, jars, least=.0004)).reshape(-1, 3), t[~h]
                 j = turned(v, t)
-                keep, t = np.asarray(fairly(v, uv * .1, a, t[j], .012, jars, thick=False)).reshape(-1, 3), t[~j]
+                keep, t = np.concatenate([keep, np.asarray(fairly(v, uv * .1, a, t[j], .012, jars, thick=False)).reshape(-1, 3)]), t[~j]
                 goal -= len(keep)
         t = np.asarray(fairly(v, uv * .1, a, t, off, fair)).reshape(-1, 3)
         if last and len(t) > goal:
@@ -271,10 +288,15 @@ def make(name, quick, glb):
     if hasattr(b, 'hang'):                                     # what hangs on strings, and leaves on their way down: in the same piece, but every corner knows which string it hangs on
         v, uv, c, w, tri = hanging(b, whole, (v, uv, c, w, tri))
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
+    weak = None
+    if shelves and not getattr(b, 'plain', False):             # for the phone the room is thinned as always, and every piece of the goods for itself
+        few = stock.fewer(shelves)
+        *q, _ = rougher(v, uv, c, w, tri, b.h.get('weak', 22000) - len(few[4]), n, b.h.get('jars'))
+        weak = (*stock.join([(*q[:4], q[5]), few]), np.concatenate([q[4], np.zeros_like(few[0]) + [0, 1, 0]]))
+        print('%-8s %6d for a weak phone, %d of them for sale' % (name, len(weak[4]), len(few[4])))
     if shelves:                                                # in the same piece too
         v, uv, c, w, tri = stock.join([(v, uv, c, w, tri), shelves])
         n = np.concatenate([n, np.zeros_like(v[len(n):]) + [0, 1, 0]])
-    weak = None
     if getattr(b, 'plain', False):
         import plain
         weak = plain.room(name, quick, like=stock.told(b) if shelves else None)

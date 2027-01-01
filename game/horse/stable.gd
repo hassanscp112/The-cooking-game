@@ -5,7 +5,7 @@ extends Node3D
 ## what it eats, whom it likes and who comes along the road is told to everybody.
 
 const LIKES := ["carrot", "beetroot", "loaf_1", "loaf_2", "walnut", "parsley"]
-const HATES := ["onion", "meat", "chicken", "mushroom", "garlic", "chili", "dough"]
+const HATES := ["onion", "meat", "chicken", "liver", "sausage", "pastirma", "venison", "mushroom", "garlic", "chili", "dough"]
 const SMELLS := 2.3                               # so near its mouth it notices what somebody holds
 const BITES := 0.09                               # and with its end so near it can eat it
 const HEAD := 0.42                                # nobody's own head is nearer to its head

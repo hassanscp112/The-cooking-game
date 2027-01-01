@@ -11,7 +11,7 @@ class_name Places
 ##                   so everything is reached with a real arm
 ##   behind it       four metres of empty ground, then the tripod over the cooks' own fire, in the middle of the kitchen
 ##   at your left    knives and boards, the butcher's block, mortar, flour, tannour, oven
-##   at your right   pantry, rice and dolma, pan and burgers, manqal, big pot
+##   at your right   the butcher's stall, pantry, rice and dolma, pan and burgers, manqal, big pot
 ##   behind those    split wood at the left, whole animals and our horse at the right: large things that are rarely used. A row for three wagons along the left edge
 ## So food goes one way: pantry, knives, tripod, cart, travelers. Rules, measured by tests/places.tscn:
 ##   - every station's own -z, where you work, looks into the kitchen: a straight line from the tripod and from the counter ends where you stand
@@ -27,6 +27,7 @@ class_name Places
 ## Each table's own -z is the side you stand at, see stand()
 const TABLES := {
 	end_right = [Vector2(-5.10, -1.70), -90.0 * PI / 180.0],                         # the pantry
+	meats = [Vector2(-5.20, 1.56), -76.0 * PI / 180.0, Vector2(0.900, 0.430), "end_right"],       # the butcher's stall, the pantry's neighbour: three steps of stone with fifteen crates, see meats/
 	back_right = [Vector2(-5.10, -4.95), -90.0 * PI / 180.0],                        # rice and dolma, with the clay stove at its outer end
 	stoves = [Vector2(-5.00, -8.45), -106.0 * PI / 180.0, Vector2(1.050, 0.360)],    # the second pot, pan and burger iron, each on its coals. 2.10 m long
 	cutting = [Vector2(5.10, -2.40), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # more knives, a second board, the trays. 1.80 m long
