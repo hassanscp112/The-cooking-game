@@ -1,7 +1,7 @@
 """The box that fills the mortar's bowls again: a small carrier of wood with a round bar to hold it by, and in it ten little linen bags, each with something
-else in it, and three lemons. (No flask: a green one with a cork looked like wine.) What lies in the bags looks like what lies in the bowls (colours: game/mortar/crush.gd).
+else in it, a lemon and an open little jug of its juice. (No flask: a green one with a cork looked like wine.) What lies in the bags looks like what lies in the bowls (colours: game/mortar/crush.gd).
    python3 tools/art/spice_box.py SCANS_DIR game/mortar/art       -> box.glb, box.png
-Metres, Y up, zero is the middle of its underside. The bar runs along X."""
+Spice_Box_Empty: poured out, the bags slack and dark inside. Metres, Y up, zero is the middle of its underside. The bar runs along X."""
 import math
 import os
 import sys
@@ -22,12 +22,12 @@ V = lambda *a: np.array(a, float)
 X, Z, HIGH, T = .145, .056, .044, .0065                     # half as long, half as deep, how high, how thick its boards are
 BAR, R = .112, .0085                                        # how high the bar is, and how thick
 BAG = .0222
-# x, z, what: two rows that don't stand in line with each other. The lemons have their own place at one end
+# x, z, what: two rows that don't stand in line with each other. The lemon and its juice have their own place at one end
 ROW = [(-.1150 + .0460 * i, -.0235) for i in range(6)] + [(-.0920 + .0460 * i, .0235) for i in range(4)]
-LEMONS = [(.0880, .0290, .0250, .5), (.1230, .0285, .0215, -1.2), (.1060, .0515, .0220, 1.0)]      # x, y, z, which way it points
+LEMON, JUG = (.0845, .0220, .0265, 1.45), (.1180, .0265)     # x, y, z and which way it points; x, z
 WOOD, END, LINEN, PEEL = (2, 2, 148, 44), (154, 2, 44, 44), (202, 2, 52, 52), (202, 58, 52, 40)
 WHAT = ['pepper', 'walnut', 'sumac', 'bulgur', 'cumin', 'chickpea', 'sesame', 'chili', 'saffron', 'cardamom']
-TILE = {k: (2 + 50 * (i % 4), 50 + 50 * (i // 4), 46, 46) for i, k in enumerate(WHAT)}
+TILE = {k: (2 + 50 * (i % 4), 50 + 50 * (i // 4), 46, 46) for i, k in enumerate(WHAT + ['clay', 'juice'])}
 
 
 def spot(box, u, v):
@@ -123,6 +123,11 @@ def heap(p, at, r, y, up, box, seed, sides=10):
     p.grid(P + V(at[0], 0, at[1]), U, C, flip=True)
 
 
+def inside(p, at, line, box):
+    """the wall of an empty bag or jug seen from above, and its floor"""
+    round_(p, line + [(.0, line[-1][1])], at, box, lambda r, y: .10 + .30 * smooth(.016, .050, y), 10)
+
+
 def lemon(p, at, way, seed):
     """a body turned on its long side, with a small tip at each end"""
     line = np.array([(.0, -.0305), (.0038, -.0292), (.0062, -.0262), (.0120, -.0222), (.0176, -.0130), (.0196, .0), (.0178, .0130), (.0124, .0216), (.0060, .0258), (.0034, .0285), (.0, .0298)])
@@ -132,14 +137,14 @@ def lemon(p, at, way, seed):
     c, s_ = math.cos(way), math.sin(way)
     lift = .12 * (seed - 1)
     B = np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]]) @ np.array([[math.cos(lift), -math.sin(lift), 0], [math.sin(lift), math.cos(lift), 0], [0, 0, 1]])
-    P = P @ B.T + at
+    P = P * .86 @ B.T + at
     U = spot(PEEL, np.abs(1 - an / math.pi)[None], ((line[:, 1] + .0305) / .0603)[:, None])
     C = np.ones(P.shape[:2] + (4,)) * [1, 0, 0, 1]
     C[..., 0] = .42 + .58 * smooth(.020, .050, P[..., 1])
     p.grid(P, U, C)
 
 
-def box():
+def box(full=True):
     p = Part()
     dark = lambda c: .55 + .45 * smooth(.0, .020, c[1])
     board(p, V(-X, 0, -Z), V(X, .006, Z), 0, 1, lambda c: .30 if c[1] > .003 else .6)
@@ -168,9 +173,18 @@ def box():
         h = g.uniform(-.0015, .0035)
         line = [(BAG * .98, .014), (BAG * 1.0, .030), (BAG * .90, .0415 + h), (BAG * .87, .0455 + h), (BAG * 1.02, .0500 + h), (BAG * 1.01, .0535 + h), (BAG * .90, .0540 + h), (BAG * .80, .0490 + h)]
         round_(p, line, at, LINEN, lambda r, y: .40 + .60 * smooth(.020, .048, y) if y < .0538 + h or r > BAG * .95 else .8, 10, .025, i * 1.9, 2.)
-        heap(p, at, BAG * .86, .0488 + h, .0075, TILE[WHAT[i]], i * 2.1)
-    for k, at in enumerate(LEMONS):
-        lemon(p, V(*at[:3]), at[3], k)
+        if full:
+            heap(p, at, BAG * .86, .0488 + h, .0075, TILE[WHAT[i]], i * 2.1)
+        else:
+            inside(p, at, [(BAG * .80, .0490 + h), (BAG * .84, .034), (BAG * .74, .014)], LINEN)
+    if full:
+        lemon(p, V(*LEMON[:3]), LEMON[3], 1)
+    line = [(.0130, .0062), (.0175, .016), (.0192, .028), (.0172, .040), (.0140, .0475), (.0162, .0545), (.0150, .0552), (.0128, .0490), (.0138, .0440)]
+    round_(p, line, JUG, TILE['clay'], lambda r_, y: .45 + .55 * smooth(.012, .045, y) if r_ > .0139 or y > .05 else .5, 10)
+    if full:
+        heap(p, JUG, .0137, .0462, .0, TILE['juice'], 0.)
+    else:
+        inside(p, JUG, [(.0138, .0440), (.0170, .030), (.0120, .009)], TILE['clay'])
     return p
 
 
@@ -215,6 +229,11 @@ def paint():
     q = np.stack([u * 6, 0 * u, v * 6], -1)
     n = N(q, 1.) * .5 + N(q, 5.) * .5
     region(PEEL, rgb('d2a832') * (.80 + .36 * n[..., None]) * (1 - .30 * smooth(.16, .0, np.minimum(v, 1 - v)))[..., None])
+    for k, a, b in (('clay', '9a5f3c', '7a4629'), ('juice', 'e6dc9c', 'd8cb80')):      # as the jug for it on the mortar's table
+        u, v = grid(TILE[k])
+        q = np.stack([u * 5, 0 * u, v * 5], -1)
+        n = (N(q, 1.) * .6 + N(q, 4.) * .4)[..., None]
+        region(TILE[k], rgb(a) * n + rgb(b) * (1 - n))
     for k, (pic, px, a, b) in LOOK.items():
         g = np.array(Image.open(GAME + f'grains/{pic}.png').convert('RGB').resize((256, 256))).astype(float) / 255
         t = TILE[k]
@@ -230,4 +249,5 @@ if __name__ == '__main__':
     Image.fromarray((paint() * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'box.png'), optimize=True)
     glb = Glb()
     box().put(glb, 'Spice_Box', glb.material('box'))
+    box(False).put(glb, 'Spice_Box_Empty', glb.material('box'))
     glb.save(os.path.join(OUT, 'box.glb'))

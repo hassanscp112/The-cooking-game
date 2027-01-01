@@ -178,7 +178,7 @@ static func comes_again(what: String) -> bool:
 		_again = {carp = true}
 		for id: String in WARES:
 			_again[id] = true
-			for k: String in Stock.own_of(Cards.all.get(vessel(id), {})):
+			for k: String in Stock.own_of(Cards.all.get(vessel(id), {})).keys() + WARES[id].get("brings", []):
 				_again[k] = true
 	return _again.has(what)
 

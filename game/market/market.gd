@@ -125,7 +125,7 @@ func has(id: String) -> bool:
 	if not w.has("gift"):
 		var p := kitchen.get_node_or_null("Pantry") as Pantry
 		if w.has("station"):                                 # its place is at a station. Where nothing runs out it is always full there
-			return not Stock.counts or p != null and p.other(id) != null
+			return not Stock.counts or kitchen.has_node("Stock") and Stock.at(kitchen).place(id) != null
 		return p != null and (p.has(id) or w.has("thing") and not Pantry.lines().has(id) and not kitchen.of(w.thing).is_empty())
 	return w.gift in g.owned or g.slot_of(w.gift) >= g.BY_ROAD or g.everything and Gifts.big(Worth.gift(w.gift))
 
