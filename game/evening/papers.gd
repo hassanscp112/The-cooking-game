@@ -143,6 +143,7 @@ func _next() -> void:
 		if not is_inside_tree():
 			return
 	if s and _slips.has(n):
+		(_brush.get_child(0) as Paper).sign_it(evening.sign_of(n))
 		(_brush.get_child(0) as Paper).put(s.by, s.say, evening.answer_of(n), 1.0, dish, s.get("draws", ""), s.get("side", -1), s.get("order", {}), s.get("right", []))
 		_brush.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
@@ -314,6 +315,7 @@ func _show(dt: float) -> void:
 		s = evening.gifts.slots[GIFT - _last]
 		s = {by = s.by, say = Worth.gift(s.id).get("say", "")} if s else {}
 	if s:
+		card.sign_it(evening.sign_of(_last))
 		card.put(s.by, s.say, evening.answer_of(_last), _slips.get(_last, {}).get("part", 1.0), evening.remembers(_last), s.get("draws", ""), s.get("side", -1), s.get("order", {}), s.get("right", []))
 	var room := card.get_viewport_rect().size
 	var k := minf(room.y * 0.38 / Paper.SIZE.y, room.x * 0.44 / Paper.SIZE.x)

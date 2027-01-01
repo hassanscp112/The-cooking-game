@@ -151,6 +151,11 @@ func thing(n: String) -> Item:
 	return null
 
 
+static func _sorted(all: Array) -> Array:
+	all.sort()
+	return all
+
+
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	if w.is_empty():
@@ -479,6 +484,15 @@ func _do(c: String) -> void:
 			for i in int(w[1]):
 				ev._slip(900 + i, say[i], who[i % 5], i)
 				ev.papers.lay(900 + i, ev.slip_place(900 + i))
+		"claim":                                            # claim N [cook]: this slip has my sign, or that of another: "claim 901 friend" is a cook who isn't there
+			if w.size() > 2 and not main.kitchen.cooks.has(77):
+				main.kitchen.add_cook(77, 1, w[2].capitalize())
+			(main.kitchen.get_node("Evening") as Evening)._claimed(int(w[1]), 77 if w.size() > 2 else main.kitchen.me())
+		"take":                                             # take N: as a click at it would
+			(main.kitchen.get_node("Evening") as Evening).claim(int(w[1]))
+		"signs":                                            # signs LABEL: whose sign is on which slip, by seats
+			var ev: Evening = main.kitchen.get_node("Evening")
+			print("SIGNS %s %s" % [w[1], " ".join(_sorted(ev.slips.keys()).map(func(n: int) -> String: return str(ev.sign_of(n).get("seat", "-"))))])
 		"orders":                                           # all of them before my eyes, and away again
 			main.hud.orders.turn()
 		"scorch":                                           # scorch NAME TO: it gets darker, up to there, a little every moment

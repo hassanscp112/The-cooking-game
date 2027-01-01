@@ -88,6 +88,7 @@ func _process(dt: float) -> void:
 			p.rotation = 0.03 * sin(n * 2.7 + 1.0)
 			add_child(p)
 			_cards[n] = p
+		_cards[n].sign_it(e.sign_of(n))
 	_lay(who)
 
 

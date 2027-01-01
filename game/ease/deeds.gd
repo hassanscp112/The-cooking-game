@@ -6,7 +6,7 @@ class_name Deeds
 const SAYS := {
 	# nothing to say
 	"take": "", "put": "", "throw": "", "sure": "", "offer": "", "full": "", "reins": "", "reins_free": "", "tray": "", "more": "", "easy": "", "shove": "",
-	"hot": "", "embers": "", "coins": "", "lantern": "Put out the light", "hold on": "", "stand": "",
+	"hot": "", "embers": "", "coins": "", "lantern": "Put out the light", "hold on": "", "stand": "", "claim": "Cook this",
 	# the pot and what goes into it
 	"pour": "Pour into %s", "stir": "Stir %s", "stir big": "Stir %s", "dip": "Fill %s", "dip out": "Fill from %s", "drop": "Drop into %s", "add": "Add %s", "cover": "Put on %s",
 	"tip": "Tip into %s", "strew": "Sprinkle on %s", "sprinkle": "Sprinkle on %s", "scoop": "Scoop from %s", "empty": "Pour away", "raise": "Pour into %s", "draw": "Pour over %s",
