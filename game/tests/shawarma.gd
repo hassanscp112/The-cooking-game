@@ -367,6 +367,7 @@ func _toppings() -> void:
 	check("and is gone from the spoon", spoon.ml < had - 5.0 and absf(had - spoon.ml - w.topping.grams_of(b, "sauce")) < 1.5, [had, spoon.ml, w.topping.grams_of(b, "sauce")])
 	var d := Dish.of(k, b)
 	check("whoever eats it finds pickles and tastes the amba", d.get("what") == "shawarma" and d.get("bad", "?") == "" and d.kinds.has("pickles") and Morsels.at(k).of(b).tastes.get("sour", 0.0) > 0.5, [d.get("kinds"), Morsels.at(k).of(b).tastes])
+	check("it is a meat shawarma with pickles, as somebody has ordered it", Orders.off(Orders.compare(d, Orders.order("shawarma_meat"))) == 0, [Orders.compare(d, Orders.order("shawarma_meat")), d.seen])
 	check("a friend who comes late gets it all", b.pack().size() < 6000, b.pack().size())
 	var late: Flatbread = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-1.2, Kitchen.TOP + 0.10, 0.5)))
 	late.unpack(b.pack())

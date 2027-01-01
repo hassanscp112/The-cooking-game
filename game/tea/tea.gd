@@ -494,7 +494,7 @@ func _steep(dt: float) -> void:
 				l[1] = float(l[1]) + more
 			else:
 				l[1] = float(l[1]) + more
-				_season(v, Flavour.of(what, more))
+				_season(v, Flavour.of(what, more).merged({what: more}))      # and that it was this, for whoever has asked for it: "~cardamom" has no taste of its own
 		var leaves: Array = steeps[id].get("tea_leaves", [0.0, 0.0])
 		if leaves[0] > 0.0 and leaves[1] > leaves[0] * 0.75:
 			var harsh := lerpf(1.0 / 900.0, 1.0 / 45.0, smoothstep(96.0, 99.6, b.heat)) * smoothstep(70.0, 90.0, b.heat)
