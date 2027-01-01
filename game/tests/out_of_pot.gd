@@ -30,7 +30,7 @@ func _process(dt: float) -> void:
 		for p in _points(h.held):
 			thing_ = maxf(thing_, -ShapeMath.distance(_pot.card.solid, back * (h.held.global_transform * p)))
 	for what: Array in [["arm", arm], ["thing", thing_]]:
-		if what[1] > (0.025 if what[0] == "arm" else 0.0125):      # a sleeve is cloth: it may brush along the rim
+		if what[1] > (0.020 if what[0] == "arm" else 0.0125):      # a sleeve is cloth: it may brush along the rim
 			var was: Array = _deep.get(what[0], [0.0, 0])
 			_deep[what[0]] = [maxf(was[0], what[1]), was[1] + 1]
 	_told += " %d:%d/%d" % [f.state, roundi(arm * 1000), roundi(thing_ * 1000)]

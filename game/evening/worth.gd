@@ -62,7 +62,7 @@ const GIFTS := [
 	{id = "sack_8", price = 18, look = "Sack", foods = ["aubergine", "dill", "pomegranate"], at = "pantry", say = "A purple one. And knock on the red ones, they rattle."},
 	{id = "manqal", shop = true, price = 70, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], brought = ["lamb", "tail_fat"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
 	{id = "pan", shop = true, price = 80, look = "Pan", parts = ["Frying"], makes = ["fried"], at = "pan", say = "A pan, and eggs. None of them hatched."},
-	{id = "sack_3", shop = true, price = 18, look = "Sack", foods = ["lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
+	{id = "sack_3", shop = true, price = 18, look = "Sack", foods = ["lentils", "rice", "peas", "chickpeas", "turmeric"], at = "pantry", say = "Lentils, rice, peas, chickpeas. I counted them on the way."},
 	{id = "lanterns", price = 25, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
 	{id = "flour", shop = true, price = 110, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, gone = true, things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]]},
@@ -102,7 +102,7 @@ const BOUGHT := "food_"
 const WARES := {
 	garlic = {shop = "grocery", price = 2}, potato = {shop = "grocery", price = 2}, black_pepper = {shop = "grocery", price = 2}, oil = {shop = "grocery", price = 3},
 	spinach = {shop = "grocery", price = 4}, parsley = {shop = "grocery", price = 4}, lemon = {shop = "grocery", price = 4}, turmeric = {shop = "grocery", price = 4},
-	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
+	lentils = {shop = "grocery", price = 5}, peas = {shop = "grocery", price = 5}, chickpeas = {shop = "grocery", price = 5}, beetroot = {shop = "grocery", price = 5}, chili = {shop = "grocery", price = 5},
 	tomato = {shop = "grocery", price = 6}, pepper = {shop = "grocery", price = 6}, cucumber = {shop = "grocery", price = 6},
 	flour = {shop = "grocery", price = 8}, pumpkin = {shop = "grocery", price = 10}, honey = {shop = "grocery", price = 12},
 	onion = {shop = "grocery", price = 0, start = true}, carrot = {shop = "grocery", price = 0, start = true}, mushroom = {shop = "grocery", price = 0, start = true},

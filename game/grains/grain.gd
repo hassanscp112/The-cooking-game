@@ -1,11 +1,11 @@
 class_name Grain
-## What can lie loose in a vessel, one line each. A new one (barley, chickpeas ...) needs a line here and nothing else.
+## What can lie loose in a vessel, one line each. A new one (barley, beans ...) needs a line here and nothing else.
 ##
 ## what     which of the four things that can be told apart by place: 0 grains, 1 meat, 2 green, 3 the rest
 ## dense    grams in a loose millilitre
 ## raw      its colour, sRGB
 ## done     and cooked
-## look     0 long like rice, 1 round like lentils and peas, 2 fine as flour
+## look     0 long like rice, 1 round like lentils and peas, 2 fine as flour, 3 chickpeas: big, with a beak and a furrow
 ## size     how big its grains are beside rice
 ## drinks   grams of water one gram of it takes up until it is done
 ## dye      it colours the rest instead of lying in it: yellow or red, so strongly a gram in 100 g
@@ -15,6 +15,7 @@ const ALL := {
 	bulgur = {what = 0, dense = 0.75, raw = Color(0.66, 0.47, 0.25), done = Color(0.74, 0.56, 0.32), look = 1, size = 0.75, drinks = 1.5},
 	lentils = {what = 0, dense = 0.80, raw = Color(0.78, 0.36, 0.14), done = Color(0.80, 0.55, 0.22), look = 1, size = 0.95, drinks = 1.8},
 	peas = {what = 0, dense = 0.75, raw = Color(0.50, 0.56, 0.26), done = Color(0.47, 0.56, 0.22), look = 1, size = 1.6, drinks = 0.4},
+	chickpeas = {what = 0, dense = 0.78, raw = Color(0.74, 0.60, 0.38), done = Color(0.86, 0.71, 0.42), look = 3, size = 1.0, drinks = 1.0},
 	flour = {what = 0, dense = 0.55, raw = Color(0.86, 0.82, 0.73), done = Color(0.82, 0.74, 0.58), look = 2, size = 1.0, drinks = 0.6},
 	lump = {what = 0, dense = 0.90, raw = Color(0.90, 0.84, 0.70), done = Color(0.86, 0.77, 0.57), look = 2, size = 1.0, drinks = 0.6},      # flour nobody stirred in
 	# ---- what a soup makes by itself: egg that was stirred into it, cream that has split, black flakes off the bottom, crumbs of what has cooked too long
