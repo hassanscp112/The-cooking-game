@@ -1,6 +1,6 @@
 extends "res://cats/tests/film.gd"
 ## The cats' film with words for their dish:   godot res://catdish/tests/film.tscn -- OUT_DIR "start; freeze 1; scraps meat 1 carrot 2; seat Smoke 40; shot a"
-## scraps KIND N ... (so many lie in it, cut small where one can), whole KIND N ... (not cut: friends see them, too), soup ML (is poured into it), seat NAME DEGREES (that cat eats already, 0 is the side
+## scraps KIND N ... (so many lie in it, cut small where one can), whole KIND N ... (not cut: friends see them, too), into NAME KIND N ... (so many cut pieces into that bowl, or onto that board), gone NAME (what lies in it is taken away), soup ML (is poured into the dish), seat NAME DEGREES (that cat eats already, 0 is the side
 ## where the cook stands), hungry (all of them, now), dish (what is in it, and who is at it), ondish [S] (you look at it)
 
 var _n := 0
@@ -27,6 +27,22 @@ func _do(c: String) -> void:
 						_n += 1
 						if _n % 5 == 0:
 							await get_tree().create_timer(0.05).timeout
+		"into":
+			var v := thing(w[1])
+			var all: Array[Item] = []
+			for i in range(2, w.size() - 1, 2):
+				var it := main.kitchen.make(w[i], main.kitchen.new_id(), Transform3D(Basis(), Vector3(0, 2.5, 0)))
+				var some: Array = [it] if it.kind in CatDish.BONES or w[i] == "flatbread" else InPan.cut(main.kitchen, it, 0.012, 1).slice(0, int(w[i + 1]))
+				for o: Item in some:
+					o.set_boss(main.kitchen.me())
+					var n := all.size()
+					var q := Vector2.from_angle(n * 2.4) * v.round_part() * 0.5 * sqrt(float(n % 8) / 8.0)
+					o.global_transform = v.global_transform * Transform3D(Basis.from_euler(Vector3(0, n, 0)), Vector3(q.x, 0.022 + 0.011 * (n / 8), q.y))
+					all.append(o)
+			v.fill(all)
+		"gone":
+			for o in thing(w[1]).cargo.duplicate():
+				main.kitchen.remove_item(o.id)
 		"soup":
 			(main.kitchen.get_node("Liquids") as Liquids).fill(d.dish, {water = float(w[1]) * 0.9, cream = float(w[1]) * 0.1}, 45.0)
 		"seat":

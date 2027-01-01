@@ -2511,7 +2511,10 @@ func _on_ground(want: Vector3) -> void:
 	q.motion = Vector3.DOWN * 0.40
 	var wide := maxf(it.round_part(), minf(it.wide(), 0.25))
 	_place_ok = false
-	for k in 90:
+	var round_it := false                                    # you point at something nothing is put on: a large tray finds its room further out
+	for k in 220:
+		if k >= 90 and not round_it:
+			return
 		var at_ := Vector2(want.x, want.z) + Vector2.from_angle(k * 2.39996) * 0.055 * sqrt(k)
 		var feet := at_.distance_to(cook.place)
 		if at_.distance_to(Vector2(_not_under.x, _not_under.z)) < _not_under.y:
@@ -2520,7 +2523,10 @@ func _on_ground(want: Vector3) -> void:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at_.x, want.y + 0.35, at_.y), Vector3(at_.x, want.y - 0.5, at_.y), 1 | Item.LAYER, own)
 		var there := space.intersect_ray(ray)
-		if there.is_empty() or there.collider is Item or there.collider.has_meta("no_put") or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
+		if there and there.collider.has_meta("no_put"):
+			round_it = true
+			continue
+		if there.is_empty() or there.collider is Item or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
 			continue
 		var y: float = there.position.y
 		var p := Vector3(at_.x, y + 0.33, at_.y)
@@ -2529,10 +2535,20 @@ func _on_ground(want: Vector3) -> void:
 			q.shape = f[0]
 			q.transform = Transform3D(b, p) * (f[1] as Transform3D)
 			free = minf(free, space.cast_motion(q)[0])
-		if free < 1.0 and free > 0.2 and p.y - 0.40 * free - _reaches(b, Vector3.DOWN) < y + 0.06:
+		if free < 1.0 and free > 0.2 and p.y - 0.40 * free - _reaches(b, Vector3.DOWN) < y + 0.06 and not _leans_on(q, Transform3D(b, p + Vector3.DOWN * (0.40 * free + 0.03))):
 			_place = Transform3D(b, Vector3(at_.x, p.y - 0.40 * free + 0.002, at_.y))
 			_place_ok = true
 			return
+
+
+## would an edge of it lie on something nothing is put on, like the wood round the cats' dish?
+func _leans_on(q: PhysicsShapeQueryParameters3D, at_: Transform3D) -> bool:
+	for f: Array in _foot.shapes:
+		q.shape = f[0]
+		q.transform = at_ * (f[1] as Transform3D)
+		if _space().intersect_shape(q, 8).any(func(h: Dictionary) -> bool: return h.collider.has_meta("no_put")):
+			return true
+	return false
 
 
 func _on_table(on: Table, want: Vector3, any_way := false) -> void:

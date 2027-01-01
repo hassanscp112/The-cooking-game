@@ -1,16 +1,17 @@
 extends "res://tests/moving.gd"
 ## Everything that can have food in it is emptied into the cats' dish: one click, and nothing is left in it.
-##   godot --headless --fixed-fps 60 res://catdish/tests/full.tscn -- _each [CASE ...]
+##   godot --headless --fixed-fps 60 res://catdish/tests/full.tscn -- _each [CASE ...]        AWAY=1.5: the cook stands that far off, PAST=0.2: and points so far behind its middle
+##   ... -- _beside      what is empty is put down beside it, flat on the ground, from near and from far
 
 const CASES := ["bowl_soup", "pot_soup", "bowl_pieces", "pot_stew", "board", "knife", "pan", "roast_pan", "mash_bowl", "mash_plate", "mortar", "rice_bowl", "rice_tray", "rice_plate", "noodles", "noodle_soup",
-		"shrimps", "kebab", "plate_mix", "basket", "trug", "wrap", "glass", "jug", "bucket", "ladle", "scoop", "tray_bowls", "filling", "water_bowl", "hand_heap"]
+		"shrimps", "kebab", "plate_mix", "basket", "trug", "wrap", "glass", "jug", "bucket", "ladle", "scoop", "tray_bowls", "filling", "water_bowl", "hand_heap", "board_whole", "board_two", "plate_whole", "board_bare"]
 var d: CatDish
 var l: Liquids
 var only: Array[String] = []
 
 
 func tests() -> Array[Callable]:
-	return [_each]
+	return [_each, _beside]
 
 
 func old_table() -> bool:
@@ -30,6 +31,31 @@ func _each() -> void:
 		if only and w not in only:
 			continue
 		await _one(w)
+
+
+func _beside() -> void:
+	d = k.get_node("CatDish")
+	l = k.get_node("Liquids")
+	for kind: String in ["board", "big_tray", "carry_tray", "knife", "ladle", "pan", "pot", "flat_plate", "bowl"]:
+		for away: float in [0.8, 1.2, 1.5, 1.8]:
+			for side: float in [-0.5, 0.4]:
+				var p := Vector2(d.position.x, d.position.z) + Vector2(0, -away).rotated(side)
+				await stand(p.x, p.y, d.global_position + Vector3(0, 0.05, 0))
+				var v := await _hold(kind)
+				f.look_to(d.global_position + Vector3(0, 0.05, 0))
+				await wait(0.15)
+				var job := f.job
+				await click()
+				await wait(1.3)
+				var held := f.hand().held == v
+				var leans := rad_to_deg(v.global_basis.y.angle_to(Vector3.UP))
+				var off := Vector2(v.global_position.x - d.position.x, v.global_position.z - d.position.z).length()
+				check("%s from %.1f m, %s: %s" % [kind, away, job, "stays in the hand" if held else "%.2f m beside it, leans %.0f degrees, %.2f m high" % [off, leans, v.global_position.y - d.global_position.y]], held or job in ["stir", "throw"] or off > 0.28 and (leans < 6.0 or kind in ["knife", "ladle"]), v.global_position - d.global_position)
+				for h in c.hands:
+					if h.held:
+						k.release(h)
+				k.remove_item(v.id)
+				await wait(0.1)
 
 
 func _new(kind: String) -> Item:
@@ -103,7 +129,7 @@ func _left(it: Item) -> String:
 
 
 func _one(w: String) -> void:
-	await stand(d.position.x, d.position.z - 0.78, d.global_position + Vector3(0, 0.05, 0))
+	await stand(d.position.x, d.position.z - (float(OS.get_environment("AWAY")) if OS.has_environment("AWAY") else 0.78), d.global_position + Vector3(0, 0.05, 0))
 	var v: Item
 	var mo := k.get_node("Mortars") as Mortars
 	match w:
@@ -122,6 +148,12 @@ func _one(w: String) -> void:
 			else:                                            # a heap on its blade, as sweep.gd piles it up
 				for o: Food in _pieces("onion", 0.012, 1):
 					(k.get_node("Cuts").heap as Heap).add(v, o)
+		"board_whole", "board_two", "plate_whole", "board_bare":      # not cut, as it lay there
+			v = await _hold("flat_plate" if w == "plate_whole" else "board")
+			if w != "board_bare":
+				_in(v, [_new("carrot")] as Array[Item])
+			if w == "board_two":
+				_in(v, [_new("bone")] as Array[Item])
 		"hand_heap":
 			v = _pieces("onion", 0.012, 1)[0]
 			await _grab(v)
@@ -157,7 +189,7 @@ func _one(w: String) -> void:
 		return
 	await wait(0.4)
 	var had := _left(v)
-	f.look_to(d.global_position + Vector3(0, 0.05, 0))
+	f.look_to(d.global_position + Vector3(0, 0.05, float(OS.get_environment("PAST")) if OS.has_environment("PAST") else 0.0))
 	await wait(0.15)
 	var job := f.job
 	await click()
