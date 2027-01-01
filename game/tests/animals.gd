@@ -96,6 +96,9 @@ func _on_the_spit() -> void:
 func roast(secs: float, spin: float) -> void:
 	var a := n.on_spit()
 	var s := n.spit()
+	s._burns_at(0.5)                                         # a good fire: all of this was measured over that one. A game begins with a gentle one
+	for b in s.beds:
+		b.settled()
 	for i in int(secs / 0.1):
 		s.angle = fposmod(s.angle + spin * 0.1, TAU)
 		s.axle.basis = Basis(Vector3.BACK, s.angle)

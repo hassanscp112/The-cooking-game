@@ -86,6 +86,10 @@ func _motion(what: String, s: String) -> void:
 	_done()
 
 
+func _xyz(p: Vector3) -> Array:
+	return [p.x, p.y, p.z]
+
+
 ## slices on to a roll that was shaved thin, and the knife: both by holding only, and by a click
 func _roll_and_knife() -> void:
 	var w: Shawarma = main.kitchen.get_node("Shawarma")
@@ -115,3 +119,12 @@ func _roll_and_knife() -> void:
 		await _motion("one stroke along " + name_, "click; wait 0.5; *; wait 1.4")
 		await _motion("the knife by itself along " + name_, "down; wait 0.6; *; wait 1.2; *; wait 1.2; *; wait 2.0; up; wait 0.8")
 		await _say_all("home; wait 1.5")
+		await _say_all("put; wait 1.2; go %.3f %.3f; wait 0.4; to %.3f %.3f %.3f 0.3; wait 0.8" % ([at.x, at.z] + _xyz(s.on.iron.middle())))
+		if main.kitchen.flat.job != "fire":
+			print("FAULT %s: no iron, but %s" % [name_, main.kitchen.flat.job])
+			_faults += 1
+		await _motion("a click at the iron of " + name_, "click; wait 0.12; *; wait 1.0")
+		if main.kitchen.flat.job != "fire":
+			print("FAULT %s: the iron is lost after a click, now %s" % [name_, main.kitchen.flat.job])
+			_faults += 1
+		await _motion("the iron of %s pushed in and pulled out" % name_, "down; wait 0.9; *; drag 0 -0.25 0.4; *; drag 0 0.4 0.6; *; up; wait 0.8")

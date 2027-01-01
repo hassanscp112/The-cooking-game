@@ -31,6 +31,9 @@ const DIP := 0.011                           # metres its end goes down under th
 const DRAPES := 0.030                        # metres from the joint to where a new slice is as wide as it likes: it lies down over what is below
 
 const BASTED := 0.55                         # crisp so far, then its fat runs over it and it takes its time
+const PATIENT := 0.14                        # how much time over a good fire, as a share. A fierce one is in a hurry (HASTY)
+const HASTY := 0.35
+const CHARS := Vector2(0.34, 0.72)           # only real heat makes it black: over a gentle fire it gets brown and stays like that, over the upper one it burns to coal
 
 enum { RED, CHICKEN, FAT }
 
@@ -451,7 +454,7 @@ func cook(dt: float, rises: PackedFloat32Array, to_fire: Vector2) -> Array:
 			var h := heats[o]
 			if h > 0.05:
 				if b[o] > BASTED:
-					b[o] = lerpf(was[o], b[o], 0.35)
+					b[o] = maxf(was[o], minf(lerpf(was[o], b[o], lerpf(PATIENT, HASTY, smoothstep(0.66, 0.90, h))), lerpf(BASTED + 0.05, Browning.COAL, smoothstep(CHARS.x, CHARS.y, h))))
 				var d := in_[o]
 				d = minf(DEEP, d + COOKS * h * dt / (1.0 + d * 90.0))
 				in_[o] = d

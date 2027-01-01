@@ -14,6 +14,9 @@ const MOST := 7                              # pieces a ribbon falls into
 const FULL := 1500.0                         # grams a pan holds
 const MIX := [[[0, 7], [2, 1]], [[1, 11], [2, 1]]]      # what the rolls are made of that stand there at first: red meat with tail fat, and chicken
 
+const AT_FIRST := 40.0                       # seconds the rolls have turned when a game begins: golden, and nothing is burnt
+const GOOD_FIRE := 0.66                      # the heat that rises to them from a good fire
+
 const STACKS := 100                          # the numbers of the stacks that lie ready begin here
 const SOON := 0.45                           # seconds until the next one lies there
 ## beside the spit at the cook's right, and at both sides of the tower: red meat and chicken, and which way the stump is turned
@@ -204,7 +207,7 @@ func _begin() -> void:
 		s.fire = Vector2(1, 0)
 		_put_pan(s, ShawarmaTower.PAN)
 	for s in seats:
-		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
+		fresh_roll(s.number, 1 if s.stands() else 0, AT_FIRST)
 	for i in STUMPS.size():
 		var at := kitchen.get_node_or_null(STUMPS[i][0]) as Turner
 		if at == null:
@@ -228,7 +231,7 @@ func _begin() -> void:
 	_next = STACKS + STUMPS.size()
 
 
-## `mix`: which line of MIX, -1 for an empty bar. It has been turning over the fire for so many seconds
+## `mix`: which line of MIX, -1 for an empty bar. It has been turning over a good fire for so many seconds, whatever burns there just now
 func fresh_roll(n: int, mix: int, seconds: float) -> void:
 	var s := seats[n]
 	s.roll.clear()
@@ -236,10 +239,11 @@ func fresh_roll(n: int, mix: int, seconds: float) -> void:
 		for k: Array in MIX[mix]:
 			s.roll.press(k[0], k[1])
 	s.roll.at_once()
-	_rises(s)
+	s.rises.fill(GOOD_FIRE)
 	for k in int(seconds / STEP):
 		for c in Roll.SECTORS:
 			s.roll.cook(STEP, s.rises, s.fire.rotated(-k * 0.21))
+	_rises(s)
 
 
 func _knife(i: int, by: Turner, rest: Transform3D) -> void:
@@ -1062,7 +1066,7 @@ func tidy() -> void:
 				_say_place.rpc(s.number, false, Transform3D(), s.moves)
 		s.pile.clear()
 		_show_pile(s)
-		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
+		fresh_roll(s.number, 1 if s.stands() else 0, AT_FIRST)
 		if _friends():
 			_say_roll.rpc(s.number, s.roll.pack())
 			_say_pile.rpc(s.number, s.pile.pack())

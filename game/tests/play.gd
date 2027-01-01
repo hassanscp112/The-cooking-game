@@ -685,6 +685,15 @@ func _do(c: String) -> void:
 					mq.coals.step(0.1)
 					mq.coals.step(0.15)
 					mq._cook(0.25)
+		"fires":                                             # how the fires of the spit and of the tower are here
+			for n: String in ["Spit", "Tower"]:
+				var of: Turner = main.kitchen.get_node(n)
+				print("FIRE %s %.2f glows %.2f iron %.3f" % [n, of.fire, of.beds[0].hot[20], of.iron.skin.position.z])
+		"embers":                                           # embers 0|0.5|1 [tower]: the iron in them lies like this, and they have glown like that for a while
+			var of: Turner = main.kitchen.get_node("Tower" if w.size() > 2 else "Spit")
+			of._burns_at(float(w[1]))
+			for b in of.beds:
+				b.settled()
 		"spit":                                             # spit SPEED [ANGLE [tower]]: it turns so fast, radians a second
 			var sp: Turner = main.kitchen.get_node("Tower" if w.size() > 3 else "Spit")
 			sp.speed = float(w[1])

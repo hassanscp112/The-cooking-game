@@ -11,7 +11,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _one_dense_piece, _without_moving, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _one_dense_piece, _without_moving, _the_fire, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn. While it just takes hold, both turn into each other: then its grip says where it is
@@ -74,13 +74,15 @@ func _a_roll() -> void:
 	check("a minute with turning browns it", s[0] > 0.45 and s[0] < 0.95 and s[1] < 0.15, s)
 	r = full(1, 61.0)
 	check("chicken too", r.kinds.count(Roll.CHICKEN) > Roll.SLICES * 0.6 and skin(r)[0] > 0.45, skin(r))
+	burns(0, 0.5)
 	r = full(0, 0.0)
 	var seat := part().seats[0]
-	for i in 400:
+	for i in 640:
 		for c in Roll.SECTORS:
 			r.cook(0.25, seat.rises, seat.fire)
 	s = skin(r)
 	check("who doesn't turn it burns one side", s[1] > 0.10 and s[0] < 0.8, s)
+	burns(0, 0.0)
 	r = full(-1, 0.0)
 	check("and it can be empty", r.kinds.is_empty() and r.grams() == 0.0)
 
@@ -558,6 +560,115 @@ func _without_moving() -> void:
 	check("both hands are empty then", f.hand().held == null and f.other().held == null, [f.hand().held, f.other().held])
 	check("no hand is torn off while it gives way", _gap < 0.03, _gap)
 	check("and nothing hangs over thin air", step(s.roll) < 0.022, step(s.roll))
+
+
+## the iron in this one's embers lies like this, and they have glown like that for a while
+func burns(n: int, v: float) -> void:
+	var t := part().seats[n].on
+	t._burns_at(v)
+	for b in t.beds:
+		b.settled()
+	part()._rises(part().seats[n])
+
+
+## [brown, burnt] after so many seconds over the fire as it is. `turns`: radians a second
+func later(n: int, secs: float, turns := 0.0) -> Array:
+	var s := part().seats[n]
+	for i in int(secs * 2.0):
+		for c in Roll.SECTORS:
+			s.roll.cook(0.5, s.rises, s.fire.rotated(-i * 0.5 * turns))
+	return skin(s.roll)
+
+
+## Hassan, 2027-01-01: "add the ability to increase and decrease the fire, so it doesn't get burnt right away. Because when I start the game, it's always burnt"
+func _the_fire() -> void:
+	var w := part()
+	w.tidy()
+	for n in 2:
+		var s := w.seats[n]
+		var name_: String = ["the lying one", "the tower"][n]
+		var b := skin(s.roll)
+		check(name_ + " begins golden, nothing is burnt", b[0] > 0.18 and b[0] < 0.45 and b[1] == 0.0, b)
+		check("over a gentle fire", s.on.fire == 0.0 and Names.of(s.on.iron) == "Gentle fire", [s.on.fire, Names.of(s.on.iron)])
+		b = later(n, 600.0)
+		check("ten minutes nobody comes, and nothing burns", b[1] == 0.0, b)
+		w.fresh_roll(n, n, 40.0)
+		b = later(n, 600.0, 0.3)
+		check("turned all the time it gets brown there, in its own time", b[1] == 0.0 and b[0] > 0.45, b)
+		var heat := []
+		for v: float in [0.0, 0.5, 1.0]:
+			burns(n, v)
+			heat.append(s.rises[30])
+			w.fresh_roll(n, n, 0.0)
+			heat.append(later(n, 20.0, 0.3)[0])
+		check("gentle, good, fierce: each one hotter, but not too hot", heat[0] > 0.33 and heat[0] < heat[2] * 0.7 and heat[2] * 1.1 < heat[4] and heat[4] <= 1.0, heat)
+		check("and each one browns it sooner", heat[1] * 2.0 < heat[3] and heat[3] * 1.2 < heat[5], heat)
+		burns(n, 0.0)
+		w.fresh_roll(n, n, 40.0)
+		await _by_the_iron(n, name_)
+
+
+func _by_the_iron(n: int, name_: String) -> void:
+	var s := part().seats[n]
+	var t := s.on
+	var at: Vector2 = [SPIT, TOWER][n]
+	await stand(at.x, at.y, t.iron.global_position)
+	await wait(0.4)
+	check("an empty hand at the iron of " + name_, f.job == "fire" and f.over == t.iron, [f.job, f.over])
+	_gap = 0.0
+	var seen := []
+	for i in 3:
+		await click()
+		await wait(1.1)
+		seen.append(t.fire)
+	check("a click: one notch more, and from the top back down", seen == [0.5, 1.0, 0.0], seen)
+	await click()
+	await wait(0.12)
+	await click()
+	await wait(1.2)
+	check("two quick clicks: two notches", t.fire == 1.0, t.fire)
+	await click()
+	await wait(1.2)
+	check("and the hand is free again", f.state != FlatHands.WORK and f.hand().held == null, f.state)
+	f.grip = true
+	await wait(1.2)
+	var a := t.fire
+	await wait(0.5)
+	check("holding: it rises by itself", a > 0.15 and t.fire > a + 0.12 and t.fire < 1.0, [a, t.fire])
+	f.grip = false
+	await wait(0.4)
+	a = t.fire
+	await wait(0.6)
+	check("letting go stops it there", a == t.fire and a > 0.2, [a, t.fire])
+	f.grip = true
+	await wait(0.2)
+	await drag(Vector2(0, 0.10), 0.3)
+	var lower := t.goal
+	await drag(Vector2(0, -0.35), 0.5)
+	var higher := t.goal
+	f.grip = false
+	await wait(0.5)
+	check("towards you is less, away from you is more", lower < a - 0.15 and higher > lower + 0.5, [a, lower, higher])
+	check("what you pull stays in the hand", _gap < 0.03, _gap)
+	await wait(1.6)
+	check("and the embers follow in a second or two", t.beds[0].hot[20] > 0.72 * 1.1, t.beds[0].hot[20])
+	var w: Array = bytes_to_var(var_to_bytes(t.pack()))
+	t._burns_at(0.0)
+	t.unpack(w)
+	check("who comes late gets the same fire", absf(t.fire - higher) < 0.01 and absf(t.iron.skin.position.z + t.fire * FireIron.SLIDES[t.iron.kind]) < 0.001, [t.fire, higher])
+	if n == 0:
+		f.look_to(t.to_global(Vector3(0.50, Spit.BED + 0.05, 0.08)))
+		await wait(0.5)
+		check("or simply into the embers", f.job == "fire" and f.over == t.iron, [f.job, f.over])
+	await take_knife(n, at)
+	f.look_to(t.iron.global_position)
+	await wait(0.6)
+	check("with the knife in one hand the other one does it", f.job == "fire", f.job)
+	await click()
+	await wait(1.2)
+	check("back to gentle", t.fire == 0.0 and f.hand().held != null, [t.fire, f.hand().held])
+	f.back = true
+	await wait(1.2)
 
 
 func _turning() -> void:

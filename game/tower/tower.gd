@@ -13,10 +13,14 @@ const RIM := 0.195
 const COALS := Vector3(0.0, 0.972, -0.318)   # the zero of the bed, which stands on edge
 const PAN := Vector3(0.0, 0.352, 0.275)
 const WHEEL_ID := 35591
+const IRON_ID := 35593
+const IRON := Vector3(0.394, 0.675, 0.181)   # its iron comes out of the clay beside the meat: the handle when it is drawn out
+const INTO := Vector3(-0.450, -0.085, -0.889)
 const TONGUES := 5
 const KNIFE := Vector3(0.345, 0.902, -0.02)  # on two knobs of clay at its right side
 
 var _flames := MultiMesh.new()
+var _high := -1.0
 
 
 func _ready() -> void:
@@ -44,6 +48,8 @@ func _ready() -> void:
 	wheel = kitchen.make("tower_wheel", WHEEL_ID, frame.global_transform * Transform3D(Basis(), Vector3(0, 0, SLAB - MIDDLE)))
 	wheel.spit = self
 	wheel.shelve(true)
+	lay_iron("fire_iron_short", IRON_ID, IRON, IRON + INTO)
+	still(FireIron.FILE, "Iron_Pipe", self, Transform3D(Basis.looking_at(INTO), IRON + INTO.normalized() * 0.280), ["iron", "wood", "burned"])
 
 
 ## small flames that lick up between the coals
@@ -63,11 +69,23 @@ func _blaze() -> void:
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	i.custom_aabb = AABB(Vector3(-0.3, 0.4, -0.4), Vector3(0.6, 1.3, 0.4))
 	add_child(i)
+	_burn(1.0)
+
+
+## `high`: 1 as they are over a good fire
+func _burn(high: float) -> void:
 	for k in TONGUES:
 		var x := [-0.13, 0.12, -0.03, 0.14, -0.12][k] as float
 		var y := [0.55, 0.70, 0.88, 1.06, 1.20][k] as float
-		var s := [0.17, 0.15, 0.16, 0.13, 0.12][k] as float
+		var s := [0.17, 0.15, 0.16, 0.13, 0.12][k] * high as float
 		_flames.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(s, s * 1.25, s)), Vector3(x, y, -0.225)))
+
+
+func _glows(dt: float) -> void:
+	super(dt)
+	if fire != _high:
+		_high = fire
+		_burn(lerpf(0.45, 1.0, fire * 2.0) if fire < 0.5 else lerpf(1.0, 1.45, fire * 2.0 - 1.0))
 
 
 func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
