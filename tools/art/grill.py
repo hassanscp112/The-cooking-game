@@ -1,7 +1,7 @@
 """The barbecue: a round bowl of iron on three legs with a grate over its coals, a wooden shelf at the cook's right hand, the long turner, and the round
 wooden boards on which it is served.
    python3 tools/art/grill.py game/grill
-Writes grill.glb (Stand, Grate, Turner, Board). Metres, Y up, the cook stands at -Z. Stand: zero on the ground under the middle of the bowl.
+Writes grill.glb (Stand, Grate, Turner, Board, Rub_Bowl, Rub_Heap). Metres, Y up, the cook stands at -Z. Stand: zero on the ground under the middle of the bowl.
 Grate and Board: zero in the middle of their underside. Turner: zero in the middle of the blade, the handle goes to +Z.
 All bars of the grate run the same way and nothing lies across them: they only lie on the hoop. The numbers in capitals stand in game/grill/grill.gd or part.gd too.
 Vertex colours as in game/look/scan.gdshader: r shade, g the second tile, b the third, a what the camp fire sees."""
@@ -182,7 +182,37 @@ def board():
     for i, s in ((3, .66), (4, .78), (8, .90), (9, .66), (10, .5), (11, .5)):
         C[i, :, 0] = s
     C[0:3, :, 0] = np.array([1.04, .98, .94])[:, None]
-    p.grid(P, U, C, flip=True)
+    p.grid(P, U, C)
+    return p
+
+
+def rub_bowl():
+    """a small bowl turned out of dark wood"""
+    p = Part()
+    out = [(.0, .0), (.026, .0), (.030, .004), (.030, .008), (.041, .019), (.049, .034), (.0515, .044)]
+    wood = lambda s: lambda q: np.stack([s * (.78 + .30 * smooth(.0, .044, q[..., 1])), np.ones(q.shape[:2]), 0 * q[..., 0], np.ones(q.shape[:2])], -1)
+    lathe(p, out, wood(.86), sides=20, flip=True, wob=.006)
+    lathe(p, [(.0515, .044), (.0490, .0455), (.0455, .0435), (.0440, .034)], wood(1.0), sides=20, flip=True, wob=.006)
+    return p
+
+
+def rub_heap():
+    """what is in it: ground spices, heaped up, with the hollow three fingers left"""
+    p = Part()
+    N, K = 22, 7
+    an = np.arange(N + 1) * 2 * math.pi / N
+    P = np.zeros((K + 1, N + 1, 3))
+    for i in range(K + 1):
+        r = .0452 * i / K
+        x, z = r * np.cos(an), r * np.sin(an)
+        y = .0345 + .0135 * (1 - (i / K) ** 1.7) - .0085 * np.exp(-((x - .013) ** 2 + (z + .010) ** 2) / .013 ** 2) + .0012 * np.sin(x * 210 + 1.3 * np.sin(z * 190)) * np.cos(z * 230)
+        P[i] = np.stack([x, y, z], -1)
+    P[:, -1] = P[:, 0]
+    U = np.stack([P[..., 0] * 9, P[..., 2] * 9], -1)
+    C = np.ones(P.shape[:2] + (4,))
+    C[..., 0] = .84 + .9 * (P[..., 1] - .040) / .010 * .16
+    C[..., 1:3] = 0
+    p.grid(P, U, C)
     return p
 
 
@@ -193,4 +223,6 @@ if __name__ == '__main__':
     grate().put(glb, 'Grate', m)
     turner().put(glb, 'Turner', m)
     board().put(glb, 'Board', m)
+    rub_bowl().put(glb, 'Rub_Bowl', m)
+    rub_heap().put(glb, 'Rub_Heap', m)
     glb.save(os.path.join(sys.argv[1], 'grill.glb'))

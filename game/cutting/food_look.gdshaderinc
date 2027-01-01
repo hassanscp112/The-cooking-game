@@ -56,6 +56,8 @@ uniform float wet = 0.0;
 uniform float leafy = 0.0;              // 1: leaves that swim in a soup
 uniform float gloss = 0.0;              // how much its skin shines, dry
 uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
+uniform vec4 bars_side[2];              // the lines of a grate: a side that lay on it looks this way, w: how dark they are. The numbers come from Food.set_bars()
+uniform vec4 bars_way[2];               // and across its bars it goes this way, w: where on it the first one lay
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
 uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this piece's side; w: where the cut is
@@ -226,6 +228,19 @@ void vertex() {
 		VERTEX += blade.xyz * 0.5 * a * up - edge.xyz * a * a * up / 6.0;
 		NORMAL = normalize(NORMAL + blade.xyz * a * dot(NORMAL, edge.xyz) - edge.xyz * a * dot(NORMAL, blade.xyz));
 	}
+}
+
+// how dark the bars of a grate have burnt their line in here: they lie 20.5 mm apart (grill/grate.gd), and never across each other
+float barred(vec3 p, vec3 looks) {
+	float m = 0.0;
+	for (int k = 0; k < 2; k++) {
+		if (bars_side[k].w > 0.0) {
+			float off = abs(fract((dot(p, bars_way[k].xyz) + bars_way[k].w) / 0.0205 + 0.5) - 0.5) * 20.5;
+			float rough_ = 0.5 * sin(dot(p, vec3(310.0, 170.0, 230.0))) + 0.5 * sin(dot(p, vec3(-190.0, 270.0, 410.0)));
+			m = max(m, bars_side[k].w * smoothstep(0.50, 0.80, dot(looks, bars_side[k].xyz)) * (1.0 - smoothstep(2.3, 3.7, off + 0.55 * rough_)));
+		}
+	}
+	return m;
 }
 
 #ifdef YOLK
@@ -580,6 +595,8 @@ void fragment() {
 		b += bubble * 0.55 * smoothstep(0.10, 0.50, b);       // what stands up gets black first
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
 		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
+		float bar_ = barred(place, normalize(way));
+		b = mix(b, max(b, 0.94), bar_);
 #endif
 #if defined(MEAT) && !defined(IN_PAN)
 		float seared_ = smoothstep(0.10, 0.48, b);            // one crust over lean and fat: its marbling only shows through, it isn't drawn on top
@@ -638,6 +655,7 @@ void fragment() {
 		c *= mix(1.0, clamp(0.60 + raw * 0.80, 0.84, 1.24), melts);
 		b += (blotch * 0.36 + 0.045 * patch) * smoothstep(0.03, 0.40, b);                 // an even gold with darker places. More of it, and the skin is dark scales
 		b += melts * (0.10 + 0.10 * smoothstep(-1.3, 1.5, patch + blotch * 2.5));
+		b = mix(b, max(b, 0.94), barred(place, normalize(way)));
 		c = browned(c, b, grain);
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.92, 1.12, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);
 		vec3 rough = cos(w) * vec3(0.8, 1.0, 0.9);                                          // blistered skin: each blister has its own small light

@@ -896,6 +896,9 @@ func _sprout(food: Food, l: Lump, id: int, who: int, kind := "") -> Food:
 		piece.limp = food.limp
 		piece.sag_way = food.sag_way
 		piece.curled = food.curled
+		piece.dusted = food.dusted
+		piece.sauced = food.sauced
+		piece.barred = food.barred.duplicate()
 	piece.setup(kind if kind else food.kind, id, food.global_transform * Transform3D(Basis(), food.spot_of(l.middle)), kitchen)
 	kitchen.add_item(piece)
 	piece.set_boss(who)

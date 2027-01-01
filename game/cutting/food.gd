@@ -47,6 +47,9 @@ var _still_until := 0            # see keep_still(), milliseconds
 var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
 var _marked := false
+var dusted := Color(0, 0, 0, 0)     # what was strewn over it, and a sauce that sticks to it. a: how thick
+var sauced := Color(0, 0, 0, 0)
+var barred := []                  # the lines a grate burnt into it, see set_bars()
 var seeds := false                # I am only what was in it: many small bodies side by side, see Knocking
 var _grown := false               # no knife has been through me: only asked for what can be smashed
 
@@ -514,6 +517,12 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	_bodied = Vector3(1, 1, 0)
 	_paint.set_shader_parameter("middle", at)
 	_paint.set_shader_parameter("shrink", 1.0)
+	if dusted.a > 0.0:
+		_paint.set_shader_parameter("dust", dusted)
+	if sauced.a > 0.0:
+		_paint.set_shader_parameter("coat", sauced)
+	if barred:
+		_show_bars()
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
@@ -802,7 +811,38 @@ func set_brown(b: PackedFloat32Array) -> void:
 
 ## something fine was strewn over it. a: how thick it lies, 0 to 1
 func set_dust(c: Color) -> void:
+	dusted = c
 	_paint.set_shader_parameter("dust", c)
+
+
+## a sauce sticks to all of it. a: how thick
+func set_coat(c: Color) -> void:
+	sauced = c
+	_paint.set_shader_parameter("coat", c)
+
+
+## The lines of a grate, on two of its sides at most. Each: [which way that side looks, which way the bars follow each other, where on the grate my zero
+## point lies that way, how dark], in my own space. A cut through them leaves them where they are
+func set_bars(all: Array) -> void:
+	barred = []
+	var back := form.transposed()                            # the picture is painted in the shape it grew in
+	for m: Array in all:
+		var across := back * (m[1] as Vector3)
+		var side := (back * (m[0] as Vector3)).normalized()
+		barred.append([Vector4(side.x, side.y, side.z, m[3]), Vector4(across.x, across.y, across.z, float(m[2]) - across.dot(mid))])
+	_show_bars()
+
+
+func _show_bars() -> void:
+	var side := PackedVector4Array()
+	var way := PackedVector4Array()
+	for m: Array in barred:
+		side.append(m[0])
+		way.append(m[1])
+	side.resize(2)
+	way.resize(2)
+	_paint.set_shader_parameter("bars_side", side)
+	_paint.set_shader_parameter("bars_way", way)
 
 
 func round_part() -> float:
