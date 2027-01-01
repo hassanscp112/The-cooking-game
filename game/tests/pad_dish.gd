@@ -112,6 +112,8 @@ func _dish() -> void:
 	var table := Vector3(0, 1, -0.4)
 	var board := nearest("board", table)
 	var pot := nearest("pot", table) if not Journey.on else nearest("cauldron", table)      # on a journey the one over the fire
+	if Journey.on:                                            # which is empty in the morning. The way to the water with a bucket is another check's
+		l.fill(pot, {water = 9000.0}, 88.0)
 	var box: Pantry.Crate = k.get_node("Pantry").crates.filter(func(b: Pantry.Crate) -> bool: return b.kind == "carrot")[0]
 	var mush: Pantry.Crate = k.get_node("Pantry").crates.filter(func(b: Pantry.Crate) -> bool: return b.kind == "mushroom")[0]
 	var mid := (box.global_position + mush.global_position) * 0.5 - box.global_basis.z * 1.20

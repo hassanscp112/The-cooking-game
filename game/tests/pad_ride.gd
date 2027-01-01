@@ -29,9 +29,16 @@ func holds_(job: String, p: Callable, done_: Callable, most := 9.0) -> float:
 	return n / fps() if done_.call() else -1.0
 
 
-## tripod and pot onto the cart, the horse before it, and up onto the bench
+## the sign on the cart to ROAD, tripod and pot onto it, the horse before it, and up onto the bench
 func packs() -> void:
 	c.stride = Stride.new()
+	var before := t.cart.global_transform * (CampSign.AT + Vector3(-0.2, 0, -1.2))
+	c.place = Vector2(before.x, before.z)
+	c.stride.feet = Clearing.high(c.place)
+	await secs(0.3)
+	var turned := await holds_("a_sign.gd", func() -> Vector3: return t.board.global_position, func() -> bool: return t.packing)
+	check("the sign says ROAD", turned >= 0.0, [snappedf(turned, 0.1), how()])
+	await secs(0.3)
 	c.place = Vector2(0.9, -2.6)
 	c.stride.feet = Clearing.high(c.place)
 	await secs(0.3)
