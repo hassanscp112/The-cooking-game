@@ -15,6 +15,7 @@ var alone := {}                            # number -> how far it has moved by i
 var _watch := false
 var say := false
 var _gone := {}
+const BONES := ["bone", "chicken_bone", "pomegranate_rind"]
 
 
 func _ready() -> void:
@@ -29,7 +30,7 @@ func _ready() -> void:
 		if it.kind == "board" and (board == null or it.id < board.id):
 			board = it
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_four, _four_back, _to_dust, _quick, _full, _at_the_edge, _loose_ends, _by_finger]:
+	for t: Callable in [_four, _four_back, _to_dust, _quick, _full, _at_the_edge, _loose_ends, _by_finger, _each]:
 		if only and String(t.get_method()) not in only:
 			continue
 		clear()
@@ -366,3 +367,40 @@ func _by_finger() -> void:
 	await wait(1.2)
 	check("one finger, one way over the board cuts all four", uncut().is_empty(), uncut())
 	check("nothing is off the board", outside() < 0.0 and beyond() < 0.06, "%.3f %.3f" % [outside(), beyond()])
+
+
+## every food the kitchen knife cuts, alone: one way over it, then to and fro. KIND=onion,potato only these
+func _each() -> void:
+	var some := OS.get_environment("KIND").split(",", false)
+	for kind: String in Foods.ALL:
+		var t: Dictionary = Foods.ALL[kind]
+		if some and kind not in some or not some and (t.get("never") or kind in BONES):
+			continue
+		clear()
+		await wait(0.2)
+		var it := put(kind, 0.0, 0.0, 85)
+		await wait(0.9)
+		if not k.get_node("Cuts") or not f.jobs.any(func(j: HandJob) -> bool: return j.has_method("go_on") and j.has_method("takes") and j.takes(it)):
+			print("   %s: nothing for this knife" % kind)
+			continue
+		_watch = true
+		var half := absf(it.span(Vector3.RIGHT).y - it.span(Vector3.RIGHT).x) * 0.5
+		await look(there(half * 0.8, 0.0))
+		f.grip = true
+		await wait(0.7)
+		await swipe(-maxf(0.4, half * 7.0), 2.6)
+		await wait(0.3)
+		var slices := all().size()
+		var ends := outside()
+		var title: String = f._job.get_script().resource_path.get_file() if f._job else "-"
+		for i in (int(OS.get_environment("TIMES")) if OS.has_environment("TIMES") else 6):
+			await swipe(0.5 if i % 2 == 0 else -0.5, 1.0)
+		f.grip = false
+		await wait(1.0)
+		var chips := all().reduce(func(n: int, o: Food) -> int: return n + (o.dice.chips.size() if o.dice else 1), 0) as int
+		var rough: float = all().reduce(func(sum: float, o: Food) -> float: return sum + (o.volume() if o.volume() > 40e-6 and o.ops.size() < 2 else 0.0), 0.0) / maxf(1e-9, all().reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0))
+		if say:
+			for o: Food in all():
+				if o.volume() > 40e-6 and o.ops.size() < 2:
+					print("   rough %d%s %.0f ml thin %.3f ops %d cuts %d slice %s at %.2f %.2f low %.3f" % [o.id, "*" if o.root == o.id else "", o.volume() * 1e6, o.thin(), o.ops.size(), o.cuts, k.get_node("Cuts").heap.slice(o), o.global_position.x - board.global_position.x, o.global_position.z - board.global_position.z, o.low() - board.global_position.y])
+		check(kind, slices > 3 and outside() < 0.0 and beyond() < 0.04 and by_itself() < 0.02, "%s: %d slices of %.0f ml %.0f mm wide, %d pieces after that, %.2f of it rough, over the edge %.3f %.3f %.3f, by itself %.3f, patch %s" % [title, slices, it.volume() * 1e6, half * 2000.0, chips, rough, ends, outside(), beyond(), by_itself(), patch()])

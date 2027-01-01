@@ -4,7 +4,7 @@ extends HandJob
 ## A short click takes the vegetable, as everywhere, and so does moving away with it.
 
 const STAY := 0.20               # seconds until it is clear that you don't just want to take it
-const BESIDE := 0.030            # so close beside it on the board still means it: nobody shall lift the whole board instead
+const BESIDE := 0.050            # so close beside it on the board still means it: nobody shall lift the whole board instead
 const MOVED := 0.035             # moved this far before that: you want to take it somewhere
 
 enum { WAIT, GO, DONE }

@@ -50,6 +50,7 @@ var wind := 0.0                  # so high over the food it has to be before it 
 var patience := 0.15             # seconds the blade may take to follow, down on the board
 var calm := 0.040                # metres a second it goes along by itself while you only hold
 var _by_self := 0.0              # and which way: 1 or -1
+var _then_chop := false          # the rest of it is sliced because all of it is being chopped
 var pull := 0.024                # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 
 var _food: Food                  # what I cut
@@ -689,6 +690,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_pressed = true
 	_way = 0.0
 	_by_self = 0.0
+	_then_chop = false
 	_push = 0.0
 	_slide = 0.0
 	_past = 0.0
@@ -717,6 +719,28 @@ func begin(on: Item, at: Vector3) -> void:
 	_off = blade() == "knife" and f.one_free() and _food.root == _food.id and _food.cuts == 0 and not _food.on_body and not _cuts().on_board(_food)
 	if _off:
 		_beat = beat - STAY
+
+
+## chop.gd has found a thick piece of it: that is sliced too, and then all of it is chopped on
+func slice_on(from: HandJob, food: Food) -> void:
+	_root = -1
+	_food = null
+	_state = OVER
+	_high = from._high
+	_tip = from._tip
+	_tip_in = from._tip_in
+	f._job = self
+	f.over = food
+	_choose(food)
+	var n := _blade.cross(Vector3.UP)
+	var at: Vector3 = from._at
+	var span := food.span(n)
+	var s := at.dot(n)
+	var c := food.global_transform * food.heart()
+	begin(food, c + n * ((span.x + 0.012 if absf(s - span.x) < absf(s - span.y) else span.y - 0.012) - c.dot(n)))
+	_owes = false
+	_at = at
+	_then_chop = true
 
 
 func help() -> Item:
@@ -1148,7 +1172,7 @@ func _over_slices(go: Vector3) -> Food:
 			if d < least:
 				least = d
 				near = it
-	if near and least < 0.12 and _rubbing() and _state != FALL and not _more_that_way(n) and not _more_that_way(-n):
+	if near and least < (0.25 if _then_chop else 0.12) and (_then_chop or _rubbing()) and _state != FALL and not _more_that_way(n) and not _more_that_way(-n):
 		return near
 	if near == null or least > 0.12 or go.dot(n) != 0.0 and _more_that_way(n * signf(go.dot(n))):
 		_back = 0.0
@@ -1307,6 +1331,8 @@ func _no_further(s: float, to: float, n: Vector3) -> float:
 		var near_ := (span.x - s) * way if way > 0.0 else (span.y - s) * way
 		var far := (span.y - s) * way if way > 0.0 else (span.x - s) * way
 		if far < SLICE or near_ > absf(to - s):                 # the blade is past it, or doesn't get there yet
+			continue
+		if near_ < -CHUNK:                                       # it stands over the middle of it and doesn't meet it: a bone that lies beside
 			continue
 		if far - near_ > CHUNK + SLICE:
 			most = minf(most, near_ + CHUNK)
