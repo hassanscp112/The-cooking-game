@@ -245,6 +245,10 @@ func _misses() -> void:
 			o.reset_physics_interpolation()
 	await wait(0.3)
 	check("back again", it.shelved and mine.shelved)
+	var wood := StaticBody3D.new()                           # a bundle that is opened takes what the dot was on with it, in the same picture
+	k.flat._hit = {collider = wood, position = Vector3.ZERO, normal = Vector3.UP}
+	wood.free()
+	check("what was just taken away is no place to look at", Missing.look(k.flat).is_empty())
 
 
 func _before(at: Vector3) -> void:

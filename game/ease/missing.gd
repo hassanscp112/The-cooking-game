@@ -16,7 +16,9 @@ static var now: Item             # what you look for right now, or null. Main as
 ## {} or {word, more, cook}: what belongs to where the dot is, where it is, and who has it
 static func look(f: FlatHands) -> Dictionary:
 	now = null
-	if f == null or f.state != FlatHands.FREE or f.over or f._job and not f._job.get("seeks") or f.job != "" or f._touched:
+	if f == null or f._hit and not is_instance_valid(f._hit.collider):      # what the dot was on has just been taken away
+		return {}
+	if f.state != FlatHands.FREE or f.over or f._job and not f._job.get("seeks") or f.job != "" or f._touched:
 		return {}
 	var k := f.cook.kitchen
 	var rest := k.get_node_or_null("Tools") as ToolRest
