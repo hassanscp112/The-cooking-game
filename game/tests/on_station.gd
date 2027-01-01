@@ -119,43 +119,43 @@ func _drop(o: Item, at: Vector3) -> void:
 
 ## one second goes by for what lies there
 func second(station: String, some: Array[Item]) -> void:
+	for i in 8 if station == "pan" else 4:
+		step(station, some, 0.125 if station == "pan" else 0.25)
+	if station == "pan":
+		fry._report()
+		await wait(0.05)                                         # what comes out of the food has to get into the pan, and lies down there
+
+
+func step(station: String, some: Array[Item], h: float) -> void:
 	match station:
 		"pan":
-			for i in 8:
-				for id: int in fry.irons:
-					var iron: Skillet = fry.irons[id]
-					iron.warm(iron.fire, 0.125)
-					iron.cook(0.125, fry.sears, k, fry._show)
-			fry._report()
-			await wait(0.05)                                     # what comes out of the food has to get into the pan, and lies down there
+			for id: int in fry.irons:
+				var iron: Skillet = fry.irons[id]
+				iron.warm(iron.fire, h)
+				iron.cook(h, fry.sears, k, fry._show)
 		"pot", "dry":
 			var v := pot()
-			for i in 4:
-				if station == "pot":
-					soups.brews[v.id].heat = 99.5
-					soups._rolls[v.id] = 0.3
-					soups.stew.step(0.25)
-				else:
-					all._iron[v.id] = 0.62
-					soups._cook(0.25)
-				all.now += 0.25
-				all._in_pots(0.25)
+			if station == "pot":
+				soups.brews[v.id].heat = 99.5
+				soups._rolls[v.id] = 0.3
+				soups.stew.step(h)
+			else:
+				all._iron[v.id] = 0.62
+				soups._cook(h)
+			all.now += h
+			all._in_pots(h)
 		"skewer":
-			for i in 4:
-				manqal.coals.step(0.1)
-				manqal.coals.step(0.15)
-				manqal._cook(0.25)
+			manqal.coals.step(h * 0.4)
+			manqal.coals.step(h * 0.6)
+			manqal._cook(h)
 		"embers":
 			var cinders: Cinders = k.get_node("Mortars").cinders
 			for o: Variant in some:
 				if is_instance_valid(o) and o is Food and k.thing(o.id):
-					for i in 4:
-						if is_instance_valid(o) and k.thing(o.id):
-							cinders._bake(o, cinders.fire(), 0.25)
+					cinders._bake(o, cinders.fire(), h)
 		"oven":
 			for o in some:
-				for i in 4:
-					k.get_node("Oven").roaster.bake(o as Food, 0.25)
+				k.get_node("Oven").roaster.bake(o as Food, h)
 
 
 func turn() -> void:
