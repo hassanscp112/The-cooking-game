@@ -312,6 +312,11 @@ func turn_back() -> void:
 
 
 func _joined(whole: Dictionary) -> void:
+	if Phone.here() and whole.get("parts", {}).get("Journey", {}).get("on", false):
+		await Net.give_up()
+		_failed("Phones can't join a journey.")
+		Net.search(true)
+		return
 	Net.search(false)
 	hud.note("")
 	hud.toast("", 0.0)

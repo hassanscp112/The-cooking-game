@@ -7,6 +7,15 @@ extends Node
 const STUFF := ["wood", "clay", "copper", "iron", "stone", "soft", "nut", "wicker", "lid"]
 const DIR := "res://assets/sound/"
 const AROUND := ["fire", "wind", "stream", "village_brook"]      # what the forest does by itself: a volume of its own
+## what one feels in the hand that holds the phone: how long in thousandths of a second, and how hard. Only what the own hands do
+const FEEL := {
+	chop = [16, 0.60], cut = [12, 0.45], knife_soft = [10, 0.35], knife_wet = [10, 0.35], knife_crisp = [13, 0.50], knife_crack = [18, 0.65], knife_dense = [16, 0.60],
+	knife_leaf = [9, 0.30], knife_saw = [9, 0.30], pestle = [18, 0.60], pestle_crack = [22, 0.75], axe_hit = [30, 0.90], axe_crack = [45, 1.0], saw_pull = [14, 0.40], saw_push = [14, 0.40],
+	wood = [14, 0.45], wood_knock = [20, 0.60], clay = [14, 0.45], copper = [16, 0.50], iron = [16, 0.50], stone = [20, 0.60], soft = [9, 0.25], grab = [9, 0.30],
+	plop = [14, 0.40], splash = [18, 0.45], slap = [16, 0.50], flop = [14, 0.40], knead = [14, 0.35], dough_pull = [12, 0.25], dough_tear = [16, 0.45],
+	crust = [16, 0.50], snap = [20, 0.65], nut = [14, 0.50], roll = [9, 0.20], squish = [10, 0.25], grain_dig = [10, 0.25],
+}
+const GAP := 60                  # a phone's little motor needs this long to come to rest
 const LIFT := 8.0                # the files are quieter than the game wants them at arm's length
 var on := true
 var _players: Array[AudioStreamPlayer3D] = []
@@ -16,6 +25,9 @@ var _learned := {}
 var _last := {}
 var _going := {}                 # key -> {p, want, now, fresh}
 var _world: Node
+var own := Callable()            # is this place where the player's own hands are? Given by whoever reads the fingers (touch.gd)
+var felt := 0                    # how often the phone trembled, or would have
+var _calm_till := 0
 
 
 func _ready() -> void:
@@ -77,6 +89,8 @@ func play(what: String, at: Vector3, loud := 1.0, pitch := 1.0) -> void:
 	if n == _last.get(what, -1):
 		n = (n + 1) % takes.size()
 	_last[what] = n
+	if FEEL.has(what) and loud > 0.08 and own.is_valid():
+		_feel(FEEL[what], at, loud)
 	for i in _players.size():                                # one that is silent by now, before the oldest is cut short
 		if not _players[(_next + i) % _players.size()].playing:
 			_next = (_next + i) % _players.size()
@@ -138,6 +152,18 @@ func _process(dt: float) -> void:
 			g.p.volume_db = linear_to_db(maxf(g.now, 0.001)) + LIFT
 
 
-func buzz(ms: int) -> void:
+## the phone trembles along with what the hands do. A louder knock is a harder one
+func _feel(how: Array, at: Vector3, loud: float) -> void:
+	var t := Time.get_ticks_msec()
+	if t < _calm_till or not Settings.now.shakes or not own.call(at):
+		return
+	_calm_till = t + int(how[0]) + GAP
+	felt += 1
 	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(how[0], clampf(how[1] * (0.45 + 0.75 * loud), 0.12, 1.0))
+
+
+func buzz(ms: int) -> void:
+	if OS.has_feature("mobile") and Settings.now.shakes:
+		_calm_till = Time.get_ticks_msec() + ms + GAP
 		Input.vibrate_handheld(ms, 0.35)

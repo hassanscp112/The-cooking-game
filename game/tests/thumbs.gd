@@ -27,7 +27,7 @@ func alone(kind: String, x := -0.75, z := 0.05, nth := 0) -> Item:
 
 
 func tests() -> Array[Callable]:
-	return [_swiping, _tapping, _holding, _working, _far, _ground, _button, _quickly, _stick, _breaks_off, _serving, _left_handed]
+	return [_swiping, _tapping, _holding, _working, _far, _ground, _button, _quickly, _stick, _breaks_off, _serving, _left_handed, _hints_once]
 
 
 func _on() -> void:
@@ -275,6 +275,34 @@ func _stick() -> void:
 	_finger(0, from, -1)
 	await wait(0.6)
 	check("  let go: you stand, and it is back in its corner", c.stride.v == Vector2.ZERO and main.hud.stick_at().x < 220.0, [c.stride.v, main.hud.stick_at()])
+
+
+## the first time: look, take, walk, each until it is done once
+func _hints_once() -> void:
+	_on()
+	Settings.now.seen = ""
+	var o := await alone("carrot")
+	await stand(o.global_position.x, -1.10, o.global_position)
+	main.touch.used = true
+	await wait(1.2)
+	check("first a finger shows how to look around", main.hud._lesson == "look", main.hud._lesson)
+	await swipe(Vector2(900, 200), Vector2(700, 200), 0.3)
+	check("  it is gone while a finger is on the glass", main.hud._lesson == "", main.hud._lesson)
+	await swipe(Vector2(700, 200), Vector2(900, 200), 0.3)
+	await wait(1.4)
+	check("then how to take something", main.hud._lesson == "tap" and main.hud._lesson_at.distance_to(at(o.global_position)) < 200.0, [main.hud._lesson, main.hud._lesson_at, at(o.global_position)])
+	await tap(main.hud._lesson_at)
+	await wait(0.9)
+	check("  a tap where it points takes it", f.hand().held != null, f.hand().held)
+	await wait(1.2)
+	check("then how to walk", main.hud._lesson == "walk", main.hud._lesson)
+	var s := main.hud.stick_at()
+	_finger(0, s, 1)
+	await _drag(0, s, s + Vector2(0, 60), 0.1)
+	await wait(0.8)
+	_finger(0, s + Vector2(0, 60), -1)
+	await wait(1.4)
+	check("and never again", main.hud._lesson == "" and Settings.now.seen == "look,tap,walk", Settings.now.seen)
 
 
 func _breaks_off() -> void:

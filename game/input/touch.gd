@@ -14,14 +14,15 @@ const HOLD := 0.22               # so long a finger rests until the thing is in 
 const LIFTS := 0.60              # a whole station only after this, and a ring shows it
 const PEEK := 0.06               # and so long until one sees what it is on
 const STILL := 0.030             # of the picture's height: no finger comes down and goes up at exactly the same place
-const SLOW := 2.3                # radians for a drag as long as the picture is high, when it goes slowly
-const FAST := 3.9                # and quickly
+const SLOW := 1.9                # radians for a drag as long as the picture is high, when it goes slowly
+const FAST := 3.4                # and quickly
 const PACE := Vector2(0.5, 2.6)  # heights of the picture a second: that is slow, and that is quick
 const GLIDES := 0.075            # seconds: the view comes to rest a little later than the finger
 const THUMB := 1.6               # the big button moves the hands so much more than a finger right on the thing
 const EDGE := 0.11               # with something at the finger: so near the edge of the picture the view turns along
 const TURNS := 1.7               # radians a second there
 const LONG := ["empty", "eat", "cheers", "drink", "stretch"]      # only for a finger that stays: nobody pours the soup away, or eats it, by tapping where they want to go
+const FEELS := 0.65              # metres from a hand, and seconds after it did something: that is what makes the phone tremble
 const WAITS := 0.7               # seconds a tap waits for hands that are still busy
 
 var flat: FlatHands
@@ -30,6 +31,7 @@ var hud: Hud
 var used := false
 var errand := Errand.new()
 var soft := SoftAim.new()
+var lessons := Lessons.new()
 var _f := {}                     # finger -> Finger
 var _hand: Finger                # the one that is the hand now, or the thumb on the big button
 var _look := Vector2.ZERO        # heights of the picture since the last frame, of all that look around
@@ -41,6 +43,8 @@ var _tap_t := -1.0               # so long it has been waiting, -1: there is non
 var _press := 0                  # frames left of a tap that is being played out
 var _at := Vector2.ZERO
 var _on := Vector3.INF           # it is a place in the world: the head still moves a little
+var _works := -9.0               # when the hands did something last
+var _now := 0.0
 var _mine := false               # what the hands do right now began with a finger on the thing
 
 
@@ -334,6 +338,8 @@ func _play_tap(dt: float) -> void:
 			_mine = false
 			flat.by_finger = false
 			return
+	if _mine:
+		Lessons.done("tap")
 	_press = 3
 
 
@@ -357,9 +363,15 @@ func _press_big(n: Finger) -> void:
 # ------------------------------------------------------------ every frame
 
 func _process(dt: float) -> void:
+	used = used or Phone.here() and hud.touch                        # the first little picture comes before the first finger
 	if flat == null or not used:
 		return
 	errand.flat = flat
+	_now += dt
+	if not _free() or _press > 0:
+		_works = _now
+	if not Sfx.own.is_valid():
+		Sfx.own = _felt_here
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _f.is_empty() and _press == 0 and not errand.on:
 		used = false                                                 # a laptop with a touchscreen: the mouse has it again
 		return
@@ -386,6 +398,10 @@ func _process(dt: float) -> void:
 				Sfx.buzz(12)
 				shown = Vector2.INF
 	hud.filling(shown, ring)
+	if _walking() and flat.walk != Vector2.ZERO:
+		lessons.walked(dt)
+	lessons.frame(dt, _f.is_empty() and _free() and _press == 0 and not errand.on and hud.touch and not hud.paused(), flat, view)
+	hud.lesson(lessons.what, lessons.at)
 	if _tap_t >= 0.0 and _press == 0:
 		_play_tap(dt)
 	if _hand and _hand.what == "big" and _hand.later and not errand.on and _free() and _press == 0:
@@ -436,6 +452,14 @@ func _arrived() -> void:
 		return
 	_mine = true
 	_press = 3
+	Lessons.done("tap")
+
+
+## a knock at this place is one of the own hands, so the phone trembles with it
+func _felt_here(at: Vector3) -> bool:
+	if flat == null or not hud.touch or _now - _works > FEELS:
+		return false
+	return flat.cook.hands.any(func(h: Hand) -> bool: return h.global_position.distance_to(at) < FEELS)
 
 
 func _look_round(dt: float) -> void:
@@ -462,6 +486,7 @@ func _look_round(dt: float) -> void:
 	var by := Vector2.ZERO
 	if now != Vector2.ZERO and not flat.working():
 		by = now * Vector2(1.0, 0.85) * lerpf(SLOW, FAST, smoothstep(PACE.x, PACE.y, _v.length())) * Settings.turn() * Settings.way()
+		lessons.looked(by.length() if looks else 0.0)
 	if _hand and _hand.what == "grip" and flat.state == FlatHands.OUT:      # at the edge of the picture: along with it
 		var u := _hand.at / view.size
 		var side := smoothstep(1.0 - EDGE, 1.0 - EDGE * 0.3, u.x) - smoothstep(1.0 - EDGE, 1.0 - EDGE * 0.3, 1.0 - u.x)
@@ -495,3 +520,4 @@ func forget() -> void:
 	hud.stick(Vector2.ZERO)
 	hud.stick_home()
 	hud.filling(Vector2.INF, 0.0)
+	hud.lesson("")
