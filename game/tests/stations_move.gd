@@ -438,6 +438,7 @@ func _nobody_remembers() -> void:
 		if not m.here(s):
 			continue
 		var old := m.stands(s)
+		var loose := m.loose(s)                              # whoever carries it takes these along, like a tray, and nobody carries it here
 		_edge = m.lift(s).hull
 		m.put(s, old)
 		_where = old
@@ -446,7 +447,7 @@ func _nobody_remembers() -> void:
 		_seen.clear()
 		_found.clear()
 		for n in k.get_children():
-			if not n is Cook and n != m:
+			if not n is Cook and n != m and not n in loose:
 				_search(n, "%s %d" % [n.kind, n.id] if n is Item else str(n.name), 0)
 			if n is Item and n.mine():                       # asked only while somebody else moves it, and set anew then
 				_found.erase("%s %d._goal" % [n.kind, n.id])

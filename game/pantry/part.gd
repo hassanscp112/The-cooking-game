@@ -101,7 +101,7 @@ var crates := {
 	flour = {thing = "flour_sack", tail = Vector3(0.100, -0.112, 300), also = ["sack_scoop"]},
 	sack_scoop = {thing = "sack_scoop", tail = Vector3(-0.115, -0.268, 88)},
 	pumpkin = {tail = Vector3(-0.330, -0.270, 40), floor = 0.0, bare = [[0.0, 0.0, 12.0], [0.030, 0.165, 200.0]]},      # two on the ground beside it
-	chickpeas = {thing = "chickpea_sack", tail = Vector3(-0.350, 0.070, 90), floor = 0.0, also = ["sack_scoop"]},      # whole ones, and so is their sack
+	chickpeas = {thing = "chickpea_sack", tail = Vector3(-0.312, 0.070, 90), floor = 0.0, also = ["sack_scoop"]},      # whole ones, and so is their sack. Nearer than Moves.NEAR, or it stays behind when somebody carries the pantry away
 }
 
 ## seven dots by seven, nothing like a cross
