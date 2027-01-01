@@ -230,7 +230,7 @@ func _mind_gates(dt: float) -> void:
 ## a cook is on the way to the village or comes back from it. They run, and coming back the leaves swing towards them, so it opens sooner than for travelers
 func _cook_near(g: Gate) -> bool:
 	var at := Vector2(_gate_at[g].x, _gate_at[g].z)
-	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE))
+	return kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(at) < (COOK_BACK if VillageLand.ahead(c.place) > 0.0 else BY_GATE) + (absf(c.rides.v) * 1.2 if c.rides else 0.0))
 
 
 ## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
