@@ -63,7 +63,7 @@ static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: fl
 		if far > l.done:
 			l.done = move_toward(l.done, far, dt / 34.0 * hot)
 		if l.done > 0.55 and l.loose > 0.35 and hot > 0.5:   # it sets: one block until somebody turns it
-			l.loose = move_toward(l.loose, 0.3, dt * 0.05)
+			l.loose = move_toward(l.loose, 0.3, dt * (0.05 if water > 0.5 or l.done < 0.93 else 0.003))      # once it has drunk all, what was loosened stays loose
 		if water > thirst * 1.2 and hot > 0.4 and l.starch > 0.12:             # a lot of boiling water takes the starch along
 			var gone := minf(l.starch - 0.12, dt * 0.012 * hot)
 			l.starch -= gone

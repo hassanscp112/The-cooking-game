@@ -249,7 +249,7 @@ func _stock(it: Item) -> void:
 func _lot_of(it: Item) -> Lot:
 	if not lots.has(it.id):
 		lots[it.id] = Lot.new(inside(it))
-		lots[it.id].clings = it.card.get("clings", 0.0)
+		lots[it.id].clings = it.card.get("clings", 1.15 if it.card.get("serves", false) or it.kind == "plate" else 0.0)      # a plate is carried askew, and a heap of rice stays where it is on it
 	return lots[it.id]
 
 
@@ -829,7 +829,7 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 	if h.get("done", 0.0) > 0.5:                             # it falls apart on its way, if it was washed
 		h.loose = maxf(h.loose, 0.85 * (1.0 - 0.7 * float(h.starch)))
 	var to: Variant = _aims[it.id][0] if _aims.has(it.id) else null
-	if is_instance_valid(to) and to.round_part() < 0.12:     # nobody has to hit a plate exactly
+	if is_instance_valid(to) and (to.round_part() < 0.12 or to.card.get("serves", false)):     # nobody has to hit a plate exactly
 		var r: float = inside(to)[-1][0]
 		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
 		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
@@ -837,7 +837,7 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 		var served: bool = h.get("done", 0.0) > 0.5          # cooked food is served as one heap, in the middle
 		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * (0.05 if served else 0.28) - lip) / t
 		v = Vector3(way.x, 0, way.z).limit_length(1.1)
-		wide = maxf(wide, minf(r * 0.62, 0.075) if served else r * 0.50)
+		wide = maxf(wide, minf(r * 0.45, 0.040) if served else r * 0.50)
 	drop(it.id, h, lip, v, at_lip, wide)
 
 

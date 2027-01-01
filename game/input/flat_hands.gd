@@ -509,14 +509,16 @@ func _turn(dt: float) -> void:
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
 		var y := Glide.ease_to(c.yaw, _yaw_v, to_yaw, 0.65, dt)
 		var p := Glide.ease_to(c.pitch, _pitch_v, atan2(d.y, Vector2(d.x, d.z).length()), 0.65, dt)
-		c.yaw = y.x
-		_yaw_v = y.y
-		c.pitch = p.x
-		_pitch_v = p.y
+		if not _eyes_stay:
+			c.yaw = y.x
+			_yaw_v = y.y
+			c.pitch = p.x
+			_pitch_v = p.y
 		_moved += drag.length()
 		_after = goal
 		_bend_was = c._bend
 	else:
+		_eyes_stay = false
 		_yaw_v = 0.0
 		_pitch_v = 0.0
 		_keep_looking()
@@ -609,6 +611,7 @@ func _look_in() -> Dictionary:
 
 
 var _peek := {}
+var _eyes_stay := false          # food comes onto the plate in your other hand: you go on looking into the pot, or the next click meant the ground behind it
 
 
 ## The head is still bending down or straightening up while you only aim: what you look at stays in the middle.
@@ -2724,6 +2727,7 @@ func _use() -> void:
 			var p := _pair()
 			if p:
 				_start_pair(p)
+				_eyes_stay = true
 		"add":
 			tray.start(over)
 			_take_too(tray.next)
