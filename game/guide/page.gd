@@ -228,9 +228,16 @@ func _point() -> void:
 	else:
 		way = (at - room.get_center()).normalized()
 		tip = at + way * (26.0 + 6.0 * beat)
+	if _on_button():                                         # on a phone that is a small button
+		way = Vector2.DOWN
+		tip = hud.away_at() - Vector2(0, hud.jump_wide() + 8.0 + 7.0 * beat)
 	var side := way.orthogonal()
 	draw_colored_polygon(PackedVector2Array([tip + way * 7.0, tip - way * 32.0 + side * 25.0, tip - way * 23.0, tip - way * 32.0 - side * 25.0]), Color(Hud.INK, _tip))
 	draw_colored_polygon(PackedVector2Array([tip, tip - way * 26.0 + side * 17.0, tip - way * 18.0, tip - way * 26.0 - side * 17.0]), Color(Hud.CARROT.lightened(0.12 + 0.10 * beat), _tip))
+
+
+func _on_button() -> bool:
+	return _sheet.get("key", "") == "away" and hud.touch and hud.can_put_away()
 
 
 ## over the thing, or over the place

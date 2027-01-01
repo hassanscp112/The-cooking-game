@@ -14,7 +14,7 @@ extends Node
 signal learned(key: String)      # done, or read: its page gets a tick
 
 const EVERY := 0.35              # seconds between two looks
-const MARKS := [["fetch", "water"], ["board", "none", "lay", "cut", "add", "more"], ["salt", "salt_more"], ["soft"], ["taste"], ["bowl", "wait", "serve"]]      # the parts of the first soup
+const MARKS := [["fetch", "water", "away"], ["board", "none", "lay", "cut", "add", "more"], ["salt", "salt_more"], ["soft"], ["taste"], ["bowl", "wait", "serve"]]      # the parts of the first soup
 const WATER := 1500.0            # millilitres: a small soup
 const SMALL := 0.030             # metres: a slice no thicker than this is soon soft
 const BIG := 0.042               # and this takes very long
@@ -161,6 +161,10 @@ func _soup() -> Dictionary:
 	_tasted = _tasted and kinds > 0                          # another soup, another taste
 	if ml < WATER * (1.0 if kinds == 0 else 0.3):
 		return _water(l, pot, held, ml)
+	if kinds == 0:                                           # with a bucket in one hand there is none left for the next things
+		for it: Item in held:
+			if it.kind in ["bucket", "jug"]:
+				return _step("away", 0, 1.0, null, it.home.origin + Vector3.UP * 0.1)
 	var food := _food_in(d)
 	if kinds == 0 or food < THIN or kinds < 2 and food < ALONE:
 		var more := _vegetables(pot, held, kinds, food)
@@ -220,7 +224,9 @@ func _vegetables(pot: Item, held: Array, kinds: int, food: float) -> Dictionary:
 	var big: Item = null
 	var small: Item = null
 	for it: Item in held:                                    # in the hand: a heap of pieces, or a board full of them
-		var all: Array = [it] + it.cargo if it.kind != "knife" else []
+		var all: Array = [it] + it.cargo
+		if it.kind in BLADES and it.cargo.size() < 3:        # one slice that clings to the blade is not on its way to the pot
+			all = []
 		for o: Item in all:
 			if _is_vegetable(o):
 				if _small(o):
@@ -312,7 +318,7 @@ func _eats(l: Liquids, pot: Item, held: Array) -> Dictionary:
 	for b: Item in held + _by_distance(kitchen.of("bowl")):
 		if b.kind != "bowl":
 			continue
-		var much: float = l.brews[b.id].amount() if l.brews.has(b.id) else 0.0
+		var much: float = l.brews[b.id].amount() if l.brews.has(b.id) and not _only_water(l.brews[b.id]) else 0.0
 		if much >= FULL and full == null:
 			full = b
 		elif much < FULL and (empty == null or b in held) and not (b.holders and b not in held):
@@ -325,12 +331,22 @@ func _eats(l: Liquids, pot: Item, held: Array) -> Dictionary:
 			return _step("serve", 5, 1.0, null)
 		if place == Vector3.INF and e._seen.get(n, {}).get("slip", false) and not e.slips[n].has("eats") and (g == null or g.who.has(n)):
 			place = Vector3(Evening.SPOTS[e.slips[n].spot], Kitchen.TOP + 0.02, Evening.SERVE_Z)
+	if full and full not in held and e and e.whose(full.global_position) >= 0:      # it stands there, and they are about to take it
+		return _step("serve", 5, 0.9, null)
 	if full and place != Vector3.INF:
 		return _step("serve", 5, 0.66, null if full in held else full, place if full in held else Vector3.INF)
 	if place == Vector3.INF:
 		return _step("wait", 5, 0.0, null)
 	var filled: float = l.brews[empty.id].amount() / FULL if empty and l.brews.has(empty.id) else 0.0
 	return _step("bowl", 5, 0.33 * filled, pot if empty in held else empty)
+
+
+## nobody has put soup in there
+static func _only_water(b: Brew) -> bool:
+	for k: String in b.parts:
+		if k != "water" and b.parts[k] > 1.0:
+			return false
+	return true
 
 
 func _step(key: String, step: int, part: float, of: Variant, at_ := Vector3.INF) -> Dictionary:
