@@ -1,7 +1,7 @@
 """Helper of s7_soil: the soils, what they look like, and the limits each of them lives in.
 
 Groups of the World Reference Base (WRB 2022). A limit is soft: near it both neighbours can lie. The soil that suffers least wins (the same way step 8 finds the biomes).
-The limits are written down from books (FAO 2001, Lecture notes on the major soils of the world; Jenny 1941; WRB 2022). Learned on the Americas: the first number of each line, how common the soil is (s7_measure.py learn)."""
+The limits are written down from books (FAO 2001, Lecture notes on the major soils of the world; Jenny 1941; WRB 2022). Learned on the Americas: only the first number of each line, how common the soil is."""
 import numpy as np
 ln = np.log
 

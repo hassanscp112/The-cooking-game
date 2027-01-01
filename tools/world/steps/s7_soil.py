@@ -55,14 +55,16 @@ def good(S, kind):
 
 
 def run(w, log=print):
-    t = time.time(); land = w.get('land'); S, X, row, col = chances(w); kinds = np.array(sorted(FOOD)); pick = np.full(S.shape, -60., 'f4'); pick[:, kinds] = S[:, kinds] + PATCHY * luck(w, row, col, len(kinds)); kind = pick.argmax(1)
+    t = time.time(); land = w.get('land')
+    if not (land == 1).any(): w.put('soil', np.zeros((H, W))); w.put('fertile', np.zeros((H, W))); log('soil: no land'); return
+    S, X, row, col = chances(w); kinds = np.array(sorted(FOOD)); pick = np.full(S.shape, -60., 'f4'); pick[:, kinds] = S[:, kinds] + PATCHY * luck(w, row, col, len(kinds)); kind = pick.argmax(1)
     soil = np.zeros((H, W), 'u1'); soil[row, col] = kind; fertile = np.zeros((H, W), 'f4'); fertile[row, col] = good(S, kind); water, ice = land == 2, np.zeros(land.shape, bool)
     if w.has('lake'): water |= np.isin(w.get('lake'), (1, 2))
     if w.has('glacier'): ice = np.asarray(w.get('glacier')) > ICE
     else: ice[row, col] = X['hot'] < 0                        # where no month thaws the snow piles up
     for here, code in ((water, 31), (ice, 30)): here &= land > 0; soil[here] = code; fertile[here] = 0
     w.put('soil', soil); w.put('fertile', fertile); a = np.broadcast_to(w.area()[:, None], soil.shape); n = np.bincount(soil[land > 0], a[land > 0], 32); w.tell('soils', {SOILS[k][1]: dict(share=round(float(n[k] / n[1:30].sum()), 4), fertile=round(float(FOOD[k]), 2), colour='#' + SOILS[k][2], bank=SOILS[k][3]) for k in np.argsort(-n) if k in FOOD})
-    log(f'soil: {len(row)} squares of land, {(n[1:30] > 0).sum()} kinds, commonest ' + ', '.join(f'{SOILS[k][1]} {100 * n[k] / n[1:30].sum():.0f} %' for k in np.argsort(-n[:30])[:5]) + f', {time.time() - t:.0f} s')
+    log(f'soil: {len(row)} squares of land, {(n[1:30] > 0).sum()} kinds, commonest ' + ', '.join(f'{SOILS[k][1]} {100 * n[k] / n[1:30].sum():.0f} %' for k in np.argsort(-n[:30])[:5] if k) + f', {time.time() - t:.0f} s')
 
 
 def soil_on(w, row, col, ground, patch=None):

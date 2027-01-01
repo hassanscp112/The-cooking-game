@@ -38,13 +38,32 @@ def measure(w, Q=None, ok=None):
     return Q, ok
 
 
-def picture(w, path, Q, ok):
-    from PIL import Image, ImageDraw
-    pal = np.zeros((32, 3)); pal[0] = (24, 40, 66)
+def real_good(Q):
+    """How well plants grow on the real ground: the same sum as for ours (s7_kinds.food), out of what was measured in the ground itself."""
+    g = np.load(f'{EARTH}/ground.npz'); f = lambda n: np.nan_to_num(g[n].astype('f4'), nan=0.); roots = sum(Q[k] * HOLDS[k][10] for k in HOLDS); light = 1 - .7 * Q[2] - .4 * Q[1] - .3 * Q[18]      # peat, frozen moss and ash are light: a metre of them holds less than its weight in % says
+    return food(f('ph'), f('sand'), f('clay'), f('coarse'), f('carbon') * light, f('cec') * light, f('teb') * light, f('lime'), f('salt'), f('sodium_low'), roots)
+
+
+def how_good(w, Q, ok):
+    r = real_good(Q); o = w.get('fertile').astype('f4'); ok = ok & (w.get('soil') > 0) & (w.get('soil') < 30); A = np.broadcast_to(w.area()[:, None], r.shape); west = np.broadcast_to(lons(W)[None] < -30, r.shape); wide = lambda a: gaussian_filter((a * ok).astype('f4'), 5, mode=md) / np.maximum(gaussian_filter(ok.astype('f4'), 5, mode=md), 1e-3)
+    def same(a, b, k): x, y, v = a[k], b[k], A[k]; x, y = x - np.average(x, weights=v), y - np.average(y, weights=v); return (v * x * y).sum() / np.sqrt((v * x * x).sum() * (v * y * y).sum())
+    print('how well plants grow, likeness to the real ground (1 = the same): ' + ', '.join(f'{n} {same(o, r, k & ok):.2f}, in the mean of 100 km {same(wide(o), wide(r), k & ok):.2f}' for n, k in (('west', west), ('east', ~west)))); return r
+
+
+def picture(w, path, Q, ok, r):
+    from PIL import Image, ImageDraw, ImageFont
+    pal = np.zeros((32, 3)); pal[0] = (24, 40, 66); cut = slice(60, 850)
     for k, v in SOILS.items(): pal[k] = [int(v[2][i:i + 2], 16) for i in (0, 2, 4)]
-    real = np.where(ok, Q.argmax(0), np.where(w.get('soil') > 0, 30, 0)); ims = [pal[c][50:880].astype('u1') for c in (w.get('soil'), real)]; im = Image.fromarray(np.concatenate(ims, 0)); im.save(path)
+    c, o = w.get('soil'), w.get('fertile'); real = np.where(ok, Q.argmax(0), np.where(c > 0, np.where(c == 31, 31, 30), 0)); ramp = np.array([[226, 214, 186], [196, 190, 112], [98, 146, 66], [22, 84, 34]], 'f4')
+    def green(f, no): v = np.clip(f * 3.4, 0, 2.999); i = v.astype(int); q = ramp[i] + (ramp[i + 1] - ramp[i]) * (v - i)[..., None]; q[c == 0] = pal[0]; q[no] = pal[30]; q[c == 31] = pal[31]; return q
+    S = 2048; h = 790; im = Image.new('RGB', (2 * S + 60, 2 * h + 430), (250, 248, 243)); d = ImageDraw.Draw(im); font = lambda s: ImageFont.truetype('DejaVuSans.ttf', s)
+    for i, (a, t) in enumerate(((pal[c], 'Our soils, worked out from climate, rock, slope and time'), (pal[real], 'The real soils of the Earth (the commonest in every square)'), (green(o, (c >= 30)), 'How well plants grow on them: ours'), (green(r, ~ok & (c > 0)), 'How well plants grow: from what was measured in the real ground'))):
+        x, y = 20 + (i % 2) * (S + 20), 70 + (i // 2) * (h + 70); im.paste(Image.fromarray(a[cut].astype('u1')), (x, y)); d.text((x + 6, y - 50), t, fill=(40, 36, 30), font=font(34))
+    y = 2 * (h + 70) + 20
+    for i, k in enumerate(k for k in SOILS if k < 31): x = 30 + (i % 7) * 585; yy = y + (i // 7) * 64; d.rectangle((x, yy, x + 56, yy + 42), fill=tuple(int(v) for v in pal[k]), outline=(90, 84, 76)); d.text((x + 68, yy + 4), SOILS[k][1], fill=(40, 36, 30), font=font(28))
+    im.save(path)
 
 
 if __name__ == '__main__':
-    w = World('earth'); Q, ok = measure(w)
-    if len(sys.argv) > 2: picture(w, sys.argv[2], Q, ok)
+    w = World('earth'); Q, ok = measure(w); r = how_good(w, Q, ok)
+    if len(sys.argv) > 2: picture(w, sys.argv[2], Q, ok, r)
