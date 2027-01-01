@@ -183,6 +183,11 @@ func _dry_ones() -> void:
 func _in_a_basket() -> void:
 	await _with_mortar()
 	_fill({tomato = 3, onion = 2, egg = 2, bag_mortar_box = 1, butter_pot = 1})
+	var says := []
+	for q: float in [1.0, 0.5, 0.0]:
+		_empties(q)
+		says.append(load("res://input/jobs/a_market_take.gd").left_at_home(m, BOX))
+	check("in the shop one reads how full they are", says == ["All are full at the cart", "Some are half full at the cart", "Some are nearly empty at the cart"], says)
 	check("one fits in with the rest", b.things.size() == 9 and not b.room("bag_mortar_box") and b.room("tomato"), b.things.size())
 	var box: Dictionary = b.things.filter(func(e: Dictionary) -> bool: return e.kind == "bag_mortar_box")[0]
 	var nearest := INF
