@@ -1,6 +1,8 @@
 extends "res://tests/pan_play.gd"
 ## Like pan_play.tscn, to look at food while it cooks, from right above and as near as a cook bends down:
 ##   near [HIGH] [BACK] [FOV] (the camera over the pan), where_all (the places of all stations)
+## and to film it, with --write-movie: the cook stands at the pan (cook), takes the turner (take pan_turner), stirs (sweep), turns pieces over
+## (turn_each), while the fire works so many times faster (lapse)
 
 
 func _do(line: String) -> void:
@@ -55,6 +57,58 @@ func _do(line: String) -> void:
 					t.turn_over(b, Vector3(cos(a), 0, sin(a)))
 					b.v += (to - in_it) * Vector3(1, 0, 1) * (Tumble.G / (2.0 * b.v.y))
 				await super._do("wait 0.9")
+		"cook":                                              # cook [SIDE] [BACK]: I stand at the pan and look into it
+			var p := InPan.pan(k).global_position
+			k.my_cook().place = Vector2(p.x + (float(w[1]) if w.size() > 1 else 0.0), p.z - (float(w[2]) if w.size() > 2 else 0.62))
+			await _look(func() -> Vector3: return InPan.pan(k).global_position + Vector3.UP * 0.02, 0.4)
+		"lapse":                                             # lapse SECONDS SPEED: the film goes on, the fire works so many times as fast
+			_speed = float(w[2])
+			await super._do("wait " + w[1])
+			_speed = 1.0
+		"speed":                                             # speed X: from now on, while I do something else
+			_speed = float(w[1])
+		"clip":                                              # clip NAME: from here on it is filmed. endclip: that was it. It says which pictures of the film these are
+			RenderingServer.render_loop_enabled = true
+			print("CLIP %s from %d" % [w[1], Engine.get_process_frames()])
+		"endclip":
+			print("CLIP ends %d" % Engine.get_process_frames())
+			RenderingServer.render_loop_enabled = false
+		"crack_one":                                         # crack_one X Z: an egg out of the nest, by hand, over this place in the pan
+			var shell: EggShell = k.items.filter(func(x: Item) -> bool: return x is EggShell and x.shelved)[0]
+			await _look(func() -> Vector3: return shell.global_position + Vector3.UP * 0.01, 0.4)
+			await super._do("click")
+			await super._do("wait 0.5")
+			await _look(func() -> Vector3: return InPan.pan(k).global_position + Vector3(float(w[1]), 0.02, float(w[2])), 0.4)
+			k.flat.grip = true
+			await super._do("wait 0.45")
+			k.flat.grip = false
+			await super._do("wait 0.2")
+			k.flat.grip = true
+			await super._do("wait 0.1")
+			await super._do("drag 0 0.24 0.4")
+			await super._do("wait 0.15")
+			k.flat.grip = false
+			await super._do("wait 0.4")
+		"drop_it":                                           # what is in my hand goes back to where it belongs
+			await super._do("home")
+		"sweep":                                             # sweep SECONDS: I stir with what is in my hand
+			k.flat.look_to(InPan.pan(k).global_position + Vector3.UP * 0.01)
+			k.flat.grip = true
+			await super._do("wait 0.05")
+			var t_ := 0.0
+			while t_ < float(w[1]):
+				await get_tree().process_frame
+				var dt := get_process_delta_time()
+				t_ += dt
+				k.flat.drag += Vector2(cos(t_ * 5.2) * 0.62, sin(t_ * 7.1) * 0.34) * dt
+			k.flat.grip = false
+			await super._do("wait 0.3")
+		"turn_each":                                         # turn_each [MOST]: a click of the turner for each piece
+			var bits: Array = (_fry().irons[InPan.pan(k).id] as Skillet).t.bits.duplicate()
+			for b: Tumble.Bit in bits.slice(0, int(w[1]) if w.size() > 1 else 9):
+				await _look(func() -> Vector3: return b.at.origin, 0.25)
+				await super._do("click")
+				await super._do("wait 0.55")
 		"clean":                                             # an empty pan, all food in it gone
 			_clean()
 		"try":                                               # try KIND HOW [HEAT] [OIL] [SECONDS,SECONDS ...] [turn]: HOW is whole, sliced, half or chopped. One picture after each. turn: somebody turns it over before each
@@ -63,6 +117,28 @@ func _do(line: String) -> void:
 			await _at(w[1], w[2], w[3], w[4] if w.size() > 4 else "0,30,60")
 		_:
 			await super._do(line)
+
+
+var _speed := 1.0                # so many times as fast as life
+var _more := 0.0
+var _where := "pan"              # which station that is, and what lies there
+var _some: Array[Item] = []
+var _on: OnStation
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	if _speed <= 1.0 or main.kitchen == null:
+		return
+	if _on == null:
+		_on = OnStation.new(main.kitchen)
+	_more += dt * (_speed - 1.0)
+	var h := 0.125 if _where == "pan" else 0.25
+	while _more >= h:
+		_more -= h
+		_on.step(_where, _some, h)
+	if _where == "pan":
+		_fry()._report()
 
 
 func _stir(secs: float, far: float) -> void:
@@ -205,6 +281,8 @@ func _at(station: String, kinds: String, how: String, at: String) -> void:
 	for kind in kinds.split("+"):
 		some.append_array(on.pieces(kind, how, 2 if station == "skewer" else 5))
 	some = await on.put(station, some)
+	_where = station
+	_some = some
 	if some.is_empty():
 		print(station, " does not take ", kinds)
 		return
