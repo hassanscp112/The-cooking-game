@@ -504,6 +504,9 @@ func _do(c: String) -> void:
 		"shown":                                            # shown LABEL: who shows what here
 			var sh := Showing.at(main.kitchen)
 			print("SHOWN %s %s" % [w[1], " ".join(_sorted(sh.all.keys()).map(func(c: int) -> String: return "%d:%s:%s" % [main.kitchen.cooks[c].seat, sh.all[c].kind, sh.all[c].word.replace(" ", "_")]))])
+		"bigpot":                                           # bigpot LABEL: how far the cooks' big pot is tipped, degrees, and how much is in it
+			var hu := main.kitchen.thing(Tripod.POT) as Hung
+			print("BIGPOT %s %d %d" % [w[1], roundi(rad_to_deg(hu.tip)), roundi((main.kitchen.get_node("Liquids") as Liquids).brews[Tripod.POT].amount())])
 		"oldcarts":                                         # oldcarts NAME NAME ..: so many old carts are laid aside. oldcart I: the page of this one
 			for i in w.size() - 1:
 				Saved._put({game = "", cart = {day = 3 + i * 5, coins = 41 + i * 137, name = w[i + 1].replace("_", " ").replace("-", ""), parts = {Journey = {}} if i % 3 == 1 else {}}}, "%s%s/day_%d_%d.save" % [Saved.dir, Saved.ASIDE, 3 + i * 5, 1000 - i])

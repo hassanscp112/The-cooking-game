@@ -3,7 +3,7 @@ extends "res://tests/beginner.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_waits, _claims, _shows, _misses]
+	return [_waits, _claims, _shows, _misses, _tips, _tips_round, _tips_some]
 
 
 ## alone the world waits behind the slate, with a friend it doesn't
@@ -249,4 +249,124 @@ func _misses() -> void:
 
 func _before(at: Vector3) -> void:
 	await stand(at.x, at.z + 0.75, at)
+	await wait(0.6)
+
+
+## the big pot: hold on to its rim without moving, and it tips over in its ears
+func _tips() -> void:
+	var pot: Hung = k.thing(Tripod.POT)
+	var l: Liquids = k.get_node("Liquids")
+	var f := k.flat
+	_soup(9000.0)
+	var it := thing("carrot")
+	it.shelve(false) if it.shelved else null
+	it.freeze = false
+	it.global_position = pot.global_position + Vector3(0.05, 0.42, 0)
+	it.reset_physics_interpolation()
+	await wait(1.5)
+	check("a whole carrot swims in it", l.bits.of_things(pot.id).has(it.id), it.global_position - pot.global_position)
+	await _at_pot(pot, 0.0)
+	check("one is told how", f.job == "push" and main.hud._more == "Hold still to tip it out", [f.job, main.hud._more, main.hud._word])
+	f.grip = true
+	await wait(0.25)
+	check("nothing at first", main.hud._ring_now.is_empty())
+	await wait(0.9)
+	check("holding still: a ring fills", main.hud._ring_now.get("word", "") == "Tip it out" and pot.tip == 0.0, main.hud._ring_now)
+	var was: float = l.brews[pot.id].amount()
+	f.grip = false
+	await wait(1.0)
+	check("let go before it is full: nothing happened", pot.tip == 0.0 and l.brews[pot.id].amount() > was - 30.0, [pot.tip, l.brews[pot.id].amount()])
+	# a push stays a push
+	await _at_pot(pot, 0.0)
+	f.grip = true
+	await wait(0.3)
+	for i in 12:
+		f.drag += Vector2(0.01, 0.0)
+		await get_tree().process_frame
+	await wait(2.5)
+	check("whoever pushes only pushes", pot.tip == 0.0 and pot.lean.length() > 0.03, [pot.tip, pot.lean])
+	f.grip = false
+	await wait(2.0)
+	await _once_over(pot, 0.0, it)
+	await _at_pot(pot, 0.0)
+	check("nothing in it: nothing is said", main.hud._more == "", main.hud._more)
+	f.grip = true
+	await wait(2.5)
+	check("and it doesn't tip", pot.tip == 0.0)
+	f.grip = false
+
+
+## from every side of the fire
+func _tips_round() -> void:
+	for a: float in [70.0, 180.0, -125.0]:
+		await _once_over(k.thing(Tripod.POT), a)
+
+
+func _soup(ml: float) -> void:
+	(k.get_node("Liquids") as Liquids).brews[Tripod.POT] = Brew.new({water = ml * 0.9, tomato = ml * 0.1}, 90.0)
+
+
+func _once_over(pot: Hung, a: float, it: Item = null) -> void:
+	var l: Liquids = k.get_node("Liquids")
+	var f := k.flat
+	_soup(9000.0)
+	await _at_pot(pot, a)
+	f.grip = true
+	var far := 0.0
+	var hand := 0.0
+	for i in 60 * 5:
+		await get_tree().process_frame
+		if i > 200 and l.brews[pot.id].amount() < 40.0 and absf(pot.tip) > 1.83:
+			break
+		if absf(pot.tip) > 0.3:
+			hand = maxf(hand, k.my_cook().hands[0].aim.origin.distance_to(pot.global_transform * Vector3(0, Hung.EARS, 0)))
+		far = maxf(far, absf(pot.tip))
+	var me := (pot.hanging(Vector2.ZERO).affine_inverse() * k.my_cook().head).z
+	check("from %d degrees: it tips away from you" % a, far > 1.8 and signf(pot.tip) == -signf(me), [far, pot.tip, me])
+	check("the handle hangs on upright", pot.bail.visible and (pot.bail.global_basis.y.normalized().y > 0.97), pot.bail.global_basis.y)
+	check("the hand stays at it", hand < 0.55, hand)
+	if it:
+		await wait(2.0)
+		check("the carrot has fallen out, too", not l.bits.of_things(pot.id).has(it.id) and it.global_position.y < 0.5, it.global_position - pot.global_position)
+	check("and it is empty", l.brews[pot.id].amount() < 40.0, l.brews[pot.id].amount())
+	f.grip = false
+	await wait(1.6)
+	check("let go: it hangs as before", pot.tip == 0.0 and not pot.bail.visible and pot.skin.mesh == pot._whole and pot.pull == Vector2.INF, [pot.tip, pot.pull])
+
+
+## only some of it, and a friend does it
+func _tips_some() -> void:
+	var pot: Hung = k.thing(Tripod.POT)
+	var l: Liquids = k.get_node("Liquids")
+	var f := k.flat
+	_soup(14000.0)
+	await _at_pot(pot, 0.0)
+	f.grip = true
+	while absf(pot.tip) < 0.95:
+		await get_tree().process_frame
+	await wait(0.3)
+	f.grip = false
+	await wait(2.0)
+	var left: float = l.brews[pot.id].amount()
+	check("let go halfway: the rest stays in", left > 500.0 and left < 12500.0, left)
+	# a friend does it, and goes in the middle of it
+	pot._hear_tip(1.2)
+	await wait(0.8)
+	check("a friend tips it: here, too", pot.tip > 0.8, pot.tip)
+	await wait(2.5)
+	check("the friend is gone: it comes back by itself", pot.tip == 0.0, pot.tip)
+	var big: Hung = k.thing(CampTripod.BIG)
+	check("the travelers' own can't be tipped", not big.may_tip())
+	big._hear_tip(1.2)
+	await wait(0.4)
+	check("by nobody", big.tip == 0.0)
+	pot._hear_tip(NAN)
+	check("nor by nonsense", pot._tip_to == 0.0)
+
+
+## before the big pot, `a` degrees round it, looking at its rim
+func _at_pot(pot: Hung, a: float) -> void:
+	var r := deg_to_rad(a)
+	var at := pot.global_position + Vector3(sin(r), 0, cos(r)) * 0.95
+	await stand(at.x, at.z, pot.global_position + Vector3(sin(r) * 0.28, 0.22, cos(r) * 0.28))
 	await wait(0.6)

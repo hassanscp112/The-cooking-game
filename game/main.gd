@@ -535,7 +535,7 @@ func _hints() -> void:
 		return
 	hud.row(Steps.now(kitchen))
 	var easy := f._job as EasyJob if f.state in [FlatHands.FREE, FlatHands.CARRY, FlatHands.WORK] else null
-	hud.ring(easy.ring() if easy else {}, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF)
+	hud.ring(easy.ring() if easy else f._job.ring() if f.state == FlatHands.WORK and f._job else {}, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF)
 	if easy:                                                   # the ring says all there is to say
 		hud.aim("easy", false, true)
 		hud.named("")
@@ -559,7 +559,7 @@ func _hints() -> void:
 	if lost:
 		hud.named(lost.word, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, lost.more, Cook.COLORS[lost.cook.seat % 4].lightened(0.45) if lost.cook else Marks.CHALK)
 	else:
-		hud.named((says if says else Deeds.line(what, Names.of(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if says else "")
+		hud.named((says if says else Deeds.line(what, Names.of(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if f._job and not f.working() else "")
 	hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, f._job == null and what in ["", "put", "throw", "sure", "offer"] or what == "put", f.laying.can_turn())
 

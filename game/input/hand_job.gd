@@ -85,13 +85,18 @@ func fits_back(_held: Item, _hit: Dictionary) -> bool:
 	return false
 
 
-## what stands under the dot while one only looks, if it isn't the name of a thing; and a smaller line under that
+## what stands under the dot while one only looks, if it isn't the name of a thing; and a smaller line under that, or under the name
 func says() -> String:
 	return ""
 
 
 func more() -> String:
 	return ""
+
+
+## a ring that fills up while you keep holding, or {}: {what, word, part 0..1, knocks, grey, busy}, see Hud.ring(). For what must not begin by accident
+func ring() -> Dictionary:
+	return {}
 
 
 var no_place := false                                         # this one only works on things: nobody needs to ask it again about places
