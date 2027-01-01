@@ -1,6 +1,6 @@
 extends "res://market/tests/buy.gd"
 ## A full basket is unloaded with one press, a handful at a time, and a bag is poured into its jar:
-##   godot --headless --fixed-fps 60 res://stock/tests/unload.tscn -- [_basket ..., _empty_bags]        OUT=dir: what the cook sees of it, and a friend, on a screen
+##   godot --headless --fixed-fps 60 res://stock/tests/unload.tscn -- [_basket ...]        OUT=dir: what the cook sees of it, and a friend, on a screen
 
 const FOODS := ["tomato", "potato", "garlic", "lentils", "oil", "black_pepper", "flour", "honey"]
 
@@ -13,7 +13,7 @@ var _dir := ""
 
 func tests() -> Array[Callable]:
 	super()
-	return [_basket, _a_bag_in_the_hand, _what_is_full_stays, _an_empty_crate, _walks_away, _is_saved, _endless]
+	return [_basket, _a_bag_in_the_hand, _what_is_full_stays, _an_empty_crate, _walks_away, _is_saved, _endless, _empty_bags]
 
 
 func _begins(journey := true) -> void:
