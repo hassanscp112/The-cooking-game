@@ -171,15 +171,18 @@ class Ground:
         s.room = np.zeros(len(s.z)); s.laid = np.zeros(len(s.z), 'f4'); s.years = 0.; s.gone = np.zeros(len(s.z), 'f4')
 
     def sea(s):
-        s.wet = shores(s.z, s.wet, s.zero, s.h); return s.wet if s.rim is None else (s.wet | s.rim).astype('u1')
+        from scipy.ndimage import label
+        s.wet = shores(s.z, s.wet, s.zero, s.h); n, k = label(s.wet.reshape(s.h, s.w), np.ones((3, 3))); n = n.ravel()                     # pieces of the sea that deltas have cut off are lakes from now on
+        if k > 1: size = np.bincount(n, s.area) / 1e6; low = np.full(k + 1, 1e9, 'f4'); np.minimum.at(low, n, s.z); s.wet = s.wet * ((size > 2e4) | (low < s.zero - 400))[n].astype('u1')
+        return s.wet if s.rim is None else (s.wet | s.rim).astype('u1')
 
-    def water(s, rounds=3):
+    def water(s, rounds=3, quick=False):
         from s6_flow import settle
         k = 1 / 3.1557e7; own = s.run * s.area * k; dry = np.maximum(s.thirst + s.run, 0) * s.area * k; known = np.where(s.z > s.zero, s.room, 0)
-        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven)
+        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven, quick)
 
     def step(s, years, rounds=5, float_up=True, look=True):
-        if look: s.water(1)
+        if look: s.water(quick=True)
         before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
         h0 = s.z + np.where(s.sink > 0, 0, s.lift * years).astype('f4'); closed = (s.sink > 0) & (s.ends == 0); h0[closed] += s.lift[closed] * years
         wet = np.maximum(s.q, 0) * 3.1557e7; F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')

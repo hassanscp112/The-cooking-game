@@ -164,16 +164,51 @@ def hollows(z, level, down, order, far, area, dry, q, cut, deep=1.):
     return pits, room
 
 
-def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0.):
+@njit(cache=True, nogil=True)
+def runs_over(pits, q, room, free, root):
+    """Which closed hollows get more than they can take, counting what runs over into them from others. free: where water would go if nothing were closed, root: the end of every cell's water now."""
+    n = len(pits); to = np.full(n, -1, np.int64); num = {np.int64(-1): np.int64(-1)}
+    for i in range(n): num[pits[i]] = i
+    for i in range(n):
+        c = pits[i]; k = 0
+        while c >= 0 and root[c] == pits[i] and k < 100000: c = free[c]; k += 1
+        if c >= 0 and root[c] >= 0: to[i] = num.get(np.int64(root[c]), np.int64(-1))
+    gets = np.array([q[p] for p in pits]); over = np.zeros(n, np.bool_); first = gets.copy()
+    for t in range(200):
+        more = first.copy(); change = False
+        for i in range(n):
+            if over[i] and to[i] >= 0: more[to[i]] += gets[i]
+        for i in range(n):
+            if not over[i] and more[i] > room[pits[i]]: over[i] = True; change = True
+        gets = np.minimum(more, 1e7)
+        if not change and t > 2: break
+    return over
+
+
+def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., quick=False):
     """ways() again and again, with an end for water in every hollow that the sun can empty faster than rivers fill it.
-    A hollow that gets more than it can take after all runs over and is opened again, for good."""
-    sink, room, open_ = sea.copy(), np.zeros(len(z)), np.zeros(len(z), bool)
+    A hollow that gets more than it can take after all runs over and is opened again, for good.
+    quick: looks once, and only tells in `room` which hollows to close and open the next time."""
+    sink, room, open_ = sea.copy(), np.zeros(len(z)), np.zeros(len(z), bool); free = None if quick else ways(z, sea, far, uneven)[0]
     if known is not None: sink[known > 0] = 1; room[:] = known
-    for i in range(rounds):
-        down, level, order = ways(z, sink, far, uneven); q = gather(own, down, order)
-        over = (sink > sea) & (q > room); open_ |= over; sink[over] = 0; room[over] = 0
-        pits, most = hollows(z, level, down, order, far, area, dry, q, cut); pits = np.array(pits, np.int64); most = np.array(most); k = ~open_[pits] if len(pits) else np.zeros(0, bool); new = pits[k]
-        if not over.any() and not len(new): break
+    i = 0
+    while True:
+        down, level, order = ways(z, sink, far, uneven); q = gather(own, down, order); ends = np.nonzero(sink > sea)[0]
+        if quick: over = ends[q[ends] > room[ends]]
+        elif len(ends): over = ends[runs_over(ends, q, room, free, roots(down, order))]
+        else: over = ends
+        if i >= rounds + 3: break                                    # those that still run over stay closed this time
+        open_[over] = True; room[over] = 0
+        if quick:
+            pits, most = hollows(z, level, down, order, far, area, dry, q, cut)
+            if len(pits): room[np.array(pits, np.int64)] = np.maximum(most, 1e-9)
+            break
+        sink[over] = 0
+        if i >= rounds:                                              # from now on hollows are only opened, so that it ends
+            if len(over): i += 1; continue
+            break
+        pits, most = hollows(z, level, down, order, far, area, dry, q, cut); pits = np.array(pits, np.int64); most = np.array(most); k = ~open_[pits] if len(pits) else np.zeros(0, bool); new = pits[k]; i += 1
+        if not len(over) and not len(new): break
         sink[new] = 1; room[new] = most[k]
     return down, level, order, q, sink, room
 
@@ -207,6 +242,23 @@ def closed_lakes(z, pits, q, loss, flat, hh):
 
 
 @njit(cache=True, nogil=True)
+def through_bays(down, wet, open_, hh):
+    """Long narrow bays (drowned valleys) are the end of a river to the sea, but on bigger cells they count as land. This lets the water in them go on to the open sea, the shortest way through the bay.
+    wet: fine cells of the sea, open_: those that lie in big cells of the sea. Writes into down."""
+    n = len(down); w = n // hh; line = np.empty(n, np.int32); m = 0; seen = np.zeros(n, np.uint8)
+    for c in range(n):
+        if wet[c] and open_[c]: line[m] = c; m += 1; seen[c] = 1
+    i = 0
+    while i < m:
+        c = line[i]; i += 1; r, x = c // w, c % w
+        for k in range(8):
+            rr = r + DY[k]
+            if rr < 0 or rr >= hh: continue
+            o = rr * w + (x + DX[k]) % w
+            if wet[o] and not seen[o]: seen[o] = 1; down[o] = c; line[m] = o; m += 1
+
+
+@njit(cache=True, nogil=True)
 def coarser(down, q, sea, hh, k):
     """The same net on cells k times bigger. Every big cell speaks for the biggest river in it, and drains to the big cell whose biggest river that one joins first (Eilander and others 2021).
     Gives down and the flow. sea: 1 for big cells that are sea; rivers end there."""
@@ -223,3 +275,21 @@ def coarser(down, q, sea, hh, k):
             o = (c // w) // k * W + (c % w) // k
             if o != b and (mouth[o] == c or sea[o]): to[b] = o; break
     return to, flow
+
+
+@njit(cache=True, nogil=True)
+def from_ends(down):
+    """All cells of a net, every one after the cell it drains to."""
+    n = len(down); many = np.zeros(n, np.int32); order = np.empty(n, np.int32); m = 0
+    for c in range(n):
+        if down[c] >= 0: many[down[c]] += 1
+    for c in range(n):
+        if many[c] == 0: order[m] = c; m += 1
+    i = 0
+    while i < m:
+        p = down[order[i]]; i += 1
+        if p >= 0:
+            many[p] -= 1
+            if many[p] == 0: order[m] = p; m += 1
+    assert m == n                                                        # else water runs in a ring
+    return order[::-1]

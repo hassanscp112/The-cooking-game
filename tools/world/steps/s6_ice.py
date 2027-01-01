@@ -74,11 +74,13 @@ def spread_out(H, bed, grow, live, area_side, years, flow, sea, calve, wrap, sin
     return H, sunk, speed, n
 
 
-def colder(lat, sea_km, open_km, land=4., high=13., near_sea=3., within=900., dry=1500., least=.3, start=20.):
+def colder(lat, sea_km, open_km, summer, land=4., high=13., near_sea=3., within=900., dry=1500., least=.3, start=20., mild=8., warm=20., keep=.25):
     """Summers of an ice age, where no ice lies: `land` C colder at the equator, `land + high` from 60 degrees on, `near_sea` more near the sea, because cold seas freeze over
-    or lose their warm currents (Tierney and others 2020). sea_km: way to the sea, open_km: to the deep sea that is free of ice all year today; far from it little snow is left.
-    Gives the change in C and what is left of snow and rain."""
-    far = np.clip((np.abs(lat) - start) / (60 - start), 0, 1); cold = -(land + far * (high + near_sea * np.exp(-sea_km / within))); return cold.astype('f4'), np.maximum(np.exp(-np.maximum(open_km - 500, 0) / dry), least).astype('f4')
+    or lose their warm currents (Tierney and others 2020). Where summers are warm today (summer: C of the warmest month at the height of the sea), snow is gone early and can't cool them
+    so much: from `mild` to `warm` degrees `high` falls to the share `keep`. So ice begins where summers are cool, and inner Siberia and Alaska stay free. sea_km: way to the sea,
+    open_km: to the deep sea that is free of ice all year today; far from it little snow is left. Gives the change in C and what is left of snow and rain."""
+    far = np.clip((np.abs(lat) - start) / (60 - start), 0, 1); cool = np.clip((warm - summer) / (warm - mild), keep, 1); cold = -(land + far * (high * cool + near_sea * np.exp(-sea_km / within)))
+    return cold.astype('f4'), np.maximum(np.exp(-np.maximum(open_km - 500, 0) / dry), least).astype('f4')
 
 
 def ice(bed, temp, fall, ground, side, years, deep=1500., sea=0., start=None, wrap=True, sinks=True, drier=.05, flow=FLOW, calve=2., melt=MELT, ok=None, dark=1.):
@@ -95,7 +97,7 @@ def ice_age(bed, temp, fall, ground, lat, side, sea=-110., stages=7, years=12000
     from scipy.ndimage import gaussian_filter as gf, distance_transform_edt as edt
     lie = np.zeros(bed.shape, 'f4') if start is None else start; m = ('nearest', 'wrap') if wrap else 'nearest'; pad = bed.shape[1] // 2 if wrap else 1; km = side / 1000
     way = lambda x: edt(np.pad(~x, ((0, 0), (pad, pad)), mode='wrap' if wrap else 'edge'))[:, pad:-pad] * km
-    deep = bed < sea - 300; cold, left = colder(lat, way(bed < 0), way(deep & (np.abs(lat) < 60 if frozen is None else frozen < .5)), **colds)
+    deep = bed < sea - 300; cold, left = colder(lat, way(bed < 0), way(deep & (np.abs(lat) < 60 if frozen is None else frozen < .5)), temp.max(0) + np.maximum(ground, 0) * FALL, **colds)
     thirst = np.clip(temp + 5, 0, None).sum(0) * 4.2; bare = gf(((fall.sum(0) < parched * thirst) & (bed > 0)).astype('f4'), dust_km * 1000 / side / 2, mode=m)      # Oudin's formula with a middling sun
     fast, stay, more = (np.zeros(bed.shape, 'f4') for _ in range(3))
     for i in range(stages):
