@@ -127,6 +127,7 @@ func _ready() -> void:
 	b.setup("bucket", BUCKET, _bucket_place(), kitchen)
 	kitchen.add_item(b)
 	kitchen.child_entered_tree.connect(_new_piece)
+	kitchen.went.connect(_vessel_gone)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_round()
 	_fill()
@@ -153,6 +154,12 @@ func _bucket_place() -> Transform3D:
 func look_again() -> void:
 	_known = -1
 	_look_round()
+
+
+## At once, not only with the next look round: between the two somebody asks every vessel, and this one is no more by then.
+## A new list, because somebody may be going through the old one right now
+func _vessel_gone(id: int) -> void:
+	_vessels = _vessels.filter(func(v: Variant) -> bool: return is_instance_valid(v) and v.id != id)
 
 
 ## new things on the table?
