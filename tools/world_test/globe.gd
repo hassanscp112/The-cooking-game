@@ -65,7 +65,9 @@ static func _back(n: Node, by: Vector3, moved: bool) -> void:
 	if n is Node3D and (not moved or n.top_level):
 		n.position -= by
 		moved = true
-	if n is Node3D and n.get_script() and not n.is_in_group("counts_itself"):
+	if n.has_method("shifted"):                              # it knows itself what it remembers, which is the only sure way
+		n.shifted(by)
+	elif n is Node3D and n.get_script() and not n.is_in_group("counts_itself"):
 		var eye: Vector3 = n.global_position + by
 		for p: Dictionary in n.get_property_list():
 			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:

@@ -62,6 +62,31 @@ change(R, ('\tsolids.round(feet)\n\t_place(dt)\n', """\tsolids.round(feet)
 change('lands/roam/band.gd', ('\t\t_hear.rpc(roam.feet,', '\t\t_hear.rpc(Globe.x, Globe.z, roam.feet,'), ('func _hear(at: Vector3,', 'func _hear(zx: float, zz: float, at: Vector3,'),
     ('\tvar f := cooks.get(multiplayer.get_remote_sender_id()) as Fellow\n\tif f and at', '\tvar f := cooks.get(multiplayer.get_remote_sender_id()) as Fellow\n\tvar off := Globe.here(zx, zz)\n\tat += off\n\thorse += off\n\tif f and at'),
     ('hour = roam.hour, at = roam.feet,', 'hour = roam.hour, zero = [Globe.x, Globe.z], at = roam.feet,'))
+# What friends and horses remember. Guessing from the number (globe.gd) fails for who is nearer than 200 m to the zero: a friend then stood 256 m away for some frames
+def more(f, text):
+    p = G + '/' + f; s = open(p).read()
+    if 'func shifted' not in s: open(p, 'w').write(s.rstrip('\n') + '\n\n\n' + text)
+more('horse/horse.gd', '''func shifted(by: Vector3) -> void:
+	for i in _path.size():
+		_path[i] -= by
+	_from -= by
+	for f in _feet:
+		f.at -= by
+		f.from -= by
+''')
+more('lands/roam/fellow.gd', '''func shifted(by: Vector3) -> void:
+	at -= by
+	if news:
+		news.at -= by
+		news.horse[0] -= by
+	head -= by
+	place = Vector2(at.x, at.z)
+	for h in hands:
+		h.aim.origin -= by
+		h.shown.origin -= by
+	runner.feet -= by
+	runner._new = true
+''')
 WORDS = open(HERE + '/roam_words.txt').read()
 change(R, ('\t\t\t"hour":\n', WORDS + '\t\t\t"hour":\n'))
 change(R, ('\t\tif realm.comes(p, 60000):', '\t\tif realm.comes(p + realm.position, 60000):'), ('await _beside(w.at, w.yaw)', 'await _beside(w.at + Globe.here(w.zero[0], w.zero[1]), w.yaw)'))
