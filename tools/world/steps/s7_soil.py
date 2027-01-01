@@ -2,15 +2,18 @@
 
 How nature makes soil (Jenny 1941): the climate, the life, the slope, the rock below and the time. So this step
 1. works out what a soil feels (s7_ground.py): water that runs through the ground and washes lime, salt and food out; thirst; frost that stays; how long the soil has lain there since ice, flood, ash or wearing away began it
-   anew; how far rock has turned to clay and rust; floods, hollows, dunes, salt flats, ash from volcanoes; humus.
+   anew; how far rock has turned to clay and rust; floods, hollows, dunes, salt flats, ash from volcanoes, dust blown out in front of the great ice; humus.
 2. gives every one of 27 kinds of soil (World Reference Base 2022) the limits it lives in, straight out of the books, and what the rock below adds or takes (s7_kinds.py). The soil that suffers least has the best chance.
-   Learned on the Americas: only how common each kind is, and the size of the rock's part. Europe, Africa, Asia and Australia were never used.
-3. draws the map out of those chances in patches of some 50 km, because nature's soils lie in patches too: what sand or clay a river or the wind once laid down somewhere, no climate tells.
+   Learned by numbers on the Americas: only how common each kind is, and the size of the rock's part. Nothing was fitted on the other half, but its map was looked at between rounds and made me read the limits of five again (salt, sand and bare rock in deserts, black earth and the dust it lies on), so the east is a fair test but not a blind one.
+3. draws the map out of those chances in patches of some 50 km that follow rocks, plains and ranges, because nature's soils lie in patches too: what sand or clay a river or the wind once laid down somewhere, no climate tells.
 4. fertile = food for plants in the ground (lime and potash, clay and humus that hold them), less what hurts: sour, salt, soda, stones, pure sand, standing water, frozen or thin ground.
 5. for one fine piece of ground the same laws again, with the sun, water and steepness of every spot (s7_slopes.py): `soil_on`.
-Measured against the real soil map (FAO and IIASA, HWSD 2, step s7_earth.py) with s7_measure.py."""
+Measured against the real soil map (FAO and IIASA, HWSD 2, made by s7_earth.py) with s7_measure.py, 2027-01-01, Americas | rest of the Earth: share of the square that is the soil we name .26 | .22 (without knowledge .07, best .62);
+mixture of soils within 100 km the same as in nature .52 | .47 (best .77 | .83); how well plants grow, likeness .75 | .67. Slopes on 18 real valleys with s7_valleys.py: forest prefers the side we call damper in all of them.
+Still wrong: black earth of Ukraine and Russia is 20 % of the ground instead of 50 (the rest there is mostly its sisters, prairie and chestnut earth); the black clay of Sudan is missing (the Nile once flooded that plain); pale forest loam of
+Russia comes out as brown clay earth; too much frozen ground in Siberia, where the rivers' step lays too much ancient ice."""
 import os, sys, time, zlib
-import numpy as np
+import numpy as np, numba as nb
 from scipy.ndimage import gaussian_filter
 from scipy.special import ndtr
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,11 +35,31 @@ def smooth(a, row, col, s=1.):
     return out
 
 
+@nb.njit(parallel=True, cache=True)
+def _spread(a, east, south, rounds):
+    """Lets noise spread to the neighbours, easily along even ground and hardly over a step or the border of a rock."""
+    h, w = a.shape
+    for _ in range(rounds):
+        b = np.empty_like(a)
+        for r in nb.prange(h):
+            for c in range(w):
+                e, l = (c + 1) % w, (c - 1) % w; q = a[r, c]; s = q + east[r, c] * (a[r, e] - q) + east[r, l] * (a[r, l] - q)
+                if r < h - 1: s += south[r, c] * (a[r + 1, c] - q)
+                if r > 0: s += south[r - 1, c] * (a[r - 1, c] - q)
+                b[r, c] = s
+        a = b
+    return a
+
+
 def luck(w, row, col, n):
-    """What nobody can know from the climate: every kind of soil gets its own patches of good and bad luck (Gumbel's law, so the chances stay true). Same name of the world, same patches."""
-    r = np.random.default_rng(zlib.crc32(w.name.encode()) + 7); s = PATCH / w.cell()[0]; out = np.empty((len(row), n), 'f4')
-    for g in range(n): a = gaussian_filter(r.standard_normal((H, W)).astype('f4'), s, mode=md); out[:, g] = -np.log(-np.log(np.clip(ndtr(a / a.std()), 1e-5, 1 - 1e-5)))[row, col]
-    return out
+    """What nobody can know from the climate: every kind of soil gets its own patches of good and bad luck (Gumbel's law, so the chances stay true). Patches follow the ground: they stay on one rock, in one plain, along one range.
+    Same name of the world, same patches."""
+    r = np.random.default_rng(zlib.crc32(w.name.encode()) + 7); up = np.maximum(np.asarray(w.get('height'), 'f4'), 0); land = w.get('land') > 0; rock = np.asarray(w.get('rock')).astype(int) if w.has('rock') else np.zeros((H, W), int)
+    rough = np.log(20 + (w.get('peaks') - w.get('valley') if w.has('valley') and w.has('peaks') else gaussian_filter(np.abs(up - gaussian_filter(up, 2, mode=md)), 1, mode=md) * 3)); far = (PATCH / w.cell()[0]) ** 2; out = np.empty((len(row), n), 'f4')
+    def easy(axis): d = lambda a: np.abs(np.roll(a, -1, axis) - a); return (.22 * np.maximum(np.exp(-d(up) / (30 + .1 * up) - 1.2 * d(rough)) * np.where(d(rock) > 0, .12, 1), .05) * (land & np.roll(land, -1, axis))).astype('f4')
+    east, south = easy(1), easy(0); rounds = int(far / .44 * 2.2)
+    for g in range(n): out[:, g] = _spread(r.standard_normal((H, W)).astype('f4'), east, south, rounds)[row, col]
+    out /= np.sqrt((out ** 2).mean(1, keepdims=True)); return -np.log(-np.log(np.clip(ndtr(out), 1e-5, .99)))      # no luck so great that a soil lies where it can't live
 
 
 def chances(w):
@@ -67,9 +90,10 @@ def run(w, log=print):
     log(f'soil: {len(row)} squares of land, {(n[1:30] > 0).sum()} kinds, commonest ' + ', '.join(f'{SOILS[k][1]} {100 * n[k] / n[1:30].sum():.0f} %' for k in np.argsort(-n[:30])[:5] if k) + f', {time.time() - t:.0f} s')
 
 
-def soil_on(w, row, col, ground, patch=None):
+def soil_on(w, row, col, ground, patch=None, floor=None):
     """Which soil lies where on one fine piece of ground (codes, same shape as ground.z): the laws of the whole world again, with the sun, the water and the steepness of every spot.
-    row, col: the square of the world it lies in. ground: s7_slopes.Ground. patch: the soil the world's map has there; it is favoured."""
+    row, col: the square of the world it lies in. ground: s7_slopes.Ground. patch: the soil the world's map has there; it is favoured. floor: 0 to 1, flat ground that a river has laid, where the maker of the ground knows it; else it is guessed.
+    How often a soil is found on the whole Earth says nothing about the foot of one slope, so the soils that belong to a place in a valley come by what defines them (ISRIC, World Reference Base): thin stony soil where rock lies within 25 cm, river earth where floods still reach, wet grey earth or peat where the ground water stands within half a metre. Not measured against real soil maps of single slopes."""
     X, r, c = _known(w); i = int(np.argmin((r - row) ** 2 + (c - col) ** 2)); n = ground.z.size; x = {k: np.full(n, v[i], v.dtype) for k, v in X.items()}; flat = lambda a: np.asarray(a, 'f4').ravel()
     sun = np.mean([ground.share(m) for m in range(12)], 0) if row is not None else 1; damp = flat(np.mean([ground.damp(m) for m in range(12)], 0)); steep = flat(ground.slope); above = flat(ground.above)
     warm = flat(np.mean([ground.warm(m) for m in range(12)], 0)); warm -= np.median(warm); x['mean'] += warm; x['cold'] += warm; x['hot'] += warm; x['frost'] = np.clip(x['frost'] - .02 * warm, 0, 1); x['moist'] = x['moist'] * np.clip(1.5 - .5 * flat(sun), .6, 1.4)
@@ -77,7 +101,11 @@ def soil_on(w, row, col, ground, patch=None):
     wet = np.clip((damp - .8) / .15, 0, 1); x['low'] = np.where(wet > 0, 60 * wet, np.where(above > 8, -40., 0.)); x['form'] = np.where(wet > .9, 7, np.where(np.isin(x['form'], (5, 6, 7)), 1, x['form'])); x['flood'] = np.exp(-above / 1.5) * (flat(ground.flow) > 0) * np.clip(x['ln_flow'] + 1, 0, 1)
     L = wishes(features(x, FORMS), rock=x['rock']); L[:, [CODE['LP'], CODE['RG']]] += np.clip((steep - 30) / 5, 0, 4)[:, None]
     if patch in FOOD: L[:, patch] += 1.
-    return L.argmax(1).astype('u1').reshape(ground.z.shape)
+    best = L.max(1); level = flat(ground.slope) < .08; near = flat(ground.water); runs = near < 300; give = lambda code, much: np.maximum(L[:, code], best + np.clip(much, -3, 3))
+    flood = np.where(level & runs, (1.8 - above) / .5, -3) if floor is None else (flat(floor) - .5) / .15
+    stands = np.where(level, np.minimum((damp - .95) / .015, (1.5 - above) / .4), -3); boggy = L[:, CODE['HS']] > L[:, CODE['GL']]
+    L[:, CODE['LP']] = give(CODE['LP'], np.where(x['rock'] == 8, -3, (.25 - flat(ground.deep)) / .05)); L[:, CODE['FL']] = give(CODE['FL'], flood); wet = np.where(boggy, CODE['HS'], CODE['GL']); L[np.arange(n), wet] = np.maximum(L[np.arange(n), wet], best + np.clip(stands, -3, 3) + .5)
+    out = L.argmax(1).astype('u1').reshape(ground.z.shape); out[ground.is_water] = CODE['WR']; return out
 
 
 _last = {}

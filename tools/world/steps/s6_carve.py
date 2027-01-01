@@ -173,13 +173,15 @@ class Ground:
     def sea(s):
         from scipy.ndimage import label
         s.wet = shores(s.z, s.wet, s.zero, s.h); n, k = label(s.wet.reshape(s.h, s.w), np.ones((3, 3))); n = n.ravel()                     # pieces of the sea that deltas have cut off are lakes from now on
-        if k > 1: size = np.bincount(n, s.area) / 1e6; low = np.full(k + 1, 1e9, 'f4'); np.minimum.at(low, n, s.z); s.wet = s.wet * ((size > 2e4) | (low < s.zero - 400))[n].astype('u1')
+        if k > 1: size = np.bincount(n, s.area) / 1e6; low = np.full(k + 1, 1e9, 'f4'); np.minimum.at(low, n, s.z); e = n.reshape(s.h, s.w); edge = np.zeros(k + 1, bool); edge[np.concatenate([e[0], e[-1], e[:, 0], e[:, -1]])] = True; s.wet = s.wet * ((size > 2e4) | (low < s.zero - 400) | edge)[n].astype('u1')
+        if not s.wet.any() and s.rim is None:                        # a shelf that lies dry from edge to edge: its rivers leave over the edge
+            e = np.zeros((s.h, s.w), 'u1'); e[0] = e[-1] = e[:, 0] = e[:, -1] = 1; return e.ravel()
         return s.wet if s.rim is None else (s.wet | s.rim).astype('u1')
 
     def water(s, rounds=3, quick=False):
-        from s6_flow import settle
+        from s6_flow import settle, LEAST
         k = 1 / 3.1557e7; own = s.run * s.area * k; dry = np.maximum(s.thirst + s.run, 0) * s.area * k; known = np.where(s.z > s.zero, s.room, 0)
-        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven, quick)
+        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven, quick, LEAST * 1e6)
 
     def step(s, years, rounds=5, float_up=True, look=True):
         if look: s.water(quick=True)
