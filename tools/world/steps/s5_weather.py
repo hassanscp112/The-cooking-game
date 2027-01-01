@@ -3,7 +3,7 @@
 The way, in ten lines (the laws stand in the files beside this one):
 1. A month's mean says nothing about a day. So first: how damp the air is, how far night and day lie apart, how often it rains, how windy it can get (s5_sky).
 2. Fog has two reasons. At sea: where the air of the wide land around is warmer than the water, a lid lies on the cold damp layer and it fills up; trails laid back along the wind show where the air comes from (s5_trails). On land: a calm clear night cools damp ground air below its dew point.
-3. Thunder: ground air, lifted to 5,500 m, is warmer than what lies there. That needs heat, damp, rain, and land under it rather than sea; mountains start it.
+3. Thunder: ground air, lifted to 5,500 m, is warmer than what lies there. That needs heat, damp, rain, and land under it rather than sea; warm high land is the best place for it.
 4. Dust: bare loose ground (dry this year and this month, no snow; mud of old rivers and lakes far more than rock), low basins more than mountains, and wind beyond a threshold; then it flies with the wind for a day and rain washes it out.
 5. Snowstorm: snow falling or lying loose, frost, and wind; forests and hills break the wind.
 6. Great tropical storms are born, travel and die one by one, 600 years of them (s5_storms).
