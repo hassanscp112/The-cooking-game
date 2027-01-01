@@ -15,7 +15,7 @@ play "wait 29; join 127.0.0.1; until 3; wait 7; meals; wait 1" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T"/?; grep -H "^SEE" "$T"/?
 for n in a b c; do mv "$T/$n" "$T/${n}1"; done
-play "start; off cloth_lid; off pot_weight; hearth; pack 34 0.2 1; rest 30; until 2; wait 1; tgo 1.28 -0.84; on big_tray .4; wait .2; click; wait 1; tgo -1.49 -0.71; on wide_pot .4 0 .05 0; wait .2; click; wait 1.1; on wide_pot .3 0 .1 0; wait .2; down; till helped; wait .4; drag 0 -.45 .6; till turned; wait .3; up; wait 1; on wide_pot .3 0 .05 0; wait .3; down; drag 0 -.6 2.2; up; wait 1; see; tgo 1.28 -0.89; to -0.69 .72 -2.87 .3; click; wait 1; see; tgo 0.79 -0.81; on plate#3 .3; click; wait .9; tgo -1.33 -0.77; on big_tray .3 0 .05 0; wait 2; click; wait 2; until 3; wait 5; meals; wait 1" a &
+play "start; off cloth_lid; off pot_weight; hearth; pack 34 0.2 1; rest 30; until 2; wait 1; tgo 1.28 -0.84; on big_tray .4; wait .2; click; wait 1; tgo -1.49 -0.71; on wide_pot .4 0 .05 0; wait .2; click; wait 1.1; on wide_pot .3 0 .1 0; wait .2; down; till helped; wait .4; drag 0 -.45 .6; till turned; wait .3; up; wait 1; on wide_pot .3 0 .05 0; wait .3; down; drag 0 -.6 2.2; up; wait 1; see; tgo 1.28 -0.89; tto 1.35 .72 -.12; click; wait 1; see; tgo 0.79 -0.81; on plate#3 .3; click; wait .9; tgo -1.33 -0.77; on big_tray .3 0 .05 0; wait 2; click; wait 2; until 3; wait 5; meals; wait 1" a &
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -1.49 0.71; on wide_pot .3 0 .05 0; till gripped; wait .2; see; down; wait .8; see; till turned; till free; wait .3; up; wait 5; tgo 0.74 -0.81; on plate#2 .3; click; wait .9; tgo -1.78 -0.69; wait .5; on big_tray .3 0 .05 0; wait .3; see; click; wait 2; until 3; wait 5; meals; wait 1" b &
 sleep 0.5

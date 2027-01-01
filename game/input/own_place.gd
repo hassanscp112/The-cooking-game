@@ -50,7 +50,7 @@ func look() -> void:
 		return
 	if it is Haul or it is FireLoad or it is RoofPart or it is Animal or it.card.has("hangs") or it.on_the_road:
 		return
-	if f.over and f.over == f.other().held or f.tray.pot:
+	if f.over and f.over != it and f.over == f.other().held or f.tray.pot:
 		return
 	_of = it.id
 	var a := f.cook.camera.project_ray_origin(f.at)

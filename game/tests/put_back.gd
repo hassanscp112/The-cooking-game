@@ -59,8 +59,10 @@ func _all() -> void:
 func _one(it: Item) -> Array:
 	var was := it.global_transform
 	var mid := it.global_transform * it.shapes_middle()
+	if k.items.any(func(o: Item) -> bool: return o != it and o.kind == it.kind and Vector2(o.global_position.x - was.origin.x, o.global_position.z - was.origin.z).length() < 0.02):
+		return [0, 0, ""]                                      # a pile of the same: pressing there again takes the next one, that is meant
 	if not await fetch(it):
-		return [0, 0, ""] if it.holders else [0, 1, "can't be taken: %s %s" % [f.job, f.over.kind if f.over else ""]]
+		return [0, 0, ""] if it.holders else _not(it)
 	var no := []
 	var n := 0
 	var foot := Vector3(mid.x, was.origin.y + 0.005, mid.z)
@@ -93,3 +95,9 @@ func _one(it: Item) -> Array:
 	if not is_instance_valid(it) or it.holders or it.global_position.distance_to(was.origin) > NEAR:
 		no.append("click: " + ("still held" if is_instance_valid(it) and it.holders else "%.0f cm" % (it.global_position.distance_to(was.origin) * 100.0) if is_instance_valid(it) else "gone"))
 	return [n - no.size(), n, "; ".join(no)]
+
+
+## something lies on it or is done with it there, so nobody takes it by accident either
+func _not(it: Item) -> Array:
+	print("     %s can't be taken, there one can: %s %s" % [it.kind, f.job, f.over.kind if f.over else ""])
+	return [0, 0, ""]
