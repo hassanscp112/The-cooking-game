@@ -43,6 +43,7 @@ var _said := {}                  # key -> [how often, when]
 var _why := {}                   # traveler -> what was wrong with the dish, until its answer is there to be read
 var _tasted := false             # this soup, when it was soft
 var _was := {}                   # number of a piece -> how done it was: what gets done is on a fire
+var _began := false
 var _best := -1                  # so far this soup has come
 
 
@@ -80,9 +81,11 @@ func _learn(key: String) -> void:
 
 func _process(dt: float) -> void:
 	if not wanted() or not kitchen.looks or kitchen.my_cook() == null or kitchen.flat == null:
-		if sheet or _note or _why:
+		if _began:
+			_began = false
 			_forget()
 		return
+	_began = true
 	_now += dt
 	_t += dt
 	if _note and not unread:
@@ -155,6 +158,7 @@ func _soup() -> Dictionary:
 	var b: Brew = l.brews.get(pot.id)
 	var ml := b.amount() if b else 0.0
 	var kinds := Meal.foods(d).size() if d else 0
+	_tasted = _tasted and kinds > 0                          # another soup, another taste
 	if ml < WATER * (1.0 if kinds == 0 else 0.3):
 		return _water(l, pot, held, ml)
 	var food := _food_in(d)
@@ -211,7 +215,6 @@ func _water(l: Liquids, pot: Item, held: Array, ml: float) -> Dictionary:
 
 
 func _vegetables(pot: Item, held: Array, kinds: int, food: float) -> Dictionary:
-	_tasted = _tasted and kinds > 0                          # another soup, another taste
 	var part := clampf(maxf(food / ALONE, minf(kinds * 0.5, food / THIN)), 0.0, 1.0)
 	var board := _nearest("board")
 	var big: Item = null
