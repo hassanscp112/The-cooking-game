@@ -29,6 +29,12 @@ static func place(it: Item, from: Vector3, outline: Array) -> Variant:
 		return null
 	var born := it.id >= 7000 and it.id < 35000 or it.one_of_many()      # made while you play: its home is only where it came to be. See "Numbers" in the README
 	var to := it.home
+	if it is Handful:                                        # the rest of it goes back into its own bowl
+		var z := k.get_node_or_null("Pizzas") as Pizzas
+		for t: Pizzas.Tub in z.tubs if z else []:
+			if t.kind == it.kind and (it as Handful).fresh() and t.global_position.distance_to(from) < FAR:
+				return t.global_transform * Transform3D(Basis(), Vector3(0, t.up, 0))
+		return null
 	if ToolRest.belongs(it):
 		to = ToolRest.home_of(it)
 	elif it is Food:

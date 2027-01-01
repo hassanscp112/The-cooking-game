@@ -97,6 +97,8 @@ func _do(c: String) -> void:
 			await super("cam %f %f %f %f %f %f %s" % [ba.x, Table.HIGH + float(w[2]), ba.y, bb.x, Table.HIGH + float(w[5]), bb.y, w[7]])
 		"cue":                                              # cue NAME: which picture of the film this is
 			print("MARK cue %s %d" % [w[1], Engine.get_process_frames()])
+		"steamy":                                           # how warm it still is, and how many cards of steam
+			print("MARK warm %.2f cards %d" % [z.warm, main.kitchen.get_node("Pizzas")._steam.multimesh.visible_instance_count])
 		"eyes":                                             # after bcam: the cook's own again
 			main.set_process(true)
 			k.my_cook().camera.make_current()

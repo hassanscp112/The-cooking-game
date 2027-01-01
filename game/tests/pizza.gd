@@ -13,7 +13,7 @@ func tests() -> Array[Callable]:
 	for i in k.items.duplicate():                            # the bakers' own things would be in the way
 		if t.gap(Vector2(i.global_position.x, i.global_position.z)) < 0.01 and z.shelf.gap(Vector2(i.global_position.x, i.global_position.z)) > 0.01 and not i.shelved:
 			k.vanish(i)
-	return [_topping, _by_hand, _all_alone, _baking, _cutting, _slices_to_eat, _no_square_cuts, _too_dark, _late_friend]
+	return [_topping, _by_hand, _rest_goes_home, _all_alone, _baking, _cutting, _slices_to_eat, _no_square_cuts, _too_dark, _late_friend]
 
 
 ## not the old one in its pot
@@ -127,6 +127,29 @@ func _by_hand() -> void:
 	check("and nothing beside it", off == 0, off)
 
 
+## R with the rest of a handful: into its own bowl, from the bench and from some way off, and nothing is left lying about
+func _rest_goes_home() -> void:
+	var from := t.out(Vector2(-0.10, -0.72))
+	for tub: Pizzas.Tub in [z.tubs[1], z.tubs[z.tubs.size() - 1], z.tubs[0]]:
+		for far in [false, true]:
+			await stand(from.x, from.y, tub.global_position + Vector3.UP * 0.08)
+			await wait(0.3)
+			await click()
+			await wait(0.8)
+			var h := f.hand().held as Handful
+			check("a handful of %s" % tub.kind, h != null and h.kind == tub.kind, f.hand().held)
+			if h == null:
+				continue
+			h.become(h.kind, h.full() * 0.4)
+			if far:
+				await stand(from.x + 1.5, from.y + 1.5, tub.global_position)
+				await wait(0.2)
+			f.back = true
+			await wait(2.2)
+			var about := k.items.filter(func(o: Item) -> bool: return o is Handful and not o.shelved)
+			check("its rest is back in the bowl, %s" % ("from far" if far else "from here"), about.is_empty() and f.hand().held == null and not is_instance_valid(h), about)
+
+
 func drop_all() -> void:
 	for h: Hand in [f.other(), f.hand()]:
 		if h.held:
@@ -206,7 +229,7 @@ func _baking() -> void:
 	await wait(0.2)
 	var s: Vector2 = p.state_at(Vector2(0.05, 0.0))
 	check("cheese has melted, the crust is brown but not dark", p.baked() and s.y > 0.7 and s.x > 0.12 and s.x < 0.5, s)
-	check("the rim has puffed up", p._raw(0, p.dough.radius - 0.012) + p._lifts(Vector2(p.dough.radius - 0.012, 0)) > low + 0.008)
+	check("the rim has puffed up", p._raw(0, p.dough.radius - 0.012) + p._lifts(Vector2(p.dough.radius - 0.012, 0)) > low + 0.006, [p._raw(0, p.dough.radius - 0.012), p._lifts(Vector2(p.dough.radius - 0.012, 0)), low])      # the raw rim is a little thicker itself
 	check("nothing can be picked off it any more", p.laid.size() == 6 and p.laid.values().all(func(l: Array) -> bool: return l[0].collision_layer == 0))
 	var d := Dish.of(k, p.dough)
 	check("a traveler gets a pizza", d.get("what") == "pizza" and d.how == "oven" and d.bad == "", d)

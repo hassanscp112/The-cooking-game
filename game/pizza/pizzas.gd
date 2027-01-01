@@ -323,10 +323,10 @@ func _steaming(dt: float) -> void:
 	for id: int in all:
 		var p: Variant = all[id]
 		if is_instance_valid(p) and p.warm > 0.3 and p.burns < 0.02 and p.visible:
-			hot.append([p.dough.global_position + Vector3.UP * 0.02, 0.105, 0.55 * smoothstep(0.3, 0.9, p.warm), 7])
+			hot.append([p.dough.global_position + Vector3.UP * 0.02, 0.105, 0.85 * smoothstep(0.3, 0.9, p.warm), 8])
 	for s: Variant in _sliced:
 		if is_instance_valid(s) and not s.inside and s.whole and s.whole.warm() > 0.3:
-			hot.append([s.global_position + Vector3.UP * 0.02, 0.055, 0.45 * smoothstep(0.3, 0.9, s.whole.warm()), 3])
+			hot.append([s.global_position + Vector3.UP * 0.02, 0.055, 0.65 * smoothstep(0.3, 0.9, s.whole.warm()), 3])
 	_steam.frame(hot, dt)
 
 

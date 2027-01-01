@@ -64,7 +64,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (gone > 0.985) {
+	if (gone > 0.90) {                     // the last of a strand in its pool would be a hair-thin line
 		discard;
 	}
 	vec3 c = texture(paint, UV).rgb * (0.86 + 0.28 * own);
@@ -78,7 +78,7 @@ void fragment() {
 	c = knifed(c, at);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float shine = 0.35 + 0.55 * cooked;
-	c = mix(c, vec3(1.0, 0.92, 0.78), mirrors(at, normalize(face + (vec3(speck, 0.5, texture(spots, UV * 5.0 + own + 0.13).b) - 0.5) * 0.4), CAMERA_POSITION_WORLD, 40.0) * 0.55 * shine * (1.0 - 0.6 * nature.x) * (1.0 - smoothstep(0.45, 0.85, b)));
+	c = mix(c, vec3(1.0, 0.92, 0.78), mirrors(at, normalize(face + (vec3(texture(spots, UV * 1.6 + own).b, 0.5, texture(spots, UV * 1.6 + own + 0.37).b) - 0.5) * 0.5), CAMERA_POSITION_WORLD, 40.0) * 0.34 * shine * (1.0 - 0.6 * nature.x) * (1.0 - smoothstep(0.45, 0.85, b)));
 	EMISSION = c * (oven_light(at, face, TIME) + hot_clay(face) * 0.30) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.6;
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2)) * mix(0.70, 1.0, smoothstep(0.0, 0.4, high));
 	NORMAL = normalize(NORMAL + (vec3(speck, texture(spots, UV * 5.0 + own + 0.13).b, 0.5) - 0.5) * 0.5);          // wet, but never one flat mirror
