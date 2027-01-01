@@ -291,11 +291,11 @@ func _new_day() -> void:
 	var d := kitchen.get_node_or_null("Day")
 	if d and d.has_signal("dawned") and not d.dawned.is_connected(dawned):
 		d.dawned.connect(dawned)
-	for k: String in _models:
+	grow(day)
+	for k: String in _models:                                # after it: the sumac's bushes only stand there once something has grown
 		var m: Material = _models[k].mat
 		if m is ShaderMaterial and m.shader.resource_path.ends_with("wild.gdshader"):
 			light(m)
-	grow(day)
 
 
 func dawned(number: int) -> void:
