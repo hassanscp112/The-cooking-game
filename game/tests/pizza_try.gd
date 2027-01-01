@@ -135,7 +135,7 @@ func _do(c: String) -> void:
 			var from := Vector2.ZERO
 			for i in 150:
 				var a := i * 0.16
-				var to := Vector2(cos(a), sin(a)) * minf(0.0009 * i + 0.004, d().radius - 0.034)
+				var to := Vector2(cos(a), sin(a)) * minf(0.0009 * i + 0.004, d().radius - 0.050)
 				z.spread(from, to)
 				from = to
 		"cheese":
