@@ -26,12 +26,12 @@ class_name Places
 ## tables: middle, turned by (radians round Y). 1.44 x 0.72 m, see table.gd, or half of its size after that; one that may touch another says which.
 ## Each table's own -z is the side you stand at, see stand()
 const TABLES := {
-	end_right = [Vector2(-5.10, -1.70), -90.0 * PI / 180.0],                         # the pantry
+	end_right = [Vector2(-5.10, -0.50), -90.0 * PI / 180.0],                         # the pantry
 	back_right = [Vector2(-5.19, -4.66), -90.0 * PI / 180.0, Vector2(1.050, 0.450)], # rice and dolma, with the clay stove at its outer end. 2.10 x 0.90 m (Hassan: "make the dolma place bigger", what one took off it was hard to put back)
-	stoves = [Vector2(-5.00, -8.45), -106.0 * PI / 180.0, Vector2(1.050, 0.360)],    # the second pot, pan and burger iron, each on its coals. 2.10 m long
-	cutting = [Vector2(5.10, -2.40), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # more knives, a second board, the trays. 1.80 m long
-	block = [Vector2(5.26, -3.88), 88.0 * PI / 180.0, Vector2(0.320, 0.340), "cutting"],# the butcher's block, at the end of the knives' table
-	back_left = [Vector2(5.10, -6.05), 90.0 * PI / 180.0],                           # mortar and cold food
+	stoves = [Vector2(-5.00, -8.90), -106.0 * PI / 180.0, Vector2(1.050, 0.360)],    # the second pot, pan and burger iron, each on its coals. 2.10 m long
+	cutting = [Vector2(5.10, -1.85), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # more knives, a second board, the trays. 1.80 m long
+	block = [Vector2(5.26, -3.33), 88.0 * PI / 180.0, Vector2(0.320, 0.340), "cutting"],# the butcher's block, at the end of the knives' table
+	back_left = [Vector2(5.19, -5.72), 90.0 * PI / 180.0, Vector2(1.050, 0.450)],                           # mortar and cold food
 	end_left = [Vector2(4.85, -8.75), 106.0 * PI / 180.0],                           # flour, dough and noodles
 	tray_stand = [Vector2(-0.95, -4.62), -90.0 * PI / 180.0, Vector2(0.300, 0.230)], # where a tray is set down beside the tripod, at the left hand of who cooks there
 }
@@ -48,9 +48,9 @@ const GROUND := {
 	lamp = {at = Vector2(5.45, -10.15), turn = 52.0, round = 0.10, cook = Vector2(5.97, -10.40)},      # a lantern on a post for both of them, see stations/stations.gd
 	oven = {at = Vector2(2.95, -13.20), turn = -30.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.33, -12.13)},
 	split_wood = {at = Vector2(5.35, -12.95), turn = 40.0, half = Vector2(0.45, 0.26), cook = Vector2(4.74, -12.50)},
-	tower = {at = Vector2(5.30, 0.20), turn = 90.0, half = Vector2(0.35, 0.30), cook = Vector2(4.58, 0.20)},      # upright shawarma, its closed back to the bushes
+	tower = {at = Vector2(5.30, 0.75), turn = 90.0, half = Vector2(0.35, 0.30), cook = Vector2(4.58, 0.75)},      # upright shawarma, its closed back to the bushes
 	cat_dish = {at = Vector2(3.75, 1.75), turn = 40.0, round = 0.35, low = true, cook = Vector2(3.26, 1.17)},      # where leftovers go, for the cats: before the cart at the left, out of every way, with room round it for six of them, and a cook at the counter sees them eat
-	manqal = {at = Vector2(-4.40, -11.35), turn = -132.0, half = Vector2(0.99, 0.25), low = true, cook = Vector2(-3.91, -10.92), helper = Vector2(-4.22, -10.58)},      # its board for bread and sumac at the cook's right, next to the counter. low: one looks over it, 0.92 m at its highest
+	manqal = {at = Vector2(-4.40, -11.80), turn = -132.0, half = Vector2(0.99, 0.25), low = true, cook = Vector2(-3.91, -11.37), helper = Vector2(-4.22, -11.03)},      # its board for bread and sumac at the cook's right, next to the counter. low: one looks over it, 0.92 m at its highest
 	big_pot = {at = Vector2(-2.60, -13.75), turn = 340.0, round = 0.63, cook = Vector2(-2.18, -12.87)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-8.90, -6.60), turn = -90.0, half = Vector2(1.20, 0.45), cook = Vector2(-8.05, -6.60), helper = Vector2(-8.90, -4.94)},      # whole animals and lying shawarma. The wheel is at its own +x end
 	animal_bench = {at = Vector2(-9.00, -9.30), turn = 90.0, half = Vector2(0.66, 0.26), cook = Vector2(-8.34, -9.29)},      # the raw animal lies on it, behind whoever turns the spit

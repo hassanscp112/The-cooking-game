@@ -21,7 +21,7 @@ const FIRST := 39900                         # the numbers of the hauls, in the 
 ##   fire           so near to the middle of the cooks' fire it may stand, if that is nearer than for the others
 ## What stands on a table as a piece of its own (on_cart.gd: a pot's fire, the knives' rest) goes along with the table.
 const ALL := {
-	mortar = {table = "back_left", holds = 0.78, room = [-0.74, -0.36, 2.15, 0.88]},
+	mortar = {table = "back_left", holds = 0.78, room = [-1.07, -0.45, 2.81, 1.06]},
 	block = {table = "block", holds = 0.72, room = [-0.32, -0.34, 0.64, 0.68]},
 	flour = {table = "end_left", holds = 0.80, room = [-0.85, -0.36, 1.94, 0.80]},
 	rice = {table = "back_right", with = ["stove", "tray_step"], holds = 0.78, room = [-1.91, -0.45, 3.54, 1.04]},

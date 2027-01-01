@@ -126,10 +126,10 @@ func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 		return false
 	if f.job in ["", "put", "throw", "offer"]:
 		return true
-	if f._job and not own.home:                              # you have just laid the rolling pin down on the dough: taken up again it is for rolling
-		return false
 	var on := f.over
-	if on == null or on == it:
+	if on == it:                                             # a sack that would be emptied there
+		return not it is Food
+	if on == null or f._job and not own.home:                # you have just laid the rolling pin down on the dough: taken up again it is for rolling
 		return own.home and not it is Food
 	if f.job == "take" and on.kind == it.kind and on in own.round:      # the next bowl of the pile
 		return false
