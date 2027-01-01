@@ -4,13 +4,13 @@ How nature makes soil (Jenny 1941): the climate, the life, the slope, the rock b
 1. works out what a soil feels (s7_ground.py): water that runs through the ground and washes lime, salt and food out; thirst; frost that stays; how long the soil has lain there since ice, flood, ash or wearing away began it
    anew; how far rock has turned to clay and rust; floods, hollows, dunes, salt flats, ash from volcanoes; humus.
 2. gives every one of 27 kinds of soil (World Reference Base 2022) the limits it lives in, straight out of the books, and what the rock below adds or takes (s7_kinds.py). The soil that suffers least has the best chance.
-   Learned on the Americas: only how common each kind is, and the size of the rock's part. Europe, Africa, Asia and Australia were never used.
-3. draws the map out of those chances in patches of some 50 km, because nature's soils lie in patches too: what sand or clay a river or the wind once laid down somewhere, no climate tells.
+   Learned by numbers on the Americas: only how common each kind is, and the size of the rock's part. Nothing was fitted on the other half, but its map was looked at between rounds and made me read four limits again (salt, sand and bare rock in deserts, black earth).
+3. draws the map out of those chances in patches of some 50 km that follow rocks, plains and ranges, because nature's soils lie in patches too: what sand or clay a river or the wind once laid down somewhere, no climate tells.
 4. fertile = food for plants in the ground (lime and potash, clay and humus that hold them), less what hurts: sour, salt, soda, stones, pure sand, standing water, frozen or thin ground.
 5. for one fine piece of ground the same laws again, with the sun, water and steepness of every spot (s7_slopes.py): `soil_on`.
 Measured against the real soil map (FAO and IIASA, HWSD 2, step s7_earth.py) with s7_measure.py."""
 import os, sys, time, zlib
-import numpy as np
+import numpy as np, numba as nb
 from scipy.ndimage import gaussian_filter
 from scipy.special import ndtr
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,11 +32,31 @@ def smooth(a, row, col, s=1.):
     return out
 
 
+@nb.njit(parallel=True, cache=True)
+def _spread(a, east, south, rounds):
+    """Lets noise spread to the neighbours, easily along even ground and hardly over a step or the border of a rock."""
+    h, w = a.shape
+    for _ in range(rounds):
+        b = np.empty_like(a)
+        for r in nb.prange(h):
+            for c in range(w):
+                e, l = (c + 1) % w, (c - 1) % w; q = a[r, c]; s = q + east[r, c] * (a[r, e] - q) + east[r, l] * (a[r, l] - q)
+                if r < h - 1: s += south[r, c] * (a[r + 1, c] - q)
+                if r > 0: s += south[r - 1, c] * (a[r - 1, c] - q)
+                b[r, c] = s
+        a = b
+    return a
+
+
 def luck(w, row, col, n):
-    """What nobody can know from the climate: every kind of soil gets its own patches of good and bad luck (Gumbel's law, so the chances stay true). Same name of the world, same patches."""
-    r = np.random.default_rng(zlib.crc32(w.name.encode()) + 7); s = PATCH / w.cell()[0]; out = np.empty((len(row), n), 'f4')
-    for g in range(n): a = gaussian_filter(r.standard_normal((H, W)).astype('f4'), s, mode=md); out[:, g] = -np.log(-np.log(np.clip(ndtr(a / a.std()), 1e-5, 1 - 1e-5)))[row, col]
-    return out
+    """What nobody can know from the climate: every kind of soil gets its own patches of good and bad luck (Gumbel's law, so the chances stay true). Patches follow the ground: they stay on one rock, in one plain, along one range.
+    Same name of the world, same patches."""
+    r = np.random.default_rng(zlib.crc32(w.name.encode()) + 7); up = np.maximum(np.asarray(w.get('height'), 'f4'), 0); land = w.get('land') > 0; rock = np.asarray(w.get('rock')).astype(int) if w.has('rock') else np.zeros((H, W), int)
+    rough = np.log(20 + (w.get('peaks') - w.get('valley') if w.has('valley') and w.has('peaks') else gaussian_filter(np.abs(up - gaussian_filter(up, 2, mode=md)), 1, mode=md) * 3)); far = (PATCH / w.cell()[0]) ** 2; out = np.empty((len(row), n), 'f4')
+    def easy(axis): d = lambda a: np.abs(np.roll(a, -1, axis) - a); return (.22 * np.maximum(np.exp(-d(up) / (30 + .1 * up) - 1.2 * d(rough)) * np.where(d(rock) > 0, .12, 1), .05) * (land & np.roll(land, -1, axis))).astype('f4')
+    east, south = easy(1), easy(0); rounds = int(far / .44 * 2.2)
+    for g in range(n): out[:, g] = _spread(r.standard_normal((H, W)).astype('f4'), east, south, rounds)[row, col]
+    out /= np.sqrt((out ** 2).mean(1, keepdims=True)); return -np.log(-np.log(np.clip(ndtr(out), 1e-5, .99)))      # no luck so great that a soil lies where it can't live
 
 
 def chances(w):
