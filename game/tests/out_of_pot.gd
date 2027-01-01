@@ -100,6 +100,8 @@ func _other_vessels() -> void:
 	for i in kinds.size():
 		if part >= 0 and i % 4 != part:
 			continue
+		if OS.has_environment("ONLY") and not kinds[i] in OS.get_environment("ONLY").split(","):      # ONLY=plate,basin: just these
+			continue
 		var v := k.make(kinds[i], k.new_id(), Transform3D(Basis(), Vector3(1.6, 0.02, 2.35)))
 		await stand(1.6, 1.6, v.global_position)
 		await wait(0.6)
