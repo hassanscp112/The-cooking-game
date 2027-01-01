@@ -278,6 +278,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/kebab.tscn   # chopping, kneading, squeezing on, coals, turning, pieces, bread, a traveler who eats it. `-- _kneading _squashing` only some
     tests/kebab_two.sh                                       # three players at one manqal, two side by side, one comes late: all have the same meat, coals and bread at the end
     godot --headless --fixed-fps 60 res://tests/kebab_hands.tscn -- check   # the hands that roll a bread, and all that hands do at the manqal, from every side of it
+    godot --headless --fixed-fps 60 res://tests/wraps_held.tscn -- check    # a wrap in the hand, however it came there: a fist round its lower end every time (a word behind it: only that way)
+    tests/wraps_two.sh        # and as friends see it
     godot --headless --fixed-fps 60 res://tests/pot_journey.tscn   # the pot over the fire on a journey, hung any way round: ladle, buckets, bowls, water from the stream. ONLY="_stirs _stream" before it: just these. tests/pot_sides.tscn takes pictures of it from any side
     WHAT=knife godot --headless --fixed-fps 60 res://tests/pot_all_round.tscn   # the pot on its tripod the way people really point: past a pole, at its handle, over its rim, beside it, a step too far, still walking. WHAT: ladle knife hand onion, a minute each, side by side. MODE=endless or MODE=full before it
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say

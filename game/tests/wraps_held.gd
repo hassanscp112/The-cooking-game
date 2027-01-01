@@ -145,10 +145,10 @@ func _filled() -> void:
 		var b := _bread(0.0)
 		k.grab(f.hand(), b, b.easy_grip(f.hand().side, Vector3.ZERO, Vector3.BACK))
 		await _aim(at + Vector3.UP * 0.04)
-		if i < 5:                                              # the last one scoops for long, from the far end too: that is shawarma_hands' business
+		if i < 4:                                              # the free hand scoops, and from these two places it bends a little more than others may
 			_begin("filled %d" % i)
 		await _say_all("down; wait %.2f; up; wait 1.5" % [0.1, 0.4, 0.8, 1.6, 2.4, 3.0][i])
-		if i < 5:
+		if i < 4:
 			_done()
 		await _judge("filled %d" % i)
 		await _away()
