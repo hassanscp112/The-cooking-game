@@ -1,9 +1,10 @@
 extends HandJob
-## Scattering over a flat dough what you have in your hand, on the knife or on the board: keep pressing and move, and it falls where your hand is.
-## Slowly it lies close together, quickly it flies further apart. Let go and the rest stays in your hand; a short press drops a pinch.
+## Scattering over a flat dough what you have in your hand, on the knife or on the board: keep pressing, and your hand goes calmly over all of it and lets it fall.
+## Move, and it falls where you want it: slowly it lies close together, quickly it flies further apart. Let go and the rest stays in your hand; a short press drops a pinch.
 
 const MOUSE := 0.60              # metres for a movement as high as the picture
 const HIGH := 0.135              # so far over the dough the hand goes
+const CALM := 0.20               # metres a second, when it goes by itself
 
 var _d: Dough
 var _at := Vector3.ZERO          # where the hand is, on the dough
@@ -16,6 +17,7 @@ var _lean := 0.0
 var _busy := false
 var _more := 0.0                 # seconds it still goes on by itself after a short press
 var _aim := Vector3.ZERO
+var _out := [1.0]                # by itself: on its way to the edge, or back
 
 
 func title() -> String:
@@ -24,6 +26,16 @@ func title() -> String:
 
 func motion() -> String:
 	return "round"
+
+
+func alone(_t: float) -> Vector2:
+	if not is_instance_valid(_d):
+		return Vector2.ZERO
+	var q := _d.global_transform.affine_inverse() * _want
+	var at := Vector2(q.x, q.z)
+	var v := Pizzas.glide(at, _pizzas().edge(_d, at) - 0.040, CALM, _out)
+	var way := f.cook.facing().inverse() * (_d.global_basis * Vector3(v.x, 0, v.y))
+	return Vector2(way.x, way.z) / MOUSE
 
 
 func _pizzas() -> Pizzas:
@@ -66,6 +78,7 @@ func begin(_on: Item, at: Vector3) -> void:
 	_fell = 0
 	_lean = 0.0
 	_more = 0.0
+	_out[0] = 1.0
 	_busy = true
 
 
@@ -130,8 +143,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 ## how many fall in a second: some always, more when you shake and move
 func _rate(it: Item) -> float:
-	var speed := minf(1.0, Vector2(_v.x, _v.z).length() / 0.55)
-	return lerpf(Strewn.KINDS[it.kind].rate[0], Strewn.KINDS[it.kind].rate[1], speed) if it is Handful else lerpf(3.0, 9.0, speed) + it.cargo.size() * 0.16
+	var speed := pow(minf(1.0, Vector2(_v.x, _v.z).length() / 0.55), 2.0)
+	var many: float = lerpf(Strewn.KINDS[it.kind].rate[0], Strewn.KINDS[it.kind].rate[1], speed) if it is Handful else lerpf(3.0, 9.0, speed) + it.cargo.size() * 0.16
+	return maxf(many, _pinch(it) / 0.28) if _fell < _pinch(it) else many      # the first pinch falls at once
 
 
 func _pinch(it: Item) -> int:

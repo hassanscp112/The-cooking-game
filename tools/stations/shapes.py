@@ -204,11 +204,15 @@ def lantern(p, x, h, z, turn=0., hang=True, big=1.0):
 
 # ------------------------------------------------------------ mortar and cold food: a big old stump
 
+SW, SD = 1.05, .45                                          # half of the stump's top: two old trees that grew into one
+
+
 def stump():
     """z grows towards the cook in here, see turn_round"""
     p = Part('Stump')
+    W, D = SW, SD
     RNG.seed(5)
-    n = 44
+    n = 48
     ring = round_rect(W, D, .20, n)
     full = np.array([q for q, _ in ring])
     face = np.array([f for _, f in ring])
@@ -219,7 +223,7 @@ def stump():
         return max(d * math.exp(-(((a - m + math.pi) % (2 * math.pi) - math.pi) / w) ** 2) for m, d, w in toes)
     push = np.array([toe(a) for a in ang])
     ridge = np.array([RNG.uniform(-.010, .013) for _ in range(n)])
-    back = np.clip((-full[:, 1] - .20) / .16, 0, 1) * np.clip((.62 - np.abs(full[:, 0] - .05)) / .2, 0, 1)      # behind, the part that broke off stands out further
+    back = np.clip((-full[:, 1] - D + .16) / .16, 0, 1) * np.clip((W - .10 - np.abs(full[:, 0] - .05)) / .2, 0, 1)      # behind, the part that broke off stands out further
     flat = face[:, 0] < -.75
     keep = np.clip((-face[:, 0] - .35) / .55, 0, 1) ** .5
     def row(h, out, toes_, j=0):
@@ -234,8 +238,8 @@ def stump():
     lid(p, inner, 'stump_top')
     # what tore when the tree went over: a comb of splinters along the edge that looks at the cart. Low enough to see the fire over it
     # and to reach over it from the counter, and highest beside the branch
-    for x, w, high, lean, z in ((-.400, .075, .050, .01, .0), (-.315, .100, .105, -.02, .012), (-.225, .070, .065, .015, -.004), (-.130, .125, .165, .035, .016), (-.040, .070, .090, .02, -.006), (.045, .110, .070, .03, .010),
-                                (.140, .105, .150, -.03, .004), (.235, .085, .115, .0, .014), (.330, .110, .235, .035, .010), (.425, .080, .145, .01, .002)):
+    for x, w, high, lean, z in ((-.690, .085, .040, .01, .004), (-.600, .110, .085, -.02, .010), (-.495, .100, .060, .02, .0), (-.400, .075, .050, .01, .0), (-.315, .100, .105, -.02, .012), (-.225, .070, .065, .015, -.004), (-.130, .125, .165, .035, .016), (-.040, .070, .090, .02, -.006), (.045, .110, .070, .03, .010),
+                                (.140, .105, .150, -.03, .004), (.235, .085, .115, .0, .014), (.330, .110, .235, .035, .010), (.425, .080, .145, .01, .002), (.515, .100, .100, -.02, .008), (.610, .090, .130, .02, .002), (.700, .080, .060, .01, .006)):
         a = P(x, H - .035, -D - .034 - z)
         top = P(x + lean, H + high, -D - .044 - z * 1.6)
         p.sweep([a, lerp(a, top, .55), top], rect(w * 1.35, .058, 0), (0, 1, 0), 'splinter', scale=lambda s: (float(np.interp(s, [0, .55, 1], [1, .84, .13])), float(np.interp(s, [0, 1], [1, .3]))), cap=0, caps=False, tone=RNG.uniform(.3, .8))
@@ -258,12 +262,12 @@ def stump():
         loft(p, [low, up, top], 'fungus', closed=False, tone=RNG.random())
         lid(p, top, 'fungus', down=False)
     # one branch still lives a little, bends over the table and carries the lantern, at the cook's far left
-    b = [P(.50, .58, -.40), P(.575, .98, -.475), P(.615, 1.32, -.485), P(.665, 1.62, -.455), P(.655, 1.86, -.385), P(.575, 1.965, -.29), P(.455, 1.945, -.215), P(.385, 1.985, -.165)]
+    b = [P(x + W - .72, h, z - D + .36) for x, h, z in ((.50, .58, -.40), (.575, .98, -.475), (.615, 1.32, -.485), (.665, 1.62, -.455), (.655, 1.86, -.385), (.575, 1.965, -.29), (.455, 1.945, -.215), (.385, 1.985, -.165))]
     rod(p, b, [.062, .047, .038, .032, .027, .021, .015, .007], 6, 'bark', (1, 0, 0), caps=False)
     rod(p, [b[2] + UP * .05, b[2] + v3(.075, .05, .16), b[2] + v3(.10, .13, .25)], [.017, .013, .004], 4, 'bark', caps=False)
     rod(p, [b[4], b[4] + v3(.045, .06, .13), b[4] + v3(.02, .12, .24)], [.014, .010, .003], 4, 'bark', caps=False)
-    lantern(p, .56, 1.655, -.275, .3)
-    p.sweep([P(.56, 1.95, -.275), P(.56, 1.835, -.275)], ngon(.0055, 4), (1, 0, 0), 'iron', cap=0, caps=False)
+    lantern(p, .89, 1.655, -.365, .3)
+    p.sweep([P(.89, 1.95, -.365), P(.89, 1.835, -.365)], ngon(.0055, 4), (1, 0, 0), 'iron', cap=0, caps=False)
     turn_round(p)
     return p
 
@@ -326,16 +330,23 @@ def trough():
 
 # ------------------------------------------------------------ rice and dolma: a low clay hearth
 
-TRAY = (.34, .60)                                            # middle of the tray on the hearth's back, x and height
+# It is the biggest of the side stations, 2.10 x 0.90 m (Hassan, 2027-01-01: "make the dolma place bigger"). z grows towards the cook in all of these
+HW, HD = 1.05, .45
+STOVE = (-1.49, .03)                                         # middle of the stove the clay goes round: 0.44 m from the end of the boards
+STEP = (1.35, .12)                                           # and of the round step at the other end
+NICHES = (-.70, .0, .70)                                     # what is open to the cook: split wood beside the stove, cloths, jars
+BEHIND = -.58                                                # one more at the back
+CLOTHS = ((-.084, .100, .042), (.000, .096, .044), (.084, .101, .041), (-.043, .169, .041), (.044, .171, .044))      # rolled up in their basket: x and height in it, radius
+TRAYS = ((.16, .60, 1.), (.70, .565, .74))                   # the trays on its back: x, height, how big
 
 
-def arch(x, wide, high, foot, deep):
-    """what is taken out of the clay for a niche: a low round arch, open to the front"""
+def arch(x, wide, high, foot, deep, front=.42):
+    """what is taken out of the clay for a niche: a low round arch, open to the front, which is at z = front"""
     t = Part('tool')
     hw = wide / 2
     line = [(-hw, foot), (hw, foot), (hw, foot + high * .55)] + [(hw * math.cos(a), foot + high * .55 + high * .45 * math.sin(a)) for a in (math.pi * k / 6 for k in range(1, 6))] + [(-hw, foot + high * .55)]
     rows = []
-    for z, s in ((-.06 + .48 - deep, .90), (.70, 1.04)):
+    for z, s in ((front - deep, .90), (front + .28, 1.04)):
         rows.append([P(x + a * s, foot + (b - foot) * s, z) for a, b in line])
     loft(t, rows, 'clay_dark', top='clay_dark', bottom=True, flip=False)
     return t
@@ -345,52 +356,68 @@ def clay():
     """z grows towards the cook in here, see turn_round"""
     p = Part('Hearth')
     RNG.seed(9)
+    W, D = HW, HD
     # the body: thrown up by hand, wider at the ground, round at the corners
-    n = 32
     def row(h, out, r, wob=0., k=0):
-        q = round_rect(W + out, D + out, r, n)
-        for cx in (-1, 1):                                   # one point lies right on each corner, or the clay cuts it off
-            for cz in (-1, 1):
-                at = np.array([cx * (W + out - r * .293), cz * (D + out - r * .293)])
-                i = int(np.argmin([np.hypot(*(a - at)) for a, _ in q]))
-                q[i] = (at, np.array([cx, cz]) * .707)
-        return [P(a[0] + f[0] * wob * math.sin(i * 1.9 + k), h, a[1] + f[1] * wob * math.sin(i * 1.9 + k)) for i, (a, f) in enumerate(q)]
+        """once round it: three points on each corner, the same ones at every height, or thin slivers run down the clay there"""
+        w, d = W + out, D + out
+        q = []
+        for cx, cz, a0, side in ((1, 1, 0, 6), (-1, 1, 90, 2), (-1, -1, 180, 6), (1, -1, 270, 2)):      # side: points on the way to the next corner
+            m = np.array([cx * (w - r), cz * (d - r)])
+            for g in (0, 45, 90):
+                f = np.array([math.cos(math.radians(a0 + g)), math.sin(math.radians(a0 + g))])
+                q.append((m + f * r, f))
+            f = q[-1][1]
+            to = q[-1][0] + (np.array([-2 * (w - r), 0]) if side == 6 and cz > 0 else np.array([2 * (w - r), 0]) if side == 6 else np.array([0, -2 * (d - r)]) if cx < 0 else np.array([0, 2 * (d - r)]))
+            q += [(lerp(q[-1][0], to, i / (side + 1)), f) for i in range(1, side + 1)] if side else []
+        return [P(a[0] + f[0] * wob * math.sin(i * 1.9 + k), h, a[1] + f[1] * wob * math.sin(i * 1.9 + k)) for i, (a, f) in enumerate(q[::-1])]
     rows = [row(-.07, .100, .20, .014, 0), row(.055, .088, .20, .014, 1), row(.13, .050, .17, .011, 2), row(.45, .020, .14, .009, 3), row(.845, .022, .08, .003, 5), row(H - .001, .012, .05, 0, 0)]
     loft(p, rows, 'clay', top='clay', bottom=True)
-    back = arch(-.40, .40, .40, .10, .30)                    # one more on the side of the cart, for the wood that dries there
+    back = arch(BEHIND, .46, .42, .10, .30, D + .06)         # one more on the side nobody works at, for the wood that dries there
     back.V = [np.asarray(v, float) * np.array([1, -1, 1]) for v in back.V]
     back.F = [list(f)[::-1] for f in back.F]
-    carve(p, 0, [arch(-.375, .47, .46, .085, .40), arch(.235, .47, .46, .085, .40), back])
-    # the low wall behind the worktop, with a hump the lantern stands on. It goes down to the ground and is what one sees from the cart
-    line = [(-.775, -.07), (.775, -.07), (.752, .30), (.738, .885), (.60, .915), (.36, .935), (.18, .985), (.075, 1.012), (-.175, 1.012), (-.29, .985), (-.46, .940), (-.64, .925), (-.738, .895), (-.755, .36)]
+    carve(p, 0, [arch(x, .50, h, .085, .40, D + .06) for x, h in zip(NICHES, (.47, .45, .465))] + [back])
+    # the low wall behind the worktop, with a hump the lantern stands on. It goes down to the ground and is what one sees from behind
+    line = [(-W - .055, -.07), (W + .055, -.07), (W + .034, .30), (W + .018, .885), (.88, .910), (.55, .930), (.24, .980), (.075, 1.012), (-.175, 1.012), (-.35, .980), (-.66, .938), (-.94, .922), (-W - .018, .895), (-W - .035, .36)]
     m0 = len(p.F)
     p.prism(line, .125, P(0, 0, -D - .068), (1, 0, 0), (0, 0, 1), 'clay', 0)
     carve(p, m0, [back])
     # its worktop: worn boards let into the clay
-    z = -.292
-    for i, w in enumerate((.198, .181, .205)):
-        l, r = -.655 + RNG.uniform(0, .02), .650 - RNG.uniform(0, .02)      # make.py draws the dark joints
+    z = -D + .068
+    for i, w in enumerate((.198, .181, .205, .180)):         # make.py draws the dark joints
+        l, r = -W + .065 + RNG.uniform(0, .02), W - .070 - RNG.uniform(0, .02)
         lid(p, [P(l, H + .0015, z + w), P(r, H + .0015, z + w), P(r, H + .0015, z), P(l, H + .0015, z)], 'pale', tone=RNG.uniform(.25, .6))
         z += w
-    # split wood in the left niche, all lying one way
-    for x, h, r, turn in ((-.515, .150, .062, .4), (-.385, .146, .058, 1.3), (-.255, .150, .064, .1), (-.455, .262, .058, 2.0), (-.318, .258, .060, .8), (-.392, .366, .052, 1.7)):
+    # split wood in the niche beside the stove, all lying one way
+    for x, h, r, turn in ((-.140, .150, .062, .4), (-.005, .146, .058, 1.3), (.130, .150, .064, .1), (-.075, .262, .058, 2.0), (.062, .258, .060, .8), (-.010, .366, .052, 1.7)):
         d = RNG.uniform(-.02, .03)
-        p.sweep([P(x, h, .10), P(x + RNG.uniform(-.01, .01), h, .365 + d)], ngon(r, 5, rot=turn), UP, 'splinter' if r > .059 else 'bark_thin', cap=0, tone=RNG.uniform(.2, .8))
-    # a jar of vine leaves in the other, its mouth tied with cloth
-    c = P(.225, .085, .185)
-    p.lathe([(.085, 0), (.138, .095), (.130, .200), (.080, .262)], 9, c, UP, 'pot_clay', True)
-    p.lathe([(.108, .230), (.090, .262), (.078, .296), (0, .312)], 9, c, UP, 'linen', False, wob=.05)
-    p.ring(c + UP * .262, UP, .090, .010, 9, 3, 'rope')
-    # behind, towards the cart: split wood in its niche, the cut ends outwards, and the tray the rice is shaken in, on a peg
-    for x, h, r, turn in ((-.500, .158, .056, .9), (-.392, .154, .052, .2), (-.292, .158, .054, 1.6), (-.452, .252, .050, .5), (-.345, .250, .054, 2.2), (-.402, .340, .046, 1.1)):
+        x += NICHES[0]
+        p.sweep([P(x, h, D - .26), P(x + RNG.uniform(-.01, .01), h, D + .005 + d)], ngon(r, 5, rot=turn), UP, 'splinter' if r > .059 else 'bark_thin', cap=0, tone=RNG.uniform(.2, .8))
+    # cloths for the pots in a flat basket in the middle one, rolled up
+    c = P(NICHES[1], .085, D - .155)
+    p.lathe([(.120, 0), (.158, .055), (.172, .112), (.158, .114), (0, .060)], 10, c, UP, 'coil', False, wob=.02)
+    for x, h, r in CLOTHS:
+        d, l = RNG.uniform(-.008, .008), .084 if h < .13 else .108      # the lower ones lie inside the rim
+        p.sweep([c + P(x, h, -l + d), c + P(x, h, l + d)], ngon(r, 9, rot=x * 30), UP, 'linen', cap=0, tone=RNG.uniform(.2, .8), smooth=True)
+    # a jar of vine leaves in the last, its mouth tied with cloth, and a small one beside it
+    for x, z, q, k in ((-.055, D - .175, 1., 9), (.145, D - .130, .62, 7)):
+        c = P(NICHES[2] + x, .085, z)
+        p.lathe([(.085 * q, 0), (.138 * q, .095 * q), (.130 * q, .200 * q), (.080 * q, .262 * q)], k, c, UP, 'pot_clay', True)
+        p.lathe([(.108 * q, .230 * q), (.090 * q, .262 * q), (.078 * q, .296 * q), (0, .312 * q)], k, c, UP, 'linen', False, wob=.05)
+        if q == 1:
+            p.ring(c + UP * .262, UP, .090, .010, 9, 3, 'rope')
+    # behind: split wood in its niche, the cut ends outwards, and the trays the rice is shaken in, each on a peg
+    for x, h, r, turn in ((-.120, .158, .056, .9), (-.008, .154, .052, .2), (.100, .158, .054, 1.6), (-.066, .252, .050, .5), (.044, .250, .054, 2.2), (-.012, .340, .046, 1.1)):
         d = RNG.uniform(-.02, .03)
-        p.sweep([P(x, h, -.22), P(x + RNG.uniform(-.01, .01), h, -.450 - d)], ngon(r, 5, rot=turn), UP, 'splinter' if r > .053 else 'bark_thin', cap=0, tone=RNG.uniform(.2, .8))
-    c = P(TRAY[0], TRAY[1], -D - .100)
-    p.lathe([(0, .0), (.150, .004), (.205, .030), (.222, .066), (.212, .070), (.194, .036), (.0, .018)], 14, c + v3(0, .056, 0), v3(0, .995, .10), 'coil', False, wob=.02)
-    p.sweep([c + UP * .20 - v3(0, .06, 0), c + UP * .215 + v3(0, .055, 0)], ngon(.014, 5), UP, 'rod', cap=0)
+        x += BEHIND
+        p.sweep([P(x, h, -D + .14), P(x + RNG.uniform(-.01, .01), h, -D - .090 - d)], ngon(r, 5, rot=turn), UP, 'splinter' if r > .053 else 'bark_thin', cap=0, tone=RNG.uniform(.2, .8))
+    for x, h, q in TRAYS:
+        c = P(x, h, -D - .100)
+        p.lathe([(0, .0), (.150 * q, .004), (.205 * q, .030), (.222 * q, .066), (.212 * q, .070), (.194 * q, .036), (.0, .018)], 14 if q == 1 else 10, c + v3(0, .056, 0), v3(0, .995, .10), 'coil', False, wob=.02)
+        p.sweep([c + UP * .20 * q - v3(0, .06, 0), c + UP * (.20 * q + .015) + v3(0, .055, 0)], ngon(.014, 5), UP, 'rod', cap=0)
     lantern(p, -.05, 1.012 + .085 * 1.08, -D - .066, .2, hang=False, big=1.08)
     # the hearth goes on round the stove at the +z cook's left ... and is lower the further it goes. The stove's own front stays open
-    sx, sz, r0, r1 = -1.16, -.06, .250, .400
+    (sx, sz), r0, r1 = STOVE, .250, .400
     rows = []
     k = 12
     for i in range(-1, k + 2):
@@ -413,7 +440,7 @@ def clay():
         for i in range(n2):
             t = -2 * math.pi * i / n2
             q = r + w * math.sin(i * 2.2) + grow * max(0, -math.cos(t)) ** 2      # below, the clay runs over into the body
-            out.append(P(1.02 + math.cos(t) * q, y, .03 + math.sin(t) * q))
+            out.append(P(STEP[0] + math.cos(t) * q, y, STEP[1] + math.sin(t) * q))
         return out
     loft(p, [ring_(.330, -.07, .012, .05), ring_(.300, .08, .010, .06), ring_(.264, .40, .006, .08), ring_(.262, .665, .003, .06), ring_(.268, .700, 0, 0), ring_(.240, .7195, 0, 0)], 'clay', top='clay')
     turn_round(p)

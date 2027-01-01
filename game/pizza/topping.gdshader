@@ -81,12 +81,16 @@ void fragment() {
 	vec3 way = abs(cross(dFdx(place), dFdy(place)));                                 // seen along the side that faces you, so nothing is stretched
 	vec2 flat_ = way.x > way.y && way.x > way.z ? place.yz : way.y > way.z ? place.xz : place.xy;
 	float speck = texture(spots, flat_ * 7.0 + 0.3).b;
+	float wide_ = texture(spots, flat_ * 2.6 + 0.7).r;
+	c *= mix(1.0, (0.72 + 0.50 * wide_) * (0.86 + 0.28 * speck), 0.5 + 0.5 * cooked);            // soft from the heat: no side is one flat colour
 	float b = now.x * (0.30 + 0.40 * high * high + 0.42 * smoothstep(0.45, 0.95, speck));      // its upper edges and some freckles first, so it stays what it is
 	b = min(b, max(0.62, now.x * 1.05 - 0.25));
 	c = browned(c, b, speck);
 	c = knifed(c, at);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float shine = max(juice * (cut ? 1.0 : 0.4), smoothstep(0.2, 0.7, now.y) * 0.8);
+	vec3 damp = normalize(face + (vec3(speck, wide_, texture(spots, flat_ * 7.0 + 0.43).b) - 0.5) * 0.7);
+	c = mix(c, vec3(1.0, 0.92, 0.80), mirrors(at, damp, CAMERA_POSITION_WORLD, 34.0) * 0.50 * shine * (1.0 - 0.7 * browns) * (1.0 - smoothstep(0.45, 0.85, b)));
 	EMISSION = c * (oven_light(at, face, TIME) + hot_clay(face) * 0.30) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.5;
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2)) * mix(0.72, 1.0, smoothstep(0.0, 0.45, high));
 	SPECULAR = 0.4 * shine * (1.0 - 0.7 * browns);

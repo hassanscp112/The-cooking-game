@@ -163,7 +163,7 @@ func _in_their_boxes() -> void:
 		if mo.crumbs._rows[k].size():
 			wide = maxf(wide, mo.crumbs._nodes[k].custom_aabb.size.length())
 			far += 1
-	check("and a box is never larger than my table", far > 5 and wide < 1.9, "%.2f m, %d shapes" % [wide, far])
+	check("and a box is never larger than my table", far > 5 and wide < 2.3, "%.2f m, %d shapes" % [wide, far])
 
 
 func _nothing_is_lost() -> void:

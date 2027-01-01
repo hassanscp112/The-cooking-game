@@ -266,9 +266,11 @@ func _take_strewn(p: Pizza, see: Sight, kind: String) -> void:
 				var high := clampf(x.y / 0.006, 0.0, 1.0)
 				if soft.y > 0.0 and not shred:
 					x *= 1.0 + 0.30 * sin(x.dot(Vector3(170.0, 120.0, 210.0)) + own * 40.0)
-				var r := Vector2(x.x, x.z).length_squared()
 				var by := 1.0 if shred else (1.0 - soft.z * done) * (1.0 + 0.22 * sin(runs * 3.1416 * 0.7))
-				x = Vector3(x.x * by, x.y + (0.0 if shred else soft.x * done * r * (22.0 + 16.0 * own)), x.z * by)
+				x = Vector3(x.x * by, x.y, x.z * by)
+				if soft.x > 0.0 and not shred:                     # wilts() in strewn.gdshader
+					var away := Vector2(x.x, x.z).length()
+					x.y += soft.x * done * (away * away * lerpf(-9.0, 15.0, own) + 0.0011 * sin(x.x * 430.0 + own * 9.0) * sin(x.z * 380.0 + own * 5.0) * smoothstep(0.002, 0.010, away))
 				x = tr.basis * x
 				if not shred:
 					x.y *= 1.0 - 0.92 * runs

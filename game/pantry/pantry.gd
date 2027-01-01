@@ -172,7 +172,11 @@ static func lines() -> Dictionary:
 	if _lines.is_empty():
 		for c: Array in CRATES:
 			_lines[c[0]] = {rack = c[1], big = true, places = c[2], heap = HEAPS[c[0]]}
-		_lines.merge(Plugs.lines("crates"))
+		var more := Plugs.lines("crates")                     # `late`: behind all the others, so that those keep their numbers (THINGS) when a whole stall comes in
+		for late: bool in [false, true]:
+			for kind: String in more:
+				if more[kind].get("late", false) == late and not _lines.has(kind):
+					_lines[kind] = more[kind]
 		for kind: String in _lines.keys():
 			var l: Dictionary = _lines[kind].duplicate()
 			if l.has("thing") and not Cards.all.has(l.thing) or not l.has("thing") and not Foods.has(kind) and not (l.has("own") and Cards.all.has(l.get("card", kind))):

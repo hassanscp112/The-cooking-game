@@ -3,7 +3,7 @@ extends Node
 ## Do things lie on them where they lay on the plain table, does what one sees fit what is solid, can feet get in, do the lanterns burn at the
 ## right time, and what does it all cost.
 
-const MOST := 9300                                            # triangles for all of them: 7600 agreed with the hands thread, and the butcher's stall
+const MOST := 10500                                           # triangles for all of them: the dolma place and the bakers' bench got twice as big, and the butcher's stall came
 var bad := 0
 
 
@@ -48,7 +48,7 @@ func _top(t: Table, seen: TriangleMesh) -> void:
 		full.append((c as CollisionObject3D).get_rid())
 	for ix in 25:
 		for iz in 13:
-			var q := Vector2(lerpf(-0.71, 0.71, ix / 24.0), lerpf(-0.35, 0.35, iz / 12.0))
+			var q := (t.half - Vector2(0.01, 0.01)) * Vector2(ix / 12.0 - 1.0, iz / 6.0 - 1.0)
 			var want := t.top
 			if t.spot == "meats":                             # the stall's
 				var step := (q.y + t.half.y) / 0.2867
@@ -109,7 +109,7 @@ func _walk(k: Kitchen, t: Table, skin: Mesh) -> void:
 func _hollow(t: Table) -> void:
 	var space := t.get_world_3d().direct_space_state
 	var ok := true
-	for q: Vector2 in [Vector2(0.875, 0), Vector2(0.76, 0.17), Vector2(0.99, -0.17), Vector2(0.99, 0.17), Vector2(0.76, -0.17)]:
+	for q: Vector2 in [Vector2(1.205, 0), Vector2(1.09, 0.15), Vector2(1.32, -0.15), Vector2(1.32, 0.15), Vector2(1.09, -0.15)]:
 		var p := t.out(q)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, 1.2, p.y), Vector3(p.x, 0.2, p.y), 1))
 		ok = ok and hit and absf(hit.position.y - 0.60) < 0.004

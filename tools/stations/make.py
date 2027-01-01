@@ -2,6 +2,7 @@
    python tools/stations/make.py TILES_DIR            TILES_DIR: the cart's photo tiles, see tools/cart/photo/make_tiles.py
    python tools/stations/make.py TILES_DIR kitchen    the bodies of the big kitchen (kitchen.py) into kitchen.glb and kitchen.png instead
    python tools/stations/make.py TILES_DIR stall      the butcher's stall (meat_stall.py) into game/meats/art/stall.glb and stall.png
+   python tools/stations/make.py TILES_DIR bench      the bakers' long bench and its step (bakers_bench.py) into game/pizza/art/bench.glb and bench.png
 Writes game/stations/stations.glb (one shape per station), stations.png (one picture for all of them) and ground.png (what lies on
 the ground round them). Shapes: shapes.py. The paint is the cart's own and photo scans; what depends on the place (flour, soot, mud,
 moss, stains) is put on afterwards, dot by dot, by where each dot lies on the station."""
@@ -19,17 +20,20 @@ from scipy import ndimage
 
 import bake
 import scene as S
+import bakers_bench
 import kitchen
 import meat_stall
 import shapes
 import shop
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'stations')
-NEW = 'kitchen' in sys.argv or 'stall' in sys.argv            # another picture, for what came later
-SET = meat_stall if 'stall' in sys.argv else kitchen if NEW else shapes
-FILE, FIRST, RES = ('stall', 8, 768) if SET is meat_stall else ('kitchen', 5, 1280) if NEW else ('stations', 0, 1536)      # FIRST: `who` goes on counting where the first picture ends
+NEW = any(w in sys.argv for w in ('kitchen', 'stall', 'bench'))            # another picture, for what came later
+SET = meat_stall if 'stall' in sys.argv else bakers_bench if 'bench' in sys.argv else kitchen if NEW else shapes
+FILE, FIRST, RES = ('stall', 8, 768) if SET is meat_stall else ('bench', 9, 1152) if SET is bakers_bench else ('kitchen', 5, 1280) if NEW else ('stations', 0, 1664)      # FIRST: `who` goes on counting where the first picture ends
 if SET is meat_stall:
     OUT = os.path.join(HERE, '..', '..', 'game', 'meats', 'art')
+if SET is bakers_bench:
+    OUT = os.path.join(HERE, '..', '..', 'game', 'pizza', 'art')
 TMP = os.environ.get('STATIONS_TMP') or tempfile.mkdtemp()
 _scans = {}
 
@@ -82,7 +86,7 @@ def hexed(h):
 
 # ------------------------------------------------------------ the top of the stump
 
-def stump_top(file, wide=1.7, deep=1.0, dots=420):
+def stump_top(file, wide=2.34, deep=1.14, dots=420):
     """Rings that follow the outline, an uneven number of cracks that never meet, the ring the mortar wore, and what fell beside it."""
     w, h = int(wide * dots), int(deep * dots)
     x = (np.arange(w) + .5) / dots - wide / 2
@@ -98,11 +102,11 @@ def stump_top(file, wide=1.7, deep=1.0, dots=420):
     edge = np.zeros(n)
     for i in range(n):
         t = 2 * math.pi * i / n - math.pi
-        lo, hi = 0., 1.2
+        lo, hi = 0., 1.5
         for _ in range(22):
             m = (lo + hi) / 2
             q = np.array([pith[0] + math.cos(t) * m, pith[1] + math.sin(t) * m])
-            g = np.maximum(np.abs(q) - np.array([shapes.W - .20, shapes.D - .20]), 0)
+            g = np.maximum(np.abs(q) - np.array([shapes.SW - .20, shapes.SD - .20]), 0)
             lo, hi = (m, hi) if np.hypot(*g) < .22 else (lo, m)
         edge[i] = lo
     edge = ndimage.gaussian_filter1d(edge, 22, mode='wrap')   # rings grow rounder than the outline
@@ -138,7 +142,7 @@ def stump_top(file, wide=1.7, deep=1.0, dots=420):
         u, v = (X - ox) * math.cos(t) + (Y - oy) * math.sin(t), -(X - ox) * math.sin(t) + (Y - oy) * math.cos(t)
         c = mix(c, hexed('33241A'), .50 * (np.abs(v) < .0021) * (np.abs(u) < l))
     # where the mortar always stands: worn hollow and pale, old spice in the rim
-    mx, my = .02, -.13
+    mx, my = .02, -.16
     d, t = np.hypot(X - mx, Y - my), np.arctan2(Y - my, X - mx)
     d = d + .004 * np.sin(t * 3 + 1) + .003 * np.sin(t * 7)
     c = mix(c, hexed('A48A62') * (.80 + .30 * g[..., None]), .62 * ss(.118, .100, d))
@@ -343,9 +347,11 @@ def weather(c, X, H, Z, N, who, kind):
     f = np.where(face[..., None] < -.2, hexed('9A8462'), mix(np.broadcast_to(hexed('6B3F22'), c.shape), hexed('A87A45'), .5 + .5 * np.sin(np.hypot(X - .72, Z) * 150)))
     out = np.where(m[..., None], f * (.72 + .5 * grey(lay('food_bread-crust', U, V, .4)))[..., None], out)
     # --- the trough: flour everywhere, most of it where it is scooped
-    a = station(2)
+    long = station(10)                                        # the bakers' long bench: the same, drawn out (see bakers_bench.py)
+    a = station(2) | long
+    far, deep_, b_ = np.where(long, bakers_bench.W, shapes.W), np.where(long, bakers_bench.D, shapes.D), np.where(long, bakers_bench.BIN, 0)
     wood = is_('oak', 'pale', 'dark')
-    near = ss(-.55, .72, X)                                    # thicker towards the open flour
+    near = ss(-.55, .72, X - b_)                                    # thicker towards the open flour
     on = a & wood & (N[..., 1] > .6) & (H > .8)
     # the board is dark from years of dough and oil, so that whatever is worked on it stands out. Where hands and pin go it is wiped bare,
     # but for thin streaks; flour stays at the rims, in the joints and beside the open flour
@@ -354,12 +360,12 @@ def weather(c, X, H, Z, N, who, kind):
     A, B = X * np.cos(turn) + Z * np.sin(turn), Z * np.cos(turn) - X * np.sin(turn)
     wipe = .6 * noise(A * .10, B, .013, 41) + .4 * noise(A * .22, B, .006, 42)
     dots = np.random.default_rng(43).uniform(-1, 1, X.shape)   # and its rim is single grains
-    rims = np.maximum(ss(.27, .36, np.abs(Z)), ss(.60, .72, np.abs(X)))
-    joint = np.maximum(ss(.020, .004, np.abs(Z + .098)), ss(.020, .004, np.abs(Z - .107)))
-    thick = 1.05 * ss(.36, .74, X + .10 * b1) + .50 * rims + .28 * joint + .62 * wipe + .34 * b1 + .22 * b2 + .24 * dots - .40
+    rims = np.maximum(ss(deep_ - .09, deep_, np.abs(Z)), ss(far - .12, far, np.abs(X)))
+    joint = np.maximum(ss(.020, .004, np.abs(Z + np.where(long, .084, .098))), ss(.020, .004, np.abs(Z - np.where(long, .106, .107))))
+    thick = 1.05 * ss(.36, .74, X - b_ + .10 * b1) + .50 * rims + .28 * joint + .62 * wipe + .34 * b1 + .22 * b2 + .24 * dots - .40
     k = np.floor(np.clip(ss(-.05, .95, thick), 0, 1) * 5 + .5) / 5
     out = np.where(on[..., None], mix(out, flour, .74 * k), out)
-    inside = a & wood & (X > .70) & (X < 1.05) & (H > .58) & (np.abs(Z) < .31) & ((N[..., 1] > .15) | (np.abs(N[..., 0]) > .8))
+    inside = a & wood & (X > .70 + b_) & (X < 1.05 + b_) & (H > .58) & (np.abs(Z) < .31) & ((N[..., 1] > .15) | (np.abs(N[..., 0]) > .8))
     k = ss(.90, .66, H + .05 * b1 + .03 * b2)
     out = np.where(inside[..., None], mix(out, flour * (.80 + .2 * ss(.55, .8, H))[..., None], np.clip(.35 + .65 * k, 0, 1)), out)
     side = a & wood & (N[..., 1] < .5) & ~inside & (H > .45)
@@ -369,27 +375,59 @@ def weather(c, X, H, Z, N, who, kind):
     out = np.where(side[..., None], mix(out, flour, .42 * k), out)
     m = a & (N[..., 1] > .5) & (H < .8) & ~inside
     out = np.where(m[..., None], mix(out, flour, .5 * ss(.0, .4, b1 + near - .5)), out)
+    # what always stands in one place has worn a dark ring there: one sees where it belongs when it is gone
+    def rings(where, spots):
+        k = np.zeros(X.shape)
+        for x, z, r in spots:
+            d = np.hypot(X - x, Z - z)
+            k = np.maximum(k, np.maximum(.85 * ss(.0085, .0035, np.abs(d - r)), .30 * ss(r, r - .012, d)) * (.80 + .35 * b2 + .25 * b3))
+        return np.where(where[..., None], mix(out, hexed('1B110A'), np.clip(k, 0, 1)), out)
+    out = rings(on & long, bakers_bench.ON_BENCH)
+    m = long & is_('linen')                                   # sacks and cloth: unbleached, and white with flour on top
+    out = np.where(m[..., None], mix(np.clip(grey(out)[..., None] * np.array([1.06, .88, .62]), 0, 1), flour, .45 * ss(.3, .9, N[..., 1] + .4 * b2)), out)
+    # the step behind it: oil and sauce have darkened it, and crumbs of flour lie in its joint
+    a = station(11)
+    flat = a & is_('pale') & (N[..., 1] > .6)
+    out = np.where(flat[..., None], np.clip(grey(out)[..., None] * .30 + out * .70, 0, 1) * np.array([.86, .69, .53]) * (1 + .12 * b1 - .08 * b2)[..., None], out)
+    for x, z, r, col, k in ((-.40, .135, .165, '5A130A', .55), (-.27, .05, .05, '5A130A', .6), (-.60, .06, .07, '8A6A34', .35), (.10, .15, .10, '3A2A12', .35), (.52, .15, .11, '3A2A12', .30), (.30, .05, .05, '6B4A14', .35)):
+        q = np.hypot(X - x, Z - bakers_bench.D - z) / r + .8 * blots(X, Z, .045, 91)
+        out = np.where(flat[..., None], mix(out, hexed(col) * (.7 + .6 * grey(out))[..., None], k * ss(1.25, .6, q)), out)
+    out = rings(flat, [(x, bakers_bench.D + .1475, r) for x, r in bakers_bench.ON_STEP])
+    k = ss(.012, .004, np.abs(Z - bakers_bench.D - .148)) * ss(.0, .5, b2 + .3 * b3)
+    out = np.where(flat[..., None], mix(out, flour, .35 * k), out)
     # --- the hearth: smoke on the side of the stove, wet hands and splashes in front
     a = station(3)
-    d = np.hypot(X + 1.16, Z + .06)
+    w, h = shapes.HW, shapes.HD
+    d = np.hypot(X - shapes.STOVE[0], Z - shapes.STOVE[1])
     clay = is_('clay', 'clay_dark')
     soot = ss(.50, .24, d + .10 * b1) * ss(.10, .55, H + .15 * b2) * (1 - .35 * ss(.27, .40, d))
     out = np.where((a & clay)[..., None], mix(out, hexed('17110D') * (.8 + .5 * grey(out))[..., None], .86 * soot), out)
-    k = ss(.62, .86, H + .06 * b1) * ss(.0, .4, b2 + .3 * b1) * (Z > .2) * (np.abs(X) < .74)
+    k = ss(.62, .86, H + .06 * b1) * ss(.0, .4, b2 + .3 * b1) * (Z > h - .16) * (np.abs(X) < w + .02)
     out = np.where((a & clay)[..., None], mix(out, out * .55, .55 * k), out)          # what ran over the edge
-    k = ss(.12, .03, np.hypot(X + .05, Z + .43) + .02 * b1) * (H > .99)
+    k = ss(.12, .03, np.hypot(X + .05, Z + h + .07) + .02 * b1) * (H > .99)
     out = np.where((a & clay)[..., None], mix(out, hexed('1A130E'), .55 * k), out)
-    deep = a & (np.abs(X) < .60) & (H > .05) & (H < .58) & (Z < .40) & (Z > -.15)
-    out = np.where(deep[..., None], out * (.30 + .70 * ss(.06, .40, Z))[..., None], out)
-    behind = a & (np.abs(X + .40) < .30) & (H > .06) & (H < .56) & (Z > -.485) & (Z < -.03)
-    out = np.where(behind[..., None], out * (.32 + .68 * ss(-.16, -.47, Z))[..., None], out)
+    deep = a & (np.abs(X) < w - .08) & (H > .05) & (H < .58) & (Z < h + .04) & (Z > h - .47)      # in the niches
+    out = np.where(deep[..., None], out * (.30 + .70 * ss(h - .30, h + .04, Z))[..., None], out)
+    behind = a & (np.abs(X - shapes.BEHIND) < .33) & (H > .06) & (H < .56) & (Z > -h - .125) & (Z < -h + .33)
+    out = np.where(behind[..., None], out * (.32 + .68 * ss(-h + .20, -h - .11, Z))[..., None], out)
     m = is_('coil')                                           # sewn in rounds from straw, a dark stitch between them
-    r = np.hypot(X - shapes.TRAY[0], (H - shapes.TRAY[1]) * 1.015)
-    t = np.arctan2(H - shapes.TRAY[1], X - shapes.TRAY[0])
+    r, t = .06 + H, 6 * X                                     # a basket is rounds on top of each other
+    for x, y, q in shapes.TRAYS:                              # a tray is rounds in each other
+        k = m & (Z < -h) & (np.abs(X - x) < .26 * q)
+        r = np.where(k, np.hypot(X - x, (H - y) * 1.015) / q, r)
+        t = np.where(k, np.arctan2(H - y, X - x), t)
     q = np.modf(r / .0225 + t / (2 * math.pi) + 3)[0]
     f = mix(np.broadcast_to(hexed('6E5128'), c.shape), hexed('A98546'), ss(.0, .35, q) * ss(1., .65, q)) * (.80 + .20 * np.sign(np.sin(t * 27 + np.floor(r / .0225 + t / (2 * math.pi)) * 1.7)))[..., None]
     f = np.where(((r > .118) & (r < .142))[..., None], f * hexed('A04A34') * 1.9, f)      # one round dyed red
     out = np.where(m[..., None], f * (.75 + .5 * grey(lay('reed_thatch', U, V, .3)))[..., None], out)
+    m = a & is_('linen')                                      # unbleached, and the cloths in the basket have a red edge and show how they are rolled up
+    out = np.where(m[..., None], np.clip(grey(out)[..., None] * hexed('CDB68E') * 1.9, 0, 1), out)
+    for x, y, q in shapes.CLOTHS:
+        r = np.hypot(X - shapes.NICHES[1] - x, H - .085 - y)
+        k = m & (np.abs(X - shapes.NICHES[1]) < .18) & (r < q + .003)
+        t = np.modf((r + .0022 * np.arctan2(H - .085 - y, X - shapes.NICHES[1] - x)) / .0138 + 3)[0]
+        out = np.where((k & (N[..., 2] > .8))[..., None], out * (1 - .55 * ss(.30, .0, np.minimum(t, 1 - t)))[..., None], out)
+        out = np.where((k & (N[..., 2] < .8) & (np.abs(Z - h + (.098 if y < .13 else .072)) < .010))[..., None], out * hexed('B4543A') * 1.35, out)
     m = a & is_('pale')
     out = np.where(m[..., None], mix(out, hexed('3A291A'), .40 * ss(.1, .5, b1 + .4 * b2)), out)
     # --- the wagon: the dust of the road, and the shelves worn pale in front where crates slide
@@ -428,14 +466,14 @@ def weather(c, X, H, Z, N, who, kind):
     k = ss(.05, .6, run + ss(.60, .86, H) - .55) * (N[..., 1] < .5)
     out = np.where((a & is_('ochre', 'dark'))[..., None], mix(out, out * np.array([.50, .42, .38]), .70 * k), out)
     # the joints between the boards one works on
-    for n, joints in ((2, (-.098, .107)), (3, (-.292, -.094, .087, .292)), (4, (-.242, -.006, .230, .493)), (6, (-.125, .137))):
+    for n, joints in ((2, (-.098, .107)), (3, tuple(np.cumsum([-shapes.HD + .068, .198, .181, .205, .180]))), (4, (-.242, -.006, .230, .493)), (6, (-.125, .137)), (10, (-.084, .106)), (11, (.458,))):
         flat = station(n) & is_('pale', 'oak') & (N[..., 1] > .8) & (H > .85)
         for z in joints:
             out = np.where(flat[..., None], mix(out, hexed('150D08'), .85 * ss(.0085, .0025, np.abs(Z - z + .0015 * b1))), out)
     # lantern panes: bright low in the middle, brown towards the iron
     glass = is_('horn')
     mid = np.zeros(H.shape)
-    for n in range(1, 10):
+    for n in range(1, 12):
         at = glass & station(n)
         if at.any():
             lo, hi = np.percentile(H[at], 2), np.percentile(H[at], 98)
@@ -526,27 +564,29 @@ def finish():
 # ------------------------------------------------------------ what lies on the ground round them
 
 def ground():
-    """one picture of 3.2 x 2.0 m for each station, two beside each other: its shade, and what the work spills. 80 dots to the metre like the earth"""
-    w, h, dots = 256, 160, 80
-    sheet = np.zeros((h * 3, w * 2, 4))
-    X, Z = np.meshgrid((np.arange(w) + .5) / dots - 1.6, (np.arange(h) + .5) / dots - 1.0)
-    earth = lay('ground_mud-dark', X, Z, .9)
-    box = lambda x0, x1, z0, z1: np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0), np.maximum(np.maximum(z0 - Z, Z - z1), 0))
-    edge = np.minimum(1.6 - np.abs(X), 1.0 - np.abs(Z))       # nothing may be cut off at the border of the picture
-    soft = ss(.0, .16, edge)
+    """one picture of 3.2 x 2.0 m for each station, two beside each other, and one of 4.0 x 2.0 m for the long hearth below them: its shade, and what
+    the work spills. 80 dots to the metre like the earth. Stations.CELLS says where each one is"""
+    h, dots = 160, 80
+    sheet = np.zeros((h * 4, 512, 4))
 
     class Bit:
-        def __init__(self, n):
-            self.c, self.a, self.n = np.broadcast_to(hexed('120C08'), (h, w, 3)).copy(), np.zeros((h, w)), n
+        def __init__(self, n, w=256):
+            self.n, self.w = n, w
+            self.X, self.Z = np.meshgrid((np.arange(w) + .5) / dots - w / dots / 2, (np.arange(h) + .5) / dots - 1.0)
+            self.soft = ss(.0, .16, np.minimum(w / dots / 2 - np.abs(self.X), 1.0 - np.abs(self.Z)))      # nothing may be cut off at the border of the picture
+            self.c, self.a = np.broadcast_to(hexed('120C08'), (h, w, 3)).copy(), np.zeros((h, w))
 
         def shade(self, d, deep, wide):
             self.a = np.maximum(self.a, deep * np.clip(1 - d / wide, 0, 1) ** 1.6)
 
         def over(self, col, k):
-            k = np.clip(k, 0, 1) * soft
+            k = np.clip(k, 0, 1) * self.soft
             a = k + self.a * (1 - k)
             self.c = (np.asarray(col) * k[..., None] + self.c * (self.a * (1 - k))[..., None]) / np.maximum(a, 1e-6)[..., None]
             self.a = a
+
+        def box(self, x0, x1, z0, z1):
+            return np.hypot(np.maximum(np.maximum(x0 - self.X, self.X - x1), 0), np.maximum(np.maximum(z0 - self.Z, self.Z - z1), 0))
 
         def crumbs(self, n, spot, col, size, seed, k=.95):
             """chips, straws, coals: little strokes, `spot(rng)` says where"""
@@ -554,17 +594,31 @@ def ground():
             for _ in range(n):
                 x, z = spot(r)
                 t, l, b = r.uniform(0, math.pi), size[0] * r.uniform(.5, 1.3), size[1] * r.uniform(.7, 1.2)
-                u, v = (X - x) * math.cos(t) + (Z - z) * math.sin(t), -(X - x) * math.sin(t) + (Z - z) * math.cos(t)
+                u, v = (self.X - x) * math.cos(t) + (self.Z - z) * math.sin(t), -(self.X - x) * math.sin(t) + (self.Z - z) * math.cos(t)
                 q = col[r.integers(len(col))]
-                self.over(np.broadcast_to(hexed(q) * r.uniform(.75, 1.1), (h, w, 3)), k * ((np.abs(u) < l) & (np.abs(v) < b)))
+                self.over(np.broadcast_to(hexed(q) * r.uniform(.75, 1.1), (h, self.w, 3)), k * ((np.abs(u) < l) & (np.abs(v) < b)))
 
         def done(self, turned=False):                         # turned: painted with z growing towards the cook, see shapes.turn_round
             i, j = self.n // 2, self.n % 2
-            sheet[i * h:(i + 1) * h, j * w:(j + 1) * w] = np.dstack([self.c, self.a * soft])[::-1 if turned else 1]
-    n1, n2 = blots(X, Z, .22, 61), blots(X, Z, .07, 62)
+            sheet[i * h:(i + 1) * h, j * 256:j * 256 + self.w] = np.dstack([self.c, self.a * self.soft])[::-1 if turned else 1]
+
+    def hearth(b, half, stove, step, chips):
+        """ash and coals before the fire hole"""
+        X, Z = b.X, b.Z
+        n1, n2 = blots(X, Z, .22, 61), blots(X, Z, .07, 62)
+        ring = np.abs(np.hypot(X - stove[0], Z - stove[1]) - .33) - .10
+        b.shade(np.minimum(b.box(-half[0] - .02, half[0] + .02, -half[1] - .08, half[1] + .02), np.minimum(ring, np.hypot(X - step[0], Z - step[1]) - .28)) + .04 * n1, .72, .30)
+        ash = np.exp(-(((X - stove[0] - .02) / .22) ** 2 + ((Z - stove[1] - .44) / .20) ** 2)) + .45 * n1 + .25 * n2
+        b.over(np.broadcast_to(hexed('5E574E'), (h, b.w, 3)) * (.6 + 1.2 * grey(lay('ground_mud-dark', X, Z, .9)))[..., None], .75 * ss(.35, .8, ash))
+        b.crumbs(20, lambda r: (r.normal(stove[0] + .04, .15), r.normal(stove[1] + .44, .10)), ['0E0A08', '17110D', '241A14'], (.016, .011), 7)
+        b.crumbs(16, lambda r: (r.normal(chips, .22), r.normal(half[1] + .22, .07)), ['6E5230', '4E3A26'], (.024, .007), 8)
+        b.done(True)
+
     b = Bit(0)                                                # the stump: chips and bark
-    b.shade(box(-.66, .70, -.34, .32) + .05 * n1, .74, .34)
-    b.crumbs(34, lambda r: (r.normal(.15, .55), r.choice([-.62, .60]) + r.normal(0, .12)), ['8A6A40', '6E5230', '9A7A4C'], (.022, .009), 5)
+    X, Z, box = b.X, b.Z, b.box
+    n1, n2 = blots(X, Z, .22, 61), blots(X, Z, .07, 62)
+    b.shade(box(-.99, 1.03, -.43, .41) + .05 * n1, .74, .34)
+    b.crumbs(34, lambda r: (r.normal(.15, .70), r.choice([-.71, .69]) + r.normal(0, .10)), ['8A6A40', '6E5230', '9A7A4C'], (.022, .009), 5)
     b.done(True)
     b = Bit(1)                                                # the trough: flour, most of it under the open end and where the cook stands
     b.shade(box(-.62, .98, -.20, .20) + .06 * n1, .62, .42)
@@ -576,19 +630,14 @@ def ground():
     k = np.floor(np.clip(ss(.28, 1.25, k + .62 * n1 + .40 * n2 + .30 * n3), 0, 1) * 5 + .5) / 5
     b.over(fl, .66 * k)
     b.done()
-    b = Bit(2)                                                # the hearth: ash and coals before the fire hole
-    b.shade(np.minimum(box(-.74, .74, -.44, .38), np.minimum(np.abs(np.hypot(X + 1.16, Z + .06) - .33) - .10, np.hypot(X - 1.02, Z - .03) - .28)) + .04 * n1, .72, .30)
-    ash = np.exp(-(((X + 1.14) / .22) ** 2 + ((Z - .38) / .20) ** 2)) + .45 * n1 + .25 * n2
-    b.over(np.broadcast_to(hexed('5E574E'), (h, w, 3)) * (.6 + 1.2 * grey(earth))[..., None], .75 * ss(.35, .8, ash))
-    b.crumbs(20, lambda r: (r.normal(-1.12, .15), r.normal(.38, .10)), ['0E0A08', '17110D', '241A14'], (.016, .011), 7)
-    b.crumbs(16, lambda r: (r.normal(-.36, .22), r.normal(.58, .07)), ['6E5230', '4E3A26'], (.024, .007), 8)
-    b.done(True)
+    hearth(Bit(2), (.72, .36), (-1.16, -.06), (1.02, .03), -.36)      # under the stone hearth with the pans. It was the clay one's too, as long as that was short
+    hearth(Bit(6, 320), (shapes.HW, shapes.HD), shapes.STOVE, shapes.STEP, shapes.NICHES[0])
     b = Bit(3)                                                # the wagon: the ruts it came in by, straw from its roof
     b.shade(box(-.66, .66, -.28, .56) + .05 * n1, .60, .46)
     for z in (-.435, .73):
         d = np.abs(Z - z - .012 * np.sin(X * 5) - .02 * n1)
         run = ss(-1.5, -.9, X) * (X < -.20)
-        b.over(np.broadcast_to(hexed('17100A'), (h, w, 3)), .62 * ss(.050, .022, d) * run)
+        b.over(np.broadcast_to(hexed('17100A'), (h, b.w, 3)), .62 * ss(.050, .022, d) * run)
         b.shade(np.hypot((X + .33) / 1.6, Z - z), .85, .16)
     for z in (-.31, .59):
         b.shade(np.hypot(X - .675, Z - z), .80, .12)
