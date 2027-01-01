@@ -215,6 +215,9 @@ def handcart(p, x, z, turn, load=None, seed=0):
     if load == 'pumpkin':
         for a, b, r in ((-.44, -.20, .20), (-.40, .22, .17), (.02, -.08, .23), (.02, .29, .14), (.40, .18, .18), (.36, -.24, .16)):
             pumpkin(p, P(a, .15, b), r, seed + int(50 * a), g.normal(0, .3))
+    elif load == 'baskets':                                        # empty ones on their way back to the field: nothing near a shop may look like food one can't take
+        for k, (a, b, r, up) in enumerate(((-.38, -.16, .21, 0), (-.38, -.15, .20, .08), (.04, .20, .22, 0), (.40, -.14, .18, 0))):
+            basket(p, P(a, .15 + up, b), r, .22, None, seed + 7 * k)
     elif load == 'sacks':
         for a, b in ((-.40, -.18), (-.36, .24), (.06, .02), (.42, -.12)):
             sack(p, P(a, .14, b), .20, .46 + .06 * g.random(), seed + int(20 * a))
