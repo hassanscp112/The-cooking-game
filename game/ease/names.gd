@@ -14,7 +14,7 @@ const OTHER := {
 	armful = "Firewood", wood = "Firewood", trug = "Basket", veg_basket = "Vegetable basket", barrow = "Wheelbarrow",
 	rod = "Fishing rod", giant_front = "Giant fish", giant_tail = "Giant fish", catch_big = "Big fish", catch_giant = "Giant fish",
 	catch_grand = "Great fish", catch_middle = "Fish", catch_old = "Old fish", catch_small = "Small fish", used_cauldron = "Old cauldron",
-	used_helmet = "Old helmet", used_hood = "Old hood", patty = "Burger", ribbons = "Noodles", shaped_dough = "Dough", soft_egg = "Egg",
+	used_helmet = "Old helmet", used_hood = "Old hood", patty = "Patty", cheese_block = "Cheese", ribbons = "Noodles", shaped_dough = "Dough", soft_egg = "Egg",
 	spit_wheel = "Spit wheel", tower_wheel = "Spit wheel", tannour_cushion = "Bread cushion", tannour_hook = "Bread hook",
 	pan_turner = "Turner", pepper_bowl = "Black pepper", turmeric_bowl = "Turmeric", sumac_bowl = "Sumac",
 	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Cloth", dish = "Dish", tray = "Tray", mince = "Minced meat",
@@ -58,6 +58,8 @@ static func inside(it: Item) -> String:
 			if least == null or m.of(l).done < m.of(least).done:
 				least = l
 		return inside(least) if least else ""
+	if it is Patty:
+		return (it as Patty).word()
 	if it is not Food or not Steaks.has_inside(it.kind):
 		return ""
 	var o := m.of(it)

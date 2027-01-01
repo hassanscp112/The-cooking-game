@@ -30,6 +30,9 @@ class Layer:
 	var over := PackedInt32Array()     # what lies on it, or on that, and so on
 	var fall := 0.0                    # so far above its place it still is: it is coming down
 	var speed := 0.0
+	var open := 0.0                    # a lid that somebody lifts on one side to lay something under it, 0 to 1
+	var way := Vector2.RIGHT           # the side that goes up
+	var kept := 0.0                    # seconds until it falls shut by itself
 
 ## how high and how low a piece reaches in each cell, seen from its middle. Empty cells: -INF and INF
 class Form:
@@ -262,6 +265,9 @@ func frame(at: Transform3D, dt: float) -> void:
 		if l.fall > 0.0:
 			l.speed += 9.8 * dt
 			l.fall -= l.speed * dt
+		l.kept -= dt
+		if l.open > 0.0 and l.kept <= 0.0:
+			l.open = move_toward(l.open, 0.0, dt * 5.5)
 
 
 ## where the weight of all of it is, seen from the middle of the lowest piece
@@ -290,7 +296,27 @@ func place(i: int) -> Transform3D:
 	var y := l.y * (1.0 - give * 0.8)
 	var s := shift(l.y)
 	var b := Basis(_tip(s[1] - l.lean * 0.9)) * l.turn
-	return Transform3D(b, Vector3(l.at.x + s[0].x, y + maxf(l.fall, 0.0), l.at.y + s[0].y) - b * l.mid)
+	var t := Transform3D(b, Vector3(l.at.x + s[0].x, y + maxf(l.fall, 0.0), l.at.y + s[0].y) - b * l.mid)
+	return _swung(l, t) if l.open > 0.0 else t
+
+
+const OPENS := 1.25              # radians, a lid that is quite open
+
+## a lid stands up on its far edge, and a little away from there
+func _swung(l: Layer, t: Transform3D) -> Transform3D:
+	var k := smoothstep(0.0, 1.0, l.open)
+	var out := Vector3(l.way.x, 0, l.way.y)
+	var edge := t * l.mid - out * l.half.x * 0.92 - Vector3.UP * l.half.y * 0.8
+	var turn := Basis(out.cross(Vector3.UP).normalized(), OPENS * k)
+	return Transform3D(turn, edge - turn * edge - out * 0.022 * k + Vector3.UP * 0.012 * k) * t
+
+
+## how high the pile is without its lid
+func under_lid() -> float:
+	if layers.is_empty():
+		return 0.0
+	var l := layers[-1]
+	return maxf(0.0, l.y - l.half.y * l.thick)
 
 
 ## leans so that up goes this way

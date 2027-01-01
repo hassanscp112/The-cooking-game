@@ -18,10 +18,14 @@ const SAYS := {
 	"knead": "Knead %s", "roll": "Roll %s", "mix": "Mix", "stretch": "Stretch %s", "pull off": "Pull a piece off", "pinch off": "Pinch into %s", "pull": "Pull", "shake up": "Shake up %s",
 	"turn over": "Turn over %s", "turn": "Turn %s", "spread": "Spread on %s", "scatter": "Scatter on %s", "squeeze": "Squeeze", "squash": "Press meat on", "grab": "Pull off with bread", "fold": "Roll up %s",
 	"brush": "Brush %s", "wind": "Wind up", "press in": "Press in", "dust": "Dust %s", "slap": "Slap on", "tear": "Tear into %s", "pack": "Pack", "press": "Press", "serve": "Serve from %s",
-	"flip": "Turn over", "flip once": "Flip", "spear": "Put on the skewer", "thread": "Put on the skewer", "toss": "Toss", "loosen": "Loosen", "pinch": "Take a pinch",
+	"flip": "Turn over", "flip once": "Flip", "take off": "Take off", "stack": "Lay on %s", "lay in": "Lay in %s", "handful": "Take a handful", "spear": "Put on the skewer", "thread": "Put on the skewer", "toss": "Toss", "loosen": "Loosen", "pinch": "Take a pinch",
 	# fire, people, the rest
 	"feed": "Feed", "fan": "Fan the coals", "coal": "Spread the coals", "light": "Light", "rake": "Rake the coals", "stove door": "Open for more fire", "spin": "Turn %s", "move": "Push closer or away", "push": "Push %s", "tend": "Turn or push", "give": "Give %s", "pet": "Pet",
 }
+
+
+## what is flat and hot: nobody drops anything into that
+const FLAT := {"Iron plate": "Lay on the iron", "Bread iron": "Lay on the iron", "Grate": "Lay on the grate"}
 
 
 ## `title`: what FlatHands.job says. `named`: what it is done to, see Names. `state`: a word more about that, see Names.inside()
@@ -31,6 +35,8 @@ static func line(title: String, named: String, state := "") -> String:
 
 
 static func _line(title: String, named: String) -> String:
+	if title == "drop" and FLAT.has(named):
+		return FLAT[named]
 	var says: String = SAYS.get(title, title.left(1).to_upper() + title.substr(1))
 	if says == "":
 		return named

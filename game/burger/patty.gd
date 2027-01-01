@@ -28,6 +28,10 @@ var warm := 0.0                  # 0 cold .. 1 straight from the iron: cheese me
 var paint_ := ShaderMaterial.new()
 var _was := 0.0
 
+const CRUST := 0.24              # so brown a side has to be before one turns it over
+const TINGE := 0.14              # and so brown at least the other one, before it comes off
+const THROUGH := 0.85            # and so far it has to be done in all
+
 
 func _dress() -> void:
 	card = Cards.all[kind]
@@ -88,6 +92,7 @@ func reshape() -> void:
 	mass = maxf(0.01, grams() * 0.001)
 	broad = reach_at(high)
 	_wide = broad
+	holds_what = "Patty" if flat() else "Ball of meat"
 	paint_.set_shader_parameter("tall", high)
 	paint_.set_shader_parameter("broad", broad)
 	paint_.set_shader_parameter("corner", _corner())
@@ -109,6 +114,32 @@ func reshape() -> void:
 ## half the box round it, and how that lies in it
 func in_pan_box() -> Array:
 	return [Vector3(broad * 0.94, high * 0.5, broad * 0.94), Transform3D(Basis(), Vector3(0, high * 0.5, 0))]
+
+
+func flat() -> bool:
+	return high < 0.55 * ball_of(maxf(grams(), 1.0))
+
+
+## brown on both sides and done in between: off with it
+func through() -> bool:
+	return done >= THROUGH and maxf(sides[1], sides[4]) >= CRUST and minf(sides[1], sides[4]) >= TINGE
+
+
+## what a cook sees of it as soon as it has met a fire, for the small word under the dot: is it time to turn it, or to take it off?
+func word() -> String:
+	if done < 0.02 and frying <= 0.0:
+		return ""
+	var up := global_basis.y.y > 0.0
+	var below := sides[4] if up else sides[1]
+	if maxf(below, sides[1] if up else sides[4]) > Browning.COAL:
+		return "burnt"
+	if through():
+		return "done"
+	if not flat() and below < CRUST:                           # as thick as it is, it takes for ever
+		return "press it flat"
+	if (heats.x if up else heats.y) < 0.30:
+		return "raw below"
+	return "pale below" if below < CRUST else "brown below" if (sides[1] if up else sides[4]) < TINGE else "pink inside"
 
 
 ## what a hand takes hold of: its size changes, so its grip does too

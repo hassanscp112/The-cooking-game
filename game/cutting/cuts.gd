@@ -985,6 +985,38 @@ func _sprout(food: Food, l: Lump, id: int, who: int, kind := "") -> Food:
 	return piece
 
 
+## A slice out of the middle of it, so thick, across its spine: for food that comes cut already, see burger/slices.gd
+static func slab(kind: String, thick: float) -> Lump:
+	var key := "%s %.4f" % [kind, thick]
+	if not _slabs.has(key):
+		var way := Vector3.ZERO
+		way[int(Foods.ALL[kind].axis)] = 1.0
+		_slabs[key] = (Foods.whole(kind).cut(way, -thick * 0.5).over as Lump).cut(way, thick * 0.5).under
+	return _slabs[key]
+
+
+static var _slabs := {}
+
+
+## One such slice. Everybody who has it makes it by himself, from its number alone; to who comes later it is told like any other cut
+func ready_slice(kind: String, id: int, at: Transform3D, thick: float) -> Food:
+	var food := kitchen.make(kind, id, at) as Food
+	_be_slab(food, thick)
+	food.global_transform = at
+	return food
+
+
+func _be_slab(food: Food, thick: float) -> void:
+	_story.append([food.id, Vector3.ZERO, thick, food.id, false, food.id, food.kind, "slab"])
+	_numbers[food.id] = true
+	food.set_meta("slab", thick)
+	var l := slab(food.kind, thick)
+	food.cuts = 1
+	food.form = Basis()
+	food.reshape(l, l.middle)
+	food.reset_physics_interpolation()
+
+
 ## What has a room inside can fall in more than two pieces: a slice out of the middle is two strips. Whoever cut it says so
 func _part_ways(food: Food) -> Array[Food]:
 	var out: Array[Food] = [food]
@@ -1151,6 +1183,8 @@ func unpack(story: Array) -> void:
 				boning.apart(food, s[1], 1)
 		elif s[7] == "knock":
 			knocking.apart(food, s[1][0], 1)
+		elif s[7] == "slab":
+			_be_slab(food, s[2])
 		elif s[7] == "off":
 			_story.append(s)
 			if food.on_body:
@@ -1181,6 +1215,8 @@ func _whole_again() -> void:
 				kitchen.remove_item(it.id)
 			elif it.kind != it.born:
 				it.turn_into(it.born)
+			elif it.has_meta("slab"):                          # this one has never been whole
+				_be_slab(it, it.get_meta("slab"))
 			elif it.cuts > 0 or it.form != Basis() or it.ops:
 				it.whole()
 

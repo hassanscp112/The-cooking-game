@@ -2,9 +2,16 @@ extends HandJob
 ## Food in your hand over a bun, a patty or a pile that somebody has begun: press, and it drops on top, where you point. Any food, in any order,
 ## as high as you like. Hold and move to choose the place more carefully. A handful of slices is strewn over it, and what lies on the turner
 ## or on the flat of the knife slides off.
+## If a bun closes it already, it goes inside: the left hand lifts the upper half on one side and lets it down again. So a bun is a burger with the first
+## thing laid in it, and nobody has to take it apart first. Another bun goes on top, and whoever takes the lid off piles on as they like.
 
 const OVER := 0.045              # so high above the pile it waits
 const LONGEST := 1.0
+
+const LIFTS := 0.17              # seconds until the left hand has the lid
+const OPENS := 0.22              # and until that is open
+const SHUTS := 0.30
+const BREADS := ["bun_top", "bun_bottom", "loaf_1", "loaf_2", "loaf"]
 
 enum { WAITS, DOWN, AWAY }
 
@@ -20,6 +27,10 @@ var _last := Transform3D()
 var _lay: Tower.Layer            # how it comes to lie there
 var _lay_on := 0
 var _asked := 0
+var _lid := 0                    # number of the bun on top that it goes under, or 0
+var _open := 0.0                 # how far that is open
+var _lid_t := 0.0
+var _hold := Transform3D()       # the left hand on it, seen from it
 
 
 func _towers() -> Towers:
@@ -28,7 +39,11 @@ func _towers() -> Towers:
 
 
 func title() -> String:
-	return "stack"
+	return "lay in" if _lid else "stack"
+
+
+func says() -> String:
+	return Deeds.line(title(), Names.of(_on)) if is_instance_valid(_on) else ""
 
 
 ## what would go onto the pile: the held thing with all that a hand keeps together with it, or what lies on a blade
@@ -59,6 +74,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	_on = got[0]
 	_spot = _near_middle(got[1])
+	_lid = t.lid_of(_on) if not what[0].kind in BREADS else 0
 	return _on
 
 
@@ -92,6 +108,10 @@ func _pose(high: float) -> Transform3D:
 	var up := t.top(_on)
 	var tower: Tower = t.all.get(_on.id)
 	var y := tower.high if tower else 0.0
+	if tower and _lid and _state != AWAY:
+		y = lerpf(y, tower.under_lid(), smoothstep(0.3, 1.0, _open))
+	elif tower and _lid:
+		y = tower.high + 0.02
 	var p := Vector3(_spot.x, y + high, _spot.y)
 	if tower:
 		var s := tower.shift(tower.high)
@@ -129,23 +149,33 @@ func begin(on: Item, _at: Vector3) -> void:
 	_t = 0.0
 	_low = OVER
 	_over = false
+	_open = 0.0
+	_lid_t = 0.0
+	if _lid and f.other().held == null:
+		f._choose_grip(f.other(), f.cook.kitchen.thing(_lid))
+		_hold = f.other().grip
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
-	if not is_instance_valid(_on) or f.hand().held == null or _on.holders:
+	if not is_instance_valid(_on) or f.hand().held == null and _state != AWAY or _on.holders:
 		_over = true
 		return f.hand().aim
+	if _lid:
+		_lifts(dt)
 	if _state == WAITS:
 		var up := _towers().top(_on).basis.inverse() * (f.cook.facing() * Vector3(drag.x, 0, drag.y)) * 0.30
 		_spot = (_spot + Vector2(up.x, up.z)).limit_length(_towers().reach(_on) * 1.02)
 		_low = lerpf(_low, OVER * 0.62, 1.0 - exp(-dt * 16.0))
 	elif _state == DOWN:
-		_low = move_toward(_low, 0.012, dt * 0.55)
+		if _lid == 0 or _open > 0.8:
+			_low = move_toward(_low, 0.012, dt * 0.55)
 		if _low <= 0.0125:
 			_drop()
 	else:
-		_over = _t > 0.40
+		_over = _t > (0.40 if _lid == 0 else SHUTS + 0.08)
+		if f.hand().held == null:
+			return f.hand().aim
 	var t := _pose(_low + (0.10 * smoothstep(0.18, 0.40, _t) if _state == AWAY else 0.0))
 	if _state == AWAY and _blade and f.hand().held:
 		t.origin += _blade._back() * 0.13 * smoothstep(0.05, 0.30, _t)
@@ -162,9 +192,46 @@ func _drop() -> void:
 	_t = 0.0
 	if held in what:
 		f.cook.kitchen.release(f.hand())
-		_over = true
-	t.put(on, how)
+		_over = _lid == 0
+	t.put(on, how, _lid, _way())
 	Sfx.buzz(14)
+
+
+## the side on which the lid goes up, seen from the pile: the one where the right hand comes from
+func _way() -> Vector2:
+	var x := _towers().top(_on).basis.inverse() * f.cook.facing().x
+	return Vector2(x.x, x.z).normalized()
+
+
+## The left hand lifts the lid, and lets it down when the thing lies there. If that hand is full, the thing itself pushes it up
+func _lifts(dt: float) -> void:
+	_lid_t += dt
+	var t: Tower = _towers().all.get(_on.id)
+	if t == null or t.layers.is_empty() or t.layers[-1].id != _lid:
+		_lid = 0
+		return
+	if _state == AWAY:
+		_open = move_toward(_open, 0.0, dt / SHUTS) if _t > 0.06 else _open
+	elif _lid_t > (LIFTS if f.other().held == null else 0.0):
+		_open = move_toward(_open, 1.0, dt / OPENS)
+	var l := t.layers[-1]
+	l.open = _open
+	l.way = _way()
+	l.kept = 0.10
+
+
+func left(dt: float) -> Variant:
+	if _lid == 0 or not is_instance_valid(_on) or _state == AWAY and _open <= 0.02:
+		return null
+	var lid := f.cook.kitchen.thing(_lid)
+	if lid == null:
+		return null
+	var o := f.other()
+	o.mood = "reach"
+	o.reach_to = lid
+	o.near = smoothstep(0.03, LIFTS, _lid_t)
+	o.squeeze = o.near
+	return [lid.global_transform * _hold, maxf(dt, LIFTS - _lid_t)]
 
 
 func end(_m: float, _s: float) -> void:

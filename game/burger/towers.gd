@@ -163,7 +163,7 @@ func base_of(o: Item) -> Item:
 func aim(from: Vector3, n: Vector3, far: float, but: Array[Item]) -> Array:
 	var best := []
 	for o in kitchen.items:
-		if o in but or not (all.has(o.id) or can_carry(o)) or o.holders:
+		if o in but or not (all.has(o.id) or can_carry(o)) or o.holders or o.shelved:      # shelved: nobody builds in the crate
 			continue
 		var t := top(o)
 		if t.basis.y.y < 0.9 or t.origin.distance_to(from) > 1.9:
@@ -194,9 +194,20 @@ func aim(from: Vector3, n: Vector3, far: float, but: Array[Item]) -> Array:
 	return best
 
 
+## Number of the bun, or the half of a bread, that closes this pile: what comes now goes under it. 0: there is none
+func lid_of(on: Item) -> int:
+	var t: Tower = all.get(on.id)
+	var top_ := kitchen.thing(t.layers[-1].id) if t and t.layers else null
+	return top_.id if top_ and top_.kind in LIDS else 0
+
+
+const LIDS := ["bun_top", "loaf_1", "loaf_2", "loaf"]
+
+
 # ---------------------------------------------------------------- putting on
 
-func put(on: Item, what: Array[Tower.Layer]) -> void:
+## `lid`: number of the piece on top of it if these go under that, 0: on top of everything. `way`: the side on which it is open, seen from the pile
+func put(on: Item, what: Array[Tower.Layer], lid := 0, way := Vector2.RIGHT) -> void:
 	var ids := PackedInt32Array()
 	var ats := PackedVector2Array()
 	var turns: Array[Basis] = []
@@ -205,22 +216,22 @@ func put(on: Item, what: Array[Tower.Layer]) -> void:
 		ats.append(l.at)
 		turns.append(l.turn)
 	kitchen.claim(on)
-	_put_now(on.id, ids, ats, turns, false)
+	_put_now(on.id, ids, ats, turns, false, lid, way)
 	if _friends():
-		_hear_put.rpc(on.id, ids, ats, turns, false)
+		_hear_put.rpc(on.id, ids, ats, turns, false, lid, way)
 
 
 @rpc("any_peer", "reliable", "call_remote", 6)
-func _hear_put(base: int, ids: PackedInt32Array, ats: PackedVector2Array, turns: Array[Basis], still: bool) -> void:
-	if ids.size() != ats.size() or ids.size() != turns.size() or ids.size() > MOST or not turns.all(func(b: Basis) -> bool: return b.is_finite() and absf(b.determinant()) > 0.5):
+func _hear_put(base: int, ids: PackedInt32Array, ats: PackedVector2Array, turns: Array[Basis], still: bool, lid := 0, way := Vector2.RIGHT) -> void:
+	if not way.is_finite() or ids.size() != ats.size() or ids.size() != turns.size() or ids.size() > MOST or not turns.all(func(b: Basis) -> bool: return b.is_finite() and absf(b.determinant()) > 0.5):
 		return
 	for a in ats:
 		if not a.is_finite() or a.length() > 0.3:
 			return
-	_put_now(base, ids, ats, turns, still)
+	_put_now(base, ids, ats, turns, still, lid, way)
 
 
-func _put_now(base: int, ids: PackedInt32Array, ats: PackedVector2Array, turns: Array[Basis], still: bool) -> void:
+func _put_now(base: int, ids: PackedInt32Array, ats: PackedVector2Array, turns: Array[Basis], still: bool, lid := 0, way := Vector2.RIGHT) -> void:
 	var on := kitchen.thing(base)
 	if on == null or on.id in ids:
 		return
@@ -229,6 +240,7 @@ func _put_now(base: int, ids: PackedInt32Array, ats: PackedVector2Array, turns: 
 		t = _new(on)
 	var fry := kitchen.get_node_or_null("Frying") as Frying
 	var inv := root(t).affine_inverse()
+	var on_top: Tower.Layer = t.layers.pop_back() if lid and t.layers and t.layers[-1].id == lid and not lid in ids else null
 	for i in ids.size():
 		var o := kitchen.thing(ids[i])
 		if o == null or t.find(o.id) >= 0 or t.layers.size() >= MOST:
@@ -259,6 +271,12 @@ func _put_now(base: int, ids: PackedInt32Array, ats: PackedVector2Array, turns: 
 				n.at = l.at + Vector2(c.x, c.z)
 				_add(t, on, kitchen.thing(m.id), n)
 		l.set_meta("was", was)
+	if on_top:
+		t.layers.append(on_top)
+		if not still:
+			on_top.open = 1.0
+			on_top.way = way.normalized() if way.length() > 0.1 else Vector2.RIGHT
+			on_top.kept = maxf(on_top.kept, 0.10)
 	t.settle()
 	for i in t.layers.size():
 		var l := t.layers[i]

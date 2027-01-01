@@ -5,7 +5,7 @@ extends Node3D
 
 const FIRST := 36100             # numbers nobody else gives away
 
-enum { PLATE, SMASHER }
+enum { PLATE, SMASHER, MINCE }
 
 var kitchen: Kitchen
 var griddle := Griddle.new()
@@ -24,6 +24,7 @@ func _ready() -> void:
 	plate = kitchen.make("iron_plate", FIRST + PLATE, griddle.seat_of("iron_plate"))
 	plate.shelve(true)
 	kitchen.make("smasher", FIRST + SMASHER, griddle.seat_of("smasher"))
+	_mince().fill_with(mince(FULL))
 
 
 # ---------------------------------------------------------------- its fire
@@ -137,6 +138,7 @@ func lies(p: Item) -> Array:
 
 func _process(dt: float) -> void:
 	griddle.frame(dt)
+	_refill(dt)
 	for it: Patty in kitchen.every(Patty):
 		var at := lies(it)
 		if at and _hangs(it, at[0], at[1]):
@@ -229,6 +231,56 @@ func unpack(w: Dictionary) -> void:
 	_soft = w.get("soft", {}).duplicate()
 
 
+# ---------------------------------------------------------------- the bowl of mince beside the iron
+
+const FULL := 780.0              # grams: seven burgers
+const LOW := 330.0               # less than that, and there is more in it as soon as nobody has a hand in it
+var _low := 0.0                  # seconds since then
+
+
+## beef with enough fat in it, salted and mixed already: a burger doesn't begin with half an hour at the butcher's block. Whoever wants another one
+## still chops and kneads it there
+static func mince(g: float) -> Mix:
+	return Mix.new({beef = g * 0.85, tail_fat = g * 0.15, "~salt" = g * 0.011, "~black_pepper" = g * 0.002}, 1.0, 0.35, 0.45)
+
+
+func _mince() -> Basin:
+	var it := kitchen.thing(FIRST + MINCE) as Basin
+	return it if it else kitchen.make("mince_bowl", FIRST + MINCE, Places.on_counter("mince")) as Basin
+
+
+## The host looks after it. In the endless game it never runs out; on a journey a piece of beef out of the pantry goes into it, and only when it is all used up
+func _refill(dt: float) -> void:
+	var b := kitchen.thing(FIRST + MINCE) as Basin
+	if b == null or not kitchen.host():
+		return
+	b.holds_what = "Minced beef" if b.mix.grams() > 35.0 else "Mince bowl, empty"
+	_low = _low + dt if b.mix.grams() < (35.0 if Stock.counts else LOW) and b.holders.is_empty() and b.inside == null else 0.0
+	if _low < 0.8:
+		return
+	_low = 0.0
+	var g := FULL
+	if Stock.counts:
+		var store := kitchen.get_node_or_null("Pantry") as Pantry
+		if store == null or store.left("meat") < 1:
+			return
+		store.gets("meat", -1)
+	_fill(g)
+	if _friends():
+		_say_fill.rpc(g)
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_fill(g: float) -> void:
+	_fill(clampf(g, 0.0, FULL))
+
+
+func _fill(g: float) -> void:
+	var b := kitchen.thing(FIRST + MINCE) as Basin
+	if b:
+		b.fill_with(mince(g), 0.9)
+
+
 # ---------------------------------------------------------------- balls of meat
 
 const BALL := 110.0              # grams: so much a hand takes out of the basin
@@ -298,6 +350,12 @@ func _wait(dt: float) -> void:
 		elif _balls[id] > 1.6:                               # the hand has gone somewhere else
 			p.shelve(false)
 			_balls.erase(id)
+
+
+## somebody has a hand on this one, it doesn't roll away
+func waits(p: Patty) -> void:
+	if p and _balls.has(p.id):
+		_balls[p.id] = 0.0
 
 
 ## can this ball take some more?
