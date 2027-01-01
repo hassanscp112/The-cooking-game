@@ -1,9 +1,9 @@
 extends HandJob
 ## Cutting with the knife on a flat screen. Aim at a food: the knife waits over that place, square across it, and a fine line
 ## on the food shows where it will go through.
-## Press, and it chops there. Keep pressing, and it goes on chopping in a steady beat while your movement slides it along:
-## slowly for thin slices, faster for thicker ones; still faster, and it chops quicker instead. The wheel or a second finger turns it.
-## One chop goes through everything under the blade, whatever lies there together, and past the end of one food it goes on to the next.
+## Press, and it chops there. Keep pressing, and it goes on chopping in a steady beat, by itself towards where most of the food still lies.
+## Your own movement slides it along: slowly for thin slices, faster for thicker ones; still faster, and it chops quicker instead. The wheel or a second finger turns it.
+## One chop goes through everything under the blade, whatever lies there together, and past the end of one food it goes on to the next. Where nothing is left to cut it waits.
 ## Your left hand holds what is cut, and meanwhile lays the next ones ready, so that the blade gets all of them, see _plan().
 ## Still pressing, push away along the blade, or on past the end: the knife turns flat, takes the slices with it and comes along, see sweep.gd.
 ##
@@ -48,6 +48,8 @@ var push := 0.85                 # at most this fast through food
 var rise := 1.05
 var wind := 0.0                  # so high over the food it has to be before it comes down: a heavy tool is swung
 var patience := 0.15             # seconds the blade may take to follow, down on the board
+var calm := 0.040                # metres a second it goes along by itself while you only hold
+var _by_self := 0.0              # and which way: 1 or -1
 var pull := 0.024                # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 
 var _food: Food                  # what I cut
@@ -117,7 +119,32 @@ func needs_room() -> bool:
 
 
 func motion() -> String:
-	return "up" if _shows_way() else "side"
+	return "up" if _shows_way() else easiest("side")
+
+
+## on into what is left of it, slice after slice, and no further. Never on an animal: a leg that comes off must be meant
+func alone(_t: float) -> Vector2:
+	if not is_instance_valid(_food) or _food.on_body or not _pressed or _owes:
+		return Vector2.ZERO
+	var n := _blade.cross(Vector3.UP)
+	var s := _at.dot(n)
+	if blade() == "knife":                                     # through everything on the board, first towards where most of it lies, and then back for the rest
+		if _by_self == 0.0:
+			var most := 0.0
+			for food in _around():
+				if _mine_to_cut(food) and not _cuts().heap.slice(food) and absf(food.low() - _floor) < 0.05:
+					most += food.volume() * clampf(((food.global_transform * food.heart()).dot(n) - s) / 0.05, -1.0, 1.0)
+			_by_self = signf(most) if most != 0.0 else 1.0
+		if not _more_that_way(n * _by_self):
+			if not _more_that_way(-n * _by_self):
+				return Vector2.ZERO
+			_by_self = -_by_self
+		return toward(n * _by_self) * calm / (FINGER if f.by_finger else MOUSE)
+	var span := _food.span(n)
+	var on := signf((span.x + span.y) * 0.5 - s)
+	if (span.y - s if on > 0.0 else s - span.x) < maxf(calm * beat * 1.6, SLICE * 2.0):
+		return Vector2.ZERO
+	return toward(n * on) * calm / (FINGER if f.by_finger else MOUSE)
 
 
 ## There are slices enough, and you have never pushed any away: the little moving picture shows it
@@ -661,6 +688,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_aim = at
 	_pressed = true
 	_way = 0.0
+	_by_self = 0.0
 	_push = 0.0
 	_slide = 0.0
 	_past = 0.0

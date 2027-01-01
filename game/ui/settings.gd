@@ -17,6 +17,7 @@ const USUAL := {
 	names = true,                # the word under the dot: what you look at (computers)
 	smell = true,                # a sign at the edge of the picture when food burns where you don't look
 	works_on = false,            # the hand works on after you let go of the button, until the next click (computers)
+	helps = true,                # the hands go on by themselves while you only hold the button. Off: they only do what you move
 	flip = false,                # up is down
 	hush = false,                # no sound while another window is in front (computers)
 	name = "",                   # what friends read over your head, "": the device's own name

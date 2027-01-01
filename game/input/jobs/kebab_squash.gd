@@ -36,6 +36,11 @@ func title() -> String:
 	return "squash"
 
 
+## up and down the iron, as long as there is meat on it to shape
+func alone(t: float) -> Vector2:
+	return side_to_side(t, 0.14, 5.0) if _state == SHAPES else Vector2.ZERO
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_show_ball(false)                                         # you walked away with it
 	if not held is Skewer or hit.is_empty() or not hit.collider is Basin:

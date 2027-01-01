@@ -25,6 +25,10 @@ func motion() -> String:
 	return "up"
 
 
+func alone(_t: float) -> Vector2:
+	return Vector2(0, -0.28)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is NoodleSticks or hit.is_empty() or held.load_():
 		return null

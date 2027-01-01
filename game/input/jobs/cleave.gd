@@ -18,6 +18,7 @@ func _init() -> void:
 	heelward = 0.115
 	tipward = 0.072
 	beat = 0.52
+	calm = 0.060
 	hop = 0.105
 	ready = 0.055
 	wind = 0.088
@@ -33,7 +34,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "side"
+	return easiest("side")
 
 
 func blade() -> String:

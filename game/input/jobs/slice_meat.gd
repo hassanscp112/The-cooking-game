@@ -85,6 +85,11 @@ func _prey() -> Array[Food]:
 	return out
 
 
+## it goes on by itself as it is
+func alone(_t: float) -> Vector2:
+	return Vector2.ZERO
+
+
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var k := 1.0 - exp(-dt * 8.0)
 	_fast = lerpf(_fast, absf(drag.x) * (FINGER if f.by_finger else MOUSE) / maxf(dt, 0.002), k)

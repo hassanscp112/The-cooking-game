@@ -100,8 +100,10 @@ func _ladle_waits() -> void:
 		var it := k.thing(5)
 		await side(0)
 		await own(it)
-		await press(0.05)
-		await wait(1.0)
+		for n in 2:                                              # the first click may be a scoop, the next one leaves it in there
+			if f.hand().held == it:
+				await press(0.05)
+				await wait(1.0)
 		pot.hang("chain", deg_to_rad(d))
 		await wait(1.6)
 		var stick := it.global_basis * Vector3(0, 0, 1)

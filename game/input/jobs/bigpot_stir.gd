@@ -25,6 +25,10 @@ func motion() -> String:
 	return "round"
 
 
+func alone(t: float) -> Vector2:
+	return rounds(t, 0.42, 2.2)
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty():
 		return null

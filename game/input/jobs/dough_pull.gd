@@ -33,6 +33,10 @@ func motion() -> String:
 	return "out"
 
 
+func alone(_t: float) -> Vector2:
+	return toward(Vector3(_way.x, 0, _way.y)) * 0.24 if is_instance_valid(_d) and _got == null else Vector2.ZERO
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Dough or _bakery() == null:
 		return null
