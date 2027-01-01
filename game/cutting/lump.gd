@@ -528,3 +528,71 @@ func _find_outer(count: int) -> PackedVector3Array:
 	for i in best:
 		out.append(p[i])
 	return out
+
+
+## The same body with corners no further than `edge` from each other, as arrays ready to be drawn around `at`: something limp can only lie down over
+## what is under it where it has corners. An edge is halved for the triangles on both sides of it alike, so there is never a gap.
+## Touches nothing but this lump: it runs on another core
+func fine(at: Vector3, edge: float) -> Array:
+	var q := p.duplicate()
+	var m := n.duplicate()
+	var u := uv.duplicate()
+	var f := t
+	var far := edge * edge * 1.69
+	for turn in 4:
+		var out := PackedInt32Array()
+		var mids := {}
+		var more := false
+		for i in range(0, f.size(), 3):
+			var c := [f[i], f[i + 1], f[i + 2]]
+			var h := [-1, -1, -1]
+			var cuts_ := 0
+			for k in 3:
+				var a: int = c[k]
+				var b: int = c[(k + 1) % 3]
+				if q[a].distance_squared_to(q[b]) > far:
+					var key := Vector2i(mini(a, b), maxi(a, b))
+					if not mids.has(key):
+						mids[key] = q.size()
+						q.append((q[a] + q[b]) * 0.5)
+						m.append((m[a] + m[b]).normalized() if (m[a] + m[b]).length_squared() > 0.01 else m[a])
+						u.append((u[a] + u[b]) * 0.5)
+					h[k] = mids[key]
+					cuts_ += 1
+			if cuts_ == 0:
+				out.append_array(c)
+				continue
+			more = true
+			if cuts_ == 3:
+				out.append_array([c[0], h[0], h[2], h[0], c[1], h[1], h[2], h[1], c[2], h[0], h[1], h[2]])
+			elif cuts_ == 1:
+				var k := 0 if h[0] >= 0 else 1 if h[1] >= 0 else 2
+				out.append_array([c[k], h[k], c[(k + 2) % 3], h[k], c[(k + 1) % 3], c[(k + 2) % 3]])
+			else:
+				var k := 0 if h[0] < 0 else 1 if h[1] < 0 else 2       # the side that stays whole
+				var a: int = c[k]
+				var b: int = c[(k + 1) % 3]
+				var d: int = c[(k + 2) % 3]
+				var bd: int = h[(k + 1) % 3]
+				var da: int = h[(k + 2) % 3]
+				out.append_array([d, da, bd])
+				if q[a].distance_squared_to(q[bd]) < q[b].distance_squared_to(q[da]):
+					out.append_array([a, b, bd, a, bd, da])
+				else:
+					out.append_array([a, b, da, b, bd, da])
+		f = out
+		if not more:
+			break
+	for i in q.size():
+		q[i] -= at
+	for i in range(0, f.size(), 3):                         # the engine turns them the other way round
+		var k := f[i + 1]
+		f[i + 1] = f[i + 2]
+		f[i + 2] = k
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = q
+	a[Mesh.ARRAY_NORMAL] = m
+	a[Mesh.ARRAY_TEX_UV] = u
+	a[Mesh.ARRAY_INDEX] = f
+	return a

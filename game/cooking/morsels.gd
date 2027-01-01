@@ -27,6 +27,8 @@ var _tell := 0.0
 var _step := 0.0
 var _shown := {}                 # number -> how done it looks
 var _tanned := {}                # and how brown
+var _fitted := {}                # and how wide it was when its soup last heard of it
+var _owed := {}                  # number of a pot without soup -> what has run out of the food on its bottom and isn't in it yet
 var _iron := {}                  # number of a pot without soup -> how hot its bottom is, 0 to 1
 var _stirred := {}               # number of a pot -> when somebody last stirred in it
 
@@ -71,7 +73,15 @@ func cook(it: Item, strength: float, dt: float, how: String) -> void:
 		var m := _own(it)
 		m.done = Larder.cook(it.kind, m.done, thickness(it), strength, dt)
 		m.how = how
+		_ages(it, m, strength, dt)
 		_look(it, m)
+
+
+## it gives away its water, and cheese runs. Who counts that better tells it: tell(it, {gone = .., melted = ..})
+func _ages(it: Item, m: Morsel, strength: float, dt: float) -> void:
+	m.gone = maxf(m.gone, Nature.drained(it.kind, m.done, m.how))
+	if m.melted < 1.0 and Nature.of(it.kind).runs > 0.0:
+		m.melted = minf(1.0, m.melted + strength * dt / Nature.runs_in(thickness(it)))
 
 
 ## over coals, in a pan, beside a fire: hot from outside. `heat` 0 to 1 as in Heat.at, `wet` and `sugar` as in Browning
@@ -88,7 +98,7 @@ func roast(it: Item, heat: float, dt: float, how: String, wet := 0.0, sugar := 0
 	_look(it, m)
 
 
-## numbers of your own: done, brown, black, dry, gave, fine, how, mix, heat (degrees)
+## numbers of your own: done, brown, black, dry, gave, fine, gone, melted, how, mix, heat (degrees)
 func tell(it: Item, what: Dictionary) -> void:
 	var m := _own(it)
 	for k: String in what:
@@ -169,6 +179,10 @@ func bite(it: Item) -> Dictionary:
 
 # ---------------------------------------------------------------- by itself
 
+func _process(_dt: float) -> void:
+	Nature.frame()
+
+
 func _physics_process(dt: float) -> void:
 	now += dt
 	_step += dt
@@ -203,6 +217,7 @@ func _in_pots(dt: float) -> void:
 		m.done = Larder.cook(it.kind, m.done, thickness(it), hot, dt)
 		m.how = "pot"
 		m.gave = maxf(m.gave, float(Larder.line(it.kind).gives) * clampf(m.done, 0.0, 1.0))
+		_ages(it, m, hot, dt)
 		m.set_heat(lerpf(m.heat(now), b.heat, 1.0 - exp(-dt / 6.0)), now)
 		_look(it, m, SLOW)
 
@@ -227,7 +242,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 		if fire <= 0.0 and was <= 0.0:
 			continue
 		var b: Brew = soups.brews[v.id]
-		if b.amount() - b.parts.get("oil", 0.0) - b.parts.get("dihn", 0.0) > THIN:
+		if b.amount() - b.parts.get("oil", 0.0) - b.parts.get("dihn", 0.0) - b.parts.get("tail_fat", 0.0) > THIN:
 			_iron[v.id] = minf(was, 0.30)                    # no hotter than boiling
 			continue
 		out[v.id] = true
@@ -240,8 +255,42 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 			var o := _body(it)
 			if it.card.get("food", false) and o.holders.is_empty() and (o.afloat and o.inside == v or not o.afloat and (o.inside == null or o.inside == v) and kitchen._lies_in(v, o)):
 				var l := Larder.line(it.kind)
-				roast(it, _iron[v.id] * (0.62 + 0.09 * calm + 0.03 * oil), dt, "pan", 0.0, 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
+				_runs(it, v, _iron[v.id], dt)
+				roast(it, _iron[v.id] * (0.62 + 0.09 * calm + 0.03 * oil), dt, "pan", Nature.damp(it.kind, of(it).gone), 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
+		_pay(v, soups)
 	return out
+
+
+## What runs out of it on the bottom of a hot pot stays in there: fat to fry in, and tomatoes become a sauce. Juice alone is steam at once
+func _runs(it: Item, v: Item, iron: float, dt: float) -> void:
+	var m := _own(it)
+	var n := Nature.of(it.kind)
+	if n.renders > 0.0:
+		var fat: float = maxf(n.renders * it.mass * 10.0, 0.01)      # millilitres, all of it
+		var more := minf(smoothstep(0.15, 1.35, m.done) - m.ran, dt * (0.25 / fat + 0.10))
+		if more > 0.0:
+			m.ran += more
+			_owe(v, "dihn", more * fat)
+	if n.melts > 0.0 and m.done > 0.55 and m.melted < 1.0:
+		var share := minf(1.0 - m.melted, dt * 0.06 * iron * smoothstep(0.55, 1.3, m.done) * float(n.melts))
+		var g := share * it.mass * 1000.0
+		m.melted += share / float(n.melts)
+		_owe(v, Broths.juice(it.kind), g * Liquids.JUICE / 1000.0)
+		_owe(v, "water", g * float(n.wet) / 100.0 * 0.70)
+
+
+func _owe(v: Item, what: String, ml: float) -> void:
+	if not _owed.has(v.id):
+		_owed[v.id] = {}
+	_owed[v.id][what] = float(_owed[v.id].get(what, 0.0)) + ml
+
+
+## the friends hear of it a few millilitres at a time
+func _pay(v: Item, soups: Liquids) -> void:
+	var what: Dictionary = _owed.get(v.id, {})
+	if Brew.amount_of(what) > 2.5:
+		_owed.erase(v.id)
+		soups.fill(v, what, 90.0)
 
 
 func _show(it: Item) -> void:
@@ -254,11 +303,27 @@ func _show(it: Item) -> void:
 			sides.fill(m.brown)
 			it.call("set_brown", sides)
 	var d := m.done
-	if absf(d - float(_shown.get(it.id, 0.0))) < 0.01:
+	if absf(d + m.melted - float(_shown.get(it.id, 0.0))) < 0.01:
 		return
-	_shown[it.id] = d
+	_shown[it.id] = d + m.melted
+	if not (it.afloat and it.inside and it.inside.card.has("pool")):      # a frying pan knows it better, and sooner
+		Nature.wear(it, m)
+		_swims_on(it)
 	if it.has_method("set_cooked"):
 		it.call("set_cooked", d)
+
+
+## it got smaller in its soup, so it swims differently
+func _swims_on(it: Item) -> void:
+	if not it is Food or not it.afloat or it.inside == null:
+		return
+	var w: Vector3 = (it as Food).worn
+	if absf(w.x - float(_fitted.get(it.id, 1.0))) < 0.05:
+		return
+	_fitted[it.id] = w.x
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups:
+		soups.bits.refit(it)
 
 
 ## a cut has gone through something: both halves have been through the same. The kitchen doesn't know the piece's number yet
@@ -287,6 +352,7 @@ func _say() -> void:
 			all.erase(id)
 			_shown.erase(id)
 			_tanned.erase(id)
+			_fitted.erase(id)
 	var out := {}
 	for id: int in _new:
 		if all.has(id):
@@ -322,6 +388,8 @@ func unpack(what: Dictionary) -> void:
 	for it in kitchen.items:
 		if it.has_method("set_cooked") and not all.has(it.id):
 			it.call("set_cooked", 0.0)
+			if it is Food:
+				it.fresh_again()
 			if it.has_method("set_brown"):
 				it.call("set_brown", PackedFloat32Array([0, 0, 0, 0, 0, 0]))
 
