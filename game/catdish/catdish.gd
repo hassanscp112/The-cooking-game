@@ -29,6 +29,7 @@ func _ready() -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
+	body.set_meta("no_put", true)                            # a knife or a glass goes beside it, never half on its rim
 	ShapeMath.add_bodies([{wall = [[0.266, 0.0], [0.266, 0.074]], thick = 0.080, floor = 0.0, base = -0.02}], body)
 	add_child(body)
 	kitchen.blocks.append(Vector3(position.x, position.z, FEET))

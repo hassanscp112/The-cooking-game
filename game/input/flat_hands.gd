@@ -2520,7 +2520,7 @@ func _on_ground(want: Vector3) -> void:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at_.x, want.y + 0.35, at_.y), Vector3(at_.x, want.y - 0.5, at_.y), 1 | Item.LAYER, own)
 		var there := space.intersect_ray(ray)
-		if there.is_empty() or there.collider is Item or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
+		if there.is_empty() or there.collider is Item or there.collider.has_meta("no_put") or there.normal.y < 0.80 or Clearing.water_at(at_) > there.position.y:
 			continue
 		var y: float = there.position.y
 		var p := Vector3(at_.x, y + 0.33, at_.y)

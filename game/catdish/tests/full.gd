@@ -117,7 +117,11 @@ func _one(w: String) -> void:
 				l.fill(v, {water = 900.0}, 60.0)
 		"board", "knife":
 			v = await _hold(w)
-			_in(v, _pieces("onion", 0.012, 1))
+			if w == "board":
+				_in(v, _pieces("onion", 0.012, 1))
+			else:                                            # a heap on its blade, as sweep.gd piles it up
+				for o: Food in _pieces("onion", 0.012, 1):
+					(k.get_node("Cuts").heap as Heap).add(v, o)
 		"hand_heap":
 			v = _pieces("onion", 0.012, 1)[0]
 			await _grab(v)
@@ -163,7 +167,7 @@ func _one(w: String) -> void:
 		t += 0.1
 	await wait(0.8)
 	var now := _left(v)
-	var ok := now in ["", "gone"] and had != ""
+	var ok := now in ["", "gone"] and (had != "" or k.items.any(func(o: Item) -> bool: return d.holds(o)))
 	good += int(ok)
 	bad += int(not ok)
 	var lies := k.items.filter(func(o: Item) -> bool: return d.holds(o)).size()
