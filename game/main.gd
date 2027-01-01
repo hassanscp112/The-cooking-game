@@ -73,7 +73,7 @@ func _ready() -> void:
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
 	hud.turn_back.connect(turn_back)
-	hud.tidy.connect(kitchen.tidy)
+	hud.tidy.connect(kitchen.straighten)
 	hud.pressed_button.connect(_button)
 	Net.joined.connect(_joined)
 	Net.failed.connect(_failed)
@@ -495,12 +495,12 @@ func _hints() -> void:
 	var way: String = {"pour": "down", "stir": "round"}.get(what, "")
 	if way == "" and f._job and f._job.title() == what:
 		way = f._job.motion()
-	hud.aim(what, not f.done.has(what), f.working(), way)
+	hud.aim(what, not f.done.has("wheel" if way == "wheel" else what), f.working(), way)
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
 	hud.named(Names.of(see) if Settings.now.names else "")
-	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, what != "take")
+	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, what != "take", f.laying.can_turn())
 
 
 # ------------------------------------------------------------ measuring

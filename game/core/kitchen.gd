@@ -67,7 +67,7 @@ func linked() -> bool:
 ##   wet(vessel) -> bool     true: what swims in there is moved by the piece, not by the plain stirring here
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
-##   tidy()                  everything back to the start; only the host is asked, before the things go home
+##   tidy()                  everything back to the start, for the checks; only the host is asked, before the things go home
 ##   shades()                who in it throws a shade on the ground: Vector4(x, y, z of the feet, how tall), see day/day.gd
 const PARTS := {"Tripod": "res://tripod/tripod.gd", "CampPot": "res://tripod/camp_tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
 var parts: Array[Node] = []
@@ -567,12 +567,31 @@ func riders(it: Item) -> Array[Item]:
 
 
 func _lies_in(it: Item, o: Item) -> bool:
+	return _within(it, o) and not (_within(o, it) and _holds(o, it))
+
+
+## Both are within each other's walls, like a bowl right in the middle of a pot: is it `o` that holds `it`? Or the pot would hang on the bowl you take out.
+## Upright it is the lower one. If one has fallen over, the wider one
+static func _holds(o: Item, it: Item) -> bool:
+	var stands := o.global_basis.y.y > 0.8 and it.global_basis.y.y > 0.8
+	var wider := o.round_part() - it.round_part()
+	return o.global_position.y < it.global_position.y if stands or absf(wider) < 0.005 else wider > 0.0
+
+
+## is `o` within the walls of `it`, or on top of it if that is flat?
+static func _within(it: Item, o: Item) -> bool:
+	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
+		return false
+	if it.global_basis.y.y < -0.2:                            # it has come to lie upside down: what is under it stays there
+		return false
 	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
 	if o.kind == it.kind and p.y < 0.012:                     # plates in a stack: the lower one doesn't lie in the upper one
 		return false
 	var first: Dictionary = it.card.solid[0]
 	if first.has("wall"):
 		var w: Array = first.wall[-1]
+		if it.global_basis.y.y < 0.3 and o.wide() > float(w[0]) or o.card.solid[0].has("wall") and o.round_part() > float(w[0]) * 1.3 and p.y < float(w[1]) * 0.5:
+			return false                                         # a pot or a tray doesn't fit into a bowl: that one lies on its side in the pot
 		var lean := 0.02 if o.card.solid[-1].has("bar") else 0.0      # a ladle that lies across it, its bowl on the rim
 		return Vector2(p.x, p.z).length() < float(w[0]) + lean and p.y > -0.01 and p.y < float(w[1]) + 0.05 + lean
 	var t: Vector3 = it.card.tray
@@ -1017,11 +1036,31 @@ func _read_items(data: PackedByteArray, who: int) -> void:
 			it.sits(it.carrier)
 
 
-## everything nobody holds goes back to its place, with a fresh lump of dough
+## "Tidy the table" on the slate: what lies about goes back to its place. Nothing else changes, see Homeward.everything()
+func straighten() -> void:
+	if host():
+		Homeward.at(self).everything()
+	elif linked():
+		_ask_tidy.rpc_id(1)
+
+
+## what Homeward sends home: friends see it fly by and leave it alone
+func tell_homing(ids: PackedInt32Array, secs: float) -> void:
+	if linked() and multiplayer.get_peers():
+		_say_homing.rpc(ids, secs)
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_homing(ids: PackedInt32Array, secs: float) -> void:
+	for id in ids:
+		if thing(id):
+			thing(id).homes_by = Time.get_ticks_msec() + int(clampf(secs, 0.0, 5.0) * 1000.0)
+
+
+## The whole kitchen as on the first morning: full pots, new fires, whole food, the first day. Only for checks and the machine that practises:
+## no player ever gets this, for everything they cooked would be gone. What they press is straighten()
 func tidy() -> void:
 	if not host():
-		if linked():
-			_ask_tidy.rpc_id(1)
 		return
 	for p in parts:
 		if p.has_method("tidy"):
@@ -1061,7 +1100,7 @@ func _belongs_away(kind: String) -> bool:
 @rpc("any_peer", "reliable")
 func _ask_tidy() -> void:
 	if host() and cooks.has(multiplayer.get_remote_sender_id()):
-		tidy()
+		straighten()
 
 
 func go_home(it: Item) -> void:

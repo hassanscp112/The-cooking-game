@@ -118,6 +118,7 @@ func _comes(n: Node) -> void:
 		var s := Stock.new()
 		s.it = it
 		s.kind = HOLDS[it.id - FIRST]
+		it.holds_what = Names.spice(s.kind)
 		stocks[it.id] = s
 		_heap_up(s)
 
@@ -228,7 +229,10 @@ func _run(s: Stock, dt: float) -> void:
 ## So many whole ones fell into a soup or on a piece of food. A whole spice gives only a part of its taste, crushed it gives all
 func _spice(to: Item, kind: String, n: int) -> void:
 	var g := n * float(Crush.KINDS[kind].one) * Crush.gives(kind)
-	if to.is_vessel():
+	var soup := kitchen.get_node_or_null("Liquids") as Liquids
+	if Loads.WHOLE.has(kind) and soup and soup.brews.has(to.id) and soup.brews[to.id].liquid() > 60.0:
+		soup.season(to, Loads.whole(kind, n * float(Crush.KINDS[kind].one)))
+	elif to.is_vessel():
 		loads.into_soup(to, {mix = {kind: g}, raw = {}, wets = {}})
 	elif Morsels.at(kitchen):
 		Morsels.at(kitchen).season(to, Loads.tastes_of({kind: g}))

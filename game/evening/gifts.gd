@@ -124,13 +124,17 @@ func place(id: String) -> Transform3D:
 	var table := func(s: String) -> Transform3D:
 		var t := Places.line(s)
 		return on.call(t[0].x, Table.HIGH, t[0].y, t[1]) if kitchen.tables.any(func(q: Table) -> bool: return q.spot == s) else ground.call(t[0], t[1])
+	var counter := func(what: String) -> Transform3D:        # the table under it may come with this very gift, see Kits.ON
+		var c := Places.on_counter(what)
+		var t := Places.table_of(what)
+		return c if t == "" or kitchen.tables.any(func(q: Table) -> bool: return q.spot == t) else ground.call(Vector2(c.origin.x, c.origin.z))
 	match at:
 		"tea":
 			return on.call(Places.spot("tea").x + 0.12, Kitchen.TOP, 0.0, PI / 2)
 		"manqal":
 			return Places.at("manqal")
 		"pan":
-			return Places.on_counter("pan")
+			return counter.call("pan")
 		"bowls":
 			return Places.on_counter("bowl_2")
 		"lanterns", "cloth":
@@ -175,7 +179,7 @@ func place(id: String) -> Transform3D:
 		var s := Places.at(g.station)
 		return on.call(s.origin.x, g.stands.y if g.get("stands") is Vector3 else s.origin.y, s.origin.z)
 	if g.has("counter"):                                     # a place of COUNTER there
-		return Places.on_counter(g.counter)
+		return counter.call(g.counter)
 	if g.get("stands") is Vector3:
 		return on.call(g.stands.x, g.stands.y, g.stands.z)
 	return on.call(-1.9, Clearing.high(Vector2(-1.9, -1.35)), -1.35)
@@ -639,7 +643,10 @@ func _bundle(i: int, at: Transform3D) -> Item:
 	if it and it.kind != kind:
 		kitchen.remove_item(it.id)
 		it = null
-	return it if it else kitchen.make(kind, FIRST + i, at)
+	if it == null:
+		it = kitchen.make(kind, FIRST + i, at)
+	it.holds_what = Names.gift(slots[i].id)
+	return it
 
 
 # ------------------------------------------------------------ and where it goes
@@ -696,6 +703,8 @@ func _set_up(i: int, at: Transform3D, ids: PackedInt32Array) -> void:
 		return
 	var id: String = slots[i].id
 	var g := Worth.gift(id)
+	if kitchen.thing(FIRST + i):
+		kitchen.thing(FIRST + i).collision_layer = 0         # it is there until the end of this frame, and what was in it needs the place
 	kitchen.remove_item(FIRST + i)
 	_take_away(i)
 	if id not in owned:
@@ -704,7 +713,10 @@ func _set_up(i: int, at: Transform3D, ids: PackedInt32Array) -> void:
 	if i < BY_ROAD and g.has("brought"):                     # an older cart: a traveler had it with everything
 		_as_brought(g)
 		g = g.merged({foods = g.get("foods", []) + g.brought}, true)
+	var had := kits.there()
 	give(g, ids)
+	if kitchen.host():
+		kits.finds_room.call_deferred(had)                   # when the friends have heard of it
 	came.emit(id)
 
 
@@ -893,7 +905,12 @@ func clear() -> void:
 
 
 func pack() -> Dictionary:
-	return keep(true)
+	return keep(true).merged({road = Journey.on})
+
+
+## before all pieces of the kitchen hear where they stand, see Kitchen.become()
+func unpack_first(w: Dictionary) -> void:
+	kits.shows(Kits.ids() if w.everything else w.owned, w.get("road", false))
 
 
 ## the bundles one carries are things on the table: they are there already

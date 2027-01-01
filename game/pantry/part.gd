@@ -27,6 +27,7 @@ var cards := {
 		grips = [{rim = 0.072, y = 0.060}], filled = [{honey = 620.0}, 18.0], refills = true, most = 45.0},
 	lentil_sack = sack({lentils = 1500.0}, Color(1.0, 0.86, 0.74)),
 	pea_sack = sack({peas = 1400.0}, Color(0.88, 0.95, 0.80)),
+	chickpea_sack = sack({chickpeas = 1600.0}, Color(1.0, 0.93, 0.80)),
 	small_rice_sack = sack({rice = 1500.0}, Color.WHITE),
 	flour_sack = sack({flour = 1000.0}, Color(1.08, 1.06, 1.02)),
 	sack_scoop = {own = "res://dolma/thing.gd", model = "Rice_Scoop", file = DOLMA, paint = "res://dolma/kit.png", mass = 0.18, sound = "wood", scoops = true, points = 0.30,      # the rice station has one like it
@@ -100,6 +101,7 @@ var crates := {
 	flour = {thing = "flour_sack", tail = Vector3(0.100, -0.112, 300), also = ["sack_scoop"]},
 	sack_scoop = {thing = "sack_scoop", tail = Vector3(-0.115, -0.268, 88)},
 	pumpkin = {tail = Vector3(-0.330, -0.270, 40), floor = 0.0, bare = [[0.0, 0.0, 12.0], [0.030, 0.165, 200.0]]},      # two on the ground beside it
+	chickpeas = {thing = "chickpea_sack", tail = Vector3(-0.350, 0.070, 90), floor = 0.0, also = ["sack_scoop"]},      # whole ones, and so is their sack
 }
 
 ## seven dots by seven, nothing like a cross
@@ -118,5 +120,6 @@ var chalk := {
 	lentils = {picture = [".......", ".##.##.", ".##.##.", ".......", "##.##.#", "##.##.#", "......."], colour = Color(0.90, 0.56, 0.24), order = 3.6},
 	rice = {picture = ["..#...#", ".#...#.", ".......", "#..#..#", "..#..#.", ".......", ".#..#.."], colour = Color(0.90, 0.88, 0.80), order = 3.7},
 	peas = {picture = [".......", "##..##.", "##..##.", ".......", "..##..#", "..##..#", "......."], colour = Color(0.52, 0.68, 0.28), order = 3.8},
+	chickpeas = {picture = [".#.....", "###..#.", "###.###", "....###", ".##....", "####...", ".##...."], colour = Color(0.88, 0.72, 0.42), order = 3.9},
 	honey = {picture = ["..###..", ".#####.", "..###..", ".#####.", "#######", "#######", ".#####."], colour = Color(0.88, 0.60, 0.16), order = 7.4},
 }

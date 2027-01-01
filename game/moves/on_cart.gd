@@ -54,11 +54,17 @@ func haul(piece: String) -> Shift:
 func woods() -> Array:
 	var out := []
 	for t in kitchen.tables:
+		if in_the_air(t):                                    # somebody walks about with it
+			continue
 		if t.spot == "":
 			out.append([t, Rect2(-t.half.x + 0.02, -t.half.y - 0.017, t.half.x * 2.0 - 0.04, t.half.y + 0.017 + Places.front("served") + 0.02 + (0.17 if Places.other else 0.0))])
 		elif t.spot in Places.TALL or t.spot == Journey.TAIL:
 			out.append([t, Rect2(-t.half + Vector2(0.02, -0.017), t.half * 2.0 - Vector2(0.04, 0.0))])
 	return out
+
+
+func in_the_air(t: Table) -> bool:
+	return moves.up.values().any(func(u: Moves.Lifted) -> bool: return u.tables.any(func(l: Array) -> bool: return l[0] == t))
 
 
 ## is this place on one of them?
@@ -183,9 +189,7 @@ func pose(piece: String, to: Transform3D) -> void:
 	if u == null or to.is_equal_approx(u.now):
 		return
 	u.now = to
-	for p in kitchen.who("counter_piece_at"):
-		if p.counter_pieces().has(piece):
-			p.counter_piece_at(piece, to)
+	stands(piece, to)
 	for n: Variant in u.nodes:
 		if is_instance_valid(n):
 			n.global_transform = to * u.nodes[n]
@@ -193,6 +197,13 @@ func pose(piece: String, to: Transform3D) -> void:
 		if is_instance_valid(it) and it.shelved:
 			it.global_transform = to * u.shelved[it]
 			it.reset_physics_interpolation()
+
+
+## it is there now, only the piece itself
+func stands(piece: String, to: Transform3D) -> void:
+	for p in kitchen.who("counter_piece_at"):
+		if p.counter_pieces().has(piece):
+			p.counter_piece_at(piece, to)
 
 
 ## Down it goes, there. `stood`: Item -> its place on it
@@ -224,6 +235,81 @@ func put(piece: String, to: Transform3D, stood := {}) -> void:
 	h.global_transform = to
 	h._goal = to
 	h.home = to
+
+
+## It wasn't there and comes now, or comes back: this is its first place. See evening/kits.gd
+func comes(piece: String) -> void:
+	_first.erase(piece)
+	line(piece)
+
+
+## The host: it has just come with these things on it (`own`), and somebody has put something else where it belongs. It goes to the nearest free place. If there
+## is none, small things make room
+func finds_room(piece: String, own: Array) -> void:
+	var at: Transform3D = line(piece).at
+	_with(piece, own, FAR_OFF)                               # as long as it stands there, what stands in its place isn't taken for its own
+	var to := at
+	var taken := may_stand(piece, at) != "" or in_the_way(piece, at).any(func(it: Item) -> bool: return it.global_position.distance_to(it.home.origin) > 0.04)      # its old neighbours stand close to it
+	if taken:
+		to = _nearest(piece, at)
+	lift(piece)
+	var moved := _room(piece, to) if taken else {}
+	for a: Array in _aside:                                  # at once, or the pot pushes them off the table first
+		(a[0] as Item).freeze = true
+		(a[0] as Item).collision_layer = 0
+		(a[0] as Item).collision_mask = 0
+	_has_come(piece, to, moved, own)
+	if (moved or to != at) and kitchen.linked() and multiplayer.get_peers():
+		_say_come.rpc(piece, to.origin.x, to.origin.z, to.basis.get_euler().y, moved, PackedInt32Array(own.map(func(it: Item) -> int: return it.id)))
+
+
+const FAR_OFF := Vector3(40, 0, 0)
+
+
+## the piece itself, and what came on it, so much further
+func _with(piece: String, own: Array, by: Vector3) -> void:
+	stands(piece, (line(piece).at as Transform3D).translated(by))
+	for it: Item in own:
+		it.global_position += by
+		it._goal = it.global_transform
+		it.home.origin += by
+		for p: Array in kitchen._laid:
+			if p[1] == it.id:
+				p[2] = it.home
+
+
+func _nearest(piece: String, at: Transform3D) -> Transform3D:
+	var some := at
+	for ring in range(1, 30):
+		for i in ring * 6:
+			var v := Vector2.from_angle(TAU * i / (ring * 6.0) + ring) * ring * EVERY
+			var to := at.translated(Vector3(v.x, 0, v.y))
+			if may_stand(piece, to) == "":
+				if in_the_way(piece, to).is_empty():
+					return to
+				if some == at:
+					some = to
+	return some
+
+
+## it stands far off still, see finds_room()
+func _has_come(piece: String, to: Transform3D, moved: Dictionary, own: Array) -> void:
+	var inv := (line(piece).at as Transform3D).affine_inverse()
+	var stood := {}
+	for it: Item in own:
+		if not it.shelved:
+			stood[it] = inv * it.global_transform
+	lift(piece)
+	put(piece, to, stood)
+	_at_home(moved)
+
+
+@rpc("authority", "reliable")
+func _say_come(piece: String, x: float, z: float, turn: float, moved: Dictionary, own: PackedInt32Array) -> void:
+	if piece in ALL and here(piece) and is_finite(x + z + turn):
+		var its := Array(own).map(kitchen.thing).filter(func(it: Item) -> bool: return it != null and it.holders.is_empty())
+		_with(piece, its, FAR_OFF)
+		_has_come(piece, _flat(piece, Vector2(x, z), turn), moved, its)
 
 
 ## Its cook sets it down here. Things that lie there go to the nearest free place, and what belongs there belongs somewhere else from now on
@@ -281,6 +367,51 @@ func _say_down(piece: String, x: float, z: float, turn: float, moved: Dictionary
 	if h.holders and h.holders[0].cook.peer == multiplayer.get_remote_sender_id():
 		h.lands(_flat(piece, Vector2(x, z), turn))
 		_at_home(moved)
+
+
+# ---------------------------------------------------------------- a whole table goes somewhere else, see moves.gd
+
+## what stands on it and isn't in somebody's hands. Two that are just changing places are there first
+func on_table(spot: String) -> Array[String]:
+	var out: Array[String] = []
+	for t in kitchen.tables:
+		if t.spot == spot:
+			for piece: String in ALL:
+				var l := line(piece)
+				if l and _slides.has(piece):
+					_there(piece)
+					l = line(piece)
+				if l and not up.has(piece) and t.gap(Vector2(l.at.origin.x, l.at.origin.z)) == 0.0:
+					out.append(piece)
+	return out
+
+
+## It stands on the ground again, moved like that. Its pieces are there already; here goes what remembers a place on it
+func table_goes(station: String, u: Moves.Lifted, by: Transform3D) -> void:
+	var spot: String = Moves.ALL[station].table
+	for piece: String in ALL:
+		if here(piece) and Places.table_of(piece) == spot:   # also one that stands elsewhere now: here it would be in a new game
+			_first[piece] = by * (_first[piece] as Transform3D)
+	for piece: String in up:                                 # a friend has it in their hands. If they leave it comes back to here
+		if _was_on(station, u, up[piece].base):
+			up[piece].base = by * (up[piece].base as Transform3D)
+	for some: Dictionary in [homes, _begin]:
+		for id: Variant in some:
+			if _was_on(station, u, some[id]):
+				some[id] = by * (some[id] as Transform3D)
+	for piece: String in u.pieces:
+		for p in kitchen.who("counter_moved"):
+			p.counter_moved(piece, by)
+		var h := haul(piece)
+		h.global_transform = line(piece).at
+		h._goal = h.global_transform
+		h.home = h.global_transform
+
+
+static func _was_on(station: String, u: Moves.Lifted, at: Transform3D) -> bool:
+	var r: Array = Moves.ALL[station].room
+	var p := u.base.affine_inverse() * at.origin
+	return Rect2(r[0], r[1], r[2], r[3]).grow(0.03).has_point(Vector2(p.x, p.z))
 
 
 # ---------------------------------------------------------------- two change places

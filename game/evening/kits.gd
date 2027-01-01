@@ -29,12 +29,26 @@ const ON := {pan = "stoves", burger = "stoves", ramen = "stoves", masgouf = "sto
 const KNIVES := [11, 6003, 6004, 6005]                       # every cook has one: whoever comes to help brings the next of these
 
 var kitchen: Kitchen
-var _full := []                                              # how everything is laid: [kind, number, place], as in Kitchen._laid
+var _full := []                                              # how everything is laid: [kind, number, place, table], as in Kitchen._laid. With a table: its place as seen from that
 
 
 ## the kitchen has just been built, nobody has moved anything
 func remember() -> void:
-	_full = kitchen._laid.map(func(p: Array) -> Array: return p.duplicate())
+	_full = kitchen._laid.map(func(p: Array) -> Array:
+		var at: Transform3D = p[2]
+		for t in kitchen.tables:
+			if t.spot in Places.TALL and t.gap(Vector2(at.origin.x, at.origin.z)) <= 0.0 and at.origin.y > 0.5:
+				return [p[0], p[1], _stands(t.spot).affine_inverse() * at, t.spot]
+		return [p[0], p[1], at, ""])
+
+
+static func _stands(table: String) -> Transform3D:
+	return Moves.flat(Places.line(table)[0], Places.line(table)[1])
+
+
+## A line of _full as it is now: a player may have put the table somewhere else, also before this came. See moves/
+static func _today(p: Array) -> Transform3D:
+	return _stands(p[3]) * p[2] if p[3] else p[2]
 
 
 static func ids() -> Array:
@@ -54,8 +68,7 @@ static func things(id: String, journey: bool) -> Array:
 ## Otherwise the things come and go by themselves, with the saved game or the friend's who tells us of it
 func begin(owned: Array, journey: bool, new: bool) -> void:
 	if new:
-		kitchen._laid = _full.map(func(p: Array) -> Array: return p.duplicate())
-	var beds := [true, true]
+		kitchen._laid = _full.map(func(p: Array) -> Array: return [p[0], p[1], _today(p)])
 	for id: String in ALL:
 		if not counts(id, journey):
 			continue
@@ -67,17 +80,24 @@ func begin(owned: Array, journey: bool, new: bool) -> void:
 				kitchen._laid = kitchen._laid.filter(func(p: Array) -> bool: return p[1] != number)
 				if new:
 					kitchen.remove_item(number)
-		for i: int in ALL[id].get("beds", []):
-			beds[i] = theirs
 		if ALL[id].has("table") and new and not _on(ALL[id].table, owned):
 			kitchen.take_table(ALL[id].table)
-	_shows(beds, journey or "second_board" in owned)
+	shows(owned, journey)
 	if not _on("cutting", owned):                            # the second tray waits on that table
 		kitchen._laid = kitchen._laid.filter(func(p: Array) -> bool: return p[1] != Trays.FIRST + 1)
 		if new:
 			kitchen.remove_item(Trays.FIRST + 1)
 	if new:
 		_knives()
+
+
+## which coals and which rests are there. For a friend and a saved game this comes before all else: what isn't there can't be moved to its place
+func shows(owned: Array, journey: bool) -> void:
+	var beds := [true, true]
+	for id: String in ALL:
+		for i: int in ALL[id].get("beds", []) if counts(id, journey) else []:
+			beds[i] = id in owned
+	_shows(beds, journey or "second_board" in owned)
 
 
 ## a pan or an iron needs something to stand on. On a journey they ride on the carts
@@ -147,9 +167,9 @@ func _laid(number: int) -> Array:
 			return p
 	for p: Array in _full:
 		if p[1] == number:
-			var mine := p.duplicate()
+			var mine := [p[0], p[1], _today(p)]
 			if Journey.on:
-				mine[2] = (kitchen.get_node("Journey") as Journey).place_of(number, p[2])
+				mine[2] = (kitchen.get_node("Journey") as Journey).place_of(number, mine[2])
 			kitchen._laid.append(mine)
 			return mine
 	return []
@@ -176,7 +196,89 @@ func _beds() -> Array:
 func _shows(beds: Array, second_rest: bool) -> void:
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
 	for i in beds.size() if soup else 0:
+		if beds[i] and not soup.embers.beds[i].visible:
+			var table := Places.table_of(["pot", "pot_2"][i])
+			var turned := (_stands(table) * Moves.flat(Places.TABLES[table][0], Places.TABLES[table][1]).affine_inverse()).basis if table else Basis()
+			soup.embers.stands(i, Transform3D(turned, Places.on_counter(["pot", "pot_2"][i]).origin))
+			_comes(["pot", "pot_2"][i])
 		soup.embers.shows(i, beds[i])
 	var rest := kitchen.get_node_or_null("Tools") as ToolRest
 	if rest:
+		if second_rest and ToolRest.alone and rest.bodies.size() > 1:
+			rest.counter_piece_at("rest_2", Places.on_counter("rest_2"))
+			_comes("rest_2")
 		rest.has_second(second_rest)
+
+
+func _comes(piece: String) -> void:
+	var moves := Moves.at(kitchen)
+	if moves and moves.cart:
+		moves.cart.comes(piece)
+
+
+# ------------------------------------------------------------ where it belongs something else stands by now
+
+## what is there before something new comes, for finds_room()
+func there() -> Dictionary:
+	var moves := Moves.at(kitchen)
+	var out := {things = {}, pieces = OnCart.ALL.filter(moves.cart.here) if moves else []}
+	for it in kitchen.items:
+		out.things[it.id] = true
+	return out
+
+
+## The host, right after somebody set it up. A small cart is so empty that players put things where a later one belongs (`had`: what was there before).
+## Coals with their pot, or a rest, go to the nearest free place then and small things step aside for them; a jug or a basket is laid beside it
+func finds_room(had: Dictionary) -> void:
+	var moves := Moves.at(kitchen)
+	if moves == null:
+		return
+	var cart := moves.cart
+	var on := {}                                             # what stands on a piece goes where that goes
+	for piece: String in OnCart.ALL:
+		if piece in had.pieces or not cart.here(piece):
+			continue
+		var l := cart.line(piece)
+		var own := kitchen.items.filter(func(it: Item) -> bool: return (not had.things.has(it.id) or piece == "rest_2" and it.shelved) and not it is Haul and OnCart.on(l, l.at, it.home.origin))      # a friend's knife has just gone over there
+		for it: Item in own:
+			on[it] = true
+		cart.finds_room(piece, own)
+	var new := kitchen.items.filter(func(it: Item) -> bool:
+		return not had.things.has(it.id) and not on.has(it) and not it is Haul and not it is Trug and not it.shelved and it.holders.is_empty() and it.inside == null \
+				and absf(it.home.origin.y - Kitchen.TOP) < 0.3 and it.global_position.distance_to(it.home.origin) < 0.02 and cart.on_wood(Vector2(it.home.origin.x, it.home.origin.z), 0.1))
+	new.sort_custom(func(a: Item, b: Item) -> bool: return a.home.origin.y < b.home.origin.y)
+	var some: Array = OnCart.ALL.filter(cart.here)
+	var taken: Array[Vector3] = []
+	while new and some:
+		var it: Item = new.pop_front()
+		var with: Array[Item] = []                           # the loaves in their basket, a bowl in the other
+		with.assign(new.filter(func(o: Item) -> bool: return Vector2(o.home.origin.x - it.home.origin.x, o.home.origin.z - it.home.origin.z).length() < it.wide() * 0.8))
+		new = new.filter(func(o: Item) -> bool: return not o in with)
+		if not _taken(it, with):
+			continue
+		var free := cart.free_place(it, it.home, some[0], cart.line(some[0]).at, taken, with)
+		if free == Vector3.INF:                              # no room anywhere: it comes down on top of it all
+			free = it.home.origin + Vector3.UP * 0.25
+		taken.append(Vector3(free.x, free.z, it.wide()))
+		for o: Item in [it] + with:
+			o.global_transform = Transform3D(Basis(), free - it.home.origin) * o.global_transform
+			o._goal = o.global_transform
+			o.reset_physics_interpolation()
+			o.settle()
+
+
+## Does something stand in its place that doesn't belong there? Its old neighbours made room for it before
+func _taken(it: Item, with: Array[Item]) -> bool:
+	var cart := Moves.at(kitchen).cart
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 1 | Item.LAYER
+	q.exclude = [it.get_rid()] + with.map(func(o: Item) -> RID: return o.get_rid())
+	for n in it.get_children():
+		if n is CollisionShape3D and n.shape:
+			q.shape = n.shape
+			q.transform = it.home.translated(Vector3.UP * 0.006) * n.transform
+			for hit in it.get_world_3d().direct_space_state.intersect_shape(q, 32):
+				var o := hit.collider as Item
+				if o and not o.shelved and o.holders.is_empty() and o.global_position.distance_to(o.home.origin) > 0.04 or o == null and cart.of(hit.collider) != "":
+					return true
+	return false

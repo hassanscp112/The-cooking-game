@@ -1,7 +1,7 @@
 class_name MouseInput
 extends Node
 ## Mouse and keys, as in any first-person game: the mouse looks, the left button is the hand, WASD walks, Shift sprints, Space jumps.
-## The right button, or G: throw it. Q: the other hand leads. R: back to its place with it. E does what the left button does.
+## The right button, or G: throw it. Q: the other hand leads. R: back to its place with it. The wheel, or F: turn it. E does what the left button does.
 ## While a job runs, the mouse moves the hand instead of the head.
 
 const TURN := 0.0021             # radians for one step of the mouse
@@ -26,6 +26,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		flat.swap = flat.swap or e.pressed
 	elif e is InputEventKey and e.physical_keycode == KEY_R and not e.echo:
 		flat.back = flat.back or e.pressed
+	elif e is InputEventKey and e.physical_keycode == KEY_F and not e.echo:
+		flat.turning = e.pressed
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT or e is InputEventKey and e.physical_keycode == KEY_G and not e.echo:
 		flat.hurl = e.pressed
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT or e is InputEventKey and e.physical_keycode == KEY_E and not e.echo:
@@ -69,4 +71,5 @@ func forget() -> void:
 	if flat:
 		flat.grip = false
 		flat.hurl = false
+		flat.turning = false
 		flat.walk = Vector2.ZERO

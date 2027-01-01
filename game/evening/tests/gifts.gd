@@ -150,6 +150,7 @@ func _the_rope() -> void:
 	check("one pull and the rope is off", y.slots[0].how == "loose", y.slots[0])
 	var it := k.thing(Gifts.FIRST)
 	check("now one can carry it", it != null and it.kind == "bundle_sack" and it.global_position.y < 0.3, it)
+	check("and it says what is in it", Names.of(it) == Names.gift("sack_1") and Names.of(it) != "Bundle", Names.of(it))
 	await wait(3.0)
 	check("it waits where it is", it.global_position.distance_to(Gifts.spot(0).origin) < 0.15, it.global_position)
 	check("a flag shows where it goes", y._flag != null and y._flag.global_position.distance_to(y.place("sack_1").origin) < 0.01)
