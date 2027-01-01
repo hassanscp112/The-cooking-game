@@ -9,6 +9,7 @@ extends MeshInstance3D
 const N := 30                    # squares from side to side
 const STEP := 1.0 / 30.0
 const MOST := 0.016              # metres: as high as it gets in the picture
+const WELLS := 6                 # so many eggs at most lie in a hollow of their own
 const HIGH := 1.35               # a little more than there is, or nobody sees it
 
 static var _nets := {}
@@ -28,6 +29,7 @@ var _tex: ImageTexture
 var _seen := PackedByteArray()
 var _was := Vector2(-9, -9)
 var _dark := 0.0
+var _hollows := 0
 
 
 func _init(t: Tumble) -> void:
@@ -100,6 +102,16 @@ func feed(at: Vector2, wide: float, much: float) -> void:
 			return
 	if _from.size() < 40:
 		_from.append(Vector4(at.x, at.y, wide, much))
+
+
+## where eggs lie on it: x, z, how wide, and how high over the iron their underside is. It never comes up through them
+func wells(at: PackedVector4Array) -> void:
+	if at.is_empty() and _hollows == 0:
+		return
+	_hollows = at.size()
+	at.resize(WELLS)
+	mat.set_shader_parameter("wells", at)
+	mat.set_shader_parameter("hollows", _hollows)
 
 
 ## how deep it is at this place in the pan, metres

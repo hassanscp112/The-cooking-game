@@ -32,6 +32,8 @@ var landed := false
 var high := 0.019                # of the white, metres
 var yolk_at := Vector2.ZERO
 var hot := 0.0
+var on_sauce := 0.0              # so high over the iron the sauce under it carries it, once it has set. Until then the pan puts it there, see Frying._puddle
+var bound := 0.0                 # 1: opened into deep sauce, that holds its white together, as in water
 var _over := 0.0
 var _share := 0.0                # eaten
 var _wild := PackedFloat32Array()     # no egg is round
@@ -204,7 +206,7 @@ func mix() -> Dictionary:
 ## It runs. `down`: which way is down and how steep, seen from the egg. `room`: how far it may reach in each direction
 func run(dt: float, down: Vector2, room: PackedFloat32Array) -> void:
 	var all := white + (yolk if beaten > 0.5 else 0.0)
-	var goal := all * 1e-6 / (FLAT * 0.86)
+	var goal := all * 1e-6 / (FLAT * 0.86) / (1.0 + 0.85 * bound)
 	var r0 := sqrt(goal / PI)
 	var a := area()
 	_full = clampf(_full * (1.0 + (goal / maxf(a, 0.0001) - 1.0) * minf(1.0, dt * 3.0)), 0.7, 2.6) if a > goal * 0.55 else _full
@@ -218,7 +220,7 @@ func run(dt: float, down: Vector2, room: PackedFloat32Array) -> void:
 		r.x += (to - r.x) * (1.0 - exp(-dt * quick * free))
 		r.x = minf(r.x, maxf(room[i], 0.012)) if free > 0.0 else r.x
 		rays[i] = r
-	high = clampf(all * 1e-6 / maxf(area() * 0.86, 0.0001), 0.0012, 0.02 if a < goal * 0.3 else 0.0058)
+	high = clampf(all * 1e-6 / maxf(area() * 0.86, 0.0001), 0.0012, 0.02 if a < goal * 0.3 else 0.0058 + 0.0016 * bound)
 	var loose := 1.0 - smoothstep(0.35, 0.8, mid)
 	var most := broad() * 0.34
 	yolk_at = (yolk_at + down * dt * 0.10 * loose).limit_length(most)
