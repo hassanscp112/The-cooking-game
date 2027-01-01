@@ -19,7 +19,7 @@ class_name Ware
 ##               torn = true: a bread, with a face of crumb and marks of teeth where it is bitten, see torn.gd. Otherwise
 ##               inside: a place in its picture (UV) with the colour of its inside. A thing with a function eaten_to(share) does its own biting
 ##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
-##               lie on it are taken one by one, but a piece with eaten_to(share), like a kebab, stays there and gets smaller: its part's
+##               lie on it are taken one by one, a large piece of meat gets smaller (Food.by_bites), and a piece with eaten_to(share), like a kebab, stays there and gets smaller: its part's
 ##               eaten_from(plate, share) shares it out, handful(plate) is the bit in the fingers. A heap, or rolls that aren't things of their own, are the business of the part of the
 ##               kitchen they belong to. It may have  eats(thing), see cooking/dish.gd: {} means nobody takes an empty plate;
 ##               eaten_from(thing, share): 0 all is there, 1 all is gone;  handful(thing) -> Node3D: what the fingers bring up,
@@ -39,18 +39,25 @@ const KINDS := {
 	"loaf_2": {how = "bite", sound = "crust", inside = Vector2(0.3696, 0.0171), torn = true},
 }
 
+const MEAT := {how = "bite", sound = "bite", loud = 0.7}
+
 static var _ends := {}
 static var _look: ShaderMaterial           # of the inside of a bread
 
 
 ## can it be given to a traveler at all?
 static func can(it: Item) -> bool:
-	return it.card.has("eaten") or KINDS.has(it.kind)
+	return it.card.has("eaten") or KINDS.has(it.kind) or it is Food and it.served()
+
+
+## it gets smaller bite by bite, in the hand as well as on a plate: nobody takes it whole. A kebab, an egg, a steak, a leg
+static func shrinks(o: Item) -> bool:
+	return o.has_method("eaten_to") or o is Food and o.by_bites()
 
 
 ## `how`: another way than the usual one, for a bowl without anything wet in it
 static func of(it: Item, how := "") -> Dictionary:
-	var own: Dictionary = it.card.get("eaten", KINDS.get(it.kind, KINDS.bowl))
+	var own: Dictionary = it.card.get("eaten", KINDS.get(it.kind, MEAT if it is Food else KINDS.bowl))
 	var usual: String = own.get("how", "sip")
 	var out: Dictionary = WAYS[how if how else usual].duplicate()
 	if how in ["", usual]:
@@ -106,6 +113,9 @@ static func ends(spoon: MeshInstance3D) -> Array:
 static func shape(it: Item) -> Dictionary:
 	if it.has_meta("shape"):
 		return it.get_meta("shape")
+	if it is Food and it.by_bites():
+		it.set_meta("shape", it.bite_shape())
+		return it.get_meta("shape")
 	var own := of(it)
 	var box := it.skin.transform * it.skin.mesh.get_aabb()
 	var i := box.get_longest_axis_index()
@@ -139,7 +149,26 @@ static func holds(it: Item) -> bool:
 
 ## nothing in it that the fingers take whole: it is empty, a heap, or things that get smaller by themselves, like a kebab
 static func no_pieces(it: Item) -> bool:
-	return it.cargo.all(func(o: Variant) -> bool: return not is_instance_valid(o) or o.has_method("eaten_to"))
+	return it.cargo.all(func(o: Variant) -> bool: return not is_instance_valid(o) or shrinks(o))
+
+
+## the large pieces of meat that lie on it
+static func big_ones(it: Item) -> Array[Food]:
+	var out: Array[Food] = []
+	if it is Food or not it.is_vessel() and not it.card.has("tray"):
+		return out
+	for o: Variant in it.cargo if it.cargo else it.kitchen.riders(it):
+		if is_instance_valid(o) and o is Food and o.by_bites():
+			out.append(o)
+	return out
+
+
+## what the fingers bring up from it, if nobody knows it better
+static func lump_of(it: Item, otherwise: Color) -> Color:
+	for o in big_ones(it):
+		if o.skin.visible:
+			return Browning.colour(o.colour_out, 0.25)
+	return otherwise
 
 
 ## A heap on a plate gets smaller. What it looks like then is the thing's own to know, eaten_to(share), or that of the part of the
@@ -148,6 +177,11 @@ static func less(it: Item, share: float) -> void:
 	it.set_meta("eaten", share)
 	if it.has_method("eaten_to"):
 		it.call("eaten_to", share)
+	elif it is Food and it.by_bites():
+		it.bitten_to(share)
+	var big := big_ones(it)                                  # a steak on a plate: first the one, then the next
+	for i in big.size():
+		big[i].bitten_to(clampf(share * big.size() - i, 0.0, 1.0))
 	for p in it.kitchen.parts:
 		if p.has_method("eaten_from"):
 			p.eaten_from(it, share)
@@ -157,7 +191,7 @@ static func less(it: Item, share: float) -> void:
 ## and it looks the same on every device
 static func bite_off(it: Item, share: float) -> void:
 	less(it, share)
-	if it.has_method("eaten_to") or of(it).how != "bite":
+	if shrinks(it) or of(it).how != "bite":
 		return
 	if not it.has_meta("whole"):
 		it.set_meta("whole", it.skin.mesh)

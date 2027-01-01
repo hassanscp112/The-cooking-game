@@ -400,7 +400,7 @@ static func _tip_for(h: Hollow, ml: float) -> float:
 # ------------------------------------------------------------ from a plate
 
 func _next(it: Item) -> Array:
-	var there := (it.cargo if it.cargo else f.cook.kitchen.riders(it)).filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.skin.visible and (o is Food or not o.has_method("eaten_to")))
+	var there := (it.cargo if it.cargo else f.cook.kitchen.riders(it)).filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.skin.visible and (o is Food and not o.by_bites() or not Ware.shrinks(o)))
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.global_position.y > b.global_position.y)
 	return there
 
