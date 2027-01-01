@@ -1142,7 +1142,7 @@ func _wind_up() -> void:
 			_shove()
 	elif hand().held is Haul:                                 # nobody throws an oven
 		(hand().held as Haul).no()
-	elif state in [CARRY, OUT] and not (_job and _job.busy()) and hand().held:      # asked in this order: a job may let go of it when it is asked
+	elif state in [CARRY, OUT] and hand().held:              # a job one only aims at is never asked whether it is busy: many say yes, or finish what was never begun
 		_job = null
 		_moved = 0.0
 		_go(HURL)
@@ -1677,7 +1677,7 @@ func _lead_with(n: int) -> void:
 
 ## the other hand leads now. With only one thing in your hands, it goes over into the other one
 func _swap() -> void:
-	if state != CARRY or _job and _job.busy():
+	if state != CARRY:
 		return
 	if second() and sides:                                   # they change places: each hand has its own button
 		if hand().held.card.has("left") or second().card.has("left"):
