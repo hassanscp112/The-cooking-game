@@ -14,7 +14,7 @@ STRONG = 4900.      # m: higher no wide plateau gets, the hot crust below flows 
 PEAK = 6500.        # m: higher no square of 20 km stands on the whole, single peaks do
 WARM, WARM_FOR, WARM_WIDE = 680., 90., 260.    # m, million years, km: belts folded not long ago stand on a hot mantle, and so does the land behind them (Hyndman and Currie 2005)
 TAPER = 48.         # m a km: how steeply the front of a range rises on the whole (a wedge of pushed-together rock is that steep)
-SHORE = 1500.       # m: nothing stands higher right at the sea
+SHORE, INLAND = 450., 34.   # m, m a km: the highest squares of 20 km near the sea, and how much higher they may stand for every km inland (measured: 1100 m at 25 km, 2000 m at 55, 4000 m at 120)
 DOME, DOME_FOR, DOME_WIDE = 1000., 30., 250.   # m, million years, km: where a land is being torn the hot mantle comes up and lifts all the country round it (Kenya, Great Basin)
 OLD_TOP, OLD_FOR = 950., 260.   # m, million years: a worn range between an old belt and the older land beside it
 MANTLE = 330.       # m: how strongly the slow flow of the mantle bends whole countries up
@@ -39,12 +39,12 @@ class Signs:
 def heights(g, s, seed, chance=True):
     o = {}; T, A = s.T, s.A
     # 1 how high the crust floats
-    front = (s.edge == 1) & (s.push > 8) & s.crust; c, i, j = g.far(front); long = (g.blur(np.where(front, s.push / 40, 0), 800) * 2 * np.pi * 800 ** 2 / g.dy)[i, j]; long = g.blur(long, 200); woken = np.exp(-(c / np.maximum(FAR_PUSH * long, 50)) ** 2) * g.blur((A < 650) * s.crust, 30) * s.crust * (A < 650); new = np.maximum(np.exp(-A / ROOT), woken); o['long'] = long; lift = LIFT_OLD + (LIFT - LIFT_OLD) * new; m = top(runs(T - FLAT) * lift, STRONG) * s.ground; m = g.blur(m, 15)
-    warm = (g.blur(WARM * np.exp(-A / WARM_FOR) * s.crust, WARM_WIDE) + DOME * np.clip(1.7 * g.blur(np.exp(-s.torn / DOME_FOR) * (s.torn < 200) * (s.T > 32) * s.crust, DOME_WIDE), 0, 1)) * s.ground; o['root'], o['warm'] = m, warm
+    front = (s.edge == 1) & (s.push > 8) & s.crust; c, i, j = g.far(front); long = (g.blur(np.where(front, s.push / 40, 0), 800) * 2 * np.pi * 800 ** 2 / g.dy)[i, j]; long = g.blur(long, 200); woken = np.exp(-(c / np.maximum(FAR_PUSH * long, 50)) ** 2) * g.blur((A < 650) * s.crust, 30) * s.crust * (A < 650); new = np.maximum(np.exp(-A / ROOT), woken); o['long'] = long; lift = LIFT_OLD + (LIFT - LIFT_OLD) * new; m = top(runs(T - FLAT) * lift, STRONG) * s.ground; wide = steps(g.blur(s.ground & (s.base > -500), 180), .12, .5); m = g.blur(m, 15) * (.25 + .75 * wide)      # a narrow strip in the sea is worn and sinks faster than it is pushed up
+    dome = DOME * np.clip(1.7 * g.blur(np.exp(-s.torn / DOME_FOR) * (s.torn < 200) * (s.T > 32) * s.crust, DOME_WIDE), 0, 1); warm = (g.blur(WARM * np.exp(-A / WARM_FOR) * s.crust, WARM_WIDE) * g.blur(1 - .9 * steps(A, 250, 700) * s.crust, 35) + dome) * s.ground; o['dome'] = dome; o['root'], o['warm'], o['wide'] = m, warm, wide
     # 2 young belts get fronts, rims, tops and a taper
     young = g.blur(np.maximum(np.exp(-A / 110.), .8 * woken) * s.crust, 40); n = int(130 / g.dy); crest = g.blur(maximum_filter(m, (2 * n + 1, 2 * n + 1), mode=('nearest', 'wrap')), 70); inside = (m > .52 * np.maximum(crest, 200)) & (crest > 500) & s.land
     din = np.maximum(g.far(~inside)[0] - .5 * g.dy, 0); dout = g.far(inside)[0]; flat = steps(din, 110, 200) * steps(crest, 2200, 3600)
-    wedge = np.where(inside, crest * np.minimum(din * TAPER / np.maximum(crest, 300), 1) ** .8 * (1 + .13 * bell(din, 85, 45) - .06 * flat), .16 * crest * np.exp(-dout / 35)); wedge = g.blur(wedge, 12); wedge *= np.clip(g.blur(m, 220) / np.maximum(g.blur(wedge, 220), 50), .7, 1.25)
+    wedge = np.where(inside, crest * np.minimum(din * TAPER / np.maximum(crest, 300), 1) ** .8 * (1 + .13 * bell(din, 85, 45) - .06 * flat), .17 * crest * np.exp(-dout / 50)); wedge = g.blur(wedge, 12); wedge *= np.clip(g.blur(m, 220) / np.maximum(g.blur(wedge, 220), 50), .7, 1.25)
     k = np.clip(young * 1.4, 0, 1); h = m * (1 - k) + wedge * k
     # 3 worn ranges: on the young side of the line where an old belt was welded to older land
     fold = (A > 100) & (A < 620) & s.crust; dw = g.far(s.crust & (A >= 650))[0] + 45 * g.noise(seed + 15, (600, 300)); worn = g.blur(OLD_TOP * np.exp(-A / OLD_FOR) * bell(dw, 110, 80) * fold * np.clip(.75 + .6 * g.noise(seed + 16, (1000, 450)), 0, 1.7), 18)
@@ -58,9 +58,10 @@ def heights(g, s, seed, chance=True):
     e, nn, clear = g.strike(g.blur(m + worn + .5 * warm, 90), 340); bend = .3 * g.noise(seed + 4, (700, 300)); c, s_ = np.cos(bend), np.sin(bend); e, nn = e * c - nn * s_, e * s_ + nn * c; clear = g.blur(steps(clear, .2, .75) * steps(m + 2 * worn, 150, 800), 60)
     far_ = g.grain(e, nn, seed + 1, 130, 260) * clear + g.noise(seed + 7, (150, 80)) * (1 - clear); near_ = g.grain(e, nn, seed + 2, 70, 100) * clear + g.noise(seed + 8, (80,)) * (1 - clear); dust = g.noise(seed + 3, (40,))
     tex = .72 * far_ + .55 * near_ + .3 * dust; tex *= .6 + .4 * np.clip(1 + g.noise(seed + 9, (500, 250)), 0, 2.2); tex = np.where(tex > 0, tex, -.75 * np.tanh(-tex)); rough = .22 * (1 - .85 * flat); tex *= .65 + .35 * clear; o['band'] = g.grain(e, nn, seed + 12, 110, 500) * clear + g.noise(seed + 13, (260, 130)) * (1 - clear)
-    h = h * np.clip(1 + rough * tex, .3, 1.9) + 130 * tex * steps(h, 200, 900) * (1 - .85 * flat) + worn * np.clip(1 + .4 * tex, 0, 2)
+    h = h * np.clip(1 + rough * tex, .3, 1.9) + 130 * tex * steps(h, 400, 1300) * (1 - .85 * flat) + worn * np.clip(1 + .4 * tex, 0, 2)
     # 6 the pull of the load: basins in front
-    sink = 3.4 * (g.blur(h, 85) * young + g.blur(h, 150) * (1 - young)) * (1 - steps(h, 100, 500)) * s.crust; h = h - .05 * sink + .05 * np.minimum(crest, 4000) * np.exp(-dout / 45) * young * ~inside
+    sink = 3.4 * (g.blur(h, 85) * young + g.blur(h, 150) * (1 - young)) * (1 - steps(h, 100, 500)) * s.crust; h = h - .11 * sink + .04 * np.minimum(crest, 4000) * np.exp(-dout / 60) * young * ~inside
+    h = h - .7 * (1 - wide) * np.maximum(s.base - 60, 0)
     h = h + warm * (1 + .45 * tex * steps(warm, 150, 400)) + deep * (1 + .12 * tex) + shoulder * (1 + .35 * tex)
     o.update(young=young, inside=inside, din=din, dout=dout, crest=crest, flat=flat, worn=worn, deep=deep, shoulder=shoulder, swell=swell, tex=tex, sink=sink, woken=woken, wave=wave, h=h); return o
 
@@ -87,9 +88,9 @@ def volcanoes(g, s, o, seed):
 
 def rising(g, s, o):
     """How fast the ground would still rise if nothing wore it down, m in a million years. Crust that is pushed together gets thicker, a seventh of that shows at the top."""
-    c = steps(300 - g.far((s.edge == 1) & (s.push > 2))[0], 0, 200); belt = np.clip(g.blur(s.A < 30, 40) + o['inside'] * .5, 0, 1) * s.ground; grow = np.maximum(s.push, 0) * (.1 * c + .011 * (1 - c)) * belt
+    c = steps(300 - g.far((s.edge == 1) & (s.push > 2))[0], 0, 200); belt = np.clip(g.blur(o['inside'] | (s.A < 30), 30) * (1 - .95 * steps(o['sink'], 200, 1200) * ~o['inside']), 0, 1) * s.ground; grow = np.maximum(s.push, 0) * (.1 * c + .011 * (1 - c)) * belt
     grow = np.maximum(grow, .55 * o['woken'] * o['inside']); up = 140 * grow * (.6 + .5 * np.clip(o['h'] / np.maximum(o['crest'], 800), 0, 1.3)) * (1 + .3 * o['tex'])
-    up += 45 * np.clip(g.blur((s.hot < 20), 150) * 3, 0, 1) * s.crust + .07 * o['shoulder'] * np.exp(-g.blur(np.minimum(s.torn, 200), 60) / 40) + .012 * o['worn'] + 6 * o['wave'] + 3 * s.crust
+    up += 45 * np.clip(g.blur((s.hot < 20), 150) * 3, 0, 1) * s.crust + .07 * o['shoulder'] * np.exp(-g.blur(np.minimum(s.torn, 200), 60) / 40) + .012 * o['worn'] + 6 * o['wave'] + .08 * o['dome'] + 3 * s.crust
     down = 30 * steps(o['sink'], .5e3, 3e3) * steps(o['young'], .3, .7) + 12 * np.exp(-s.torn / 50) * s.crust * (s.T < 32); return np.where(s.land | s.crust, up - down, 0)
 
 
@@ -125,6 +126,6 @@ def rocks(g, s, o, code, seed, height=None):
 
 def run(w, seed=None, height=None):
     g = Ground(w); s = Signs(g, w); seed = seed if seed is not None else 11 + sum(map(ord, w.name)); o = heights(g, s, seed, chance=w.name not in ('earth', 'mirror')); code, lift = volcanoes(g, s, o, seed); h = o['h'] + lift * s.land
-    cap = SHORE + TAPER * np.maximum(s.sea - g.dy, 0) + lift; h = top(np.where(h > .6 * cap, .6 * cap + .4 * cap * np.tanh((h - .6 * cap) / (.4 * cap)), h), PEAK)
-    raw = np.where(s.land, np.maximum(s.base + h, 3 + .15 * np.minimum(s.sea, 300)), np.where(lift > 0, np.minimum(s.base + lift * 1.2, np.minimum(s.base * .3, -15)), s.base)); up = rising(g, s, o); rock, hard, beds = rocks(g, s, o, code, seed, height); o.update(raw=raw, up=up, rock=rock, hard=hard, beds=beds, code=code)
+    cap = (SHORE + INLAND * np.maximum(s.sea - .5 * g.dy, 0)) * np.clip(.76 + .26 * g.noise(seed + 17, (700, 300)), .3, 1.1) * (.4 + .6 * o['wide']) + lift; h = np.where(h > .5 * cap, .5 * cap + .5 * cap * np.tanh((h - .5 * cap) / (.5 * cap)), h)
+    raw = np.where(s.land, np.maximum(top(s.base + h, PEAK), 3 + .15 * np.minimum(s.sea, 300)), np.where(lift > 0, np.minimum(s.base + lift * 1.2, np.minimum(s.base * .3, -15)), s.base)); up = rising(g, s, o); rock, hard, beds = rocks(g, s, o, code, seed, height); o.update(raw=raw, up=up, rock=rock, hard=hard, beds=beds, code=code)
     w.put('raw', raw); w.put('uplift', up); w.put('rock', rock); w.put('hard', hard); w.put('volcano', code); return o
