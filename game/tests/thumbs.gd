@@ -27,7 +27,7 @@ func alone(kind: String, x := -0.75, z := 0.05, nth := 0) -> Item:
 
 
 func tests() -> Array[Callable]:
-	return [_swiping, _tapping, _holding, _working, _to_the_end, _far, _ground, _button, _quickly, _stick, _breaks_off, _serving, _left_handed, _hints_once]
+	return [_swiping, _tapping, _holding, _working, _to_the_end, _far, _rests, _fills, _ground, _button, _quickly, _stick, _breaks_off, _serving, _left_handed, _hints_once]
 
 
 func _on() -> void:
@@ -62,6 +62,14 @@ func _arrives(most := 8.0) -> float:
 		t += 1.0 / 60
 	await wait(0.15)
 	return t
+
+
+func until(what: Callable, most := 8.0) -> bool:
+	var t := 0.0
+	while t < most and not what.call():
+		await get_tree().process_frame
+		t += 1.0 / 60
+	return what.call()
 
 
 func _hands_empty() -> void:
@@ -245,6 +253,73 @@ func _far() -> void:
 	await wait(0.6)
 	var by := Vector2(on.global_position.x - pot.global_position.x, on.global_position.z - pot.global_position.z).length()
 	check("a tap on a pot far away: you go and drop it in", f.hand().held == null and by < pot.round_part(), [f.hand().held, by, c.place])
+
+
+## a finger that rests on something far away: the feet go there, and then it is the hand, for as long as it stays down
+func _rests() -> void:
+	_on()
+	await _hands_empty()
+	var pot := thing("pot")
+	var l: Liquids = k.get_node("Liquids")
+	var salt := func() -> float: return float(l.brews[pot.id].melted.get("~salt", 0.0))
+	var from := Vector2(pot.global_position.x + 0.4, pot.global_position.z - 3.6)
+	await stand(from.x, from.y, pot.global_position + Vector3.UP * 0.2)
+	f._start_take(thing("salt_cellar"))
+	await until(func() -> bool: return f.hand().held != null and f.state == FlatHands.CARRY, 3.0)
+	await wait(0.3)
+	c.place = from
+	f.look_to(pot.global_position + Vector3.UP * 0.2)
+	await wait(0.3)
+	var was: float = salt.call()
+	var p := at(pot.global_position + Vector3.UP * 0.20)
+	_finger(0, p, 1)
+	await wait(0.5)
+	check("a finger rests on a pot far away: the feet go there", main.touch.errand.on, [f.job, f.hand().held, main.touch._f.values().map(func(n: Variant) -> Array: return [n.what, n.t, n.sent])])
+	await until(func() -> bool: return f.state == FlatHands.WORK, 8.0)
+	check("  and there it is the hand", f.state == FlatHands.WORK and f.job == "strew", [f.state, f.job, c.place])
+	await wait(2.0)
+	var some: float = salt.call()
+	await wait(1.5)
+	check("  for as long as it stays down", some > was + 1.0 and salt.call() > some + 0.5, [was, some, salt.call()])
+	_finger(0, p, -1)
+	await wait(0.8)
+	some = salt.call()
+	await wait(0.8)
+	check("  and no longer", salt.call() - some < 0.01 and f.state == FlatHands.CARRY, [some, salt.call(), f.state])
+	c.place = from
+	f.look_to(pot.global_position + Vector3.UP * 0.2)
+	await wait(0.4)
+	var yaw := c.yaw
+	_finger(0, p, 1)
+	await wait(0.5)
+	await _drag(0, p, p + Vector2(-260, 0), 0.3)
+	check("whoever only began slowly to look around stays where they are", not main.touch.errand.on and c.place.distance_to(from) < 0.6 and absf(angle_difference(yaw, c.yaw)) > 0.15, [main.touch.errand.on, c.place.distance_to(from), rad_to_deg(angle_difference(yaw, c.yaw))])
+	_finger(0, p + Vector2(-260, 0), -1)
+	await _hands_empty()
+
+
+## a tap on the water, and not in the middle of the picture: the bucket fills by itself after that
+func _fills() -> void:
+	_on()
+	await _hands_empty()
+	var b := thing("bucket")
+	var l: Liquids = k.get_node("Liquids")
+	l.brews[b.id] = Brew.new({}, 15.0)
+	var t := Places.ground("trough")
+	var water := Vector3(t.at.x, 0.46, t.at.y)
+	await stand(t.cook.x, t.cook.y, water)
+	f._start_take(b)
+	await until(func() -> bool: return f.hand().held == b and f.state == FlatHands.CARRY, 3.0)
+	c.place = t.cook
+	f.look_to(water + Vector3(0.45, 0.25, 0.0))
+	await wait(0.4)
+	await tap(at(water))
+	await until(func() -> bool: return main.touch._goes == null and main.touch._press == 0 and f.state == FlatHands.CARRY, 9.0)
+	check("one tap on the water fills the bucket", l.brews[b.id].amount() > 3000.0, [l.brews[b.id].amount(), f.job, f.hand().held])
+	await wait(0.5)
+	check("and then the dot is in the middle again", f.at.distance_to(f.view_size * 0.5) < 1.0 and not f.by_finger, [f.at, f.by_finger])
+	await _hands_empty()
+	k.go_home(b)
 
 
 func _ground() -> void:

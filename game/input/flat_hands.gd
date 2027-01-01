@@ -58,6 +58,7 @@ var hurl := false:               # the throwing button is down
 var _hurled := false             # pressed since the last frame
 var turn := 0.0                  # the wheel or a second finger, radians since the last frame
 var turning := false             # F or the turning button is down: like one step of the wheel after the other
+var _small_at := Vector3.INF      # where _find_small() touched it
 var fat := 0.022                 # how far around the point it looks for something: more for a finger
 
 var cook: Cook
@@ -940,6 +941,8 @@ func _see_at() -> void:
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
 		if it and _could_take(it):
+			if by_finger and it != _hit.collider and _small_at != Vector3.INF and _works_beside(held, it):
+				return
 			over = it
 			job = "take"
 			return
@@ -1052,8 +1055,27 @@ func _could_take(it: Item) -> bool:
 	return is_instance_valid(it) and one_free() and it != hand().held and it != other().held and (not it.card.has("tray") or it.card.has("left")) and not it.card.has("two") and not it.card.has("hangs") and not it is Dough and _near(it.global_position)
 
 
+## A finger came down a hair beside it, and the tool for it is in the hand: then it is work, as right on it, and nobody takes it into the other hand
+func _works_beside(held: Item, it: Item) -> bool:
+	var close := _hit.duplicate()
+	close.collider = it
+	close.position = _small_at
+	for j in jobs:
+		var on := j.fits(held, close)
+		if on and _near(on.global_position) and not (on is Food and j.needs_room() and _in_crate(on)):
+			_hit = close
+			_job = j
+			_with = lead
+			over = on
+			job = j.title()
+			_spot = _small_at
+			return true
+	return false
+
+
 ## a small thing right under the point, also when something else is in the other hand
 func _find_small() -> Item:
+	_small_at = Vector3.INF
 	var a := cook.camera.project_ray_origin(at)
 	var n := cook.camera.project_ray_normal(at)
 	var s := PhysicsShapeQueryParameters3D.new()
@@ -1073,6 +1095,7 @@ func _find_small() -> Item:
 	s.transform.origin += s.motion * f[1]
 	s.motion = Vector3.ZERO
 	var i := _space().get_rest_info(s)
+	_small_at = i.get("point", Vector3.INF)
 	return instance_from_id(i.collider_id) as Item if i else null
 
 
