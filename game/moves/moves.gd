@@ -565,7 +565,7 @@ func _free() -> Array[Vector3]:
 			_all_free.append(Vector3(x, -1.15, 0.30))
 			_all_free.append(Vector3(x, 1.15, 0.30))
 		_all_free.append(Vector3(Clearing.FIRE.x, Clearing.FIRE.z, 1.12))
-		_all_free.append(Vector3(Clearing.CAMP.x, Clearing.CAMP.z, 1.00))
+		_all_free.append(Vector3(Clearing.CAMP.x, Clearing.CAMP.z, 1.12))
 		for g: String in FIXED:
 			var c: Vector2 = Places.GROUND[g].cook
 			_all_free.append(Vector3(c.x, c.y, 0.25))

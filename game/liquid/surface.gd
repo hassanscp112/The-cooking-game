@@ -200,9 +200,12 @@ func light(dt: float) -> void:
 		return
 	_lit = 0.0
 	var middle := global_position
-	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
+	var at_cooks := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
+	var at_camp := Vector2(middle.x - Clearing.CAMP.x, middle.z - Clearing.CAMP.z).length()
+	var to_fire := minf(at_cooks, at_camp)                   # the travelers' fire always burns, whatever the cooks' own does
+	var power := Clearing.fire_power() if at_cooks < at_camp else Night.CAMP
 	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
-	warmth = 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire)
+	warmth = 0.34 * power / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire)
 	_both("warmth", warmth)
 	warmth *= lerpf(2.3, 1.0, smoothstep(0.0, 0.30, Night.sunny))      # solid things have no light of their own: at night the fire is all they get
 	if swarm:

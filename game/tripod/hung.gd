@@ -24,7 +24,8 @@ var hook := Callable()           # the hook of the cart: gives the place from wh
 var turn := 0.0                  # how it hangs, seen from above: as the hands brought it
 var square := 0.0                # over the fire it turns on its hook until its handle lies across the cook's view: this way, or the other way round. Else that would hang right over the soup
 var _turns := false
-const WAITS := Vector3(1, 0, 0.8)      # to this side a ladle leans that waits in it, seen from the camp: at a cook's right hand, beside the pole
+var legs: Array = Tripod.TURN    # where the three poles round it stand, degrees
+var waits_to := Vector3(1, 0, 0.8)      # to this side a ladle leans that waits in it, seen from the camp: at a cook's right hand, beside the pole
 const POLE := 0.42               # so far from a pole, seen from the middle, is room for a ladle's handle and a fist, radians
 var _free := Soft.new(Vector2.ZERO, 0.75, 0.20)      # the empty chain swings by itself
 var _nod := Soft.new(Vector2.ZERO, 0.62, 0.22)       # and the pot under the hands that carry it, or on the cart's hook
@@ -170,7 +171,7 @@ func rim_grip(side: float, near: Vector3, arm: Vector3) -> Transform3D:
 func beside_poles(arm: Vector3) -> Vector3:
 	var a := atan2(arm.x, arm.z)
 	if where == "chain":
-		for d: float in Tripod.TURN:
+		for d: float in legs:
 			var pole := atan2(sin(deg_to_rad(d)), -cos(deg_to_rad(d))) + square
 			var gap := angle_difference(pole, a)
 			if absf(gap) < POLE:
@@ -181,7 +182,7 @@ func beside_poles(arm: Vector3) -> Vector3:
 
 ## where a waiting ladle leans, in its own space, once it hangs still
 func waits() -> Vector3:
-	return (Basis(Vector3.UP, _still_turn()).inverse() * Basis(Vector3.UP, square) * WAITS).normalized()
+	return (Basis(Vector3.UP, _still_turn()).inverse() * Basis(Vector3.UP, square) * waits_to).normalized()
 
 
 ## as it was brought its handle is nearer to one end or to the other

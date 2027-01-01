@@ -1,6 +1,6 @@
 class_name Kits
 extends RefCounted
-## What a new cart hasn't got yet. It begins with one pot over the fire, one board, one knife, three bowls, salt, carrots and onions, in the endless game and on
+## What a new cart hasn't got yet. It begins with one empty pot over the cooks' fire, one board, one knife, three bowls, salt, carrots and onions, in the endless game and on
 ## a journey (Hassan, 2027-01-01: "there are too many stuff unlocked at the beginning. I want it minimal so the player feel every step, even the endless mode").
 ## All the rest of the first kitchen is here, in small kits. Each is a gift like the others, with the same id in Worth.GIFTS: a traveler brings it, it costs a
 ## few coins, and where its flag stands it is set up. An older save and a full cart have them all.
@@ -27,7 +27,6 @@ const ALL := {
 const PARTS := ["beef", "tray", "rods"]                      # these begin to come with them, but are like other gifts
 const ON := {pan = "stoves", burger = "stoves", ramen = "stoves", masgouf = "stoves", flour = "cutting"}      # what other gifts stand on, see COUNTER in core/places.gd
 const KNIVES := [11, 6003, 6004, 6005]                       # every cook has one: whoever comes to help brings the next of these
-const WATER := [9000.0, 86.0]                                # in the pot over the fire on the first morning, hot already. The first soup is the cooks' own
 
 var kitchen: Kitchen
 var _full := []                                              # how everything is laid: [kind, number, place], as in Kitchen._laid
@@ -139,16 +138,6 @@ func knives() -> Array:
 func _knives() -> void:
 	for number: int in knives():
 		lay(number)
-
-
-## the pot over the fire, when nobody has cooked in it yet
-func plain_water() -> void:
-	var soup := kitchen.get_node_or_null("Liquids") as Liquids
-	for pot: Item in kitchen.of("cauldron"):
-		if soup and soup.brews.has(pot.id):
-			soup.brews[pot.id] = Brew.new({water = WATER[0]}, WATER[1])
-			if soup.flows.has(pot.id):
-				soup.flows[pot.id].begin(soup.brews[pot.id].colour())
 
 
 ## Its line in Kitchen._laid, made if there is none: that is where it lies when it comes. {} for what the table isn't laid with

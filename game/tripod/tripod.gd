@@ -1,7 +1,8 @@
 class_name Tripod
 extends Node3D
-## The soup station: three poles lashed together over the camp fire, a chain, the big pot and its ladle.
+## The cooks' big pot: three poles lashed together over their fire, a chain, the pot and its ladle. It starts empty.
 ## The place owns the fire (world/clearing.gd), the liquids fill the pot (liquid/liquids.gd); this is what stands and hangs there.
+## The travelers have one of their own before the cart, with soup in it: camp_tripod.gd.
 
 const MODEL := "res://tripod/tripod.glb"
 const POT := 39803               # its number, the same for everybody; nobody else gives it away
@@ -13,6 +14,9 @@ const TURN := [250.0, 348.0, 110.0]
 const PASS := 0.060
 
 var kitchen: Kitchen
+var place := Clearing.FIRE       # over which fire it stands,
+var number := POT                # the number of its pot,
+var turned := TURNED             # and how it is turned
 var pot := Hung.new()
 var _shine := OmniLight3D.new()
 var _fire: OmniLight3D
@@ -39,7 +43,7 @@ static func iron(third := "") -> ShaderMaterial:
 
 
 func _ready() -> void:
-	position = Clearing.FIRE
+	position = place
 	var night: Night = null
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
@@ -50,12 +54,12 @@ func _ready() -> void:
 		for i in 3:
 			m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % part[1][i]))
 		m.set_shader_parameter("tint", part[2])
-		_still(part[0], m, night).rotation_degrees.y = TURNED
+		_still(part[0], m, night).rotation_degrees.y = turned
 	var rope := ShaderMaterial.new()
 	rope.shader = preload("res://look/scan.gdshader")
 	for t in ["tile_a", "tile_b", "tile_c"]:
 		rope.set_shader_parameter(t, preload("res://tripod/rope.png"))
-	_still("Lashing", rope, night).rotation_degrees.y = TURNED
+	_still("Lashing", rope, night).rotation_degrees.y = turned
 	_shine.light_color = Color("ffa050")                      # what the flames round the belly throw into the soup, on the ladle and the hands
 	_shine.omni_range = 1.1
 	_shine.omni_attenuation = 0.8
@@ -65,17 +69,23 @@ func _ready() -> void:
 	_fire = night.fire if night else null
 	_solid()
 	pot.top = position + Vector3(0, PIVOT, 0)
-	pot.setup("cauldron", POT, pot.hanging(Vector2.ZERO), kitchen)
+	pot.legs = legs()
+	pot.setup("cauldron", number, pot.hanging(Vector2.ZERO), kitchen)
 	kitchen.add_item(pot)
 	var metal := iron()
 	pot.skin.material_override = metal
 	pot.chain = _still("Chain", metal, null)
 	pot.chain.position = Vector3(0, PIVOT, 0)
 	pot.chain.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for m: ShaderMaterial in [metal, spoon()]:
+	for m: ShaderMaterial in [metal] + ([spoon()] if number == POT else []):
 		if night:
 			night.lit(m)
 		m.set_shader_parameter("fire_at", position + Vector3(0, 0.30, 0))
+	_ladle()
+
+
+## it leans in the pot from the start
+func _ladle() -> void:
 	for it in kitchen.items:
 		if it.kind == "ladle" and not it.has_meta("on_table") and it.id < 1000:      # the cart's own: the bakers have another one
 			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests
@@ -94,19 +104,24 @@ func _still(part: String, m: ShaderMaterial, night: Night) -> MeshInstance3D:
 	return n
 
 
+## where its three feet stand, degrees round the fire: 0 is towards the forest, 90 to the east
+func legs() -> Array:
+	return TURN.map(func(d: float) -> float: return fposmod(d + turned - TURNED, 360.0))
+
+
 ## the poles stop hands and falling things
 func _solid() -> void:
 	var b := StaticBody3D.new()
 	b.collision_layer = 1
 	b.collision_mask = 0
 	for i in 3:
-		var a := deg_to_rad(TURN[i])
+		var a := deg_to_rad(legs()[i])
 		var foot := Vector3(sin(a), 0, -cos(a)) * FOOT
 		var up := (Vector3(0, CROSS, 0) + Vector3(cos(a), 0, sin(a)) * PASS - foot).normalized()
 		ShapeMath.add_bodies([{bar = foot, to = foot + up * 2.4, r = 0.050}], b)
 	add_child(b)
 	for i in 3:                                              # the place keeps people out of the fire, this only off the feet
-		var a := deg_to_rad(TURN[i])
+		var a := deg_to_rad(legs()[i])
 		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT, position.z - cos(a) * FOOT, 0.27))
 		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT * 0.76, position.z - cos(a) * FOOT * 0.76, 0.22))      # they lean inwards: at your belly's height the pole is here
 

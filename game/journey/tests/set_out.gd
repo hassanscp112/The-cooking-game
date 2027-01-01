@@ -46,7 +46,7 @@ func _sets_out() -> void:
 	check("a journey", Journey.on and k.tables[0].half == OpenCart.HALF)
 	check("the rail for the slips is on this cart too", k.tables[0].gap(Vector2(e.rail.position.x, e.rail.position.z + 0.02)) == 0.0 and Evening.SLIP_Z > OpenCart.EDGE - 0.03, e.rail.position)
 	check("no stoves, no shelf wagon, but a back board", k.tables.map(func(t: Table) -> String: return t.spot).all(func(s: String) -> bool: return s in ["", "tray_stand", "tail"] or s.begins_with("shop")), k.tables.map(func(t: Table) -> String: return t.spot))
-	check("one pot, over the fire", k.of("pot").is_empty() and k.of("cauldron").size() == 1)
+	check("one pot for the cook, and one over the travelers' fire", k.of("pot").is_empty() and _pots() == [Tripod.POT, CampTripod.BIG], _pots())
 	var board := thing("board")
 	check("the board lies on the back board", board.global_position.distance_to(board.home.origin) < 0.03 and k.table_at(Vector2(board.global_position.x, board.global_position.z)).spot == "tail", [board.global_position, board.home.origin])
 	for it in k.items:
@@ -75,7 +75,7 @@ func _goes_on() -> void:
 	var was := _look()
 	main.to_front()
 	await wait(0.3)
-	check("in the menu the pot hangs over the fire", not Journey.on and k.of("cauldron").size() == 1)
+	check("in the menu the pots hang over their fires", not Journey.on and _pots() == [Tripod.POT, CampTripod.BIG], _pots())
 	await start_again()
 	await wait(0.5)
 	check("it goes on as a journey", Journey.on and e.coins == 12)
@@ -99,7 +99,7 @@ func _counts_otherwise() -> void:
 	await start_again()
 	await wait(1.0)
 	var t := k.get_node("Travel") as Travel
-	check("pot and bucket have their own numbers", k.thing(Tripod.POT) is Hung and k.thing(Liquids.BUCKET) != null and k.thing(Liquids.BUCKET).kind == "bucket" and k.of("cauldron").size() == 1)
+	check("pot and bucket have their own numbers", k.thing(Tripod.POT) is Hung and k.thing(Liquids.BUCKET) != null and k.thing(Liquids.BUCKET).kind == "bucket" and _pots() == [Tripod.POT, CampTripod.BIG])
 	t.pot.hang("cart")                                       # off its chain it no longer counts as something that hangs
 	var w := k.whole()
 	w.items = w.items.filter(func(n: Array) -> bool: return n[0] != Tripod.POT)
@@ -128,3 +128,7 @@ func _differ(a: Variant, b: Variant) -> Variant:
 	if a is Dictionary:
 		return a.keys().filter(func(x: Variant) -> bool: return a[x] != b.get(x)).map(func(x: Variant) -> Array: return [x, a[x], b.get(x)]) + b.keys().filter(func(x: Variant) -> bool: return not a.has(x))
 	return [a, b]
+
+
+func _pots() -> Array:
+	return k.of("cauldron").map(func(i: Item) -> int: return i.id)

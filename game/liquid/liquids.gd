@@ -7,7 +7,8 @@ extends Node3D
 ## The host looks after the heat and what the food gives away, and now and then says how much is really in everything.
 
 const START := {pot = [{water = 6400.0}, 86.0], pot_2 = [{water = 6400.0}, 86.0],      # every meal on the cart starts fresh (Hassan). The coals have been warming both
-	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{water = 3060.0}, 14.0]}
+	cauldron = [{}, 20.0],       # the cooks' own over their fire is empty: they make in it what they like. In the travelers' one, before the cart, is soup for everybody (Hassan)
+	cauldron_2 = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{water = 3060.0}, 14.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const BUCKET := 39804            # the number of the water bucket, the same for everybody; nobody else gives it away
@@ -1333,8 +1334,9 @@ func under(p: Vector3, but: Item) -> Dictionary:
 	var pool := water_at(p)
 	if pool > -INF:
 		return {y = pool, pool = true}
-	if Vector2(p.x - Clearing.FIRE.x, p.z - Clearing.FIRE.z).length() < 0.34 and Clearing.fire_power() > 0.1:
-		return {y = Clearing.FIRE.y + 0.10, hot = true}
+	for f: Vector3 in [Clearing.FIRE, Clearing.CAMP]:
+		if Vector2(p.x - f.x, p.z - f.z).length() < 0.34 and (f == Clearing.CAMP or Clearing.fire_power() > 0.1):
+			return {y = f.y + 0.10, hot = true}
 	return {y = Clearing.high(Vector2(p.x, p.z))}
 
 

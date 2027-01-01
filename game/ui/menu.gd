@@ -68,6 +68,7 @@ func take(file: String) -> void:
 	if not _busy and title.on and Saved.take_back(file):
 		_busy = true
 		hud.cart({})
+		title.sit_anew()
 		start.emit()
 
 

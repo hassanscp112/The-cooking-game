@@ -593,7 +593,7 @@ func _fire() -> void:
 		var gm := _halo(l[0], l[1], l[2])
 		if l.size() > 3:
 			gm.set_shader_parameter("far", l[3])
-		night.burns(gm, "power", l[2], LANTERNS.find(l[0]))
+		night.burns(gm, "power", l[2], -2 if Vector2(l[0].x - CAMP.x, l[0].z - CAMP.z).length() < 0.1 else LANTERNS.find(l[0]))
 
 
 func _flames(at: Vector3, title: String) -> void:
