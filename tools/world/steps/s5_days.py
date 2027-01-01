@@ -130,7 +130,7 @@ def course(name, h):
 
 
 def hours(y, d, k=None):
-    """How day d of the year y goes: 24 values each. temp, dew, cloud, wind, rain (mm in the hour), snow, fog, dust, thunder (0 to 1, how strong), sun (height, -1 to 1), by the sun's clock"""
+    """How day d of the year y goes: 24 values each. temp, dew, cloud, wind, rain (mm in the hour), snow, fog, dust, thunder (0 to 1, how strong), sun (height, -1 to 1), base (m above this ground where the clouds begin; higher mountains stand in fog), by the sun's clock"""
     g = (lambda n, i=d: y[n][i % len(y['rain'])]) if k is None else (lambda n, i=d: y[n][k][i % y['rain'].shape[1]]); h = np.arange(24) + .5; lat = np.radians(float(y['lat'] if k is None else y['lat'][k])); dec = .4093 * np.sin(2 * np.pi * (d % 365 - 79.5) / 365); up = np.sin(lat) * np.sin(dec) - np.cos(lat) * np.cos(dec) * np.cos(h * np.pi / 12)
     L = float(g('light')); rise, top = 12 - L / 2, 12 + min(L, 20) * .2; low, high, next_, before = g('low'), g('high'), g('low', d + 1), g('high', d - 1); set_ = 12 + L / 2
     if L < 1 or L > 23: rise, set_, top = 4., 18., 14.5
@@ -141,4 +141,5 @@ def hours(y, d, k=None):
     name = ('thunder coast' if coast else 'thunder inland') if thunder else ('snow' if cold else 'rain'); q = np.cumsum(course(name, h)); at = float(np.interp(g('hour') * q[-1], q, h)); rate = 7. if thunder else (1.1 + 4. * g('shower') ** 2) * (.5 if cold else 1); n = np.clip(rain / rate, .8, 20); x = np.clip(1 - np.abs((h - at + 12) % 24 - 12) / (n / 2 + .5), 0, 1) ** .7
     o['rain'] = rain * x / max(x.sum(), 1e-6); o['snow'] = o['rain'] * (g('snow') / rain if rain > 0 else 0); o['cloud'] = np.maximum(o['cloud'], np.minimum(.98, 1.6 * np.clip(1 - np.abs((h - at + 12) % 24 - 12) / (n / 2 + 2.5), 0, 1)) * (rain > .5)); o['thunder'] = np.where(x > 0, x, 0) * thunder
     wide = float(np.clip((g('mean') - g('dew') - 4) / 8, 0, 1)); o['dew'] = np.minimum(g('dew') + (1 - wide) * np.interp((h - 1.5) % 24, np.arange(9) * 3., DEW[0]) + wide * np.interp((h - 1.5) % 24, np.arange(9) * 3., DEW[1]), temp)
-    f = course('fog cold' if cold and not coast else 'fog sea' if coast else 'fog inland', h); o['fog'] = np.clip((f - (.55 if coast else .75)) / .9, 0, 1) * bool(g('fog')); o['dust'] = np.clip(course('dust', h) / 1.9, 0, 1) * bool(g('dust')); o['cloud'] = np.maximum(o['cloud'], o['fog'] * .9); return o
+    f = course('fog cold' if cold and not coast else 'fog sea' if coast else 'fog inland', h); o['fog'] = np.clip((f - (.55 if coast else .75)) / .9, 0, 1) * bool(g('fog')); o['dust'] = np.clip(course('dust', h) / 1.9, 0, 1) * bool(g('dust')); o['cloud'] = np.maximum(o['cloud'], o['fog'] * .9)
+    o['base'] = np.where(o['fog'] > .1, 0, 125 * np.maximum(temp - o['dew'], .4) * np.where(o['rain'] > .1, .6, 1)); return o                         # 125 m for every C between heat and dew point (Espy, Lawrence 2005): mountains that stand higher are in the clouds
