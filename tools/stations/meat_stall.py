@@ -21,6 +21,8 @@ def stall():
         for k in range(3):
             z0, z1 = zs[i] - .012, zs[i + 1] + (.010 if i < 2 else -.004)
             plank(p, P(xs[k] + .003, hs[i] - .021, (z0 + z1) / 2), P(xs[k + 1] - .003, hs[i] - .021, (z0 + z1) / 2), z1 - z0, .042, UP, 'stone', .006, tone=RNG.uniform(.35, .65))
+        y = hs[i] - .030                                     # wood under the joints: through an open one the bright ground shone like a tooth
+        p.add([P(-W, y, zs[i] + .004), P(W, y, zs[i] + .004), P(W, y, zs[i + 1]), P(-W, y, zs[i + 1])], [[3, 2, 1, 0]], [[(0, 0), (1.8, 0), (1.8, .28), (0, .28)]], 'dark', tone=.3)
         if i:                                                # a board closes the front of each step
             p.add([P(-W, hs[i - 1] - .01, zs[i] + .004), P(W, hs[i - 1] - .01, zs[i] + .004), P(W, hs[i] - .040, zs[i] + .004), P(-W, hs[i] - .040, zs[i] + .004)], [[3, 2, 1, 0]], [[(0, .1), (1.8, .1), (1.8, 0), (0, 0)]], 'dark', tone=.5)
     # the box under them
