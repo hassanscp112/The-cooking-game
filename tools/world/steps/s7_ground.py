@@ -67,6 +67,8 @@ def grounds(w):
     grow = np.minimum(3000 / (1 + np.exp(1.315 - .119 * X['mean'])), 3000 * (1 - np.exp(-.000664 * X['rain']))); X['grow'] = grow; rot = np.exp(.07 * (np.clip(T, 0, None) - 15)) * (T > 0) * np.clip(full * 1.5, .1, 1); X['humus'] = np.log10(grow / np.maximum(rot.mean(0), .02) / 1000 + 1e-2)
     X['weather'] = np.log10(np.clip(age, 1e3, 1e6) * (X['through'] + 20) / 1000 * np.exp(.069 * (X['mean'] - 15)))
     X['flood'] = pick(flooded(w, up, lo, land, w.cell()))
+    # dust: the wind blew it out of the bare ground before the great ice; it lies thick for a thousand km around and makes the best fields (loess)
+    iced = (np.asarray(w.get('icy')) > 50) if w.has('icy') else np.zeros_like(on); off = distance_transform_edt(~np.pad(iced, ((0, 0), (128, 128)), mode='wrap'))[:, 128:-128] * w.cell()[0] if iced.any() else np.full(on.shape, 9999.); X['dust'] = pick(np.where(iced, 0, np.exp(-np.maximum(off - 300, 0) / 700)))
     # rock and what fire has strewn over it
     rock = get('rock', 0).astype(int); X['rock'] = rock; fire = w.get('volcano') >= 2 if w.has('volcano') else np.zeros_like(on); dy, dx = w.cell(); far = distance_transform_edt(~np.pad(fire, ((0, 0), (40, 40)), mode='wrap'))[:, 40:-40] * dy if fire.any() else np.full(on.shape, 9999.); X['fire'] = np.minimum(pick(far), 2000)
     X['form'] = get('form', 0).astype(int); sea = np.pad(land == 0, ((0, 0), (60, 60)), mode='wrap'); X['to_sea'] = pick(distance_transform_edt(~sea)[:, 60:-60] * dy); X['uplift'] = get('uplift', 0); X['old'] = np.log10(np.clip(get('crust_age', 500), 1, 4000)); X['basalt'] = ((rock == 6) | (rock == 7)).astype('f4'); X['hot_spot'] = get('hot', 9999)

@@ -6,18 +6,36 @@
     g.sunny(month)          MJ/m2 a day on the ground as it lies, with shadows and clouds         g.sunny(month, hour)  W/m2 at that hour of the sun's clock (12 is noon)
     g.share(month)          the same against flat open ground: 1 is as much, .3 is deep shade
     g.warm(month, hour)     C just above the ground (10 cm)                                       g.warm(month)         mean of the day and night
+    g.ground_warm(month)    mean heat of the ground's skin, C: what seeds, snow and insects feel
     g.cold_air(month)       K that air gathering in hollows is colder at dawn than on the slopes
     g.windy(month)          m/s at 2 m                                                            g.windy(month, from_=270) with wind out of the west
     g.damp(month)           0 to 1, water in the soil a root can reach                            g.snow(month)         mm of water lying as snow
+    g.lack                  mm a year that plants would drink but don't get. The best single number for forest or open ground (Stephenson 1990)
     g.deep                  m of loose ground over the rock
     g.water, g.above        m to the nearest water, m above it                                    g.flow                m2 of land that drains through here, per m of width
     spot(sky, slope=20, side=0)                   the same for one single slope of 20 degrees that looks north: {name: twelve months}
 Months go from 0 (January) to 11. All results are numpy arrays as big as z.
 
+How to use it on a piece of ground that is going to be built:
+1. Take z about 200 m wider than the piece on every side, so that hills outside throw their shadow and send their water, and cut the edge off afterwards. 1 to 2 m a cell is fine for a land of 500 m, 5 to 10 m for a whole valley.
+2. If the piece has its own river or lake, give it as water=mask; then only brooks are added, no ponds. Without it, leave out g.is_water when plants are placed: under a pond z is still the bottom of the hollow.
+3. Compare spots of one piece with each other (the dampest tenth, the sunniest tenth) rather than with fixed numbers: that holds in every climate.
+4. Forest or open: g.lack and g.damp. Moss, fern: damp and little g.share. Flowers, thyme, lizards: much g.share and g.ground_warm. Late frost, mist at dawn: g.cold_air. Bent trees, bare crest: g.windy(). Thin grass, rock showing: g.deep under .2.
+5. Soil and the colour of bare ground: s7_soil.soil_on, which knows all of this.
+
+    import numpy as np
+    from world import World, H, W
+    from steps.s7_slopes import Ground, climate_at; from steps.s7_soil import soil_on; from steps.s7_kinds import SOILS
+    w = World('world4'); row, col = 400, 900                    # the square of the map (land, after steps 1 to 7)
+    g = Ground(z, 2., climate_at(w, row, col))
+    summer = [m for m in range(12) if g.T[m] > 5]; damp = np.mean([g.damp(m) for m in summer], 0); sun = np.mean([g.share(m) for m in summer], 0)
+    fern = (damp > np.quantile(damp, .75)) & (sun < np.quantile(sun, .4)) & ~g.is_water
+    soil = soil_on(w, row, col, g, patch=int(w.get('soil')[row, col])); colour = {k: '#' + SOILS[k][2] for k in np.unique(soil)}
+
 Where the laws come from:
 - Sun: where it stands by latitude, day and hour; shadows from the real skyline in 32 directions; light through clear air after Meinel 1976, with clouds after Angstrom (FAO 56).
 - Warmth: balance of the ground (sun in, heat out to the sky, rest to damp and to air; the wind carries it off), FAO 56 numbers. Day and night differ as Hargreaves 1985 found, read backwards.
-- Cold air: a thin skin of air cools on clear calm nights, runs downhill and fills hollows. Strength by depth of the hollow: 2 K in a dip of 3 m, 6 K in a valley of 100 m (order of size from valley studies, Whiteman 2000; an estimate).
+- Cold air: a thin skin of air cools on clear calm nights, runs downhill and fills hollows. Strength by depth of the hollow, as measured in a small English valley (COLPEX).
 - Wind: faster over crests, twice the height against half the length (Taylor and Lee 1984); behind an obstacle half the wind at 5 heights, 90 % at 20 heights (wind breaks).
 - Snow: melts by warmth and sun together (Hock 1999).
 - Damp: a bucket by month. Sun decides how much it loses, the land above how much runs in (Beven and Kirkby 1979).
@@ -25,7 +43,7 @@ Where the laws come from:
 import heapq, math, os, sys
 import numpy as np, numba as nb
 from scipy.special import ndtr
-from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, distance_transform_edt
+from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, distance_transform_edt, label, maximum, minimum_position
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from world import *
 
@@ -38,8 +56,15 @@ ROUGH = .03           # m: grass
 CREEP = .004          # m2 a year: how fast soil creeps downhill (Braun 2001: .003, others .001 to .01)
 MAKES, HALF = 5e-5, .35    # m a year of new soil from bare rock; m of cover that halve it (Heimsath 1997: .05 mm, h0 = .5 m)
 STEEP = 40.           # degrees: steeper ground keeps no soil
+CRACKS = .5           # how much water thin-soiled slopes still hold in the cracks of their rock, against a metre of earth (Rempe and Dietrich 2018)
+HOLLOW = .25          # how much wetter hollows are than crests that lie in the same sun
+YEARS_DIFFER = .4     # how much drier or wetter than the mean a dry or a wet year is
 DRY_AIR = .3          # share of the thirst that comes from dry wind and is the same on every side (Penman: a quarter to a third)
 SWAY = 4.             # C: how much single days differ from the mean of their month
+COLD = .95            # K that air is colder at dawn in a hollow 1 m deep, mean of all clear calm nights; grows with depth to the power .35. Clun valley, 130 m deep: more than 1 K in 45 % of the nights, more than 4 K in 12 % (Price 2011)
+CREST = 4.3           # how strongly wind speeds up over a crest: tuned so that a ridge gets twice its height against half its length (Taylor and Lee 1984)
+PIT = 2.              # m: deeper hollows without a way out keep their water, shallower ones are noise in the heights
+SEEP = 2500.          # mm a year that sink into the ground below a pond (loam)
 STREAM = .002         # m3/s: from so much water on there is a brook the whole year
 MID = np.array([15.5, 45., 74.5, 105., 135.5, 166., 196.5, 227.5, 258., 288.5, 319., 349.5]); DAYS = np.array([31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 
@@ -73,12 +98,11 @@ def _skyline(z, cell, sides, far):
 
 
 @nb.njit(cache=True)
-def _drain(z, cell, gain):
-    """Fills hollows from the edge, then lets water run to all lower neighbours, more to the steeper ones. Gives water passing (sum of gain * cell area), order, and the neighbour most of it goes to."""
+def _flood(z, out, cell):
+    """Fills hollows up from the outlets (out: True), so that from everywhere the way goes down. Gives the filled ground, the order from the outlets inwards, and the next cell on the way out."""
     h, w = z.shape; f = z.astype(np.float64).ravel(); n = h * w; done = np.zeros(n, np.bool_); order = np.empty(n, np.int64); k = 0; heap = [(0., 0)]; heap.pop(); down = np.full(n, -1, np.int64)
-    for r in range(h):
-        for c in range(w):
-            if r == 0 or c == 0 or r == h - 1 or c == w - 1: done[r * w + c] = True; heapq.heappush(heap, (f[r * w + c], r * w + c))
+    for i in range(n):
+        if out.ravel()[i]: done[i] = True; heapq.heappush(heap, (f[i], i))
     while heap:
         l, i = heapq.heappop(heap); order[k] = i; k += 1; r, c = i // w, i % w
         for a in range(-1, 2):
@@ -86,9 +110,16 @@ def _drain(z, cell, gain):
                 y, x = r + a, c + b
                 if y < 0 or x < 0 or y >= h or x >= w or done[y * w + x]: continue
                 j = y * w + x; done[j] = True; down[j] = i; f[j] = max(f[j], l + 1e-4 * cell); heapq.heappush(heap, (f[j], j))
-    q = gain.ravel().astype(np.float64) * cell * cell
+    return f.reshape(h, w), order, down
+
+
+@nb.njit(cache=True)
+def _run(f, order, down, cell):
+    """Lets water run to all lower neighbours, more to the steeper ones (m2 of land that drains through every cell), and, as brooks do, all of it to the steepest one."""
+    h, w = f.shape; n = h * w; f = f.ravel(); q = np.full(n, cell * cell); one = q.copy(); end = down < 0
     for k in range(n - 1, -1, -1):
         i = order[k]; r, c = i // w, i % w; s = 0.; best = 0.
+        if end[i]: continue
         for a in range(-1, 2):
             for b in range(-1, 2):
                 y, x = r + a, c + b
@@ -96,21 +127,49 @@ def _drain(z, cell, gain):
                     t = (f[i] - f[y * w + x]) / (1.4142 if a and b else 1.)
                     if t > 0: s += t ** 1.1
                     if t > best: best = t; down[i] = y * w + x
-        if s <= 0: continue
+        one[down[i]] += one[i]
+        if s <= 0: q[down[i]] += q[i]; continue
         for a in range(-1, 2):
             for b in range(-1, 2):
                 y, x = r + a, c + b
                 if (a or b) and 0 <= y < h and 0 <= x < w:
                     t = (f[i] - f[y * w + x]) / (1.4142 if a and b else 1.)
                     if t > 0: q[y * w + x] += q[i] * t ** 1.1 / s
-    return q.reshape(h, w), order, down
+    return q.reshape(h, w), one.reshape(h, w)
+
+
+@nb.njit(cache=True)
+def _pond(z, start, cells, wet):
+    """Fills a hollow from its deepest spot with so many cells of water, lowest first; over the rim it stops."""
+    h, w = z.shape; seen = np.zeros(h * w, np.bool_); heap = [(float(z.ravel()[start]), start)]; seen[start] = True; top = -1e9; k = 0
+    while heap and k < cells:
+        l, i = heapq.heappop(heap); r, c = i // w, i % w
+        if l < top - 1e-3 or r == 0 or c == 0 or r == h - 1 or c == w - 1: return k                # found a way out
+        top = max(top, l); wet[r, c] = True; k += 1
+        for a in range(-1, 2):
+            for b in range(-1, 2):
+                y, x = r + a, c + b
+                if 0 <= y < h and 0 <= x < w and not seen[y * w + x]: seen[y * w + x] = True; heapq.heappush(heap, (float(z[y, x]), y * w + x))
+    return k
+
+
+def _drain(z, cell):
+    """Small dips are noise and get filled; a hollow deeper than PIT keeps its water: everything around runs to its deepest spot."""
+    out = np.zeros(z.shape, bool); out[[0, -1]] = True; out[:, [0, -1]] = True; rim = out.copy()
+    for _ in range(12):
+        f, order, down = _flood(z, out, cell); deep = f - z > PIT
+        if not deep.any(): break
+        parts, n = label(f - z > 1e-3 * cell, np.ones((3, 3))); tall = maximum(f - z, parts, np.arange(1, n + 1)); low = minimum_position(z, parts, np.arange(1, n + 1))
+        for p, t in zip(low, tall):
+            if t > PIT: out[p] = True
+    q, one = _run(f, order, down, cell); return q, one, order, down, np.flatnonzero((out & ~rim).ravel())
 
 
 @nb.njit(cache=True)
 def _above(z, order, down, water):
-    """Height above the water that this ground drains into."""
+    """Height above the water that this ground drains into; where it leaves the piece of ground without meeting any, water is taken to lie 10 m deeper."""
     h, w = z.shape; f = z.ravel(); base = np.empty(h * w, np.float32)
-    for i in order: base[i] = f[i] if water.ravel()[i] or down[i] < 0 else min(base[down[i]], f[i])
+    for i in order: base[i] = f[i] if water.ravel()[i] else f[i] - 10 if down[i] < 0 else min(base[down[i]], f[i])
     return (f - base).reshape(h, w)
 
 
@@ -128,7 +187,7 @@ def sun_at(lat, month, hour):
 
 class Ground:
     def __init__(s, z, cell, climate, water=None, years=15000., far=8000., stream=STREAM):
-        """water: True where a river, lake or sea lies (without it brooks are found from the flow). years: since ice or a flood last scoured the ground bare."""
+        """water: True where a river, lake or sea lies (without it brooks and ponds are found from the flow). years: since ice or a flood last scoured the ground bare."""
         s.z = np.asarray(z, 'f4'); s.cell, s.c, s.lat, s.years = float(cell), climate, climate['lat'], years; gy, gx = np.gradient(s.z.astype('f8'), s.cell); s.east, s.north = (-gx).astype('f4'), gy.astype('f4')
         s.slope = np.hypot(gx, gy).astype('f4'); s.angle = np.degrees(np.arctan(s.slope)); s.side = (np.degrees(np.arctan2(s.east, s.north)) % 360).astype('f4')            # which way the slope looks: 0 north, 90 east, 180 south
         s.T, s.P = np.asarray(climate['temp'], 'f8'), np.asarray(climate['rain'], 'f8'); s.lift = ((climate['up'] - s.z) * 6e-3).astype('f4'); s.line = _skyline(s.z, s.cell, SIDES, far)
@@ -167,7 +226,7 @@ class Ground:
         def make():
             a = (from_ % 360) / 360 * SIDES; i, f = int(a) % SIDES, a % 1; t = s.line[i] * (1 - f) + s.line[(i + 1) % SIDES] * f; lee = 1 - np.exp(-1 / (8 * np.maximum(t, 1e-3))); fast = np.zeros_like(s.z)
             for L in (30., 100., 300., 1000.):                                                    # half lengths of hills, m
-                if 1.5 * s.cell < L < .25 * s.cell * max(s.z.shape): fast = np.maximum(fast, 2 * (s.z - gaussian_filter(s.z, L / s.cell, mode='nearest')) / L)
+                if 1.5 * s.cell < L < .25 * s.cell * max(s.z.shape): fast = np.maximum(fast, CREST * (s.z - gaussian_filter(s.z, L / s.cell, mode='nearest')) / L)
             return (lee * np.clip(1 + fast, 1, 2)).astype('f4')
         return s._once(('wind', round(from_ / 11.25) % 32), make)
 
@@ -180,8 +239,10 @@ class Ground:
 
     # ---- water ----
     def _water(s, water, stream):
-        P, T = s.P, s.T; pet = s._thirst(1.); run = max(np.maximum(P - pet, 0).sum() - 50, .02 * P.sum()); q, s.order, s.down = _drain(s.z, s.cell, np.ones_like(s.z)); s.flow = (q / s.cell).astype('f4'); s.stream = (q * run / 1000 / 3.156e7).astype('f4')      # m3/s
+        P, T = s.P, s.T; pet = s._thirst(1.); run = max(np.maximum(P - pet, 0).sum() - 50, .02 * P.sum()); q, one, s.order, s.down, pits = _drain(s.z, s.cell); s.flow = (q / s.cell).astype('f4'); s.stream = (one * run / 1000 / 3.156e7).astype('f4')      # m3/s
         wet = (s.stream > stream) if water is None else np.asarray(water, bool) | (s.stream > stream); s.is_water = wet
+        loss = (max((pet - P).sum(), 0) + SEEP) / 1000                                                 # m a year that a pond loses to the air and the ground
+        for i in pits if water is None else (): _pond(s.z, i, int(one.ravel()[i] * run / 1000 / loss / s.cell ** 2), wet)
         s.water = (distance_transform_edt(~wet) * s.cell).astype('f4') if wet.any() else np.full_like(s.z, 1e5); s.above = np.maximum(_above(s.z, s.order, s.down, wet), 0)
 
     def _thirst(s, sun):
@@ -193,20 +254,25 @@ class Ground:
         return np.array(out) if not callable(sun) else out
 
     def _buckets(s):
-        """Soil water (0 to 1), snow (mm), by month."""
+        """Soil water (0 to 1), snow (mm), by month, and what plants lack (mm a year): the mean of dry, normal and wet years."""
         def make():
-            sun = [s.share(m) for m in range(12)]; flat = s._thirst(1.); pet = [(1 - DRY_AIR) * a + DRY_AIR * b for a, b in zip(s._thirst(lambda m: sun[m]), flat)]; hold = np.clip(s.deep, .05, 1.5) * 150; wet, snow = .5 * hold, np.zeros_like(s.z); W_, S_ = [None] * 12, [None] * 12
-            run_in = np.log(np.maximum(s.flow, s.cell) / np.maximum(s.slope, .01)); run_in = np.clip((run_in - np.median(run_in)) / 6, -.5, 1.2); near = np.exp(-s.above / .6) * np.exp(-s.water / 300)
-            for year in range(3):
-                for m in range(12):
-                    t = s.T[m] + s.lift; cold = np.clip((2.5 - t) / 5, 0, 1); snow = snow + s.P[m] * cold; warm = _above_zero(t, math.sqrt(SWAY ** 2 + s.swing[m] ** 2 / 8)); melt = np.minimum(snow, (1.8 + .22 * s.sunny(m)) * warm * DAYS[m]); snow = snow - melt
-                    wet = wet + s.P[m] * (1 - cold) + melt; take = pet[m] * np.clip(1.3 * wet / hold, 0, 1) * np.where(snow > 10, .15, 1); wet = np.maximum(wet - np.minimum(take, wet * .95), 0); over = np.maximum(wet - .75 * hold, 0); wet = np.minimum(wet, hold) - .5 * np.minimum(over, .25 * hold)
-                    feed = float(np.clip(over.mean() / 40, 0, 1)); W_[m] = np.clip(np.maximum(wet / hold + .35 * run_in * (.3 + .7 * feed), near), 0, 1).astype('f4'); S_[m] = snow.astype('f4')
-            return W_, S_
+            sun = [s.share(m) for m in range(12)]; flat = s._thirst(1.); pet = [(1 - DRY_AIR) * a + DRY_AIR * b for a, b in zip(s._thirst(lambda m: sun[m]), flat)]; hold = (CRACKS + (1 - CRACKS) * np.clip(s.deep, 0, 1.5)) * 150
+            run_in = np.log(np.maximum(s.flow, s.cell) / np.maximum(s.slope, .01)); run_in = np.clip((run_in - np.median(run_in)) / 6, -.5, 1.2); near = np.exp(-s.above / .6) * np.exp(-s.water / 300); D, S = np.zeros((12,) + s.z.shape, 'f4'), np.zeros((12,) + s.z.shape, 'f4'); lack = np.zeros_like(s.z)
+            air = [s.T[m] + s.lift for m in range(12)]; cold = [np.clip((2.5 - t) / 5, 0, 1) for t in air]; can = [(1.8 + .22 * s.sunny(m)) * _above_zero(air[m], math.sqrt(SWAY ** 2 + s.swing[m] ** 2 / 8)) * DAYS[m] for m in range(12)]      # mm of snow the warmth of the month could melt
+            for rich in (1 - YEARS_DIFFER, 1., 1 + YEARS_DIFFER):
+                wet, snow = .5 * hold, np.zeros_like(s.z)
+                for year in range(3):
+                    for m in range(12):
+                        fall = rich * s.P[m]; snow = snow + fall * cold[m]; melt = np.minimum(snow, can[m]); snow = snow - melt; wet = wet + fall * (1 - cold[m]) + melt; want = pet[m] * np.where(snow > 10, .15, 1); take = np.minimum(want * np.clip(1.3 * wet / hold, 0, 1), wet * .95); wet = wet - take
+                        over = np.maximum(wet - .75 * hold, 0); wet = np.minimum(wet, hold) - .5 * np.minimum(over, .25 * hold)
+                        if year == 2: feed = float(np.clip(over.mean() / 40, 0, 1)); D[m] += np.clip(np.maximum(wet / hold + HOLLOW * run_in * (.3 + .7 * feed), near), 0, 1) / 3; S[m] += snow / 3; lack += (want - take) * (1 - near) / 3
+            return D, S, np.maximum(lack, 0)
         return s._once('buckets', make)
 
     def damp(s, month): return s._buckets()[0][month]
     def snow(s, month): return s._buckets()[1][month]
+    @property
+    def lack(s): return s._buckets()[2]
 
     # ---- soil ----
     @property
@@ -226,22 +292,25 @@ class Ground:
             out = np.zeros_like(s.z)
             for R in (20., 60., 200., 600., 1800.):
                 n = int(R / s.cell) * 2 + 1
-                if 3 <= n <= min(s.z.shape): out = np.maximum(out, minimum_filter(maximum_filter(s.z, n, mode='nearest'), n, mode='nearest') - s.z)
+                if 3 <= n <= min(s.z.shape): out = np.maximum(out, gaussian_filter(minimum_filter(maximum_filter(s.z, n, mode='nearest'), n, mode='nearest'), .12 * R / s.cell) - s.z)      # smoothed: the filters are square, lakes of cold air are not
             return gaussian_filter(out, 1)
         return s._once('hollow', make)
 
-    def cold_air(s, month):
-        d = s._hollow(); night = sum(sun_at(s.lat, month, h)[0] < 0 for h in np.arange(.5, 24)); floor = s._once('floor', lambda: gaussian_filter(maximum_filter(d, int(min(600 / s.cell, 150)) * 2 + 1), 2)); fill = np.clip((d / np.maximum(floor, 1) - .35) / .5, 0, 1)
-        return (1.25 * np.maximum(d, 0) ** .35 * fill * s.clear[month] * (1 - math.exp(-night / 5)) * np.exp(-np.maximum(.75 * s.gusts[month] - 1, 0) / 6) * np.clip(1.3 - s.slope, .3, 1)).astype('f4')
+    def ground_warm(s, month): return s.warm(month, None, 1.)
 
-    def warm(s, month, hour=None):
-        if hour is None: return np.mean([s.warm(month, h) for h in range(1, 24, 2)], 0)
+    def cold_air(s, month):
+        d = s._hollow(); night = sum(sun_at(s.lat, month, h)[0] < 0 for h in np.arange(.5, 24)); floor = s._once('floor', lambda: gaussian_filter(maximum_filter(d, int(min(600 / s.cell, 150)) * 2 + 1), max(2, min(100 / s.cell, 40)))); fill = np.clip((d / np.maximum(floor, 1) - .35) / .5, 0, 1)
+        return (COLD * np.maximum(d, 0) ** .35 * fill * s.clear[month] * (1 - math.exp(-night / 5)) * np.exp(-np.maximum(.75 * s.gusts[month] - 1, 0) / 6) * np.clip(1.3 - s.slope, .3, 1)).astype('f4')
+
+    def warm(s, month, hour=None, part=.35):
+        """part: how much of the heat of the ground's skin is felt: .35 at the height of a flower, 1 in the skin itself."""
+        if hour is None: return np.mean([s.warm(month, h, part) for h in range(1, 24, 2)], 0)
         t = s.T[month]; up = sun_at(s.lat, month, hour)[0]; rise = next((h for h in np.arange(0, 12.1, .25) if sun_at(s.lat, month, h)[0] > 0), 12.); h = hour % 24                                 # coldest at sunrise, warmest at three
         if rise <= h <= 15: day = -math.cos(math.pi * (h - rise) / max(15 - rise, 1))
         else: day = math.cos(math.pi * ((h - 15) % 24) / (24 - 15 + rise))
         air = t + .5 * s.swing[month] * day + s.lift; net = (1 - BRIGHT) * s._light(month, hour)[0] - (.2 + .8 * s.clear[month]) * (107 - t) * s.sky; flow = net * np.where(net > 0, .85 * (1 - DRINKS * s.damp(month)), .5)
         carry = math.log(2 / ROUGH) * math.log(20 / ROUGH) / (.41 ** 2 * np.maximum(s.windy(month), .7)); skin = np.clip(flow * carry / 1200, -6, 32); dawn = np.exp(-((h - rise + 12) % 24 - 12) ** 2 / (18 if h < rise or h > 15 else 3)) if up < .2 else 0.
-        return np.where(s.snow(month) > 15, np.minimum(air + .2 * skin, air), air + .35 * skin).astype('f4') - s.cold_air(month) * dawn
+        return np.where(s.snow(month) > 15, np.minimum(air + .6 * part * skin, air), air + part * skin).astype('f4') - s.cold_air(month) * dawn
 
 
 def spot(climate, slope=0., side=180., **kw):
