@@ -11,7 +11,11 @@ With a basket on the arm look at the crates and press R once. With a bag, a flas
 - `belongs_in(kind)` finds the crate or jar. A new food needs nothing for it, if it has a crate in the pantry or a jar with `dry` or `refills` on its card.
 - A closed bag from a shop has no `grains` and no `heap` of its own on its card (`market.gd`, `_cards`), otherwise it can be poured out like an open sack and holds more than was paid.
 
+## The shopping list
+`shopping_list.gd`, a child of `evening/order_fan.gd`: in the village Tab shows what is under a third of a full crate or jar (`LOW`), at most ten lines, shop by shop, the emptiest first. What already lies in a basket or a hand gets a full dot and turns pale. What nobody sells is never on it.
+
 ## Check it
+    godot --headless --fixed-fps 60 --path . res://stock/tests/list.tscn
     godot --headless --fixed-fps 60 --path . res://stock/tests/stock.tscn
     godot --headless --fixed-fps 60 --path . res://stock/tests/unload.tscn -- _basket _a_bag_in_the_hand _what_is_full_stays      # also _an_empty_crate _walks_away _is_saved _endless. OUT=dir takes pictures
     ride/tests/two.sh food        # two players unload, both have the same in their crates afterwards

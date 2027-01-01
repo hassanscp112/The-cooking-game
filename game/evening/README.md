@@ -14,7 +14,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 | `purse.gd` | coins and the jar. Put down where no coin gets to it (at the road), the jar is back on the counter after 4 seconds; beside the cart it stays. `papers.gd`, `paper.gd`: slips and the one before your eyes |
 | `gifts.gd` | bundles: brought, paid, cut loose, carried, set up. `cozy.gd`: cushions, lanterns, cloths, mittens |
 | `kits.gd` | what a new cart hasn't got yet of the first kitchen, and which gift brings it |
-| `saved.gd` | the save on the host's device, old carts, pages one takes home from a friend's cart |
+| `saved.gd` | the save on the host's device, old carts (each can have a name, `rename()`; `throw_away()` is for good), pages one takes home from a friend's cart |
 | `../input/jobs/evening_*.gd` | the hands: sweep coins, tip the jar, cut the rope, set down a bundle, turn a lantern down |
 
 ## A new dish, wish or thing to buy
@@ -122,6 +122,7 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
 	PART=endless godot --headless --fixed-fps 60 res://evening/tests/small_start.tscn      # the first morning, and every kit one by one. Also PART=journey, PART=saves
 	godot --headless --fixed-fps 60 res://evening/tests/orders.tscn     # everything one can order: is it recognised, who orders what, how often, what it pays
+	evening/tests/claim_two.sh                                          # one takes an order, the other sees whose it is
 	evening/tests/orders_two.sh                                         # do friends at the same cart read the same order, and the same answer?
 	evening/tests/small_four.sh [journey]                               # four cooks on a cart that begins with very little
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
