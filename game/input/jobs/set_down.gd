@@ -1,5 +1,6 @@
 extends HandJob
-## The bucket may stand on the ground, anywhere: aim there and press.
+## The bucket may stand on the ground, anywhere: aim there and press. The slanted edge of a paving stone is good enough to aim at, and on its way
+## down it doesn't matter any more what kind of ground one looks at.
 
 var _spot := Vector3.ZERO
 var _busy := false
@@ -11,7 +12,7 @@ func title() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if not held is Bucket or hit.is_empty() or hit.collider is Item or hit.normal.y < 0.75 or hit.position.y > 0.4 or not f._near(hit.position):
+	if not held is Bucket or hit.is_empty() or hit.collider is Item or hit.normal.y < (0.2 if _busy else 0.6) or not Item.near_ground(hit.position, 0.4) or not f._near(hit.position):
 		_busy = false
 		return null
 	if not _busy and f.cook.kitchen.ask("pours", held):      # something is in it: a click puts it down, a long press empties it, see throw_out.gd
@@ -28,7 +29,10 @@ func begin(on: Item, at: Vector3) -> void:
 	_spot = Vector3(p.x, 0, p.y)
 	for i in 8:                                              # it stands on the highest ground under its edge
 		var e := p + Vector2.from_angle(i * TAU / 8.0) * on.round_part()
-		_spot.y = maxf(_spot.y if i else -9.0, Clearing.high(e))
+		var high := Clearing.high(e)
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(e.x, high + 0.35, e.y), Vector3(e.x, high - 0.1, e.y), 1)
+		var ground := f.cook.get_world_3d().direct_space_state.intersect_ray(ray)      # a stone or a root may lie there
+		_spot.y = maxf(_spot.y if i else -9.0, maxf(high, ground.position.y if ground else -9.0))
 	_busy = true
 	_t = 0.0
 

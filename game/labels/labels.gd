@@ -8,10 +8,11 @@ extends Node
 const SHEET := "res://labels/sheet.png"
 const CARVED := preload("res://look/world_carved.gdshader")
 
-## How a material is cut. deep: the colour down in the cut, bare: what lies round it (peeled, scorched), both with how much they cover.
+## How a material is cut. deep: the colour down in the cut, bare: what lies round it (scorched), both with how much they cover.
+## Hassan: "one texture, not the carved area a different texture". So no board, no peeled patch, no other wood round a label
 ## lip: how bright the lower edge of a cut is, off: so far off the flat surface still counts, in widths of the picture
 const WOOD := {deep = Color(0.045, 0.026, 0.016, 0.92), bare = Color(0.52, 0.36, 0.21, 0.0), lip = 0.9, off = 0.20}
-const BARK := {deep = Color(0.050, 0.028, 0.016, 0.94), bare = Color(0.58, 0.42, 0.26, 0.90), lip = 0.7, off = 0.30}
+const FRESH := {deep = Color(0.64, 0.46, 0.27, 0.90), bare = Color(0.0, 0.0, 0.0, 0.0), lip = -0.55, off = 0.30}      # through dark old bark down to the pale wood: dark in dark could not be read
 const BURNT := {deep = Color(0.022, 0.014, 0.010, 0.95), bare = Color(0.12, 0.062, 0.032, 0.80), lip = 0.25, off = 0.20}
 const FLOURED := {deep = Color(0.80, 0.76, 0.68, 0.90), bare = Color(0.07, 0.04, 0.022, 0.75), lip = 0.0, off = 0.20}      # flour has settled in the cuts
 const CLAY := {deep = Color(0.085, 0.040, 0.026, 0.88), bare = Color(0.40, 0.24, 0.16, 0.0), lip = 1.0, off = 0.20}
@@ -25,17 +26,20 @@ const SACKING := {deep = Color(0.075, 0.045, 0.040, 0.80), bare = Color(0.0, 0.0
 ##   out    where it looks, up: where its upper edge points
 ##   round  how far the surface is from that axis
 const STATIONS := {
-	mortar = {skin = "Table_back_left/Body", how = BARK, on = Vector3(-0.735, 0.46, 0.0), out = Vector3(-1, 0, 0)},
-	mince = {skin = "Manqal/Butcher/Block", how = BARK, on = Vector3(0.0, 0.795, 0.33), out = Vector3(0, 0, 1)},
+	mortar = {skin = "Table_back_left/Body", how = WOOD, on = Vector3(-0.735, 0.46, 0.0), out = Vector3(-1, 0, 0)},
+	mince = {skin = "Manqal/Butcher/Block", how = FRESH, on = Vector3(0.0, 0.795, 0.33), out = Vector3(0, 0, 1)},
 	dough = {skin = "Table_end_left/Body", how = FLOURED, on = Vector3(0.10, 0.715, -0.27), out = Vector3(0, -0.3, -1)},
 	dolma = {skin = "Table_back_right/Body", how = CLAY, on = Vector3(1.02, 0.44, -0.03), out = Vector3(1, 0, -0.05), round = 0.262},
 	pantry = {skin = "Table_end_right/Body", how = BURNT, on = Vector3(0.34, 0.72, -0.36), out = Vector3(0, 0, -1)},
+	chop = {skin = "Table_cutting/Body", how = FRESH, on = Vector3(0.0, 0.850, -0.33), out = Vector3(0, -0.45, -1)},
+	pans = {skin = "Table_stoves/Body", how = CHISEL, on = Vector3(-0.02, 0.775, -0.37), out = Vector3(0, 0, -1)},
+	water_trough = {skin = "Stations/WaterTrough/Body", cell = "water", how = FRESH, on = Vector3(0.0, 0.36, 0.27), out = Vector3(0, -0.3, 1), wide = 1.7},
 	bread = {skin = "Tannour/Jar", how = CLAY, on = Vector3(0, 0.52, 0), out = Vector3(-0.3, 0, 0.95), round = 0.365},
-	pizza = {skin = "Oven/*/Dome", how = CLAY, on = Vector3(0.0, 0.12, 0.02), out = Vector3(-1, 0, -0.12), round = 0.53},
-	shawarma = {skin = "Tower/Stump_1", how = BARK, on = Vector3(0, 0.27, 0), out = Vector3(-1, 0, 0), round = 0.225},
-	roast = {skin = "Spit/Label", how = CHISEL, on = Vector3(0, 0.215, 0), out = Vector3(0, 0, -1)},
-	soup = {skin = "39801", how = COPPER, on = Vector3(0, 0.445, 0), out = Vector3(-0.93, 0, 0.37), round = 0.50},
-	kebab = {skin = "Manqal/Manqal", how = BARK, on = Vector3(-0.90, 0.19, 0.0), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
+	pizza = {skin = "Oven/*/Dome", how = CLAY, on = Vector3(0.0, 0.12, 0.02), out = Vector3(-0.75, 0, 0.66), round = 0.53},
+	shawarma = {skin = "Tower/Stump_1", how = WOOD, on = Vector3(0, 0.27, 0), out = Vector3(-0.93, 0, 0.37), round = 0.225},
+	roast = {skin = "Spit/Label", how = CHISEL, on = Vector3(0, 0.215, 0), out = Vector3(0, 0, 1)},
+	soup = {skin = "39801", how = COPPER, on = Vector3(0, 0.445, 0), out = Vector3(-0.37, 0, 0.93), round = 0.50},
+	kebab = {skin = "Manqal/Manqal", how = WOOD, on = Vector3(-0.975, 0.19, 0.0), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
 	fish = {skin = "Table_low/Eating_Table", how = BURNT, on = Vector3(0.10, 0.62, 0.05), out = Vector3(0, 1, 0), up = Vector3(0, 0, 1)},
 	cut = {skin = "Animals/Animal_Bench/Bench", how = BURNT, on = Vector3(0.0, 0.74, 0.0), out = Vector3(0, 1, 0), up = Vector3(0, 0, -1), wide = 1.4},
 	meat = {skin = "Animals/Animal_Cart/Cart", how = BURNT, on = Vector3(0.05, 0.28, 0.57), out = Vector3(0, 0, 1)},
@@ -189,7 +193,7 @@ static func put(skin: MeshInstance3D, label: String, s: Dictionary, same := "") 
 
 
 static func _cut(m: ShaderMaterial, label: String, s: Dictionary) -> void:
-	var c := cell(label)
+	var c := cell(s.get("cell", label))
 	var how: Dictionary = s.how
 	var out: Vector3 = s.out.normalized()
 	var right: Vector3 = s.get("up", Vector3.UP).cross(out).normalized()

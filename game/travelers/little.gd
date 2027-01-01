@@ -127,6 +127,7 @@ func leave(way: Array) -> void:
 	state = "leaving"
 	breath = 1.0
 	lean = Vector3.ZERO
+	if goes_on and not await _wish_away(run): return
 	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
 	if is_down() and not await _get_up(run): return
 	if _with_parent("leaving"):
@@ -159,7 +160,7 @@ func leave(way: Array) -> void:
 # ------------------------------------------------------------ at the counter
 
 func _edge(s: int) -> Transform3D:
-	var p := global_transform.affine_inverse() * Vector3(global_position.x, COUNTER, 0.74)
+	var p := global_transform.affine_inverse() * Vector3(global_position.x, COUNTER, Kitchen.TABLE.y)
 	return grip(s, p + Vector3(Puppet.SIGN[s] * 0.125, 0.026, 0.030), Vector3(-Puppet.SIGN[s] * 0.10, -0.12, -1), Vector3(0, -1, 0.1))
 
 

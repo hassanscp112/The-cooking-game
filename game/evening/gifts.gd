@@ -11,6 +11,8 @@ const MODEL := "res://evening/art/gifts.glb"
 const PAINT := "res://evening/art/gifts.png"
 const FIRST := 39640                                         # numbers of bundles one carries; and of what comes out of a crate, see THINGS
 const THINGS := 39601
+const BY_ROAD := 2                                           # so many wait there that somebody brought
+const BOUGHT := [Vector2(4.15, 7.95), Vector2(4.85, 7.75), Vector2(5.55, 7.95), Vector2(6.25, 7.75), Vector2(6.95, 7.95), Vector2(4.75, 8.65), Vector2(5.55, 8.75)]      # and here, beside them, what came from the shops
 const APART := 0.62                                          # each so far from the middle of their place
 const LATE := 1.5                                            # seconds; if by then nobody has it on its back, it stands there by itself
 const THERE := 0.55                                          # so near to its place it is set up
@@ -21,9 +23,9 @@ var kitchen: Kitchen
 var evening: Evening
 var everything := true                                       # a cart to try things out: every way of cooking is there from the start
 var owned: Array[String] = []
-var slots := [{}, {}]                                        # {id, paid, how: comes, waits, loose; by: whose note it is}
+var slots := [{}, {}, {}, {}, {}, {}, {}, {}, {}]            # {id, paid, how: comes, waits, loose; by: whose note it is}. The first two for travelers, the rest for what was bought in the village
 var back := 0                                                # coins that lay on something nobody brings any more: they belong in the jar
-var _shown := [{}, {}]                                       # what one sees of it: {node, rope, post, img, tex, bowl, body, block}
+var _shown := [{}, {}, {}, {}, {}, {}, {}, {}, {}]                                       # what one sees of it: {node, rope, post, img, tex, bowl, body, block}
 var _flag: Node3D
 var _wave := 0.0
 var _hold := 0.0                                             # how long the jar has been tipped
@@ -38,6 +40,8 @@ static var _shapes := {}
 static func shapes() -> Dictionary:
 	if _shapes.is_empty():
 		_shapes = (load("res://evening/art/gifts.json") as JSON).data
+		_shapes["Kitchen"] = KitchenComes.FOR_SALE           # a whole cart, see journey/kitchen_comes.gd
+		_shapes["Roof"] = JourneyRoof.KIT                    # hoops and cloth, see journey/roof.gd
 	return _shapes
 
 
@@ -45,7 +49,7 @@ static func shapes() -> Dictionary:
 
 ## can it come at all in this version of the game?
 static func there(g: Dictionary) -> bool:
-	if g.has("gone"):
+	if g.has("gone") or g.get("journey", false) and not Journey.on:
 		return false
 	for p: String in g.get("parts", []):
 		if not Plugs.all().any(func(q: RefCounted) -> bool: return str(q.get("title")) == p and q.get("node") and ResourceLoader.exists(q.node)):
@@ -60,10 +64,12 @@ static func big(g: Dictionary) -> bool:
 	return g.has("parts") or g.has("foods")
 
 
-## the next thing somebody brings, "" if everything is there
+## the next thing somebody brings, "" if everything is there. What a shop sells the cooks get themselves
 func next_one() -> String:
+	if Journey.on:
+		return (kitchen.get_node("Journey") as Journey).next_gift(self)
 	for g: Dictionary in Worth.gifts():
-		if g.id in owned or slots.any(func(s: Dictionary) -> bool: return s.get("id", "") == g.id) or everything and big(g):
+		if g.has("shop") or _known(g) or g.id in owned or slots.any(func(s: Dictionary) -> bool: return s.get("id", "") == g.id) or everything and big(g):
 			continue
 		var after: Variant = g.get("after", [])
 		if there(g) and (everything or (after if after is Array else [after]).all(func(a: String) -> bool: return a in owned or not there(Worth.gift(a)))):
@@ -71,18 +77,41 @@ func next_one() -> String:
 	return ""
 
 
+## a sack with nothing in it that isn't here already, or on its way: another one brought it, or a shop had it
+func _known(g: Dictionary) -> bool:
+	if g.has("parts") or not g.has("foods"):
+		return false
+	var here := []
+	for id: String in owned + slots.map(func(s: Dictionary) -> String: return s.get("id", "")):
+		here.append_array(Worth.gift(id).get("foods", []))
+	return g.foods.all(func(k: String) -> bool: return k in here)
+
+
 ## an empty place by the road, -1 if both are taken
 func room() -> int:
-	for i in slots.size():
+	for i in BY_ROAD:
 		if slots[i].is_empty():
 			return i
 	return -1
 
 
 static func spot(i: int) -> Transform3D:
+	if i >= BY_ROAD:
+		var p: Vector2 = BOUGHT[i - BY_ROAD]
+		return Transform3D(Basis(Vector3.UP, 0.21 + 0.25 * sin(i * 2.3)), Vector3(p.x, Clearing.high(p), p.y))
 	var t := Places.at("gifts") * Transform3D(Basis(), Vector3(-APART + 2.0 * APART * i, 0, 0))
+	if Journey.on:                                           # there the two carts drive out where they stand otherwise, see travel/way.gd
+		t.origin.x -= 2.2
 	t.origin.y = Clearing.high(Vector2(t.origin.x, t.origin.z))
 	return t
+
+
+## where the one in this place stands: the roof of the journey right beside its cart
+func at(i: int) -> Transform3D:
+	match slots[i].get("id", ""):
+		"roof": return Journey.roof_stands()
+		"kitchen": return KitchenComes.for_sale()
+	return spot(i)
 
 
 ## where it is set up, on the ground or on a table
@@ -95,15 +124,15 @@ func place(id: String) -> Transform3D:
 		return on.call(t[0].x, Table.HIGH, t[0].y, t[1]) if kitchen.tables.any(func(q: Table) -> bool: return q.spot == s) else ground.call(t[0], t[1])
 	match at:
 		"tea":
-			return on.call(-1.40, Kitchen.TOP, 0.0, PI / 2)
+			return on.call(Places.spot("tea").x + 0.12, Kitchen.TOP, 0.0, PI / 2)
 		"manqal":
 			return Places.at("manqal")
 		"pan":
-			return on.call(0.46, Kitchen.TOP, -0.30)
+			return Places.on_counter("pan")
 		"bowls":
-			return on.call(1.255, Kitchen.TOP, 0.17)
+			return Places.on_counter("bowl_2")
 		"lanterns", "cloth":
-			return on.call(0.0, Kitchen.TOP, 0.50)
+			return on.call(0.0, Kitchen.TOP, Places.front("bowls"))
 		"mortar":
 			return table.call("back_left")
 		"rice":
@@ -127,6 +156,8 @@ func place(id: String) -> Transform3D:
 	if g.has("station"):                                     # a station of core/places.gd: players may have put something else at its first place
 		var s := Places.at(g.station)
 		return on.call(s.origin.x, g.stands.y if g.get("stands") is Vector3 else s.origin.y, s.origin.z)
+	if g.has("counter"):                                     # a place of COUNTER there
+		return Places.on_counter(g.counter)
 	if g.get("stands") is Vector3:
 		return on.call(g.stands.x, g.stands.y, g.stands.z)
 	return on.call(-1.9, Clearing.high(Vector2(-1.9, -1.35)), -1.35)
@@ -159,6 +190,22 @@ func slot_of(id: String) -> int:
 	return -1
 
 
+## It was bought in the village: it stands at the cart, tied up and paid. On the host
+func deliver(id: String) -> bool:
+	for i in range(BY_ROAD, slots.size()):
+		if slots[i].is_empty() and id not in owned and slot_of(id) < 0:
+			_all(_delivered, [i, id])
+			return true
+	return false
+
+
+@rpc("authority", "reliable")
+func _delivered(i: int, id: String) -> void:
+	_comes(i, id)
+	slots[i].paid = int(Worth.gift(id).get("price", 0))
+	lay(id)
+
+
 ## for whoever brings it: the thing itself, its zero on the ground under its middle
 func bundle(id: String) -> Node3D:
 	var i := slot_of(id)
@@ -169,7 +216,7 @@ func bundle(id: String) -> Node3D:
 
 
 func stands(id: String) -> Transform3D:
-	return spot(maxi(0, slot_of(id)))
+	return at(maxi(0, slot_of(id)))
 
 
 ## it has set it down: the bowl for the coins comes out from under the rope, and the sign
@@ -177,15 +224,19 @@ func lay(id: String) -> void:
 	var i := slot_of(id)
 	if i < 0 or slots[i].how != "comes":
 		return
-	var at := spot(i)
+	var at := at(i)
 	slots[i].how = "waits"
+	if id == "kitchen":
+		_cart().stands_for_sale()
 	_shown[i].node.visible = true
 	_shown[i].node.global_transform = at
 	_stands_there(i)
 	Sfx.play("thud", at.origin, 0.8)
 	Sfx.play("soft", at.origin, 0.9)
 	for k: String in ["bowl", "post"]:
-		var n: Node3D = _shown[i][k]
+		var n: Node3D = _shown[i].get(k)
+		if n == null:
+			continue
 		n.scale = Vector3.ONE * 0.01
 		var t := n.create_tween()
 		t.tween_interval(0.35 if k == "bowl" else 0.55)
@@ -200,6 +251,8 @@ func _process(dt: float) -> void:
 	for i in slots.size():
 		if slots[i].is_empty():
 			continue
+		if slots[i].id == "kitchen":
+			_on_its_shelf(i)
 		match slots[i].how:
 			"comes":
 				_on_its_back(i, dt)
@@ -223,6 +276,14 @@ func _on_its_back(i: int, dt: float) -> void:
 		lay(s.id)
 
 
+## bowl and sign ride on a small shelf at the side of the kitchen cart, from the moment one sees it come
+func _on_its_shelf(i: int) -> void:
+	var c := _cart()
+	_shown[i].node.visible = c != null and c.cart != null
+	if _shown[i].node.visible:
+		_shown[i].node.global_transform = KitchenComes.shelf_at(c.cart.global_transform)
+
+
 # ------------------------------------------------------------ what one sees
 
 func look_of(i: int) -> String:
@@ -234,13 +295,26 @@ func _show(i: int) -> void:
 	var look := look_of(i)
 	var n := Node3D.new()
 	add_child(n)
-	n.global_transform = spot(i)
+	n.global_transform = at(i)
 	n.visible = slots[i].how != "comes"
-	var m := Paint.part(MODEL, look)
-	m.material_override = Paint.mat(PAINT)
+	if look == "Kitchen":                                    # the cart is there already, only bowl and sign are ours, and the shelf they stand on
+		_shown[i] = {node = n, skin = KitchenComes.shelf(), rope = Node3D.new()}
+		n.add_child(_shown[i].skin)
+		n.add_child(_shown[i].rope)
+		if slots[i].how == "waits" and _cart():                # (a saved evening: it hears of it from the journey as well)
+			_cart().stands_for_sale()
+		_bowl_and_sign(i)
+		_on_its_shelf(i)
+		return
+	if look == "Roof":
+		n.set_meta("straight", true)                         # so wide that it is set down as it hangs on the back, see Traveler._deliver()
+	var m := JourneyRoof.kit() if look == "Roof" else Paint.part(MODEL, look)
+	if look != "Roof":
+		m.material_override = Paint.mat(PAINT)
 	n.add_child(m)
-	var rope := Paint.part(MODEL, look + "_Rope")
-	rope.material_override = Paint.mat("res://assets/scans/rope.png", 0.0, Color(1.5, 1.3, 1.0))
+	var rope := JourneyRoof.kit_rope() if look == "Roof" else Paint.part(MODEL, look + "_Rope")
+	if look != "Roof":
+		rope.material_override = Paint.mat("res://assets/scans/rope.png", 0.0, Color(1.5, 1.3, 1.0))
 	n.add_child(rope)
 	_shown[i] = {node = n, skin = m, rope = rope}
 
@@ -252,7 +326,11 @@ func _bowl_and_sign(i: int) -> void:
 	var bowl := Paint.part(Cards.KIT, "Soup_Bowl")
 	bowl.material_override = Paint.mat(Cards.KIT_PAINT)
 	bowl.position = Vector3(b[0], b[1], b[2])
-	n.add_child(bowl)
+	if i < BY_ROAD:
+		n.add_child(bowl)
+	else:                                                    # paid in the shop: here nobody puts coins in
+		bowl.free()
+		bowl = null
 	var post := Paint.part(MODEL, "Post")
 	post.material_override = Paint.mat(PAINT)
 	post.position = _sign_at(look)
@@ -266,15 +344,19 @@ func _bowl_and_sign(i: int) -> void:
 	mat.set_shader_parameter("paint", tex)
 	board.material_override = mat
 	post.add_child(board)
-	for m: GeometryInstance3D in [bowl, post, board]:        # from the cart one sees a bundle, and not what it costs
-		m.visibility_range_end = 11.0
+	for m: GeometryInstance3D in [bowl, post, board].filter(func(x: Variant) -> bool: return x != null):        # from the cart one sees a bundle, and not what it costs
+		m.visibility_range_end = 11.0 if look != "Kitchen" else 40.0
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_shown[i].merge({bowl = bowl, post = post, img = img, tex = tex}, true)
+	_shown[i].merge({post = post, img = img, tex = tex}, true)
+	if bowl:
+		_shown[i].bowl = bowl
 
 
 ## the sign stands beside the bowl, on the bundle or in the ground
 static func _sign_at(look: String) -> Vector3:
 	var s: Dictionary = shapes()[look]
+	if s.has("sign"):
+		return Vector3(s.sign[0], s.sign[1], s.sign[2])
 	if s.bowl[1] < 0.02:
 		return Vector3(s.bowl[0] + 0.02, 0.0, s.bowl[2] + 0.13)
 	return Vector3(s.bowl[0] + 0.02, s.bowl[1] - 0.01, s.bowl[2] + 0.125)
@@ -282,7 +364,7 @@ static func _sign_at(look: String) -> Vector3:
 
 func _left_text(i: int) -> String:
 	var left := left(i)
-	return str(left) if left > 0 else ""
+	return str(left) if left > 0 else "0" if slots[i].id == "kitchen" else ""      # nothing: a knife is burned in, for its rope. A cart has none
 
 
 ## coins that are still missing
@@ -292,7 +374,8 @@ func left(i: int) -> int:
 
 ## from now on one can bump into it and point at it
 func _stands_there(i: int) -> void:
-	_bowl_and_sign(i)
+	if not _shown[i].has("post"):
+		_bowl_and_sign(i)
 	var v: Dictionary = _shown[i]
 	var s: Dictionary = shapes()[look_of(i)]
 	var b := Parcel.new()
@@ -325,7 +408,7 @@ class Parcel:
 
 
 func bowl_at(i: int) -> Vector3:
-	return _shown[i].bowl.global_position if _shown[i].has("bowl") else spot(i).origin
+	return _shown[i].bowl.global_position if _shown[i].has("bowl") else at(i).origin
 
 
 func middle(i: int) -> Vector3:
@@ -434,6 +517,18 @@ func _paid(i: int, all: int, jar: int, n: int) -> void:
 	evening.purse.pay(n, bowl_at(i) + Vector3.UP * 0.03, jar)
 	_write(i)
 	_tell_bowls()
+	if left(i) == 0 and slots[i].id == "kitchen":            # it has no rope to cut: from now on it is ours
+		var node: Node3D = _shown[i].node
+		kitchen.blocks.erase(_shown[i].get("block"))
+		_give_away(i, "kitchen")
+		_cart().sold(node)                                    # with the coins in it, until the trader has taken it along
+		node.tree_exited.connect(func() -> void:
+			if is_inside_tree():
+				_tell_bowls())
+
+
+func _cart() -> KitchenComes:
+	return (kitchen.get_node("Journey") as Journey).kitchen_cart
 
 
 func _write(i: int) -> void:
@@ -478,26 +573,44 @@ func _loosen(i: int) -> void:
 	if v.has("body"):
 		v.body.queue_free()
 	v.skin.queue_free()
-	var it := _bundle(i, at)
-	it.shelve(true)
+	var roof: bool = slots[i].id == "roof"                   # that falls apart, and every piece is put on the cart by hand, see journey/roof_part.gd
+	if roof:
+		_give_away(i, "roof")
+		(kitchen.get_node("Journey") as Journey).comes_loose(at)
+	else:
+		_bundle(i, at).shelve(true)
 	Sfx.play("rope", at.origin + Vector3.UP * 0.3, 0.8)
 	var r: Node3D = v.rope                                   # it falls round the bundle and lies there for a while
 	var t := r.create_tween()
 	t.tween_property(r, "scale", Vector3(1.22, 0.05, 1.22), 0.30).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	t.tween_interval(2.5)
 	t.tween_property(r, "scale", Vector3(0.01, 0.01, 0.01), 0.4)
-	var b: Node3D = v.bowl                                   # the bowl with the coins waits beside it until somebody comes for it
-	var to := at * Vector3(b.position.x + 0.05, 0, -0.42)
-	to.y = Clearing.high(Vector2(to.x, to.z)) + 0.002
-	var t2 := b.create_tween()
-	t2.tween_method(func(k: float) -> void:
-		b.global_position = (at * b.position if k < 0.0 else b.global_position.lerp(to, k))
-		_tell_bowls(), 0.0, 1.0, 0.45)
-	t2.tween_callback(func() -> void: Sfx.play("clay", to, 0.6))
+	var b: Node3D = v.get("bowl")                            # the bowl with the coins waits beside it until somebody comes for it
+	if b:
+		var to := at * Vector3(b.position.x + 0.05, 0, -0.42)
+		to.y = Clearing.high(Vector2(to.x, to.z)) + 0.002
+		var t2 := b.create_tween()
+		t2.tween_method(func(k: float) -> void:
+			b.global_position = (at * b.position if k < 0.0 else b.global_position.lerp(to, k))
+			_tell_bowls(), 0.0, 1.0, 0.45)
+		t2.tween_callback(func() -> void: Sfx.play("clay", to, 0.6))
+		if roof:
+			t2.tween_interval(3.0)
+			t2.tween_property(b, "scale", Vector3.ONE * 0.01, 0.3)
 	var p: Node3D = v.post
 	var t3 := p.create_tween()
 	t3.tween_property(p, "rotation:x", -1.5, 0.35).set_ease(Tween.EASE_IN)
 	t3.tween_property(p, "scale", Vector3.ONE * 0.01, 0.3)
+	if roof:
+		get_tree().create_timer(5.0).timeout.connect(v.node.queue_free)
+
+
+## it is theirs, and its place by the road is free again. What is still seen of it goes by itself
+func _give_away(i: int, id: String) -> void:
+	_shown[i] = {}
+	slots[i] = {}
+	if id not in owned:
+		owned.append(id)
 
 
 ## the bundle as a thing one carries
@@ -569,8 +682,17 @@ func _set_up(i: int, at: Transform3D, ids: PackedInt32Array) -> void:
 	if id not in owned:
 		owned.append(id)
 	_unwrap(at, g.get("look", "Crate"))
+	if i < BY_ROAD and g.has("brought"):                     # an older cart: a traveler had it with everything
+		_as_brought(g)
+		g = g.merged({foods = g.get("foods", []) + g.brought}, true)
 	give(g, ids)
 	came.emit(id)
+
+
+func _as_brought(g: Dictionary) -> void:
+	for k: String in g.get("brought", []):
+		if Worth.BOUGHT + k not in owned:
+			owned.append(Worth.BOUGHT + k)
 
 
 ## what it is, from now on part of the cart
@@ -641,6 +763,13 @@ func begin(c: Dictionary, laid: bool) -> void:
 		clear()
 		everything = c.get("everything", Saved.everything)
 		owned.assign(c.get("owned", []))
+		if not c.has("shops"):                               # from before there were shops: it keeps all it has
+			for id: String in owned.duplicate():
+				_as_brought(Worth.gift(id))
+		if everything:                                       # and a full cart has all they sell, its bowls too
+			for g: Dictionary in Worth.gifts():
+				if g.has("shop") and not big(g) and g.id not in owned and not c.get("slots", []).any(func(s: Array) -> bool: return s and s[0] == g.id):
+					owned.append(g.id)
 		var titles := kitchen_titles()
 		kitchen.only_parts(titles)
 		var pantry := kitchen.get_node_or_null("Pantry") as Pantry
@@ -685,7 +814,7 @@ func kitchen_titles() -> Array:
 
 ## `coming`: with those that are still on somebody's back; when the cart begins again without its travelers they stand by the road
 func keep(coming := false) -> Dictionary:
-	return {everything = everything, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" and not coming else s.how, s.by] if s else [])}
+	return {everything = everything, shops = true, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" and not coming else s.how, s.by] if s else [])}
 
 
 func _put_back(list: Array) -> void:
@@ -693,7 +822,7 @@ func _put_back(list: Array) -> void:
 	for i in mini(list.size(), slots.size()):
 		if list[i] and Worth.gift(list[i][0]).has("gone"):
 			back += int(list[i][1])
-		if list[i].is_empty() or Worth.gift(list[i][0]).is_empty() or not there(Worth.gift(list[i][0])):
+		if list[i].is_empty() or list[i][0] in owned or Worth.gift(list[i][0]).is_empty() or not there(Worth.gift(list[i][0])):
 			continue
 		slots[i] = {id = list[i][0], paid = list[i][1], how = list[i][2], by = list[i][3], late = 0.0}
 		_show(i)
@@ -703,7 +832,7 @@ func _put_back(list: Array) -> void:
 			for k: String in ["skin", "rope"]:
 				_shown[i][k].queue_free()
 				_shown[i].erase(k)
-			_bundle(i, spot(i)).shelve(true)
+			_bundle(i, at(i)).shelve(true)
 		else:
 			_stands_there(i)
 	_tell_bowls()

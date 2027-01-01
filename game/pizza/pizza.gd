@@ -793,7 +793,7 @@ func _all_over() -> void:
 	for i in MAP * MAP:
 		_cover[i * 4 + 2] = _lowb[i]
 	for id: int in laid.keys():
-		var o: Item = laid[id][0]
+		var o: Variant = laid[id][0]
 		if is_instance_valid(o) and not o.is_queued_for_deletion():
 			lay(o, laid[id][1], false)
 		else:

@@ -43,8 +43,7 @@ func _ready() -> void:
 	_lay("pot", FIRST + 1, Places.on_counter("pot_2", Embers.TALL + 0.002))
 	for i in 2:
 		var spot: String = POINTS.keys()[i]
-		var l := _lay("ladle", FIRST + 2 + i, Places.on_counter(spot, Embers.TALL + 0.002) * across(Places.on_counter(spot).basis.inverse() * POINTS[spot]))
-		l.skin.material_override = Tripod.iron("res://assets/scans/wood.png")
+		_lay("ladle", FIRST + 2 + i, Places.on_counter(spot, Embers.TALL + 0.002) * across(Places.on_counter(spot).basis.inverse() * POINTS[spot]))
 
 
 ## it can be moved, see moves/on_cart.gd
@@ -86,16 +85,18 @@ static func across(arm: Vector3) -> Transform3D:
 
 ## Whoever lets go of a ladle over a pot finds it lying across again
 func _physics_process(dt: float) -> void:
-	if _ladles_of != kitchen.items.size():
-		_ladles_of = kitchen.items.size()
+	if _ladles_of != kitchen.comings:
+		_ladles_of = kitchen.comings
 		_ladles.clear()
 		for it in kitchen.items:
 			if it.kind == "ladle":
 				_ladles.append({it = it, held = false, t = -1.0})
 	for l: Dictionary in _ladles:
-		var it: Item = l.it
-		if not is_instance_valid(it):
+		var there: Variant = l.it
+		if not is_instance_valid(there):                     # one ladle gone and one new in the same moment
+			_ladles_of = -1
 			continue
+		var it: Item = there
 		if it.holders:
 			l.held = true
 			l.t = -1.0

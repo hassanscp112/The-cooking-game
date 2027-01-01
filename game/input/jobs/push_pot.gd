@@ -1,5 +1,6 @@
 extends HandJob
 ## An empty hand on the rim of the hanging pot: it swings where you push it, and on by itself when you let go.
+## It never comes off its hook from here, also on a journey: a click at the soup is meant for the soup. That is done at its handle, see lift_pot.gd
 
 var _on: Hung
 var _off := Vector2.ZERO         # how far the hand has gone, metres
@@ -15,7 +16,7 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held or hit.is_empty() or not hit.collider is Hung:
+	if held or hit.is_empty() or not hit.collider is Hung or hit.collider.where != "chain":
 		return null
 	return hit.collider if (hit.collider.global_transform.affine_inverse() * (hit.position as Vector3)).y <= 0.40 else null      # by its handle it goes up and down: lift_pot.gd
 

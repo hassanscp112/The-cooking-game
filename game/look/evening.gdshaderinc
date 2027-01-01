@@ -2,6 +2,7 @@
 // of every leaf and trunk (look/sun.gd), and the camp fire with the shade painted into the corners. And the air in front of it all.
 // look/night.gd fills these in, hour by hour.
 uniform vec3 fire_at = vec3(0.0, 0.5, 0.0);
+uniform vec4 camp_at = vec4(0.0, -50.0, 0.0, 0.0);           // the travelers' own fire before the cart, and how strong it is beside the cooks'
 uniform vec3 fire_light = vec3(0.0);
 uniform vec3 sky_up = vec3(0.53, 0.70, 0.67);                // what a face gets that looks up
 uniform vec3 sky_down = vec3(0.30, 0.23, 0.18);              // and one that looks down, from the lit ground
@@ -12,6 +13,7 @@ uniform mat4 sun_a;                                          // the picture take
 uniform mat4 sun_b;
 uniform vec4 sun_cells = vec4(0.0);
 uniform float sun_mix = 0.0;
+uniform vec4 sun_middle = vec4(0.0, 0.0, 17.0, 17.0);         // what those pictures cover: the middle (x and z) and how far from there, Sun.MIDDLE and Sun.REACH
 uniform sampler2D crowns : filter_linear, repeat_disable, hint_default_white;      // the trees from above, for the land beyond those pictures
 uniform vec4 crowns_at = vec4(-62.0, -46.0, 104.0, 104.0);   // where that begins (x and z) and how wide it is
 uniform vec3 air = vec3(0.05, 0.09, 0.10);                   // far things turn into this
@@ -19,6 +21,7 @@ uniform vec3 air_glow = vec3(0.0);                           // and into this to
 uniform vec4 people[12];                                     // whoever stands or sits about: the place on the ground, and how tall
 uniform int people_n = 0;
 uniform vec4 haze = vec4(6.0, 34.0, 0.8, 0.0);               // where it begins, where it is all there, how it grows, and the mist on the ground
+uniform vec4 open_land = vec4(0.0, 0.0, 0.0, 1.0);           // out of the wood one sees further: how much later the haze begins and is all there, and over which x the wood ends
 
 const vec3 WARM = vec3(1.0, 1.14, 1.42);                     // further off the light is less red than the flames themselves
 
@@ -27,13 +30,17 @@ vec3 from_sky(vec3 face) {
 	return mix(sky_down, sky_up, face.y * 0.5 + 0.5);
 }
 
-/// what a spot gets from the fire; `soft` 1: it takes light from all sides, like leaves
-vec3 from_fire(vec3 at, vec3 face, float seen, float soft) {
-	vec3 to = fire_at - at;
+/// how much a spot gets from one fire. How far it reaches stands in tools/art/place/layout.py too, seen()
+float _one_fire(vec3 to, vec3 face, float soft) {
 	float d2 = dot(to, to);
 	float nl = clamp(dot(face, to) / sqrt(d2 + 0.01) * 0.72 + 0.28, 0.0, 1.0);      // a fire is a big soft light, not a point
 	float reach = clamp(1.0 - d2 / 260.0, 0.0, 1.0);
-	return fire_light * WARM * (mix(nl, 0.55, soft) * seen * reach * reach / (1.15 + d2 * 0.048));
+	return mix(nl, 0.55, soft) * reach * reach / (1.15 + d2 * 0.048);
+}
+
+/// what a spot gets from both fires; `soft` 1: it takes light from all sides, like leaves
+vec3 from_fire(vec3 at, vec3 face, float seen, float soft) {
+	return fire_light * WARM * (seen * (_one_fire(fire_at - at, face, soft) + camp_at.w * _one_fire(camp_at.xyz - at, face, soft)));
 }
 
 float _sun_sees(mat4 into, vec2 cell, vec3 at) {
@@ -54,7 +61,8 @@ float _sun_sees(mat4 into, vec2 cell, vec3 at) {
 /// how much of the sun or the moon reaches this place, 0 to 1. The leaves up there move a little
 float sun_sees(vec3 at) {
 	at += vec3(sin(TIME * 0.8 + at.x * 0.6), 0.0, sin(TIME * 0.63 + at.z * 0.7 + 1.0)) * 0.035;
-	float off = smoothstep(14.5, 16.8, max(abs(at.x), abs(at.z - 4.0)));      // Sun.MIDDLE and Sun.REACH: out there nobody took pictures
+	vec2 out_ = abs(at.xz - sun_middle.xy) / sun_middle.zw;
+	float off = smoothstep(0.853, 0.988, max(out_.x, out_.y));                  // out there nobody took pictures
 	float much = 0.0;
 	if (off < 1.0) {
 		much = mix(_sun_sees(sun_a, sun_cells.xy, at), _sun_sees(sun_b, sun_cells.zw, at), sun_mix);
@@ -85,6 +93,7 @@ float _past(vec3 at, vec3 to, float most, vec4 who) {
 /// what the people about leave of the light at this place: of the sky (x), the sun (y) and the camp fire (z)
 vec3 past_people(vec3 at) {
 	vec3 left = vec3(1.0);
+	vec3 flames = distance(at, camp_at.xyz) < distance(at, fire_at) ? camp_at.xyz : fire_at;      // the nearer fire throws the shade
 	for (int i = 0; i < people_n; i++) {
 		vec4 who = people[i];
 		vec3 off = at - who.xyz;
@@ -94,7 +103,7 @@ vec3 past_people(vec3 at) {
 		}
 		left.x *= 1.0 - 0.55 * smoothstep(0.62, 0.10, length(off.xz)) * smoothstep(0.9, 0.0, abs(off.y));
 		left.y *= mix(1.0, _past(at, sun_to, 9.0, who), near);
-		left.z *= mix(1.0, _past(at, fire_at - at, 0.98, who), 0.75 * near);        // it is a wide fire, some of it always gets round
+		left.z *= mix(1.0, _past(at, flames - at, 0.98, who), 0.75 * near);        // it is a wide fire, some of it always gets round
 	}
 	return left;
 }
@@ -103,7 +112,8 @@ vec3 past_people(vec3 at) {
 vec4 air_to(vec3 at, vec3 eye) {
 	vec3 to = at - eye;
 	float d = length(to);
-	float far = pow(smoothstep(haze.x, haze.y, d), haze.z);
+	float open = smoothstep(open_land.z, open_land.w, at.x);
+	float far = pow(smoothstep(haze.x * (1.0 + open_land.x * open), haze.y * (1.0 + open_land.y * open), d), haze.z);
 	float low = haze.w * (1.0 - exp(-d * 0.11)) * smoothstep(2.4, -0.4, at.y + 0.35 * sin(at.x * 0.45 + TIME * 0.10) + 0.25 * sin(at.z * 0.6 - TIME * 0.13));
 	vec3 c = min(air + air_glow * pow(max(dot(to / d, sun_to), 0.0), 5.0), vec3(1.0));
 	return vec4(pow((c + 0.055) / 1.055, vec3(2.4)), 1.0 - (1.0 - far) * (1.0 - low));

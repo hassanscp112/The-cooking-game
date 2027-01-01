@@ -63,7 +63,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		it = _bakery().sticks.under(hit)
 	if it is ShapedDough:
 		_tip = end_of(it, hit.position)
-		return it if it.lies() and it.on == null and it.soft() and it.global_position.y > 0.6 else null
+		return it if it.lies() and it.on == null and it.soft() and not Item.near_ground(it.global_position) else null
 	_tip = 0.0
 	return it if it is Dough and small(it) else null
 

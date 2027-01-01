@@ -3,6 +3,7 @@
 # takes a slice, and a third comes when it lies there in pieces. Then all three have to see the same pizza.
 #   tests/pizza_two.sh            (needs `godot` on the path; about 60 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-whole}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=${KEEP:-$(mktemp -d)}
 play() { timeout 110 godot --headless --max-fps 60 res://tests/pizza_try.tscn -- "$T" "$1" 2>&1 | while IFS= read -r l; do echo "$(( ($(date +%s%N) - T0) / 1000000 )) $l"; done > "$T/$2"; }
 T0=$(date +%s%N)

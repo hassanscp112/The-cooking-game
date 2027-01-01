@@ -423,7 +423,7 @@ func _what_it_is() -> void:
 	for p in Plugs.all():
 		if p.get("title") == "Noodles":
 			gift = p.gift
-	check("the flag stands between the bowls", (gift.stands as Vector3).distance_to(Vector3(1.555, 1.0, 0.30)) < 0.1, gift)
+	check("the flag stands between the bowls", gift.get("counter", "") == "noodle_bowl_1", gift)
 
 
 ## a traveler takes a bowl, drinks, eats and brings it back: sip by sip there is less of everything

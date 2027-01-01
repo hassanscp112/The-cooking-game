@@ -268,8 +268,8 @@ func _loose(dt: float) -> void:
 	_hop = randf_range(0.45, 1.0) / maxf(life, 0.3)
 	if life < 0.06:
 		return
-	life = maxf(0.0, life - (0.06 if p.y > 0.8 else 0.012))
-	var way := fishing.to_water(p) if p.y < 0.6 else Vector3.ZERO
+	life = maxf(0.0, life - (0.012 if Item.near_ground(p, 0.8) else 0.06))
+	var way := fishing.to_water(p) if Item.near_ground(p) else Vector3.ZERO
 	var far := 1.0 if way != Vector3.ZERO else 0.35
 	if way == Vector3.ZERO:
 		way = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()

@@ -10,6 +10,7 @@ var _what := WEAR
 var _e := {}
 var _t := 0.0
 var _over := false
+var _brings := 0.0               # seconds the hand still brings it to the other arm: it doesn't go there by itself
 var _grip := Transform3D()
 
 
@@ -49,6 +50,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 func begin(_o: Item, _at: Vector3) -> void:
 	_t = 0.0
+	_brings = 0.0
 	_over = false
 	var h := f.hand()
 	if _what == WEAR:
@@ -102,8 +104,12 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 			return h.aim
 	var there := _on.global_transform * _grip
 	h.mood = "fist" if _t > 0.12 else "steady"
+	if _brings > 0.0:
+		_brings -= dt
+		_over = _brings <= 0.0
+		return there
 	if h.aim.origin.distance_to(there.origin) < 0.05 or _t > 0.45:
-		_over = true
+		_brings = 0.15
 		var mine := _g.trug_of(k.me())
 		if mine:                                             # you have one already: they change places
 			_g.act("lay", [mine.id, _on._to, _on.hooked])
@@ -112,5 +118,9 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	return there
 
 
+func pace() -> float:
+	return 0.07 if _brings > 0.0 else super()
+
+
 func busy() -> bool:
-	return not _over and _t < 1.0
+	return not _over and _t < 1.0 or _brings > 0.0

@@ -513,9 +513,9 @@ func _says(what: String, pitch: float) -> void:
 func _something() -> Array:
 	var many := [[0, ""], [0, ""]]
 	var me := kit.position
-	if me.distance_to(Clearing.FIRE) < 3.2:
+	if me.distance_to(Clearing.CAMP) < 3.2:
 		for i in 3:
-			many.append([Clearing.FIRE + Vector3.UP * _luck.randf_range(0.2, 0.8), "spot"])
+			many.append([Clearing.CAMP + Vector3.UP * _luck.randf_range(0.2, 0.8), "spot"])
 	for c: Cook in kitchen.cooks.values():
 		if c.head.distance_to(me) < 4.0:
 			for i in 3:

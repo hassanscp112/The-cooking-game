@@ -5,7 +5,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _fish, _bones, _dry_pot, _cut_in_two, _bowl, _plate, _late]
+	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _past_the_ladle, _crumbles, _fish, _bones, _dry_pot, _cut_in_two, _bowl, _plate, _late]
 
 
 ## a soup out of the kitchen's own numbers: `water` millilitres, {kind: grams} all cooked to `done`, and what is strewn in, in grams
@@ -39,6 +39,9 @@ static func eat(s: Dictionary) -> Dictionary:
 
 
 class Loose extends Brew:
+	func broth() -> Dictionary:
+		return Broths.of(parts)
+
 	func amount() -> float:
 		var all := 0.0
 		for k: String in parts:
@@ -204,6 +207,24 @@ func _in_the_pot() -> void:
 	check("some of its taste is in the soup now", m.gave > 0.0 and absf(m.gave - 0.6 * m.done) < 0.02, [m.gave, m.done])
 
 
+## salt that falls on the ladle's handle runs off it into the soup
+func _past_the_ladle() -> void:
+	var strew := k.parts.filter(func(p: Node) -> bool: return p is Strew)[0] as Strew
+	var big := thing("cauldron")
+	var ladle := thing("ladle")                                # the one that leans in there
+	var bar: Dictionary = ladle.card.solid.filter(func(q: Dictionary) -> bool: return q.has("bar"))[0]
+	var on := []
+	for i in 21:                                               # wherever it leans over the soup
+		var p := ladle.global_transform * (bar.bar as Vector3).lerp(bar.to, i / 20.0)
+		if Vector2(p.x - big.global_position.x, p.z - big.global_position.z).length() < Hollow.of(big).brim.x - 0.03:
+			on.append(strew._under(p + Vector3.UP * 0.06, thing("salt_cellar")).item)
+	check("the ladle leans over the soup", on.size() > 3, on.size())
+	check("salt that falls on its handle gets into the soup", on.all(func(o: Item) -> bool: return o == big), on)
+	var board := thing("board")
+	var there: Item = strew._under(board.global_position + Vector3.UP * 0.3, thing("salt_cellar")).item
+	check("on the board, or what lies on it, it stays", there == board or there is Food, there)
+
+
 ## a pumpkin that boils for long and is stirred is a cream soup in the end, and none of its taste is lost on the way
 func _crumbles() -> void:
 	var v := pot()
@@ -215,6 +236,7 @@ func _crumbles() -> void:
 	var fresh := func(kind: String) -> Food: return k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(0.0, 1.6, 0.0)))
 	var big: Food = fresh.call("pumpkin")
 	var keeps: Food = fresh.call("carrot")
+	var carrot := keeps.id                                   # it may be gone at the end
 	for it: Item in [big, keeps]:
 		put_in(it, v)
 	await wait(1.5)
@@ -239,7 +261,7 @@ func _crumbles() -> void:
 			all.now += 0.25
 			all._in_pots(0.25)
 		most = maxi(most, pieces.call().size())
-		if k.thing(keeps.id):
+		if k.thing(carrot):
 			firm = all.of(keeps).done
 		if secs % 5 == 0:
 			await get_tree().physics_frame
@@ -249,7 +271,7 @@ func _crumbles() -> void:
 	check("the soup is thick from it", l.brews[v.id].thick() > thin + 0.08, [thin, l.brews[v.id].thick()])
 	var after: float = Dish.of(k, v).taste.sweet
 	check("as sweet as before", absf(after - sweet) < 0.12 * sweet, [sweet, after])
-	check("a carrot stays a carrot, unless it has cooked far too long as well", k.thing(keeps.id) != null and keeps.afloat or firm > float(Larder.line("carrot").falls) * 0.95, [k.thing(keeps.id), firm, Larder.line("carrot").falls])
+	check("a carrot stays a carrot, unless it has cooked far too long as well", k.thing(carrot) != null and keeps.afloat or firm > float(Larder.line("carrot").falls) * 0.95, [k.thing(carrot), firm, Larder.line("carrot").falls])
 	l.stew.steams = steams
 
 

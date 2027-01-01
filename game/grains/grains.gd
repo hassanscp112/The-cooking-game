@@ -22,7 +22,7 @@ var lots := {}                   # item id -> Lot
 var views := {}                  # item id -> HeapView
 var rain := GrainRain.new()
 var steam := Wisps.new()
-var _known := Vector2i(-1, -1)
+var _known := -1
 var _open: Array[Item] = []      # whatever can hold something
 var _was_up := {}                # item id -> which way was up, seen from it
 var _falling := []               # [seconds left, to, handful, place in it, how wide]
@@ -46,6 +46,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(rain)
 	add_child(steam)
+	kitchen.went.connect(_lost)
 	_look_round()
 
 
@@ -101,10 +102,9 @@ var _rooms := {}
 # ---------------------------------------------------------------- things come and go
 
 func _look_round() -> void:
-	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
-	if _known == now:
+	if _known == kitchen.comings:
 		return
-	_known = now
+	_known = kitchen.comings
 	_open.clear()
 	for it in kitchen.items:
 		if not inside(it).is_empty():
@@ -173,6 +173,12 @@ func steams_there(place: Vector3, wide: float, much: float) -> void:
 var _guests := []
 
 
+## its picture sat on it, and went with it
+func _lost(id: int) -> void:
+	views.erase(id)
+	_beds.erase(id)
+
+
 func _forget(id: int) -> void:
 	lots.erase(id)
 	if views.has(id):
@@ -223,7 +229,9 @@ func _bed(it: Item, l: Lot) -> void:
 	var low: float = w[0][1]
 	var y := l.heap.high_at(0, 0) * 0.5 + (l.heap.high_at(l.heap.rim.x * 0.5, 0) + l.heap.high_at(-l.heap.rim.x * 0.5, 0)) * 0.25
 	y = maxf(y, l.heap.high_at(0, 0) - 0.002)
-	var c: CollisionShape3D = _beds.get(it.id)
+	var c: CollisionShape3D = null
+	if is_instance_valid(_beds.get(it.id)):                  # another table was laid: the pot with this number is a new one
+		c = _beds[it.id]
 	if l.empty() or y - low < 0.012:
 		if c:
 			c.disabled = true
@@ -503,8 +511,9 @@ func shut(it: Item) -> bool:
 
 
 func _show(it: Item, l: Lot, dt: float, far: float) -> void:
-	var v: HeapView = views.get(it.id)
-	if v == null or not is_instance_valid(v):
+	var there: Variant = views.get(it.id)
+	var v: HeapView = there if is_instance_valid(there) else null
+	if v == null:
 		v = HeapView.new(l.heap)
 		it.add_child(v)
 		views[it.id] = v
@@ -561,13 +570,13 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 	var wide := minf(l.heap.rim.x * 0.30, 0.035)
 	if h.get("done", 0.0) > 0.5:                             # it falls apart on its way, if it was washed
 		h.loose = maxf(h.loose, 0.85 * (1.0 - 0.7 * float(h.starch)))
-	var to: Item = _aims[it.id][0] if _aims.has(it.id) else null
+	var to: Variant = _aims[it.id][0] if _aims.has(it.id) else null
 	if is_instance_valid(to) and to.round_part() < 0.12:     # nobody has to hit a plate exactly
 		var r: float = inside(to)[-1][0]
 		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
 		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
 		var a := Time.get_ticks_msec() * 0.0053
-		var way := (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
+		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
 		v = Vector3(way.x, 0, way.z).limit_length(1.1)
 		wide = maxf(wide, r * 0.50)
 	drop(it.id, h, lip, v, at_lip, wide)

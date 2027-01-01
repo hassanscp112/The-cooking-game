@@ -15,6 +15,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from scipy import ndimage
+import config
 import phone_mesh
 import glbpics
 import scene as S
@@ -24,8 +25,10 @@ ap.add_argument('stage')
 ap.add_argument('out')
 ap.add_argument('--res', type=int, default=2048)
 ap.add_argument('--quick', action='store_true', help='shapes only, no pictures')
+ap.add_argument('--cart', default='wide', help='wide, thin or slim, see config.py')
 ap.add_argument('--roof', default='', help='the roof the full cart was painted with, if it is not the one in config.py')
 a = ap.parse_args()
+config.use(a.cart)
 if a.roof:
     phone_mesh.C['roof'] = a.roof
 a.stage, a.out = os.path.abspath(a.stage), os.path.abspath(a.out)
@@ -40,6 +43,10 @@ MERGE = {
     'Cart_Roof': ('Roof_', 'Canopy_', 'Finial_'),
     'Wheel_Chocks': ('Wheel_Chock',),
 }
+if a.cart != 'wide':                    # it travels: roof, posts and shafts can move by themselves
+    MERGE = {'Cart_Body': ('Body_', 'Panel_', 'Undercarriage', 'Guard_'), 'Cart_Counter': ('Counter_Frame',), 'Cart_Posts': ('Post_',), 'Cart_Shafts': ('Push_',),
+             'Cart_Roof': ('Roof_', 'Canopy_'), 'Cart_Flags': ('Finial_',), 'Wheel_Chocks': MERGE['Wheel_Chocks']}
+AT = {'Cart_Flags': (0, 0, phone_mesh.C['ridge_z']), 'Cart_Shafts': (-phone_mesh.C['body_x'], 0, .70), 'Cart_Roof': (0, 0, phone_mesh.C['post_top']), 'Cart_Posts': (0, 0, phone_mesh.C['counter_h'])} if a.cart != 'wide' else {}      # the point each turns or slides from
 TWINS = {'Lantern_2': 'Lantern_1', 'Lantern_3': 'Lantern_1', 'Lantern_4': 'Lantern_1'}   # same shape, same paint
 # how sharp each piece is painted; faces are weighed again by where they look
 SHARP = {'Counter_Top': 1.75, 'Counter_Frame': 1.55, 'Post_': 1.15, 'Panel_': 1.35, 'Canopy_Top': .80, 'Canopy_Valance': .95, 'Canopy_Edge': 1.0, 'Canopy_Rods': .7, 'Roof_Frame': .62, 'Finial': .9,
@@ -203,13 +210,16 @@ def layout(obs, res):
 
 
 SETS = {'Phone_Cart': [o for n, o in low.items() if n in base_names], 'Phone_Kit': [o for n, o in low.items() if n not in base_names]}
+SETS = {k: v for k, v in SETS.items() if v}
 for k, obs in SETS.items():
     layout(obs, a.res)
     say(k, 'laid out')
 
 # ------------------------------------------------------------- full cart in
 full = {}
-for b in [os.path.join(a.stage, f'stage_{g}.blend') for g in ('Body', 'Counter', 'Kit', 'Roof', 'Stove', 'Wheels')]:   # by name: a leftover file with an old layout would mix up the paint
+for b in [os.path.join(a.stage, f'stage_{g}.blend') for g in ('Body', 'Counter', 'Kit', 'Roof', 'Stove', 'Wheels') if a.cart == 'wide' or g not in ('Kit', 'Stove')]:   # by name: a leftover file with an old layout would mix up the paint
+    if a.quick and not os.path.exists(b):
+        continue
     with bpy.data.libraries.load(b) as (f, t):
         t.objects = list(f.objects)
     for o in t.objects:
@@ -219,7 +229,8 @@ for i in bpy.data.images:
     if i.filepath:
         i.filepath = os.path.join(a.stage, os.path.basename(i.filepath.replace('\\', '/')))
 for w in wheels:                          # wheels are painted once, lying at the origin
-    full[w[0].name] = full[w[1]]
+    if w[1] in full:
+        full[w[0].name] = full[w[1]]
 
 
 def source_mode(what):
@@ -399,7 +410,7 @@ cart, kit, used = [], [], set()
 for k, pre in MERGE.items():
     ns = [n for n in low if n in base_names and n.startswith(pre)]
     used |= set(ns)
-    cart.append(join(k, [(low[n], place[n]) for n in ns], Vector((0, 0, 0)) if k != 'Wheel_Chocks' else sum((home[n] for n in ns), Vector()) / len(ns)))
+    cart.append(join(k, [(low[n], place[n]) for n in ns], Vector(AT.get(k, (0, 0, 0))) if k != 'Wheel_Chocks' else sum((home[n] for n in ns), Vector()) / len(ns)))
 for w in wheels:
     o = bpy.data.objects.new(w[1], low[w[0].name].data)
     o.location, o.rotation_euler = w[2], (0, 0, w[3])
@@ -486,8 +497,9 @@ def export(path, objs):
 
 
 export(os.path.join(a.out, 'cart_phone.glb'), cart + slot + [root['Base']])
-export(os.path.join(a.out, 'kit_phone.glb'), kit + [root['Kit']])
-export(os.path.join(a.out, 'phone_all.glb'), cart + kit + slot + list(root.values()))
+if kit:
+    export(os.path.join(a.out, 'kit_phone.glb'), kit + [root['Kit']])
+    export(os.path.join(a.out, 'phone_all.glb'), cart + kit + slot + list(root.values()))
 if not a.quick:
     for i in bpy.data.images:              # the far piece gets small pictures
         if i.name.startswith('Phone_') and i.filepath:

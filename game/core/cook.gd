@@ -28,8 +28,10 @@ var stride := Stride.new()       # your own way of getting around
 var air := 0.0                   # how high the feet are off the ground
 var sits := Callable()           # somebody wheels you about: gives the place you sit on, in the world. See wood/barrow.gd
 var gets_out := Callable()       # and what happens when you want to get up again
+var steers := false              # the walking keys belong to what you sit on, so only a jump gets you up. See travel/travel.gd
 var on_log := {}                 # the log you sit on, if it is one: a line of Clearing.camp().bars. See yum/yum.gd
 var chews := 0.0                 # seconds: something is in the mouth
+var lap := Callable()            # sitting, idle hands wait here and not on the knees: lap(side) in the world. The reins, see travel/travel.gd
 var burden: Variant              # something hangs on the left arm: where an idle left hand waits then, seen from the head. See gather/trug.gd
 var runner: Node                 # a friend's whole body, if there is one: travelers/runner.gd
 var _walked := 0.0
@@ -43,6 +45,10 @@ var news_age := 0.0
 var tag: Label3D
 
 
+## tests written for the camp until 0.16 put the cooks where they began then
+static var seats := []
+
+
 func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	kitchen = k
 	peer = who
@@ -52,7 +58,8 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sleeve = Paint.mat("res://assets/hands/hand.png").duplicate()
 	sleeve.set_shader_parameter("band", COLORS[seat % 4])
-	var s: Array = [[Vector2(0.0, -1.10), PI], [Vector2(0.0, 1.10), 0.0], [Vector2(0.95, -1.10), PI], [Vector2(-0.95, 1.10), 0.0]][seat % 4]
+	var z := Kitchen.TABLE.y + 0.36
+	var s: Array = (seats if seats else [[Vector2(0.0, -z), PI], [Vector2(-0.95, -z), PI], [Vector2(0.95, -z), PI], [Vector2(-0.95, z), 0.0]])[seat % 4]
 	place = s[0]
 	yaw = s[1]
 	stride.feet = Clearing.high(place)
@@ -126,6 +133,11 @@ func shoulder(side: float) -> Vector3:
 	return head + facing() * Basis(Vector3.RIGHT, minf(0.0, pitch + STEEP)) * Vector3(side * 0.24, -0.33, 0.05)
 
 
+## which way the forearm of a hand that moves itself leaves the wrist, in the world. Only a cook with real hands knows
+func forearm(_h: Hand, _dt: float) -> Vector3:
+	return facing().z
+
+
 ## the direction that faces the table from here
 func table_yaw() -> float:
 	var t := kitchen.table_at(place)
@@ -142,6 +154,8 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
+	if on_log and lap.is_valid():
+		return lap.call(side)
 	if on_log:                                               # on your knees
 		return sits.call() * knee(side) if sits.is_valid() and ready <= 0.0 else rest_up(side)
 	# beside your feet and not under your head: bent over a table, the hand would hang in it
@@ -203,7 +217,7 @@ func _sit() -> void:
 ## pulled too hard, and what you pulled at came loose: you sit on your backside for a moment
 func sit(secs: float) -> void:
 	_sits = secs
-	Sfx.play("step", Vector3(place.x, 0.1, place.y), 1.4, 0.7)
+	Sfx.play("step", Vector3(place.x, stride.feet + 0.1, place.y), 1.4, 0.7)
 	Sfx.buzz(60)
 
 
@@ -253,7 +267,7 @@ func after(dt: float) -> void:
 		_walked = 0.0
 		var deep := Clearing.wet(place, head.y - TALL)
 		if deep < 0.05:
-			Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
+			Sfx.play("plank" if VillageBridges.underfoot(place) else "step", Vector3(place.x, stride.feet + 0.05, place.y), 0.8 if local else 1.0)
 		else:                                                  # through water: a splash, and rings run from the legs
 			Sfx.play("dip", Vector3(place.x, head.y - TALL + deep, place.y), 0.35 + deep * 0.3, randf_range(0.8, 1.0))
 			get_tree().call_group("water", "touched", Vector3(place.x, 0, place.y), 0.35 + deep * 0.4)

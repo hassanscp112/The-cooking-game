@@ -63,11 +63,12 @@ func real_table() -> void:
 	await wait(0.1)
 
 
+## the counter is thin: its middle belongs to the pot and the bowls, and the kitten has its two ends
 func _sits_beside_you() -> void:
 	await real_table()
-	await stand(0.0, -1.10, Vector3(0, 1, -0.3))
+	await stand(0.0, -(Kitchen.TABLE.y + 0.42), Vector3(0, 1, -0.3))
 	await wait(6.0)
-	check("sits on the counter beside the cook", on_counter() and beside(0.0) < 0.6, cat.kit.position)
+	check("sits on the counter beside the cook", on_counter() and beside(0.0) < 1.05, cat.kit.position)
 	check("  where the cook sees it", cat.ways.hidden(cat.kit.at(), c.head) < 0.3, cat.ways.hidden(cat.kit.at(), c.head))
 	check("on a free place", cat.ways.roomy(cat.kit.at(), 0.02))
 	await wait(1.5)
@@ -83,7 +84,7 @@ func _comes_along() -> void:
 	var was := places()
 	for x: float in [-1.25, 1.1, -0.5]:
 		_deep = 0.0
-		await stand(x, -1.10, Vector3(x, 1, -0.3))
+		await stand(x, -(Kitchen.TABLE.y + 0.42), Vector3(x, 1, -0.3))
 		await wait(7.5)
 		check("comes along to %.1f" % x, on_counter() and beside(x) < 0.95 and not cat.kit.walking(), [cat.kit.position, cat.kit.pose])
 		check("  and hides nothing you could take", not cat._covers(c))
@@ -101,7 +102,7 @@ func free_of_work() -> bool:
 
 
 func _out_of_the_way() -> void:
-	const HERE := Vector3(1.34, 1.0, -0.36)                  # beside the burgers, where there is nothing before it
+	const HERE := Vector3(0.62, 1.0, 0.09)                   # behind the board, where there is nothing before it
 	var bowl := thing("bowl", 1)
 	for it: Item in k.items.duplicate():                      # another bowl behind the kitten would be what you aim at
 		if it.kind == "bowl" and it != bowl and it.global_position.distance_to(HERE) < 0.35:
@@ -111,7 +112,7 @@ func _out_of_the_way() -> void:
 	cat._on = {}
 	cat.kit.put(Vector2(HERE.x, HERE.z), 0.0, "sit")
 	var here := cat.kit.position
-	await stand(here.x, -1.10, here)
+	await stand(here.x, -(Kitchen.TABLE.y + 0.42), here)
 	var was := places()
 	await click()
 	await wait(1.6)
@@ -122,10 +123,10 @@ func _out_of_the_way() -> void:
 
 
 func _aimed_through() -> void:
-	await stand(0.2, -1.10, Vector3(0.2, 1, -0.3))
+	await stand(0.2, -(Kitchen.TABLE.y + 0.42), Vector3(0.2, 1, -0.3))
 	await wait(4.0)
 	await take(thing("mushroom"))
-	await stand(cat.kit.position.x, -1.10, cat.kit.back(0.4).origin)
+	await stand(cat.kit.position.x, -(Kitchen.TABLE.y + 0.42), cat.kit.back(0.4).origin)
 	check("with something in your hand you never aim at it", f.job not in ["pet", "feed"] and not (f._hit.get("collider") is KittenBody), [f.job, f._hit.get("collider"), f.hand().held.kind if f.hand().held else ""])
 
 
@@ -167,19 +168,19 @@ func _petted() -> void:
 	check("a click is one stroke", f.state == FlatHands.FREE and cat._purr > 4.0, [f.state, cat._purr])
 
 
-## behind the pot, where it sits most of the time, you can pet it from wherever you stand
+## beside the jar of coins you can pet it from the middle of the counter and from everywhere on that side
 func _within_reach() -> void:
 	await real_table()
 	var from := []
-	for x: float in [0.0, 0.4, -0.4, -0.7]:
+	for x: float in [0.0, -0.4, -0.7, -1.1]:
 		cat.kit.put(Cat.START, 0.1, "sit")
 		cat._bored = -99.0
-		await stand(x, -1.10, cat.kit.head().origin)
+		await stand(x, -(Kitchen.TABLE.y + 0.42), cat.kit.head().origin)
 		f.look_to(cat.kit.head().origin)
 		await wait(0.2)
 		if f.job == "pet":
 			from.append(x)
-	check("and in its favourite place you reach it from wherever you stand", from.size() == 4, from)
+	check("and in its favourite place you reach it from the middle and from there", from.size() == 4, from)
 
 
 ## a cube of beef as it comes off the board
@@ -238,7 +239,7 @@ func _snubs() -> void:
 
 func _naps() -> void:
 	await real_table()
-	await stand(0.1, -1.10, Vector3(0.1, 1, -0.3))
+	await stand(0.1, -(Kitchen.TABLE.y + 0.42), Vector3(0.1, 1, -0.3))
 	await wait(5.0)
 	var poses := {}
 	var t := 0.0
@@ -271,27 +272,29 @@ func _shut_in() -> void:
 	check("things all around it: it stays on the counter and doesn't mind", on_counter(), cat.kit.position)
 
 
-## the corner behind the slate: no walk leads out of there
+## the far corner behind the slate and the glasses
 func _behind_the_slate() -> void:
 	await real_table()
-	await stand(0.1, -1.10, Vector3(0.1, 1, -0.3))
-	cat.kit.put(Vector2(-1.32, 0.66), 0.0, "sit")
+	await stand(0.1, -(Kitchen.TABLE.y + 0.42), Vector3(0.1, 1, -0.3))
+	cat.kit.put(Vector2(-1.50, 0.40), 0.0, "sit")
 	cat._on = {}
 	cat.ways.look_at_all()
-	check("behind the slate it is shut in", cat.ways.way(cat.kit.at(), Cat.START).is_empty())
 	await wait(9.0)
-	check("  and finds its way out to you", beside(0.1) < 0.6 and on_counter(), cat.kit.position)
+	check("  and finds its way out to you", beside(0.1) < 1.05 and on_counter(), cat.kit.position)
 
 
 ## a ring round it without a gap, and you go away: it comes after you all the same
 func _hops_out() -> void:
-	const HERE := Vector2(-0.62, 0.40)
+	const HERE := Vector2(-0.72, 0.05)
 	await real_table()
+	for it: Item in k.items.duplicate():                     # the salts stand there
+		if it.global_position.y > 0.95 and absf(it.global_position.x - HERE.x) < 0.27 and absf(it.global_position.z) < 0.4:
+			k.vanish(it)
 	var ring: Array[Item] = []
 	for it in k.items.duplicate():
 		if it.kind in ["bowl", "jug", "lid"]:
 			it.global_position = Vector3(3.0 + 0.4 * ring.size(), 0.5, -3.0)
-	await stand(1.1, -1.10, Vector3(1.1, 1, -0.3))
+	await stand(1.1, -(Kitchen.TABLE.y + 0.42), Vector3(1.1, 1, -0.3))
 	cat.kit.put(HERE, 0.0, "sit")
 	for i in 8:
 		var a := TAU * i / 8.0

@@ -4,42 +4,83 @@ extends Node3D
 ## same kitchen knife, one for each cook, so that friends can cut different things at the same time. Which tool is
 ## for what nobody has to learn by heart: aim at a food with the wrong one, and the right one lights up here, see ask_for().
 ##
+## There are two such rests since 2026-12-29 (Hassan: "i was looking for the knife and it was elsewhere"): one beside the board on the cart, one on
+## the cutting table in the kitchen. Each has two kitchen knives, a long one and a cleaver. The old wide table of the checks has only the first, with all in it.
+##
 ## The rest itself is part of the cart, no thing. A tool that lies on it is `shelved`, so nothing knocks it off. Everybody sees by
 ## themselves that it lies there, nothing about it has to be said.
 
 const FILE := "res://tools/tools.glb"
-const AT := Vector3(-0.760, 0.0, -0.530)     # the middle of its foot on the counter, right beside the board. See the table in README.md
 const WIDE := 0.310                          # and how wide it is, 0.44 deep
 const SLOPE := 0.15708                       # nine degrees: it goes up away from the cook. The same numbers as in tools/art/cutting_tools.py
 const LEAN := 0.61087                        # and so far a blade lies over, on the tooth beside its notch
 const FRONT := Vector2(0.0235, -0.225)       # height and depth of its lower end
 const BUTT := 0.020                          # so far up from there lies the end of a handle
 ## A notch for each tool, from the board on. x: where its edge stands, across the rest. butt, edge: how far the end of its handle and
-## its edge are from its own middle. thick: half its blade. number: which one lies there, -1 the one the table was laid with
+## its edge are from its own middle. thick: half its blade. number: which one lies there, -1 the one the table was laid with. on: which rest, 0 the cart's.
+## cart: these come with the kitchen cart of a journey, on a rest of its own, see journey/; the open cart has the others, all in one. extra: only there
 const PLACES := [
 	{kind = "knife", number = -1, x = 0.149, butt = 0.088, edge = 0.0408, thick = 0.0028},      # four of the same: every cook has one
 	{kind = "knife", number = 6003, x = 0.110, butt = 0.088, edge = 0.0408, thick = 0.0028},
-	{kind = "knife", number = 6004, x = 0.071, butt = 0.088, edge = 0.0408, thick = 0.0028},
-	{kind = "knife", number = 6005, x = 0.032, butt = 0.088, edge = 0.0408, thick = 0.0028},
+	{on = 1, kind = "knife", number = 6004, x = 0.071, butt = 0.088, edge = 0.0408, thick = 0.0028},
+	{on = 1, kind = "knife", number = 6005, x = 0.032, butt = 0.088, edge = 0.0408, thick = 0.0028},
 	{kind = "long_knife", number = 6002, x = -0.017, butt = 0.090, edge = 0.0267, thick = 0.0022},
 	{kind = "cleaver", number = 6001, x = -0.055, butt = 0.1045, edge = 0.0808, thick = 0.0040},
+	{on = 1, cart = true, kind = "long_knife", number = 6007, x = -0.017, butt = 0.090, edge = 0.0267, thick = 0.0022},
+	{on = 1, cart = true, kind = "cleaver", number = 6006, x = -0.055, butt = 0.1045, edge = 0.0808, thick = 0.0040},
+	{on = 1, cart = true, extra = true, kind = "knife", number = 6008, x = 0.071, butt = 0.088, edge = 0.0408, thick = 0.0028},
+	{on = 1, cart = true, extra = true, kind = "knife", number = 6009, x = 0.032, butt = 0.088, edge = 0.0408, thick = 0.0028},
 ]
+const NAMES := ["rest", "rest_2"]            # what they are called in Places.COUNTER and in moves/
 const BIG := 450.0e-6                        # cubic metres: a part with a bone in it this big is work for the cleaver
 const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
 
-static var stand := Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)      # where it stands now: players may move it, see moves/on_cart.gd
+static var stand := Places.on_counter("rest")      # where the cart's stands now: players may move it, see moves/on_cart.gd
+static var stand_2 := Places.on_counter("rest_2")  # and the kitchen's
 static var gave := -100000                    # when my knife last emptied itself into a pot, milliseconds
 
 var kitchen: Kitchen
-var body: StaticBody3D
+var bodies: Array[StaticBody3D] = []         # of the rests that are there
 var _next := -1                              # the tool the hand takes as soon as the other one lies here
 var _asked := {}                             # number of a tool -> the last picture somebody needed it in
 
 
+## is there the second rest, too?
+static func two() -> bool:
+	return Places.other.is_empty()
+
+
+static func _stand(on: int) -> Transform3D:
+	return stand_2 if on else stand
+
+
+## the places that are there
+static func _places() -> Array:
+	return PLACES.filter(func(p: Dictionary) -> bool: return not p.has("extra") and (two() or not p.has("cart")))
+
+
+## what comes with the kitchen cart of a journey, on a rest that stands `there`: [kind, number, where it lies]
+static func brought(there: Transform3D) -> Array[Array]:
+	var out: Array[Array] = []
+	for p: Dictionary in PLACES:
+		if p.has("cart"):
+			out.append([p.kind, p.number, _on_rest(there, p)])
+	return out
+
+
+## on which rest this one belongs. The open cart of a journey has only the first, with all four knives in it
+static func _on(p: Dictionary) -> int:
+	return 0 if not two() else int(p.has("cart")) if Journey.on else p.get("on", 0)
+
+
 ## where the tool of this notch lies, in the world
 static func _in_notch(p: Dictionary) -> Transform3D:
-	var plank := stand * Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y))
+	return _on_rest(_stand(_on(p)), p)
+
+
+static func _on_rest(there: Transform3D, p: Dictionary) -> Transform3D:
+	var plank := there * Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y))
 	var back := Vector3(-cos(LEAN), sin(LEAN), 0.0)                                      # from its edge to its back
 	var face := Vector3(sin(LEAN), cos(LEAN), 0.0)                                       # the side one sees, turned to the board
 	return plank * Transform3D(Basis(-face, back, Vector3.FORWARD), Vector3(p.x, 0.0, BUTT + p.butt) + face * p.thick + back * p.edge)
@@ -79,7 +120,7 @@ static func right_for(food: Food) -> String:
 
 ## Is the rest itself meant, or a tool on it? Then nobody means the food that lies right beside it
 static func meant(hit: Dictionary) -> bool:
-	return hit.size() > 0 and (hit.collider is Item and hit.collider.shelved and belongs(hit.collider) or hit.collider.get_parent() is ToolRest)
+	return hit.size() > 0 and (hit.collider is Item and hit.collider.shelved and belongs(hit.collider) or hit.collider.get_parent().get_parent() is ToolRest)
 
 
 ## The long knife that lies at the spit and the butcher's second knife are others: they belong there. Below 7000 is the counter's own
@@ -88,23 +129,29 @@ static func belongs(it: Item) -> bool:
 
 
 func _ready() -> void:
-	var wood := Paint.part(FILE, "Tool_Rest")
-	wood.material_override = Paint.mat(Cards.KIT_PAINT)
-	add_child(wood)
-	body = StaticBody3D.new()
-	body.name = "Body"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var c := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(WIDE, 0.020, 0.440)
-	c.shape = box
-	c.transform = Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y)) * Transform3D(Basis(), Vector3(0, -0.010, 0.220))
-	body.add_child(c)
-	add_child(body)
-	stand = Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)
-	global_transform = stand
-	for p: Dictionary in PLACES:
+	stand = Places.on_counter("rest")
+	stand_2 = Places.on_counter("rest_2")
+	for i in 2 if two() else 1:
+		var one := Node3D.new()
+		one.name = NAMES[i]
+		var wood := Paint.part(FILE, "Tool_Rest")
+		wood.material_override = Paint.mat(Cards.KIT_PAINT)
+		one.add_child(wood)
+		var body := StaticBody3D.new()
+		body.name = "Body"
+		body.collision_layer = 1
+		body.collision_mask = 0
+		var c := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(WIDE, 0.020, 0.440)
+		c.shape = box
+		c.transform = Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y)) * Transform3D(Basis(), Vector3(0, -0.010, 0.220))
+		body.add_child(c)
+		one.add_child(body)
+		add_child(one)
+		one.global_transform = _stand(i)
+		bodies.append(body)
+	for p: Dictionary in _places():
 		if p.number > 0 and Cards.all.has(p.kind) and kitchen.thing(p.number) == null:
 			kitchen._laid.append([p.kind, p.number, _in_notch(p)])
 			kitchen.make(p.kind, p.number, _in_notch(p))
@@ -115,22 +162,37 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	stand = Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)
+	stand = Places.on_counter("rest")
+	stand_2 = Places.on_counter("rest_2")
+
+
+## the wood of one of them?
+func is_wood(o: Object) -> bool:
+	return o is StaticBody3D and o in bodies
 
 
 ## its two sides and its front lip are for lifting the whole of it; anywhere else on it a click takes the nearest tool
 func edge(p: Vector3) -> bool:
-	var q := to_local(p)
-	return absf(q.x) > WIDE * 0.5 - 0.012 or q.z < FRONT.y + 0.020
+	for body in bodies:
+		var q: Vector3 = body.global_transform.affine_inverse() * p
+		if absf(q.x) < WIDE * 0.5 + 0.03 and absf(q.z) < 0.26:
+			return absf(q.x) > WIDE * 0.5 - 0.012 or q.z < FRONT.y + 0.020
+	return false
 
 
 func counter_pieces() -> Dictionary:
-	return {rest = {at = global_transform, half = Vector2(WIDE * 0.5, 0.222), high = 0.030, body = body}}
+	var out := {}
+	for i in bodies.size():
+		out[NAMES[i]] = {at = bodies[i].global_transform, half = Vector2(WIDE * 0.5, 0.222), high = 0.030, body = bodies[i]}
+	return out
 
 
-func counter_piece_at(_piece: String, to: Transform3D) -> void:
-	stand = to
-	global_transform = to
+func counter_piece_at(piece: String, to: Transform3D) -> void:
+	if piece == NAMES[1]:
+		stand_2 = to
+	else:
+		stand = to
+	bodies[NAMES.find(piece)].get_parent().global_transform = to
 
 
 func _tools() -> Array[Item]:
@@ -170,13 +232,16 @@ func tool_of(kind: String, here := Vector3.INF) -> Item:
 
 
 ## is this place on the rest, or right beside it?
-func over(p: Vector3) -> bool:
-	var q := to_local(p)
-	return absf(q.x) < WIDE * 0.5 + 0.015 and absf(q.z) < 0.24 and q.y > -0.01 and q.y < 0.16
+func over(p: Vector3, on := -1) -> bool:
+	for i in bodies.size():
+		var q: Vector3 = bodies[i].global_transform.affine_inverse() * p
+		if (on < 0 or on == i) and absf(q.x) < WIDE * 0.5 + 0.015 and absf(q.z) < 0.24 and q.y > -0.01 and q.y < 0.16:
+			return true
+	return false
 
 
 func seat(it: Item, at: Vector3) -> Vector3:
-	return home_of(it).origin if belongs(it) and over(at) else at
+	return home_of(it).origin if belongs(it) and over(at, _on(_notch(it))) else at
 
 
 ## The one in the hand goes back to its place, and then the hand takes this one instead, if there is one
@@ -210,9 +275,10 @@ func _process(dt: float) -> void:
 		if f and f.state == FlatHands.FREE and it and it.holders.is_empty():
 			f._spot = it.global_position
 			f._start_take(it)
-	if Moves.at(kitchen) and Moves.at(kitchen).cart.up.has("rest"):      # somebody carries it, with all that lies in it
-		return
+	var up: Dictionary = Moves.at(kitchen).cart.up if Moves.at(kitchen) else {}
 	for it in _tools():
+		if up.has(NAMES[_on(_notch(it))]):                          # somebody carries its rest, with all that lies in it
+			continue
 		if it.holders or it.inside or it.carrier:
 			continue
 		var to := home_of(it)

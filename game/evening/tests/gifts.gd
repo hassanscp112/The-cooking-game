@@ -30,7 +30,8 @@ func _only_soup() -> void:
 	_nobody()
 	check("nothing is there yet but soup", not y.everything and e.can().makes == ["soup"] and not k.has_node("Mortars") and not k.has_node("Tea"), [e.can().makes, k.parts.map(func(p: Node) -> String: return p.name)])
 	check("a few foods for soup", "carrot" in e.can().foods and "oil" not in e.can().foods and "honey" not in e.can().foods, e.can().foods)
-	check("first a sack", y.next_one() == "sack_1", y.next_one())
+	check("first something to sit on", y.next_one() == "cushions", y.next_one())
+	check("nobody brings what the village sells", Worth.gifts().filter(func(o: Dictionary) -> bool: return o.has("shop")).size() == 14)
 	check("two places are empty", y.room() == 0)
 
 
@@ -60,7 +61,7 @@ func _on_its_back() -> void:
 	await wait(0.3)
 	g.next_kind = ""
 	g.crowd.on = false
-	check("somebody comes with it", y.slots[0].get("id") == "sack_1" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
+	check("somebody comes with it", y.slots[0].get("id") == "cushions" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
 	var n: int = g.who.keys()[0]
 	var t: Traveler = g.who[n]
 	await wait(1.0)
@@ -76,8 +77,11 @@ func _on_its_back() -> void:
 	print("       the traveler was %.2f m away" % t.global_position.distance_to(Gifts.spot(0).origin))
 	check("nobody walks through it", k.blocks.any(func(b: Vector3) -> bool: return b == y._shown[0].block))
 	check("and goes on to its seat", await until(func() -> bool: return t.state == "waiting", 60.0), t.state)
-	check("the next one is something else", y.next_one() == "tea", y.next_one())
-	await stand(-1.2, 6.0, y.middle(0))
+	check("the next one is something else", y.next_one() == "sack_8", y.next_one())
+	await stand(y.middle(0).x, y.middle(0).z - 2.2, y.middle(0))
+	y._take_away(0)                                          # an older cart, where somebody had brought a sack with garlic and oil
+	here(0, "sack_1", "lantern")
+	check("the next one is still the same", y.next_one() == "cushions", y.next_one())
 	check("looking at it shows the note", await until(func() -> bool: return e.papers.reading == Papers.GIFT and e.papers._in > 0.9, 2.0), [e.papers.reading, e.papers._in])
 
 
@@ -178,7 +182,7 @@ func _to_its_place() -> void:
 	await wait(0.2)
 	check("the bundle is gone, the place by the road empty", y.slots[0].is_empty() and k.thing(Gifts.FIRST) == null and y.room() == 0 and y._flag == null)
 	check("and there are oil and pepper", "oil" in e.can().foods and "black_pepper" in e.can().foods, e.can().foods)
-	check("the next is on its way soon", y.next_one() == "tea", y.next_one())
+	check("the next is on its way soon", y.next_one() == "cushions", y.next_one())
 
 
 ## the short way, for what has been tried above
@@ -310,7 +314,7 @@ func _everything() -> void:
 	await start_again()
 	_nobody()
 	check("a cart to try things out: all ways of cooking are there", y.everything and k.has_node("Mortars") and "honey" in e.can().foods and "oil" in e.can().foods, e.can())
-	check("small things still come", y.next_one() == "bowls", y.next_one())
+	check("small things still come, and it has all bowls", y.next_one() == "cushions" and "bowls" in y.owned and "bowls_2" in y.owned and k.items.filter(func(i: Item) -> bool: return i.kind == "bowl").size() >= 10, [y.next_one(), y.owned])
 	var can := e.can().merged({day = 99}, true)
 	var never := Wishes.all().keys().filter(func(w: String) -> bool: return not Wishes.all()[w].get("like", false) and not Wishes.fits(Wishes.all()[w], Wishes.all()[w].get("by", [""])[0], can) and w != "tea_mint")      # that one waits until somebody has found mint in the forest
 	check("and every wish may come up with all of it", never.is_empty(), never)

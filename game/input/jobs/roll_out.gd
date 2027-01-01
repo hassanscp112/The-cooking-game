@@ -91,3 +91,8 @@ func _in(way: Vector2) -> Vector2:
 func end(_moved: float, _seconds: float) -> void:
 	if is_instance_valid(_d):
 		(f.cook.kitchen.get_node("Bakery") as Bakery).done(_d)
+
+
+## it rolls a hair above the wood: pushed off from that it would press the dough a third less
+func knows_its_way() -> bool:
+	return true

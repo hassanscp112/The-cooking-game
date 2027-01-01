@@ -24,8 +24,8 @@ func hover(_dt: float) -> Variant:
 
 
 func _pose(high: float) -> Transform3D:
-	var o: Item = f.over if f.over else _bowl
-	var p := (o.global_position if is_instance_valid(o) else f.hand().aim.origin) + Vector3.UP * high
+	var o: Variant = f.over if f.over else _bowl
+	var p: Vector3 = (o.global_position if is_instance_valid(o) else f.hand().aim.origin) + Vector3.UP * high
 	return Transform3D(f._turned(p, false), p)
 
 

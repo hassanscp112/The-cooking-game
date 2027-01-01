@@ -8,14 +8,20 @@ const Helpers = preload("res://tests/yum.gd")
 
 var y: Yum
 var _body: Runner
+var _cups := {}
 
 
 func _process(dt: float) -> void:
 	super(dt)
 	for f: Friend in friends.values():                       # nobody is there to lift the cup
 		var it := f.hands[0].held
-		if it and y and y.toasts.has(it.id) and f.news:
-			f.lifted = Transform3D(Basis(Vector3.UP, f.y), y.toasts[it.id][0]) * f.hands[0].grip
+		if it and y and f.news and it.kind in ["bowl", "glass"]:
+			var to := f.head + Basis(Vector3.UP, f.y) * Vector3(0.17, -0.46, -0.36)      # level before its chest, as a player's own hand has it
+			if y.toasts.has(it.id):
+				to = y.toasts[it.id][0]
+			var was: Vector3 = _cups.get(it.id, to)
+			_cups[it.id] = was.lerp(to, 1.0 - exp(-9.0 * dt))
+			f.lifted = Transform3D(Basis(Vector3.UP, f.y), _cups[it.id]) * f.hands[0].grip
 		else:
 			f.lifted = null
 	if _body:
@@ -58,6 +64,13 @@ func _do(c: String) -> void:
 	match w[0]:
 		"body":
 			_body = Runner.wear(me, int(w[1]) if w.size() > 1 else 0)
+			me.runner = _body                                      # as on a friend's screen: the arms begin at this body, not at your own eyes
+			me.sleeve.shader = preload("res://travelers/sleeve.gdshader")
+			for h: Hand in me.hands:
+				var skin := h._model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+				var there := (load(h._model.scene_file_path) as PackedScene).instantiate()
+				skin.mesh = Hand._covered((there.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
+				there.free()
 			me.camera.visible = false
 		"hold_me":
 			_put(me.hands[0], _make(w[1]))
@@ -112,6 +125,19 @@ func _do(c: String) -> void:
 		"heads":                                              # the eyes and the figure's own hood, over the seat
 			for f: Friend in friends.values():
 				print("LOG head ", f.head, " figure ", f.runner.transform * f.runner.puppet.bones.transform * f.runner.puppet.place[f.runner.puppet.at.head], " ", f.runner.puppet.rest[f.runner.puppet.at.head])
+		"arms":                                               # how each arm lies: from the shoulder, seen from the body (right, up, back)
+			for o: Cook in k.cooks.values():
+				for h in o.hands:
+					var b := (o.runner as Runner).transform.basis.inverse() if o.runner else Basis()
+					var s := o.shoulder(h.side)
+					print("LOG arm ", o.peer, " ", h.side, " elbow ", (b * (h.elbow - s)).snappedf(0.01), " wrist ", (b * (h.shown * Hand.WRIST - s)).snappedf(0.01), " hand's way ", (b * h.shown.basis.z).snappedf(0.01), " upper ", snappedf(h.elbow.distance_to(s), 0.01))
+		"laps":                                               # laps NAME: everybody who sits there, one picture each from before their knees
+			for t: Traveler in g.who.values():
+				var from := t.global_transform * Vector3(0.45, 1.05 * t.puppet.small + 0.15, -1.55)
+				var on := t.global_transform * Vector3(0, 0.68 * t.puppet.small, -0.1)
+				await super("cam %f %f %f %f %f %f 50" % [from.x, from.y, from.z, on.x, on.y, on.z])
+				await get_tree().create_timer(0.15).timeout
+				await super("shot %s%d" % [w[1], t.number])
 		"where":
 			for i in 2:
 				for m: float in [0.6, 1.2, 1.8, 2.4]:

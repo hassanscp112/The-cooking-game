@@ -9,10 +9,15 @@ const STEP := 0.3                                            # so far one may wa
 
 var _all := []                                               # each: [node, its box, its shapes from fine to plain, from where on, which one it wears]
 var _from := Vector3.INF
+var haste := 1.0:                                            # so many times further away everything counts: indoors on a weak phone, where walls hide most of it
+	set(v):
+		if v != haste:
+			haste = v
+			_from = Vector3.INF
 
 
-func add(n: MeshInstance3D, plainer: Array) -> void:
-	_all.append([n, n.global_transform * n.get_aabb() if n.is_inside_tree() else n.transform * n.get_aabb(), [n.mesh] + plainer, FROM[String(n.name).get_slice("_", 0)], 0])
+func add(n: MeshInstance3D, plainer: Array, from := []) -> void:
+	_all.append([n, n.global_transform * n.get_aabb() if n.is_inside_tree() else n.transform * n.get_aabb(), [n.mesh] + plainer, from if from else FROM[String(n.name).get_slice("_", 0)], 0])
 
 
 func _enter_tree() -> void:
@@ -31,10 +36,10 @@ func _look() -> void:
 	if at.distance_squared_to(_from) < STEP * STEP:
 		return
 	_from = at
-	var sharp := 0.5 if get_viewport().use_xr else 1.0       # glasses show finer dots
+	var sharp := 0.5 if get_viewport().use_xr else haste       # glasses show finer dots
 	for one: Array in _all:
 		var box: AABB = one[1]
-		var way := at.distance_to(at.clamp(box.position, box.end)) * sharp
+		var way := maxf(at.distance_to(at.clamp(box.position, box.end)), 3.0 if haste > 1.0 else 0.0) * sharp      # indoors nothing of it stands before one's feet
 		var k := 0
 		while k < one[3].size() and k + 1 < one[2].size() and way >= one[3][k]:
 			k += 1

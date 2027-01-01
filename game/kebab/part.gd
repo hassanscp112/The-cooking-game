@@ -44,10 +44,10 @@ var shapes := {
 	lamb = {from = -0.0755, to = 0.0755, volume = 7.076e-04, spine = [Vector3(0.0043, 0.0298, 0.0242), Vector3(0.0062, 0.0298, 0.0325), Vector3(0.0073, 0.0298, 0.0362), Vector3(0.0077, 0.0298, 0.0386), Vector3(0.0072, 0.0298, 0.0404), Vector3(0.0059, 0.0298, 0.0410), Vector3(0.0040, 0.0298, 0.0411), Vector3(0.0016, 0.0298, 0.0405), Vector3(-0.0010, 0.0298, 0.0399), Vector3(-0.0034, 0.0298, 0.0392), Vector3(-0.0055, 0.0298, 0.0394), Vector3(-0.0069, 0.0298, 0.0398), Vector3(-0.0076, 0.0298, 0.0387), Vector3(-0.0075, 0.0298, 0.0361), Vector3(-0.0065, 0.0298, 0.0314), Vector3(-0.0048, 0.0298, 0.0226)], wide = Vector2(1.22, 0.90)},
 	tail_fat = {from = -0.0627, to = 0.0627, volume = 3.647e-04, spine = [Vector3(0.0047, 0.0185, 0.0253), Vector3(0.0039, 0.0185, 0.0294), Vector3(0.0029, 0.0185, 0.0303), Vector3(0.0017, 0.0185, 0.0309), Vector3(0.0004, 0.0185, 0.0314), Vector3(-0.0010, 0.0185, 0.0315), Vector3(-0.0023, 0.0185, 0.0312), Vector3(-0.0034, 0.0185, 0.0309), Vector3(-0.0043, 0.0185, 0.0304), Vector3(-0.0049, 0.0185, 0.0299), Vector3(-0.0051, 0.0185, 0.0300), Vector3(-0.0050, 0.0185, 0.0302), Vector3(-0.0045, 0.0185, 0.0302), Vector3(-0.0037, 0.0185, 0.0295), Vector3(-0.0027, 0.0185, 0.0282), Vector3(-0.0014, 0.0185, 0.0247)], wide = Vector2(1.52, 0.74)},
 }
-## on the shelf behind the butcher's block
+## on the shelf behind the butcher's block. The butcher in the village sells both by themselves: without a block they stand at the shelf wagon
 var crates := {
-	lamb = {at = _shelf(-0.168, 3.0), floor = SHELF, places = [[0.002, 0.094, 0.002, 0, 80, 0]], heap = {many = [[2, 1, 0.024, 0.140, 0.0]], turn = 7.0, tip = 3.0}},
-	tail_fat = {at = _shelf(0.168, -4.0), floor = SHELF, places = [[-0.070, 0.080, 0.002, 0, 12, 4], [0.066, 0.079, 0.006, 0, -9, -3]], heap = {many = [[3, 2, 0.016, 0.092, 0.104], [2, 2, 0.046, 0.128, 0.104]], turn = 9.0, tip = 4.0}},
+	lamb = {at = _shelf(-0.168, 3.0), floor = SHELF, needs = "Manqal", without = {by = "end_right", at = Vector3(1.31, 0.24, 0), under = 5}, places = [[0.002, 0.094, 0.002, 0, 80, 0]], heap = {many = [[2, 1, 0.024, 0.140, 0.0]], turn = 7.0, tip = 3.0}},
+	tail_fat = {at = _shelf(0.168, -4.0), floor = SHELF, needs = "Manqal", without = {by = "end_right", at = Vector3(1.31, 0.55, 0), under = 3}, places = [[-0.070, 0.080, 0.002, 0, 12, 4], [0.066, 0.079, 0.006, 0, -9, -3]], heap = {many = [[3, 2, 0.016, 0.092, 0.104], [2, 2, 0.046, 0.128, 0.104]], turn = 9.0, tip = 4.0}},
 }
 
 

@@ -300,6 +300,8 @@ func show_brew(b: Brew, dt: float) -> void:
 	_both("wells", flow.wells)
 	var film := smoothstep(0.0, 0.0006, b.grease() * 1e-6 / (PI * wide * wide)) * (1.0 - oily)      # so thick the oil would lie on it, metres
 	mat.set_shader_parameter("golden", film)
+	var e := b.eye()
+	mat.set_shader_parameter("fat_is", Vector3(e.r / Broths.EYE.r, e.g / Broths.EYE.g, e.b / Broths.EYE.b))
 	_float_eyes(maxf(b.fat() * (1.0 - oily), film), film, dt)              # no eyes of fat in fat
 
 

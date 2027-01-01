@@ -238,7 +238,7 @@ function mood(m) {
   sky.color.set(o.sky); sky.groundColor.set(o.gr);
   back.color.set(o.back); back.intensity = o.bi;
   lamps.forEach((l, i) => { l.intensity = (l.castShadow ? o.lamp : o.lamp2 ?? o.lamp) * (on['Lantern_' + (i + 1)] === false ? 0 : 1); });
-  fire.intensity = fire2.intensity = on.Stove === false ? 0 : o.fire;
+  fire.intensity = fire2.intensity = on.Stove === false || !node.Stove ? 0 : o.fire;
   camp.intensity = o.camp;
   for (const k in mats) if (k.endsWith('_Glow')) mats[k].emissiveIntensity = o.glow;
   poke();
@@ -267,7 +267,7 @@ let boxes = [];
 function show(i, v) {
   const [, names, swap] = PARTS[i];
   for (const n of names) { on[n] = v; if (node[n]) node[n].visible = v; }
-  if (swap && node[swap]) node[swap].visible = !v;
+  if (swap && node[swap]) node[swap].visible = !v || !node[names[0]];
   if (i === 0 && !v) for (const k of [1, 2]) { boxes[k].checked = false; show(k, false); }   // pots need the stove
   if ((i === 1 || i === 2) && v && on.Stove === false) { boxes[0].checked = true; show(0, true); }
   mood(S.mood);
@@ -282,7 +282,7 @@ $('all').addEventListener('click', () => every(true));
 // ------------------------------------------------------------- views
 const VIEWS = {
   Front: [[-3.7, 2.0, 6.25], [.12, 1.55, 0], 38],
-  'Cook’s side': [[4.0, 2.3, -5.8], [0, 1.4, 0], 38],
+  'Cook’s side': [[4.2, 2.35, -6.4], [0, 1.6, 0], 38],
   'Cook’s eyes': [[.42, 1.66, -1.38], [.42, 1.13, .35], 66],
   Stove: [[.28, 1.78, -1.05], [.98, 1.2, -.1], 42],
   Wheel: [[1.9, .9, 2.2], [.86, .5, .5], 36],
@@ -313,8 +313,8 @@ addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
-// the light cart as the game uses it: with the straw roof, with the dark wood roof, and as it was before
-const FILES = { straw: ['straw.glb', 6e6] };
+// the light carts as the game uses them: the one of 29 December, and the first, deeper one with its own gear
+const FILES = { thin: ['thin.glb', 5e6], straw: ['straw.glb', 6e6] };
 const models = {};
 let shown = '';
 function dressUp(g, kind) {
@@ -343,7 +343,13 @@ function use(kind) {
   for (const k in node) delete node[k];
   Object.assign(node, m.nodes);
   document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === kind));
-  boxes.forEach((b, i) => show(i, b.checked));
+  boxes.forEach((b, i) => { b.parentElement.hidden = !PARTS[i][1].some(n => node[n]); show(i, b.checked); });
+  $('gear').hidden = !node.Stove;
+  const stove = document.querySelector('#views [data-v=Stove]');
+  stove.hidden = !node.Stove;
+  if (!node.Stove && stove.getAttribute('aria-pressed') === 'true') view('Front');
+  lamps.forEach((l, i) => { const n = node['Lantern_' + (i + 1)]; if (n) l.position.set(n.position.x, n.position.y - .26, n.position.z); });
+  poke();
 }
 function load(kind) {
   if (models[kind]) { use(kind); return Promise.resolve(); }
@@ -361,7 +367,7 @@ function load(kind) {
 document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => load(b.dataset.m)));
 size();
 view('Front');
-load(q.get('m') || 'straw').then(() => {
+load(q.get('m') || 'thin').then(() => {
   mood(S.mood);
   if (q.has('shot')) window.shot = async o => {
     if (o.m) await load(o.m);

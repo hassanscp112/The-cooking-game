@@ -269,7 +269,7 @@ func tell(what: String, a: Array) -> void:
 
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _hear(what: String, a: Array) -> void:
-	if a.is_empty() or not a[0] is int:
+	if a.is_empty() or not a[0] is int or not kitchen.knows():
 		return
 	var who := multiplayer.get_remote_sender_id()
 	var it := kitchen.thing(a[0])
@@ -393,7 +393,7 @@ func _unhood(c: Catch, ids: Array, v: Vector3) -> void:
 		t = t * Transform3D(Basis(Vector3.BACK, 1.35), Vector3.ZERO)      # it lies down on its side
 		var n := kitchen.make(Catch.FOODS[c.kind], ids[i], t)
 		n.set_boss(who)
-		n.home = Transform3D(Basis(), Vector3(-0.3 + 0.25 * i, Kitchen.TOP + 0.1, 0.1))
+		n.home = Transform3D(Basis(), Places.on_counter("tray_1", 0.1).origin + Vector3(-0.15 + 0.25 * i, 0, 0))
 	var h := kitchen.make("used_helmet" if c.kind == "catch_old" else "used_hood", ids[-1], c.global_transform * Transform3D(Basis(), Vector3(0, 0, -c.long * 0.5 - 0.05)))
 	h.set_boss(who)
 	(h as UsedHood).wear(c.hue)

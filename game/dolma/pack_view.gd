@@ -2,13 +2,14 @@ class_name PackView
 extends Node3D
 ## What one sees of a packed pot, or of the cake on the tray.
 
-const DROP := 0.16               # seconds a piece needs from the hand into its place
+const DROP := 0.13               # seconds a piece settles where a hand has laid it, or slides from a turner
 
 var pack: Pack
 var rolls: WrapsView
 var cups: VegView                # vegetables and ribs, once there are any
 var _born: Array[float] = []
-var _from: Array[Vector3] = []
+var _from: Array[Transform3D] = []
+var _hops: Array[float] = []
 var _wait := 0.0
 var _deep := false
 var _small := false              # a portion on a plate, seen from near
@@ -76,13 +77,27 @@ func _box() -> void:
 
 ## the newest pieces fall from here, in the vessel's space. `each`: or every one from a place of its own
 func falls(many: int, from: Vector3, each: Array[Vector3] = []) -> void:
-	while _born.size() < pack.what.size():
-		_born.append(9.0)
-		_from.append(Vector3.ZERO)
+	_room_for_all()
 	for i in range(maxi(0, pack.what.size() - many), pack.what.size()):
 		_born[i] = 0.0
+		_hops[i] = 0.03
 		var k := i - (pack.what.size() - many)
-		_from[i] = each[k] if k >= 0 and k < each.size() else from
+		_from[i] = Transform3D(pack.at[i].basis, each[k] if k >= 0 and k < each.size() else from)
+
+
+## a hand has just laid the newest one down: it was there, in the vessel's space
+func laid(from: Transform3D) -> void:
+	_room_for_all()
+	_born[-1] = 0.0
+	_hops[-1] = 0.0
+	_from[-1] = from.orthonormalized()
+
+
+func _room_for_all() -> void:
+	while _born.size() < pack.what.size():
+		_born.append(9.0)
+		_from.append(Transform3D())
+		_hops.append(0.0)
 
 
 ## The pot comes off, and everything moves to its new place as soon as it is free: the pot's rim passes it at `speed` metres a second
@@ -147,6 +162,7 @@ func frame(dt: float, near: bool) -> void:
 	if _born.size() > pack.what.size():
 		_born.resize(pack.what.size())
 		_from.resize(pack.what.size())
+		_hops.resize(pack.what.size())
 	if _ran < 1.0 or pack.changed:
 		_runs(dt)
 	if not busy and not pack.changed and (_wait > 0.0 or not near):
@@ -166,7 +182,10 @@ func draw() -> void:
 		var t := pack.at[i]
 		if i < _born.size() and _born[i] < DROP:
 			var e := clampf(_born[i] / DROP, 0.0, 1.0)
-			t.origin = _from[i].lerp(t.origin, e) + Vector3.UP * 0.03 * sin(e * PI)
+			var b := _from[i].basis
+			if b.x.dot(t.basis.x) < 0.0 and pack.what[i].rolled():             # a roll has no front: it turns the short way
+				b = b * Basis(Vector3.UP, PI)
+			t = Transform3D(Basis(b.get_rotation_quaternion().slerp(t.basis.get_rotation_quaternion(), e)), _from[i].origin.lerp(t.origin, e) + Vector3.UP * _hops[i] * sin(e * PI))
 		if _free >= 0.0 and i < _was.size():
 			t = _path(_was[i], t, _go[i] if i < _go.size() else 0.0)
 		if cups == null and not w.rolled():

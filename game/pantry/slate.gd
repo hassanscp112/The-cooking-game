@@ -4,8 +4,7 @@ extends Node3D
 ## for every bowl. At the top: a bowl and how many bowls went out today, a coin and what came in for them. The evening's part tells it the
 ## coins and wipes it every morning (day_is). Every player has the same one.
 
-const AT := Vector3(-1.30, Kitchen.TOP, 0.42)
-const FACES := -0.66                         # turned towards the cook, radians
+const HANGS := 0.30                          # so high over the counter its lower edge: between the two posts at your right hand
 const SIZE := Vector2(0.38, 0.46)
 const DOTS := Vector2i(76, 92)
 const LINES := 7                             # so many fit; then the oldest ones make room
@@ -43,6 +42,7 @@ var meals := []                              # [what is in it, bowls served], th
 var coins := 0
 var _img := Image.create(DOTS.x, DOTS.y, false, Image.FORMAT_RGB8)
 var _tex: ImageTexture
+var _holds := {}                             # what holds it -> [what one sees of that, what hands feel of it], see held_by()
 
 
 ## everything it can draw, in the order in which it stands in a line
@@ -57,7 +57,7 @@ static func order() -> Array:
 
 func _ready() -> void:
 	order()
-	transform = Transform3D(Basis(Vector3.UP, FACES) * Basis(Vector3.RIGHT, 0.16), AT)
+	transform = Places.on_counter("slate", HANGS) if Places.other.is_empty() else Places.on_counter("slate") * Transform3D(Basis(Vector3.RIGHT, 0.16))
 	_draw()
 	_tex = ImageTexture.create_from_image(_img)
 	var m := ShaderMaterial.new()
@@ -103,9 +103,47 @@ func _ready() -> void:
 	c.position.y = b.size.y * 0.5
 	body.add_child(c)
 	add_child(body)
+	_holds.strut = [leg, null]
+	var reach := absf(ThinCart.post(-1.0, 1.0).z) - ThinCart.post_half() + 0.004      # from its middle to the posts of the cart
+	var top := h + 0.057                                     # its upper edge
+	var g := Joinery.new()
+	g.rod(Vector3(-reach, top + 0.028, 0), Vector3(reach, top + 0.028, 0), 0.014, 0.33)
+	for s: float in [-0.13, 0.13]:                           # two iron straps round the rail, nailed to the frame
+		for z: float in [-0.0155, 0.0155]:
+			g.metal.box(Vector3(s, top + 0.008, z), Vector3(0.007, 0.036, 0.0018), 0.9)
+		g.metal.box(Vector3(s, top + 0.0435, 0), Vector3(0.007, 0.0018, 0.0173), 0.9)
+	_hold("rail", g, body, Vector3(reach, 0.014, 0.014), Vector3(0, top + 0.028, 0))
+	g = Joinery.new()
+	g.box(Vector3(0, (h - 0.03 - HANGS) * 0.5, 0.031), Vector3(0.019, (h - 0.03 + HANGS) * 0.5, 0.016), 0.33)
+	g.metal.box(Vector3(0, -HANGS + 0.010, 0.031), Vector3(0.030, 0.010, 0.026), 0.9)      # its iron shoe
+	_hold("post", g, body, Vector3(0.019, HANGS * 0.5, 0.016), Vector3(0, -HANGS * 0.5, 0.031))
+	held_by("rail" if Places.other.is_empty() else "strut")
 	var guests := kitchen.get_node_or_null("Guests")
 	if guests:
 		guests.served.connect(_on_served)
+
+
+func _hold(what: String, g: Joinery, body: StaticBody3D, half: Vector3, at: Vector3) -> void:
+	var n := Node3D.new()
+	n.name = what.capitalize()
+	g.show_on(n)
+	add_child(n)
+	var c := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = half * 2.0
+	c.shape = b
+	c.position = at
+	body.add_child(c)
+	_holds[what] = [n, c]
+
+
+## It never floats: "rail" between the two posts of the food cart, "post" of its own, HANGS high, where there are none, "strut" on the old wide table of the checks
+func held_by(what: String) -> void:
+	for w: String in _holds:
+		for m: Node in [_holds[w][0]] + (_holds[w][0] as Node).find_children("*", "MeshInstance3D", true, false):
+			m.visible = w == what
+		if _holds[w][1]:
+			_holds[w][1].disabled = w != what
 
 
 ## only the host knows it first

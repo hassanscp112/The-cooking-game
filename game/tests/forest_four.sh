@@ -4,11 +4,12 @@
 # They wait for each other (`meet`) before they are compared: a slow machine had them look seconds apart, at different moments.
 #   tests/forest_four.sh            (needs `godot` on the path; about 45 seconds)
 cd "$(dirname "$0")/.."
+export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 150 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; until 3; wait 1; beside 39502 .75 -.5 .5; wait .3; click; wait .9; trunk 0 1 .6; wait .5; down; wait 9; up; wait 1; until 4; meet ride 4; wait 1; forest riding; meet ridden 4; meet still 4; wait 1; forest end; meet over 4; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 3; wait 1; stick 1; wait .2; down; wait .8; up; wait 1; stick 5; wait .2; down; wait .8; up; wait 1; go -1.2 3.2; to 0 .3 4.16 .4; wait .3; see; click; wait 2; barrow 0 -3.4 9.4 -1.57; wait 1; meet barrow 2; wait 5; until 4; wait 2; walk 0 -1 .8; wait 2.2; meet ride 4; wait 1; forest riding; meet ridden 4; walk 0 -1 .3; wait .3; click; wait 3; meet still 4; wait 1; forest end; meet over 4" b &
+play "wait 1; join 127.0.0.1; until 3; wait 1; stick 7; wait .2; down; wait .8; up; wait 1; stick 5; wait .2; down; wait .8; up; wait 1; go -1.2 3.2; to 0 .3 4.16 .4; wait .3; see; click; wait 2; barrow 0 -3.4 9.4 -1.57; wait 1; meet barrow 2; wait 5; until 4; wait 2; walk 0 -1 .8; wait 2.2; meet ride 4; wait 1; forest riding; meet ridden 4; walk 0 -1 .3; wait .3; click; wait 3; meet still 4; wait 1; forest end; meet over 4" b &
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 3; wait 1; beside 39510 -.2 .8 .5; wait .3; see; click; wait 1; find mint 0 .5; wait .3; see; down; wait 2.5; up; wait 5; go -3.0 7.6; meet barrow 2; wait .5; beside 39520 -.2 -.95 .4; wait .3; see; click; wait .8; until 4; meet ride 4; wait 1; forest riding; meet ridden 4; wait .4; walk 1 0 .3; wait 3; meet still 4; wait 1; forest end; meet over 4" c &
 sleep 16

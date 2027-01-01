@@ -4,16 +4,28 @@ extends Node3D
 ## The place owns the fire (world/clearing.gd), the liquids fill the pot (liquid/liquids.gd); this is what stands and hangs there.
 
 const MODEL := "res://tripod/tripod.glb"
+const POT := 39803               # its number, the same for everybody; nobody else gives it away
 const PIVOT := 1.93              # the same numbers as in tools/art/tripod.py
 const CROSS := 2.0
 const FOOT := 1.05
-const TURN := [50.0, 148.0, 270.0]
+const TURNED := 160.0            # the wide gap between two of the poles looks to the cart: there the cook stands
+const TURN := [250.0, 348.0, 110.0]
 const PASS := 0.060
 
 var kitchen: Kitchen
 var pot := Hung.new()
 var _shine := OmniLight3D.new()
 var _fire: OmniLight3D
+
+
+## Every ladle looks like this, whenever it is made: with any other picture on it, its handle is all patches
+static func spoon() -> ShaderMaterial:
+	if _spoon == null:
+		_spoon = iron("res://assets/scans/wood.png")
+	return _spoon
+
+
+static var _spoon: ShaderMaterial
 
 
 static func iron(third := "") -> ShaderMaterial:
@@ -38,12 +50,12 @@ func _ready() -> void:
 		for i in 3:
 			m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % part[1][i]))
 		m.set_shader_parameter("tint", part[2])
-		_still(part[0], m, night)
+		_still(part[0], m, night).rotation_degrees.y = TURNED
 	var rope := ShaderMaterial.new()
 	rope.shader = preload("res://look/scan.gdshader")
 	for t in ["tile_a", "tile_b", "tile_c"]:
 		rope.set_shader_parameter(t, preload("res://tripod/rope.png"))
-	_still("Lashing", rope, night)
+	_still("Lashing", rope, night).rotation_degrees.y = TURNED
 	_shine.light_color = Color("ffa050")                      # what the flames round the belly throw into the soup, on the ladle and the hands
 	_shine.omni_range = 1.1
 	_shine.omni_attenuation = 0.8
@@ -53,24 +65,21 @@ func _ready() -> void:
 	_fire = night.fire if night else null
 	_solid()
 	pot.top = position + Vector3(0, PIVOT, 0)
-	pot.setup("cauldron", kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), pot.hanging(Vector2.ZERO), kitchen)
+	pot.setup("cauldron", POT, pot.hanging(Vector2.ZERO), kitchen)
 	kitchen.add_item(pot)
 	var metal := iron()
 	pot.skin.material_override = metal
 	pot.chain = _still("Chain", metal, null)
 	pot.chain.position = Vector3(0, PIVOT, 0)
 	pot.chain.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var spoon := iron("res://assets/scans/wood.png")
-	for m: ShaderMaterial in [metal, spoon]:
+	for m: ShaderMaterial in [metal, spoon()]:
 		if night:
 			night.lit(m)
 		m.set_shader_parameter("fire_at", position + Vector3(0, 0.30, 0))
 	for it in kitchen.items:
 		if it.kind == "ladle" and not it.has_meta("on_table") and it.id < 1000:      # the cart's own: the bakers have another one
-			it.skin.material_override = spoon
-			it.skin.layers = 2
 			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests
-			it.home = pot.global_transform * pot.leaning(it, Vector3(-1, 0, -0.8).normalized())
+			it.home = pot.global_transform * pot.leaning(it, pot.waits())
 			it.global_transform = it.home
 
 
@@ -99,9 +108,12 @@ func _solid() -> void:
 	for i in 3:                                              # the place keeps people out of the fire, this only off the feet
 		var a := deg_to_rad(TURN[i])
 		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT, position.z - cos(a) * FOOT, 0.27))
+		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT * 0.76, position.z - cos(a) * FOOT * 0.76, 0.22))      # they lean inwards: at your belly's height the pole is here
 
 
 func _process(_dt: float) -> void:
+	if not is_instance_valid(pot):                           # nobody takes it away, but if it ever is gone the rest goes on
+		return
 	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * (0.55 + 0.5 * Hung.heat(pot.lift))
 	_shine.position.y = 1.35 + pot.lift
 
@@ -109,10 +121,11 @@ func _process(_dt: float) -> void:
 ## how hot it is under a vessel, 0 to 1
 func heat_under(v: Item) -> float:
 	var p := v.global_position - position
-	if v == pot:
-		return Clearing.fire_power() * Hung.heat(pot.lift)
+	if is_instance_valid(pot) and v == pot and pot.where == "chain":
+		return Clearing.fire_power() * Hung.heat(pot.lift) if pot.top.distance_to(position) < 3.0 else 0.0      # on a journey it may hang somewhere else
 	return Clearing.fire_power() * smoothstep(1.3, 0.7, p.y) if Vector2(p.x, p.z).length() < 0.45 else 0.0
 
 
 func tidy() -> void:
-	pot.calm()
+	if is_instance_valid(pot):
+		pot.calm()

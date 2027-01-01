@@ -148,7 +148,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game. Parts add theirs: `var same := {veal_leg = "beef"}` in their part.gd
-static var SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", loaf = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp", shabbout = "carp"}
+static var SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", loaf = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", duck = "chicken", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp", shabbout = "carp"}
 
 static var _lines := {}
 
@@ -164,6 +164,9 @@ static func has(kind: String) -> bool:
 ## the whole line, with everything filled in that it doesn't say. Never change what comes back
 static func line(kind: String) -> Dictionary:
 	var name_: String = SAME.get(kind, kind)
+	var cut := kind.begins_with("cut_") and name_ != kind
+	if cut and _lines.has(kind):
+		return _lines[kind]
 	if not _lines.has(name_):
 		if not ALL.has(name_):
 			push_warning("no line in the larder for \"%s\"" % kind)
@@ -171,7 +174,20 @@ static func line(kind: String) -> Dictionary:
 		l.merge(ALL.get(name_, {}), true)
 		l.make_read_only()
 		_lines[name_] = l
+	if cut:                                                  # today's cut from the butcher: nobody tastes that it is one, but it can be told, even in a soup it fell apart in.
+		var c: Dictionary = _lines[name_].duplicate()        # However big it is, all of one brings ten units of "cut", see CUT_SHARE in evening/worth.gd
+		for t: String in ["tastes", "raw", "over"]:
+			if t == "tastes" or c[t]:
+				c[t] = c[t].merged({cut = 1.0 / float(Cards.all[kind].mass)})
+		c.make_read_only()
+		_lines[kind] = c
+		return c
 	return _lines[name_]
+
+
+## how much of today's cut so many kilos of it are: all of it is ten
+static func cut_in(kind: String, kilos: float) -> float:
+	return float(line(kind).tastes.get("cut", 0.0)) * kilos * 10.0
 
 
 ## seconds until a piece this thick (metres) is done in boiling soup

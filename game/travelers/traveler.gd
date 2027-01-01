@@ -28,7 +28,9 @@ const LATE := 200.0                        # who waits so long for its food nods
 const FAR := 7.0                           # metres from the eyes: nobody sees any more whether it throws a shade,
 const CALM := 3.2                          # and whether somebody who only sits there moves in every picture or in every other one
 const FORWARD := 0.34                      # as far as it bends to take something
-const BEFORE := 1.10                       # so far in front of the counter it stands (z)
+static var BEFORE: float:                    # so far in front of the counter it stands (z)
+	get:
+		return Places.front("before")
 
 var number := 0                            # the same for all players
 var kind := ""                             # which figure, see figure.gd
@@ -55,6 +57,7 @@ var rests := false                         # and sits by the fire until its fami
 var goes := false                          # has eaten and only brings the bowl back and pays: its seat is free
 var sets_off := false                      # it goes, with all who belong to it
 var stays := 0.0                           # sits on for so many seconds, though it has eaten
+var goes_on := false                       # without having eaten: the camp breaks up, see Guests.goes_on()
 var brisk := false                         # somebody else is waiting for a place by the fire
 var eats := "all"                          # spits, half, all or bounce: what it does with its food. Comes with the taste
 var why := ""                              # and the face of the first bite
@@ -69,6 +72,7 @@ var _sheet: Node3D                         # the slip, as long as it has it in i
 var _sheet_way := Way.new()
 var _slip := Callable()                    # where it goes
 var gift := ""                              # what that is, for Guests
+var leads := {}                            # it walks before a horse and a cart: {way: Callable(from) -> points, there: Callable -> does the cart stand?, leave: Callable, horse: what it looks at then}. See journey/kitchen_comes.gd
 var load_ := {}                             # something big on its back: {node, place: Callable -> where it goes}. See carry()
 var _load_way := Way.new()
 var _load_box := AABB()
@@ -541,7 +545,7 @@ func _move_bits() -> void:
 
 ## the next ones it takes: from the top of the heap. The same on every device
 func _pick(share: float) -> void:
-	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible and not o.has_method("eaten_to"))      # what gets smaller by itself is eaten bit by bit
+	var there := bowl.cargo.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.skin.visible and not o.has_method("eaten_to"))      # what gets smaller by itself is eaten bit by bit
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
 	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):
@@ -725,7 +729,7 @@ func _let_go() -> void:
 	_holding = false
 	_bits_gone(false)
 	if is_instance_valid(bowl) and is_instance_valid(_saucer):      # everything where it belongs, whoever has it now
-		for p: Node3D in [_saucer, _spoon]:
+		for p: Variant in [_saucer, _spoon]:
 			if is_instance_valid(p):
 				p.global_transform = bowl.global_transform * Ware.rest(bowl, p)
 	bowl = null
@@ -762,6 +766,10 @@ func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	if kids:
 		if not await _with_kids(points, run): return
 		points = []
+	if leads:
+		if not await _lead(run): return
+		points = []
+		state = "coming"
 	if load_:
 		if not await _deliver(points, run): return
 		points = []
@@ -834,7 +842,7 @@ func _with_kids(points: Array, run: int) -> bool:
 
 
 func here() -> Array:
-	return kids.filter(func(k: Traveler) -> bool: return is_instance_valid(k))
+	return kids.filter(func(k: Variant) -> bool: return is_instance_valid(k))
 
 
 func take_hands() -> void:
@@ -1054,6 +1062,9 @@ func _deliver(points: Array, run: int) -> bool:
 	var from: Vector3 = points[-1] if points else spot
 	var p: Vector3 = there.call()
 	var stand := Paths.beside(p, _load_size().z * 0.5 + 0.46, from)
+	if load_.node.has_meta("straight"):                                       # nothing so wide turns round while it slides off
+		var to_be: Transform3D = load_.place.call()
+		stand = p - to_be.basis.z.normalized() * (_load_size().z * 0.5 + 0.46)
 	walk(points + Paths.way(from, stand), yaw_to(stand - p))                  # its back to the place
 	if not await _arrived(run):
 		pace = quick
@@ -1088,6 +1099,29 @@ func _deliver(points: Array, run: int) -> bool:
 	tilt = Vector3.ZERO
 	hands_free(0.5)
 	return true
+
+
+## A horse on a rope behind it, and a cart behind that: it walks before them to where the cart is to stand, waits for it, and gives the horse a pat
+func _lead(run: int) -> bool:
+	state = "bringing"
+	var quick := pace
+	pace *= 0.80
+	walk(leads.way.call(spot))
+	if not await _arrived(run):
+		pace = quick
+		return false
+	pace = quick
+	see(leads.horse)
+	if not await _until(leads.there, run): return false
+	if not await rest(0.35, run): return false
+	(leads.leave as Callable).call()
+	hands_free(0.5)
+	tilt = Vector3(-0.15, 0, 0)
+	if not await rest(0.55, run): return false
+	tilt = Vector3.ZERO
+	leads = {}
+	unloads.emit()
+	return await rest(0.30, run)
 
 
 func _to_ground() -> Transform3D:
@@ -1723,7 +1757,7 @@ func eat_up() -> void:
 		left -= ware.sips[i]
 		if i < sipped:                                                 # a friend who came later: that is down already
 			continue
-		if how == "scoop" and not _heap and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
+		if how == "scoop" and not _heap and Ware.holds(bowl) and bowl.cargo.all(func(o: Variant) -> bool: return not is_instance_valid(o) or not o.skin.visible):
 			break                                                       # one onion in a bowl is gone after a bite
 		if not await _idle(_luck.randf_range(ware.pause.x, ware.pause.y) * (0.5 if brisk else 1.0), run): return
 		if glass:
@@ -1825,6 +1859,7 @@ func leave(way: Array) -> void:
 	state = "leaving"
 	breath = 1.0
 	lean = Vector3.ZERO
+	if goes_on and not await _wish_away(run): return
 	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
 	if is_down() and not await _get_up(run): return
 	see(cook if cook.is_valid() else null)
@@ -1843,6 +1878,22 @@ func leave(way: Array) -> void:
 	visible = false
 	state = "away"
 	gone.emit()
+
+
+## it has its wish in its hand already, and goes on without having laid it down: back into the bag with it. Whatever else its hands were doing is over, too
+func _wish_away(run: int) -> bool:
+	reaching = false
+	if not is_instance_valid(_sheet):
+		if not is_down():
+			hands_free(0.5)
+		return true
+	_sheet_way.go(_sheet_in_bag, 0.45)
+	if not await rest(0.5, run): return false
+	if is_instance_valid(_sheet):
+		_sheet.visible = false
+	_sheet = null
+	hands_free(0.5)
+	return true
 
 
 ## somebody took the bowl out of its hands

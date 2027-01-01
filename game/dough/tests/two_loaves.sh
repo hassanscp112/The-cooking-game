@@ -3,6 +3,7 @@
 # out again when they are done, the second slices the loaf. The third joins while they bake, the fourth when the loaf is sliced. All see the same.
 #   dough/tests/two_loaves.sh      (needs `godot` on the path; about 130 seconds)
 cd "$(dirname "$0")/../.."
+export OLD_CAMP=${OLD_CAMP:-whole}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 T=$(mktemp -d)
 play() { timeout 200 godot --headless --max-fps 60 res://dough/tests/bread_try.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 S="down; wait .12; drag .10 .12 .45; up; wait .3"

@@ -32,6 +32,7 @@ const NO := {
 	fatty = ["A bit dry."], fatty_much = ["It is swimming in fat."],
 	colour = ["That is not the color.", "I asked for %s."], has = ["Where is the %s?", "I see no %s."], none = ["There is %s in it."],
 	what = ["That is not %s."], how = ["That is not how I meant it."], most = ["I counted more things."], least = ["That is all that's in it?"],
+	broth = ["That is not what I meant by broth.", "Something else was in that pot."], creamy = ["It isn't white. It never really boiled."],
 	soft = ["I am still chewing."], cool = ["I wanted it cold."], like = ["That is not the one.", "Good memories taste different."],
 }
 ## and these are for what is wrong with it, whatever they wanted
@@ -49,6 +50,7 @@ const LOVED := ["I didn't ask for that. I should have.", "Not what I said. Bette
 const AGAIN := ["That is the one.", "Just like last time.", "I knew the way back here.", "Yes. I would know it in the dark."]
 const RICHER := ["There is something new in it. Leave it in.", "Better than last time. How?", "You changed it. Good."]
 const HOT := ["Hot! Hot. Good.", "It bit me. I like it."]
+const CUT := ["Where did you get this meat?", "Somebody went to the village for me.", "This meat. I will dream of it.", "The butcher likes you."]      # today's cut is in it
 const FIRES := ["coals", "pan", "fireside", "spit", "oven", "stick"]
 const LOUD := ["sour", "spicy", "bitter", "sweet", "fatty", "smoky"]
 ## the face for what is wrong, see travelers/face.gd
@@ -120,6 +122,11 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 		out.coins = ceili(full * 0.5)
 		out.eats = "all"
 		out.face = "pleased"
+	if out.good and dish.get("cut", 0.0) >= Worth.CUT_SHARE:
+		out.coins += ceili(Worth.CUT_PAYS * 0.5) if kid else Worth.CUT_PAYS
+		out.cut = true
+		if out.asked and not kid and out.face == "delighted" and wish.get("want", {}).get("like", {}).is_empty():
+			out.line = _pick(CUT, dish)
 	if wrong:                                                # what is wrong with it says more than what they wanted
 		out.why = wrong
 		out.face = no_kid.get("face", LOOKS.get(wrong, "unsure"))
@@ -199,6 +206,13 @@ static func misses(d: Dictionary, want: Dictionary) -> String:
 			"least":
 				if Meal.foods(d).size() < w:
 					return k
+			"broth":                                         # what the water was made into: most of it one of these, see liquid/broths.gd
+				if d.has("broth"):
+					var of := 0.0
+					for kind: String in w:
+						of += float(d.broth.get(kind, 0.0))
+					if of < 0.55:
+						return k
 			"soft":
 				if d.get("raw", 0.0) > 0.08:
 					return k
