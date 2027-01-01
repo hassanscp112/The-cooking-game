@@ -2452,10 +2452,10 @@ func _find_place(anywhere := false) -> void:
 		_on_ground(want)
 	else:
 		_on_table(on, want)
-	if _place_ok or not anywhere or _where_it_was(it):
+	if _place_ok or not anywhere or not laying.is_turned() and _where_it_was(it):      # once you have turned it, its old place would turn it back
 		return
 	_on_table(on, want, true)
-	if _place_ok:
+	if _place_ok or laying.is_turned() and _where_it_was(it):
 		return
 	var more := cook.kitchen.tables.filter(func(t: Table) -> bool: return t.gap(cook.place) < REACH - 0.3)
 	more.sort_custom(func(a: Table, b: Table) -> bool: return a.gap(Vector2(want.x, want.z)) < b.gap(Vector2(want.x, want.z)))
@@ -2556,7 +2556,7 @@ func _on_table(on: Table, want: Vector3, any_way := false) -> void:
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z)),
 			Rect2(-_reaches(b, Vector3.LEFT), -_reaches(b, Vector3.FORWARD), 0, 0).expand(Vector2(_reaches(b, Vector3.RIGHT), _reaches(b, Vector3.BACK)))])
-	for k in 150:
+	for k in (600 if laying.is_turned() else 150):               # turned as you want it, further off rather than another way round
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
 		for w: Array in ways:
