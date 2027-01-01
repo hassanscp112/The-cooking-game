@@ -100,6 +100,21 @@ def fairly(v, u, c, t, off, fair=FAIR, least=.0007, most=9., thick=True):
     return np.concatenate(out)
 
 
+ROUND = .06                                                    # a pumpkin, a pot, a barrel on a weak phone: with more off it becomes a flat box
+
+
+def weakly(v, u, c, t, off, fair):
+    """for a weak phone, from close by. Nails, pegs and crumbs are not there at all, long and flat things may be off by `fair` of their size, what is as thick as it is long only by ROUND"""
+    t = np.asarray(t).reshape(-1, 3)
+    of = pieces(v, t)
+    lo, hi, p = np.full((of.max() + 1, 3), 1e9), np.full((of.max() + 1, 3), -1e9), np.asarray(v, float)[t]
+    np.minimum.at(lo, of, p.min(1)), np.maximum.at(hi, of, p.max(1))
+    e = np.sort(hi - lo, 1)
+    round_ = ((e[:, 0] > .5 * e[:, 2]) & (e[:, 2] < 1.4) & (np.bincount(of) >= 24))[of]
+    there = lengths(v, t, of) >= .15
+    return np.concatenate([np.asarray(fairly(v, u, c, t[there & k], off, q)).reshape(-1, 3) for k, q in ((~round_, fair), (round_, min(ROUND, fair)))])
+
+
 def used(t, *corners):
     """only the corners these triangles still need: (triangles, corner lists ...)"""
     k, back = np.unique(t, return_inverse=True)
