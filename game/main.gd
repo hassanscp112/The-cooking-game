@@ -527,6 +527,7 @@ func _process(dt: float) -> void:
 func _hints() -> void:
 	var f := kitchen.flat
 	if f == null or hud.paused() or _check:
+		Missing.now = null
 		hud.aim("", false)
 		hud.named("")
 		hud.ring({})
@@ -553,7 +554,11 @@ func _hints() -> void:
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
 	var says := f._job.says() if f._job and not f.working() else ""
-	hud.named((says if says else Deeds.line(what, Names.of(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if says else "")
+	var lost := Missing.look(f) if Settings.now.names and says == "" else {}
+	if lost:
+		hud.named(lost.word, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, lost.more, Cook.COLORS[lost.cook.seat % 4].lightened(0.45) if lost.cook else Marks.CHALK)
+	else:
+		hud.named((says if says else Deeds.line(what, Names.of(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if says else "")
 	hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, f._job == null and what in ["", "put", "throw", "sure", "offer"] or what == "put", f.laying.can_turn())
 

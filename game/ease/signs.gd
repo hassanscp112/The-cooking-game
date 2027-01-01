@@ -14,6 +14,7 @@ var view: PixelView
 var hud: Hud
 var shown := []                  # what was drawn the last time: [place on the glass, at the edge?, colour, name, word], for the checks
 var _was := false
+var _lost := 0.0                 # how much of the sign on a missing tool is there, 0 to 1
 
 
 func _init() -> void:
@@ -21,9 +22,11 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	var s := Showing.at(kitchen) if kitchen else null
-	var now: bool = visible and s != null and not s.all.is_empty()
+	var lost: bool = is_instance_valid(Missing.now) and hud.word_shown()
+	_lost = move_toward(_lost, 1.0, dt / COMES) if lost else 0.0
+	var now: bool = visible and (s != null and not s.all.is_empty() or lost)
 	if now or _was:
 		queue_redraw()
 	_was = now
@@ -41,6 +44,10 @@ func _draw() -> void:
 		if o and at != Vector3.INF:
 			var t: float = s.all[who].t
 			sign_at(c.camera, at, Cook.COLORS[o.seat % 4], "" if o.local else o.title, s.all[who].word, minf(t / COMES, clampf((Showing.STAYS - t) / 0.5, 0.0, 1.0)))
+	var it: Variant = Missing.now
+	if is_instance_valid(it) and _lost > 0.0:                # the word is under the dot already
+		var has: Cook = it.holders[0].cook if it.holders else null
+		sign_at(c.camera, Showing.top_of(it) + Vector3.UP * Showing.HIGH, Cook.COLORS[has.seat % 4] if has else Marks.CHALK, "", "", _lost, has != null)
 
 
 ## `come`: 0 to 1, how much of it is there

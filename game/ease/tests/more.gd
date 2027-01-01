@@ -3,7 +3,7 @@ extends "res://tests/beginner.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_waits, _claims, _shows]
+	return [_waits, _claims, _shows, _misses]
 
 
 ## alone the world waits behind the slate, with a friend it doesn't
@@ -189,3 +189,64 @@ func _shows() -> void:
 	await wait(0.2)
 	check("who leaves takes the sign along", not s.all.has(77))
 	check("nothing is asked of a wrong kind", not s._may_show(1, "rocket", 0, Vector3.ZERO, ""))
+
+
+## look at the empty place of a tool: what is missing there, who has it, where it lies
+func _misses() -> void:
+	var rest: ToolRest = k.get_node("Tools")
+	var it: Item = k.thing(6001)
+	var place := ToolRest.home_of(it).origin
+	await _before(place)
+	check("all at home: the cleaver is simply the cleaver", k.flat.over == it and Missing.now == null, [k.flat.over, k.flat.job])
+	it.shelve(false)
+	it.freeze = true
+	it.global_position = Vector3(3.4, 0.05, 4.0)
+	it.reset_physics_interpolation()
+	await _before(place)
+	check("gone: its empty place says what belongs there", Missing.now == it and main.hud._word == "Cleaver", [Missing.now, k.flat.over, k.flat._job, main.hud._word])
+	check("and that it lies on the ground", main.hud._more == "On the ground", main.hud._more)
+	check("the sign at the edge leads there", main.hud.signs.shown.size() == 1 and main.hud.signs.shown[0][1], main.hud.signs.shown)
+	k.flat.grip = true
+	await wait(0.1)
+	k.flat.grip = false
+	await wait(0.6)
+	check("a click there doesn't hand you another one", k.my_cook().hands[0].held == null and k.my_cook().hands[1].held == null)
+	it.freeze = false
+	it.global_position = Vector3(1.0, 1.1, 5.0)
+	it.freeze = true
+	await wait(0.4)
+	check("on a table it is only over there", main.hud._more == "Over there", [main.hud._more, k.flat.state, k.flat.over, k.flat.job, k.flat._job, k.flat._hit.get("position"), it.shelved, it.global_position])
+	var friend := k.add_cook(77, 1, "Ali")
+	friend.head = Vector3(4, 1.5, 6)
+	k._hold(77, 0, it.id, Transform3D())
+	await wait(0.5)
+	check("a friend has it: that is said, in the friend's colour", main.hud._more == "Ali has it" and main.hud._tint == Cook.COLORS[1].lightened(0.45), [main.hud._more, it.holders])
+	check("and the sign has the friend's hood", main.hud.signs.shown.size() == 1 and main.hud.signs.shown[0][2] == Cook.COLORS[1], main.hud.signs.shown)
+	k.drop_cook(77)
+	await wait(0.2)
+	var mine: Item = k.thing(6003)
+	mine.shelve(false)
+	mine.global_position = Vector3(3.0, 0.2, 4.0)
+	await _before(ToolRest.home_of(mine).origin)
+	check("a kitchen knife isn't missed while another one is there", Missing.now == null and main.hud._more == "", [Missing.now, main.hud._more])
+	var ladle: Item = k.thing(6013)
+	if ladle:
+		ladle.freeze = true
+		ladle.global_position = Vector3(3.0, 1.2, 5.0)
+		await _before(ladle.home.origin)
+		check("the ladle's place on the cart knows, too", Missing.now == ladle, [Missing.now, k.flat.over, k.flat._job, ladle.home.origin])
+	await stand(0.9, 6.6, Vector3(0.9, 1.0, 12.0))
+	await wait(0.2)
+	check("elsewhere nothing is missed", Missing.now == null and main.hud.signs.shown.is_empty())
+	for o: Item in [it, mine, ladle]:
+		if o:
+			o.freeze = false
+			o.global_transform = o.home
+			o.reset_physics_interpolation()
+	await wait(0.3)
+	check("back again", it.shelved and mine.shelved)
+
+
+func _before(at: Vector3) -> void:
+	await stand(at.x, at.z + 0.75, at)
+	await wait(0.6)

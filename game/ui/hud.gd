@@ -784,9 +784,10 @@ func aim(what: String, fresh: bool, busy := false, way := "") -> void:
 
 ## what you look at has a name. It comes when the eye rests there for a moment. `at`: under a finger, which hides it: then over that
 ## `more`: a smaller line under that
-func named(t: String, at := Vector2.INF, more := "") -> void:
-	if more != _more:
+func named(t: String, at := Vector2.INF, more := "", tint := CHALK) -> void:
+	if more != _more or tint != _tint:
 		_more = more
+		_tint = tint
 		_aim.queue_redraw()
 	if t != _word or (at == Vector2.INF) != (_word_at == Vector2.INF):
 		_word = t
@@ -799,6 +800,12 @@ func named(t: String, at := Vector2.INF, more := "") -> void:
 
 var _word_at := Vector2.INF
 var _more := ""
+var _tint := CHALK
+
+
+## is the word under the dot there by now? A sign on a missing tool comes with it
+func word_shown() -> bool:
+	return _word != "" and _word_t > RESTS * 0.6 and not _aim_busy
 
 
 func _draw_word() -> void:
@@ -814,7 +821,7 @@ func _draw_word() -> void:
 	_aim.draw_string(FONT, p, _word, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, Color(CHALK, a))
 	if _more:
 		_aim.draw_string_outline(FONT, p + Vector2(0, 30), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24, EDGE, Color(INK, a))
-		_aim.draw_string(FONT, p + Vector2(0, 30), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24, Color(CHALK, a * 0.85))
+		_aim.draw_string(FONT, p + Vector2(0, 30), _more, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24, Color(_tint, a * 0.9))
 
 
 # ------------------------------------------------------------ where the finger is
