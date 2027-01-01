@@ -1192,11 +1192,14 @@ func _well_of(it: Item) -> Item:
 ## how steep an arm has to be that comes over the rim of the pot to this wrist, radians
 func _steep(wrist: Vector3) -> float:
 	var off := wrist - _well.global_position
-	var to := cook.head - wrist
-	var way := Vector2(to.x, to.z).normalized()
-	var along := Vector2(off.x, off.z).dot(way)
 	var wide := _well.round_part()
-	var out := maxf(0.02, sqrt(maxf(0.0, wide * wide - Vector2(off.x, off.z).length_squared() + along * along)) - along)      # so far to the rim on my side
+	var out := wide * 2.0                                     # so far to the rim on my side, straight to me or out to where the elbow is
+	for from: Vector3 in [cook.head, cook.shoulder(hand().side) + cook.facing() * Vector3(hand().side * 0.3, 0, 0)]:
+		var to := from - wrist
+		var way := Vector2(to.x, to.z).normalized()
+		var along := Vector2(off.x, off.z).dot(way)
+		out = minf(out, sqrt(maxf(0.0, wide * wide - Vector2(off.x, off.z).length_squared() + along * along)) - along)
+	out = maxf(0.02, out)
 	return minf(atan2(cook.kitchen.rim_of(_well) - wrist.y + 0.05, out), 1.40)
 
 
