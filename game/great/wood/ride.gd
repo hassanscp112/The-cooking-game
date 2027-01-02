@@ -528,6 +528,8 @@ func _tests(a: PackedStringArray) -> void:
 		t.wood.append((t2 - t1) / 1000.0)
 		t.engine.append((t3 - t2) / 1000.0)
 		steps += 1
+		if steps % 60 == 0:
+			await get_tree().process_frame                      # sounds that have ended are only put away between two pictures
 		if steps % 600 == 0:
 			most = maxf(most, OS.get_static_memory_usage() / 1e6)
 			print("   at %d: memory %d MB, for pictures %d, for shapes %d, %d objects, %d nodes, %d resources, %d pieces, %d far blocks, %d jobs waiting, putting up took %.2f ms a picture" % [_on, OS.get_static_memory_usage() / 1e6, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), great.tiles.size(), great.far.blocks.size(), wood._jobs.size(), put / 600000.0])
