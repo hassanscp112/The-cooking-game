@@ -88,10 +88,12 @@ static func place_on(v: Item, o: Item, b: Basis, p: Vector3) -> Transform3D:
 	var inv := v.global_transform.affine_inverse()
 	b = _calm(o, b)
 	var own := _room(o, Transform3D(b, Vector3.ZERO))
+	var lowest := minf(own.position.y, _solid_low(o, b))
 	var there: Array[AABB] = []
 	for q in (v.cargo if v.cargo else v.kitchen.riders(v)):
 		if q != o and not q.afloat:
-			there.append(_room(q, inv * q.global_transform).grow(-0.003))
+			var a := _room(q, inv * q.global_transform)
+			there.append(AABB(a.position + Vector3(0.003, 0, 0.003), (a.size - Vector3(0.006, 0, 0.006)).max(Vector3.ONE * 0.001)))
 	var inner := _inner(v)
 	var c := own.get_center()
 	var reach := maxf(own.size.x, own.size.z) * 0.5
@@ -104,7 +106,7 @@ static func place_on(v: Item, o: Item, b: Basis, p: Vector3) -> Transform3D:
 		var y: float = inner[0][1] - own.position.y
 		for a in there:
 			if absf(a.get_center().x - q.x) < (a.size.x + own.size.x) * 0.5 and absf(a.get_center().z - q.y) < (a.size.z + own.size.z) * 0.5:
-				y = maxf(y, a.end.y - own.position.y)
+				y = maxf(y, a.end.y - lowest)                       # never into what lies below: meat would push a thin bread out from under it
 		var cost := (y + own.position.y) * 6.0 + q.distance_to(want)
 		if cost < least:
 			least = cost
@@ -113,6 +115,26 @@ static func place_on(v: Item, o: Item, b: Basis, p: Vector3) -> Transform3D:
 		for at in _points(o, b):
 			win.y = maxf(win.y, _high(inner, Vector2(at.x + win.x, at.z + win.z).length()) - at.y)
 	return Transform3D(b, win + Vector3.UP * 0.0006)
+
+
+## how far below its middle its solid body reaches, turned like this. That is rounder than what one sees, and may reach lower
+static func _solid_low(o: Item, b: Basis) -> float:
+	var low := INF
+	for n: Node in o.get_children():
+		var c := n as CollisionShape3D
+		if c == null or c.disabled or c.shape == null:
+			continue
+		var t := Transform3D(b, Vector3.ZERO) * c.transform
+		if c.shape is ConvexPolygonShape3D:
+			for p: Vector3 in (c.shape as ConvexPolygonShape3D).points:
+				low = minf(low, (t * p).y)
+		elif c.shape is CapsuleShape3D:
+			var s := c.shape as CapsuleShape3D
+			low = minf(low, t.origin.y - absf(t.basis.y.y) * maxf(0.0, s.height * 0.5 - s.radius) - s.radius)
+		elif c.shape is BoxShape3D:
+			var h := (c.shape as BoxShape3D).size * 0.5
+			low = minf(low, t.origin.y - absf(t.basis.x.y) * h.x - absf(t.basis.y.y) * h.y - absf(t.basis.z.y) * h.z)
+	return low
 
 
 ## how much of the plate it takes, seen from there. A handful of shaved meat is drawn strip by strip and has no shape that says so
