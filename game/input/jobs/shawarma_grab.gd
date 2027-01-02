@@ -20,6 +20,11 @@ func spare(held: Item) -> bool:
 	return Plates.is_one(held)
 
 
+## its pan is no thing of its own: the word under the dot would be the wheel's
+func says() -> String:
+	return "Put shawarma on the plate" if f.cook.hands.any(func(h: Hand) -> bool: return h.held != null and Plates.is_one(h.held)) else "Shawarma"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty():
 		return null

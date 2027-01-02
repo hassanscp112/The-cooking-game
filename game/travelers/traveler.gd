@@ -619,7 +619,9 @@ func _on_it(s: int) -> Transform3D:
 	if how == "bite":
 		return _on_food(s) if s == 0 or _both_hands() else (on_knee(1) if sitting > 0.6 else hang(1))
 	if how == "scoop":
-		return _to_plate(0.6) * Transform3D(Basis(), Vector3(0, 0.02, 0.02)) if s == 0 else _under_bowl(1)
+		if s == 1 or float(ware.high) <= 0.03:                            # a flat plate by its rim: above it the hand would be in the food
+			return _under_bowl(s)
+		return _to_plate(0.6) * Transform3D(Basis(), Vector3(0, 0.02, 0.02))
 	if is_instance_valid(_saucer):
 		return _at_glass() if s == 0 else _under_saucer()
 	return _on_bowl(s)

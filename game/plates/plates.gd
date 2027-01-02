@@ -122,9 +122,8 @@ static func _calm(o: Item, b: Basis) -> Basis:
 	var pts := (o as Food)._pts
 	var heavy := o.center_of_mass
 	if o.center_of_mass_mode != RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM:
-		heavy = Vector3.ZERO
-		for p in pts:
-			heavy += p / pts.size()
+		var body := PhysicsServer3D.body_get_direct_state(o.get_rid())
+		heavy = body.center_of_mass_local if body else Vector3.ZERO
 	var high := func(d: Vector3) -> float:
 		var out := -INF
 		for p in pts:
@@ -133,6 +132,11 @@ static func _calm(o: Item, b: Basis) -> Basis:
 	var down := b.inverse() * Vector3.DOWN
 	var at_ := down
 	var least: float = high.call(at_)
+	for side: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var h: float = high.call(side)
+		if h < least * 0.55:                                     # a long neck held upright: nobody stands it on its end on a plate
+			least = h
+			at_ = side
 	for step: float in [0.30, 0.12, 0.05, 0.02]:
 		for again in 6:
 			var x := at_.cross(Vector3.UP if absf(at_.y) < 0.9 else Vector3.RIGHT).normalized()
