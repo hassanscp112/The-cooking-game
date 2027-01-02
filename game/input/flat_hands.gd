@@ -16,6 +16,7 @@ extends RefCounted
 ## Mouse and touch both come through here. It only ever sets where the hands are, so nothing else knows it isn't VR.
 
 const REACH := 1.62              # metres from your eyes: across the cart to where the travelers take their bowls
+const IN_FIRE := 0.45             # metres from the middle of an open fire: nothing is put down in there, throwing is another matter
 const STEP := 0.45               # and one step more to the big pot on its tripod: that step you take by yourself
 const OVER := 0.42               # pointing so high over its rim, or so far beside it, still means it
 const BESIDE := 0.13
@@ -58,6 +59,7 @@ var hurl := false:               # the throwing button is down
 var _hurled := false             # pressed since the last frame
 var turn := 0.0                  # the wheel or a second finger, radians since the last frame
 var turning := false             # F or the turning button is down: like one step of the wheel after the other
+var _small_at := Vector3.INF      # where _find_small() touched it
 var fat := 0.022                 # how far around the point it looks for something: more for a finger
 
 var cook: Cook
@@ -154,6 +156,7 @@ var _joined := 0                 # frames until the free hand lets go of the han
 var _bare := false               # this job is done with an empty hand
 var tray := SideTray.new()       # the tray in the left hand
 var laying := Laying.new()       # where the thing in the hand will lie, and how
+var empty := OwnPlace.new()      # the empty place it left behind catches it first
 
 
 ## how high a hand carries its thing
@@ -181,6 +184,7 @@ class Rest:
 func _init() -> void:
 	tray.f = self
 	laying.f = self
+	empty.f = self
 	for n in ResourceLoader.list_directory("res://input/jobs"):
 		if n.ends_with(".gd"):
 			var j: HandJob = load("res://input/jobs/" + n).new()
@@ -326,6 +330,7 @@ func frame(dt: float) -> void:
 		_hurled = false
 		_wind_up()
 	_see()
+	empty.look()
 	if shows:
 		shows = false
 		_show()
@@ -443,6 +448,8 @@ func frame(dt: float) -> void:
 						_start_put()
 				lay_at = Vector3.INF
 				if want:
+					if Plates.fits_on(other().held, want):           # and from the hand onto the plate in the other one
+						_dish = other().held
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
@@ -883,7 +890,7 @@ func _see_at() -> void:
 				job = j.title()
 				_spot = _hit.position if _hit else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
-	if _see_for_plate(it):
+	if _see_for_plate(it) or _see_dish_up(it):
 		return
 	for n in both:
 		var has := cook.hands[n].held
@@ -957,6 +964,8 @@ func _see_at() -> void:
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
 		if it and _could_take(it):
+			if by_finger and it != _hit.collider and _small_at != Vector3.INF and _works_beside(held, it):
+				return
 			over = it
 			job = "take"
 			return
@@ -1000,6 +1009,15 @@ func _see_for_plate(it: Item) -> bool:
 	var v := hand().held
 	if not one_free() or not Plates.is_one(v) or not _hit or _hit.collider is Pantry.Crate:
 		return false
+	for j in jobs:                                           # a handful out of a pan, before anything that could be done with the plate itself
+		if j.title() == "take" and j.spare(v):
+			var from := j.fits(null, _hit)
+			if from and _near(from.global_position):
+				_job = j
+				over = from
+				job = "take"
+				_spot = _hit.position
+				return true
 	var o := it if Plates.fits_on(v, it) else _find_small()
 	if o is Food and o.on_body or not _for_plate(v, o):
 		return false
@@ -1009,6 +1027,34 @@ func _see_for_plate(it: Item) -> bool:
 	over = o
 	_spot = o.global_position
 	job = "plate"
+	return true
+
+
+## With a plate in one hand, and food in the pan, on the turner or in the scoop in the other one: a press puts it onto the plate, wherever you look. Only
+## over another plate or bowl that one is meant, and over its own fire the pan goes back
+func _see_dish_up(it: Item) -> bool:
+	var v := second()
+	if v == null or _hit and it == null and _hit.collider is Pantry.Crate:
+		return false
+	if not Plates.is_one(v) and not Plates.is_one(hand().held):
+		return false
+	var p := _pair()
+	if p.is_empty():
+		return false
+	v = cook.hands[1 - p[1]].held
+	var from: Item = cook.hands[p[1]].held
+	if not Plates.is_one(v) or not (from.card.has("scoops") or from.card.has("flips") or Frying.fries(from)):
+		return false
+	var g := Grains.at(cook.kitchen)
+	if from.card.has("scoops") and g and g.room(v) - g.ml(v) < 20.0:
+		return false
+	if _hit:
+		var on := it if it and it.is_vessel() else cook.kitchen.vessel_at(_hit.position, from)
+		if on and on != v and on != from and (Plates.is_one(on) or on.card.has("eaten")) or Frying.fries(from) and _hit.position.distance_to(from.home.origin) < 0.24:
+			return false
+	over = v
+	_spot = v.global_position
+	job = "dish up"
 	return true
 
 
@@ -1112,6 +1158,8 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 		job = "cover"
 	elif held is Animal:
 		job = "drop" if AnimalPots.fits(held, v) else ""
+	elif Plates.is_one(held) and Frying.fries(v) and held.cargo and not held.cargo.any(_fresh_still):      # what has just come from the fire doesn't go back with a click too many
+		job = ""
 	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and not (held.card.has("takes") and (held.cargo.any(func(o: Item) -> bool: return o.is_vessel()) or not held.cargo.any(func(o: Item) -> bool: return o is Food))) and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
@@ -1130,8 +1178,27 @@ func _could_take(it: Item) -> bool:
 	return is_instance_valid(it) and one_free() and it != hand().held and it != other().held and (not it.card.has("tray") or it.card.has("left")) and not it.card.has("two") and not it.card.has("hangs") and not it is Dough and _near(it.global_position)
 
 
+## A finger came down a hair beside it, and the tool for it is in the hand: then it is work, as right on it, and nobody takes it into the other hand
+func _works_beside(held: Item, it: Item) -> bool:
+	var close := _hit.duplicate()
+	close.collider = it
+	close.position = _small_at
+	for j in jobs:
+		var on := j.fits(held, close)
+		if on and _near(on.global_position) and not (on is Food and j.needs_room() and _in_crate(on)):
+			_hit = close
+			_job = j
+			_with = lead
+			over = on
+			job = j.title()
+			_spot = _small_at
+			return true
+	return false
+
+
 ## a small thing right under the point, also when something else is in the other hand
 func _find_small() -> Item:
+	_small_at = Vector3.INF
 	var a := cook.camera.project_ray_origin(at)
 	var n := cook.camera.project_ray_normal(at)
 	var s := PhysicsShapeQueryParameters3D.new()
@@ -1151,6 +1218,7 @@ func _find_small() -> Item:
 	s.transform.origin += s.motion * f[1]
 	s.motion = Vector3.ZERO
 	var i := _space().get_rest_info(s)
+	_small_at = i.get("point", Vector3.INF)
 	return instance_from_id(i.collider_id) as Item if i else null
 
 
@@ -1728,6 +1796,7 @@ func _fills(a: Item, b: Item) -> bool:
 
 
 func _start_take(it: Item) -> void:
+	empty.leaves(it)
 	if it.inside and SideTray.is_one(it.inside):
 		tray.took(it)
 	over = it
@@ -2651,6 +2720,10 @@ func _use() -> void:
 		"plate":
 			_dished = {}
 			_bring_to_plate(over)
+		"dish up":
+			var p := _pair()
+			if p:
+				_start_pair(p)
 		"add":
 			tray.start(over)
 			_take_too(tray.next)
@@ -2933,6 +3006,10 @@ func _find_place(anywhere := false) -> void:
 		return
 	_place_for = _spot
 	var it := hand().held
+	if empty.to != null and _spot == empty.to.origin:
+		_place = empty.as_held(it)
+		_place_ok = true
+		return
 	if it is FireLoad:                                        # upright on the ground, whatever is left of it
 		_place = it.stands(cook, _spot)
 		_place_ok = true
@@ -2956,6 +3033,8 @@ func _find_place(anywhere := false) -> void:
 		_on_ground(want)
 	else:
 		_on_table(on, want)
+		if not _place_ok and want.distance_to(_spot) > 0.001:    # a stove wants it: its handles may stick out over the edge
+			_on_table(on, want, false, true)
 	if _place_ok or not anywhere or not laying.is_turned() and _where_it_was(it):      # once you have turned it, its old place would turn it back
 		return
 	_on_table(on, want, true)
@@ -3023,6 +3102,9 @@ func _on_ground(want: Vector3) -> void:
 		var feet := at_.distance_to(cook.place)
 		if at_.distance_to(Vector2(_not_under.x, _not_under.z)) < _not_under.y:
 			continue
+		if [Clearing.FIRE, Clearing.CAMP].any(func(o: Vector3) -> bool: return at_.distance_to(Vector2(o.x, o.z)) < IN_FIRE + minf(it.wide(), 0.25)):      # a ladle put down before the tripod's pole lay in the flames
+			round_it = true
+			continue
 		if feet > REACH or feet < 0.24 + wide or cook.kitchen.table_gap(at_) < wide * 0.8:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(Vector3(at_.x, want.y + 0.35, at_.y), Vector3(at_.x, want.y - 0.5, at_.y), 1 | Item.LAYER, own)
@@ -3055,7 +3137,7 @@ func _leans_on(q: PhysicsShapeQueryParameters3D, at_: Transform3D) -> bool:
 	return false
 
 
-func _on_table(on: Table, want: Vector3, any_way := false) -> void:
+func _on_table(on: Table, want: Vector3, any_way := false, sticks_out := false) -> void:
 	var it := hand().held
 	var own := _own()
 	var low := on.low() + Vector2(0.01, 0.01)
@@ -3076,6 +3158,9 @@ func _on_table(on: Table, want: Vector3, any_way := false) -> void:
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z)),
 			Rect2(-_reaches(b, Vector3.LEFT), -_reaches(b, Vector3.FORWARD), 0, 0).expand(Vector2(_reaches(b, Vector3.RIGHT), _reaches(b, Vector3.BACK)))])
+		if sticks_out:
+			ways[-1][2] = on.mine(Vector2(want.x, want.z))
+			ways[-1][3] = ways[-1][2]
 	for k in (600 if laying.is_turned() else 150):               # turned as you want it, further off rather than another way round
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
@@ -3198,7 +3283,13 @@ func _in_pot(v: Item) -> Transform3D:
 	var off := f * Vector3(_soft.x, 0, _soft.y)
 	var wide := v.round_part()
 	var rim := cook.kitchen.rim_of(v) - c.y
-	var low := c + off + Vector3.UP * (maxf(float(first.floor), rim - 0.24) + it.deep() + 0.006)      # in a deep pot not all the way down
+	var under := maxf(float(first.floor), rim - 0.24)        # in a deep pot not all the way down
+	var soup := cook.kitchen.get_node_or_null("Liquids") as Liquids
+	if under > float(first.floor) and soup and soup.brews.has(v.id):      # but down to what is in it: with one bucket of water in the big pot too
+		var h := Hollow.of(v)
+		under = clampf(h.level((soup.brews[v.id] as Brew).amount(), 0.0) - it.deep() - 0.04, float(first.floor), under)
+		off = off.limit_length(maxf(0.0, h.at(under + 0.01) - it.round_part() - 0.012))      # it gets narrower down there
+	var low := c + off + Vector3.UP * (under + it.deep() + 0.006)
 	# the handle leans to your side and the hand goes round with it, in smaller circles
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0

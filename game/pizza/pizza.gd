@@ -20,6 +20,7 @@ const SPOKES := 72
 const EDGE := 0.027              # so wide is the rim that puffs up, metres
 const AROUND := 24               # places that bake: round it, and outwards
 const OUT := 6
+const LIP := 0.0032              # the raw rim stands up so much
 const LIFT := 0.040              # these two are the full 1.0 of a vertex colour, as in topping.gdshader
 const TALL := 0.060
 
@@ -173,9 +174,10 @@ func far(a: float) -> float:
 ## how high the raw dough is there
 func _raw(s: int, r: float) -> float:
 	var nr := _nr[s]
+	var lip := LIP * smoothstep(0.0, 0.45, (r - _far[s]) / EDGE + 1.0) * (1.0 - smoothstep(0.72, 1.05, (r - _far[s]) / EDGE + 1.0))      # fingers pressed it out and left the rim a little thicker
 	for k in range(1, nr.size()):
 		if r <= nr[k]:
-			return lerpf(_nh[s][k - 1], _nh[s][k], (r - nr[k - 1]) / (nr[k] - nr[k - 1]))
+			return lerpf(_nh[s][k - 1], _nh[s][k], (r - nr[k - 1]) / (nr[k] - nr[k - 1])) + lip
 	return _nh[s][nr.size() - 1]
 
 
@@ -282,7 +284,7 @@ func _shape() -> void:
 			a0[i] = raw
 			a1[i] = done
 			uv[i] = p / WIDE + Vector2(0.5, 0.5)
-			polar[i] = Vector2(float(s) / SPOKES, r / e)
+			polar[i] = Vector2(float(s) / SPOKES, r / e + side * 0.62 * EDGE / e)      # beyond 1: down its outer side, see `tube` in base.gdshader
 			col[i] = Color(smoothstep(0.05, 0.6, u) * open, clampf(ball * smoothstep(0.1, 0.5, u) + (done.y - h * 1.3) * 60.0 * (1.0 - smoothstep(0.0, 0.2, u)), 0.0, 1.0), smoothstep(0.0, 0.1, side), 1.0)
 	for k in ALL:                                              # the seam
 		var i := k * w
@@ -379,6 +381,7 @@ func pour(p: Vector2, ml: float, colour: Color) -> void:
 		_hue[i * 3] = int(lerpf(_hue[i * 3], colour.r8, t))
 		_hue[i * 3 + 1] = int(lerpf(_hue[i * 3 + 1], colour.g8, t))
 		_hue[i * 3 + 2] = int(lerpf(_hue[i * 3 + 2], colour.b8, t)))
+	_ml = -1.0
 	_flows = 0.5
 	_flow_at = p
 	_new.hue = true
@@ -397,15 +400,26 @@ func sauce_is(ml: float) -> void:
 		return
 	for i in sauce.size():
 		sauce[i] *= ml / now
+	_ml = -1.0
 	_put_sauce(Vector2.ZERO, 0.2)
+
+
+## how thick the sauce lies there, millimetres
+func sauce_at(p: Vector2) -> float:
+	return sauce[_dot(p)]
 
 
 ## millilitres of sauce on it
 func sauce_ml() -> float:
-	var sum := 0.0
-	for h in sauce:
-		sum += h
-	return sum * CELL * CELL * 1000.0
+	if _ml < 0.0:                                              # it only changes when some is poured on
+		var sum := 0.0
+		for h in sauce:
+			sum += h
+		_ml = sum * CELL * CELL * 1000.0 + _carried
+	return _ml
+
+
+var _ml := -1.0
 
 
 ## The same, quarter by quarter: [[millilitres, the middle of it], ...]
@@ -476,50 +490,59 @@ func _put_sauce(p: Vector2, r: float) -> void:
 	_stale = true
 
 
-## The round back of a ladle goes from here to there. It pushes the sauce along, leaves a thin coat, and what gives way makes a low ridge beside it
-func spread(from: Vector2, to: Vector2, r := 0.026) -> void:
-	var way := to - from
-	var far_ := way.length()
+## The round back of a ladle goes from here to there. What lies thicker than an even coat goes along under it and is laid down again where there is less, and
+## beside its way stays a low ridge. So circles from the middle outwards bring the whole puddle out to the rim, and one sees them in the sauce
+func spread(from: Vector2, to: Vector2, r := 0.030) -> void:
+	var far_ := from.distance_to(to)
 	if far_ < 0.0005:
 		return
-	way /= far_
+	if from.distance_to(_stroke) > 0.012:
+		_let_down()
+	var open_ := maxf(0.05, dough.radius - 0.036)
+	var coat := clampf(sauce_ml() / (PI * open_ * open_ * 1000.0), 0.9, 5.0)
+	var dot := CELL * CELL * 1000.0                              # millilitres for a millimetre on one dot
 	var steps := ceili(far_ / 0.006)
 	for k in steps:
 		var p := from.lerp(to, (k + 1.0) / steps)
-		var take := {}
 		_blot(p, r, func(i: int, w: float) -> void:
-			var more := sauce[i] - 0.55
+			var even := coat * (0.66 + 0.95 * (1.0 - w) * (1.0 - w))
+			var more := sauce[i] - even
 			if more > 0.0:
-				take[i] = more * minf(0.75, w * 1.5))
-		for i: int in take:
-			var at := Vector2((i % MAP + 0.5) / MAP - 0.5, (i / MAP + 0.5) / MAP - 0.5) * WIDE
-			var side := (at - p).dot(way.orthogonal())
-			var go := at + way * 0.0085 + way.orthogonal() * side * 0.16
-			if not on(go, 0.004):
-				continue
-			var j := _dot(go)
-			var some := minf(take[i], 7.0 - sauce[j])          # no wall of sauce in front of the ladle: the rest stays under it
-			if some <= 0.0:
-				continue
-			sauce[i] -= some
-			sauce[j] += some
-			if sauce[j] < 0.9 + some:
-				for q in 3:
-					_hue[j * 3 + q] = _hue[i * 3 + q]
-		_soften(p, r + 0.012)
-	_put_sauce((from + to) * 0.5, r + far_ * 0.5 + 0.02)
-	_flows = maxf(_flows, 0.12)
+				var some := more * minf(0.60, w * 1.3)
+				sauce[i] -= some
+				var t := some * dot / (_carried + some * dot)
+				_carried += some * dot
+				_carry_hue = _carry_hue.lerp(Vector3(_hue[i * 3], _hue[i * 3 + 1], _hue[i * 3 + 2]), t)
+			elif _carried > 0.0 and on(_spot_of(i), 0.006):
+				var some := minf(-more * minf(0.55, w * 1.2), _carried / dot)
+				var t := some / maxf(sauce[i] + some, 0.001)
+				sauce[i] += some
+				_carried -= some * dot
+				_hue[i * 3] = int(lerpf(_hue[i * 3], _carry_hue.x, t))
+				_hue[i * 3 + 1] = int(lerpf(_hue[i * 3 + 1], _carry_hue.y, t))
+				_hue[i * 3 + 2] = int(lerpf(_hue[i * 3 + 2], _carry_hue.z, t)))
+	_stroke = to
+	_put_sauce((from + to) * 0.5, r + far_ * 0.5 + 0.01)
+	_flows = maxf(_flows, 0.30)
 	_flow_at = to
 	_new.hue = true
 
 
-func _soften(p: Vector2, r: float) -> void:
-	var was := sauce
-	_blot(p, r, func(i: int, _w: float) -> void:
-		if i > MAP and i < MAP * (MAP - 1):
-			var mean := (was[i - 1] + was[i + 1] + was[i - MAP] + was[i + MAP]) * 0.25
-			if was[i] > 0.05 or mean > 0.25:
-				sauce[i] = lerpf(was[i], mean, 0.22))
+var _stroke := Vector2(9, 9)             # where the ladle's back was last
+var _carried := 0.0                      # millilitres that go along under it
+var _carry_hue := Vector3.ZERO
+
+
+## the ladle has gone: what was under it stays where it was last
+func _let_down() -> void:
+	var some := _carried
+	_carried = 0.0
+	if some > 0.01:
+		pour(_stroke, some, Color8(int(_carry_hue.x), int(_carry_hue.y), int(_carry_hue.z)))
+
+
+static func _spot_of(i: int) -> Vector2:
+	return Vector2((i % MAP + 0.5) / MAP - 0.5, (i / MAP + 0.5) / MAP - 0.5) * WIDE
 
 
 # ---------------------------------------------------------------- what is strewn: cheese, olives, corn ...
@@ -842,6 +865,8 @@ func _process(dt: float) -> void:
 			_join[id] = true
 	if _flows > 0.0:
 		_flows -= dt
+		if _flows <= 0.0:
+			_let_down()
 		_flow_t += dt
 		if _flow_t > 0.035:
 			_flow_t = 0.0
@@ -1123,6 +1148,7 @@ const KEPT := ["brown", "wet", "melt", "rise", "sauce", "_cover", "_hue", "_high
 
 ## all there is to know about it, besides its dough and the things on it
 func state() -> Dictionary:
+	_let_down()
 	var out := {rng = _rng.state, laid = {}, strewn = {}}
 	for k: String in KEPT:
 		out[k] = get(k)
@@ -1159,6 +1185,8 @@ func become(w: Dictionary) -> void:
 		if typeof(w[k]) == typeof(get(k)) and (not w[k] is PackedFloat32Array and not w[k] is PackedByteArray or w[k].size() == get(k).size()):
 			set(k, w[k])
 	_rng.state = w.rng
+	_ml = -1.0
+	_carried = 0.0
 	_stale = false
 	_shape()
 	_lift_again()

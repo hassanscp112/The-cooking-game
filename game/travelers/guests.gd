@@ -867,7 +867,7 @@ func _goes_too(t: Traveler) -> void:
 
 
 func _ours_again(b: Item) -> void:
-	if Ware.holds(b):                                        # it can be filled again
+	if Ware.holds(b) or Plates.is_one(b):                    # it can be filled again
 		b.remove_meta("eaten")
 	var full := b.cargo.duplicate()
 	b.empty_out()

@@ -45,6 +45,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return it
 
 
+## with a plate in your other hand: onto that
+func into(held: Item, v: Item, _ever: bool) -> bool:
+	var fry := f.cook.kitchen.get_node_or_null("Frying") as Frying
+	return fry != null and fry.pans.has(held.id) and not fry.pans[held.id].bits.is_empty() and Plates.is_one(v)
+
+
 ## where on it: not over its edge
 func _aimed(p: Vector3, top: Vector2) -> Vector3:
 	var c := _v.global_position
@@ -52,7 +58,9 @@ func _aimed(p: Vector3, top: Vector2) -> Vector3:
 	return Vector3(c.x + off.x, c.y + top.y, c.z + off.z)
 
 
-func begin(_on: Item, _at: Vector3) -> void:
+func begin(on: Item, at: Vector3) -> void:
+	_v = on
+	_spot = _aimed(at, Frying.flat_of(on))
 	_tip = 0.0
 	_pulled = 0.0
 	_leaned = 0.0
@@ -79,6 +87,13 @@ func _pose(tip: float) -> Transform3D:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if is_instance_valid(_v) and _v.holders and _v != f.hand().held:      # the other hand brings it under the rim first
+		_spot = _aimed(_v.global_position, Frying.flat_of(_v))
+		if not f.met():
+			_t = minf(_t, 0.1)
+			drag = Vector2.ZERO
+			if not _over:
+				return _pose(0.0)
 	_pulled = clampf(_pulled + drag.y * 3.9, -1.5, 2.0)
 	if _whole or _t > 0.35 and helped():
 		_leaned = minf(_leaned + dt * (FOOD_SLIDES if _whole else 0.9), 1.5)

@@ -12,6 +12,7 @@ extends Node
 const TAP := 0.55                # seconds, if nothing came into the hand meanwhile
 const HOLD := 0.22               # so long a finger rests until the thing is in the hand
 const LIFTS := 0.60              # a whole station only after this, and a ring shows it
+const SENDS := 0.38              # on something out of reach: after this the feet go there, and the finger that is still down is the hand then
 const PEEK := 0.06               # and so long until one sees what it is on
 const STILL := 0.030             # of the picture's height: no finger comes down and goes up at exactly the same place
 const SLOW := 1.9                # radians for a drag as long as the picture is high, when it goes slowly
@@ -24,6 +25,7 @@ const TURNS := 1.7               # radians a second there
 const STAYS := Vector2(0.20, 0.55)      # seconds: it has to stay there so long until that begins, and until it is at full speed
 const LONG := ["empty", "eat", "cheers", "drink", "stretch"]      # only for a finger that stays: nobody pours the soup away, or eats it, by tapping where they want to go
 const FEELS := 0.65              # metres from a hand, and seconds after it did something: that is what makes the phone tremble
+const GOES := 12.0               # seconds at most that one goes on looking at what a tap has begun
 const WAITS := 0.7               # seconds a tap waits for hands that are still busy
 
 var flat: FlatHands
@@ -41,6 +43,9 @@ var _v := Vector2.ZERO           # how fast it went, and goes on a little
 var _tap := Vector2.INF          # waiting to be played out, in the picture
 var _tap_on := Vector3.INF       # the same place in the world: the view may have moved on
 var _tap_t := -1.0               # so long it has been waiting, -1: there is none
+var _goes: HandJob = null        # what the last finger began, and where: see _remembers()
+var _goes_at := Vector3.INF
+var _goes_t := 0.0
 var _press := 0                  # frames left of a tap that is being played out
 var _at := Vector2.ZERO
 var _on := Vector3.INF           # it is a place in the world: the head still moves a little
@@ -59,6 +64,8 @@ class Finger:
 	var left := false            # it came down where the walking thumb is
 	var fresh := true            # came down after the last frame
 	var later := false           # the big button, but the hands are still busy
+	var sent := false            # it rested on something far away, and the feet are on their way
+	var off := Vector2.ZERO      # on the small picture: from the finger to the thing it holds, for the view has turned on the way there
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -145,6 +152,9 @@ func _moves(n: Finger, to: Vector2, by: Vector2) -> void:
 	n.far = maxf(n.far, to.distance_to(n.from) / view.size.y)
 	match n.what:
 		"wait":
+			if n.sent and n.far > STILL:                                 # it was only a slow beginning of looking around
+				n.sent = false
+				errand.stop()
 			if n.far > STILL:
 				var d := (to - n.from) / view.size.y
 				if _hand == null and _pulls(n.from, d):
@@ -181,7 +191,7 @@ func _up(i: int) -> void:
 	_f.erase(i)
 	match n.what:
 		"wait":
-			if n.t < TAP and n.far <= STILL:
+			if n.t < TAP and n.far <= STILL and not n.sent:              # sent there, it does there what a tap does
 				_ask(n.from)
 		"grip":
 			_hand = null
@@ -280,8 +290,25 @@ func _grab(n: Finger) -> void:
 	_mine = true
 	_at = n.at
 	_on = Vector3.INF
+	_remembers()
 	flat.by_finger = true
 	flat.grip = true
+
+
+## What a finger has begun there may go on by itself when the finger is gone, like a bucket that fills: until then one goes on looking at that place, as with a mouse
+func _remembers() -> void:
+	_goes = flat._job
+	_goes_t = 0.0
+	_goes_at = flat._hit.position if flat._hit else Vector3.INF
+
+
+func _goes_on(dt: float) -> bool:
+	if _goes == null:
+		return false
+	_goes_t += dt
+	if _goes_at == Vector3.INF or _goes_t > GOES or not _goes.goes_on() or flat.walk != Vector2.ZERO or flat.cook.camera.is_position_behind(_goes_at):
+		_goes = null
+	return _goes != null
 
 
 ## What is under the point can't be done from here, or it is only the ground: this one is for the feet. Asked right after FlatHands has looked there
@@ -345,6 +372,7 @@ func _play_tap(dt: float) -> void:
 			flat.by_finger = false
 			return
 	if _mine:
+		_remembers()
 		Lessons.done("tap")
 	_press = 3
 
@@ -374,6 +402,8 @@ func _process(dt: float) -> void:
 		return
 	errand.flat = flat
 	_now += dt
+	if _press == 0 and _free():
+		flat.empty.asleep = false
 	if not _free() or _press > 0:
 		_works = _now
 	if not Sfx.own.is_valid():
@@ -386,7 +416,7 @@ func _process(dt: float) -> void:
 	var ring := 0.0
 	for n: Finger in _f.values():
 		n.t += dt
-		if n.what != "wait" or _hand or _press > 0 or errand.on or not _free():
+		if n.what != "wait" or n.sent or _hand or _press > 0 or errand.on or not _free():
 			continue
 		if n.left and n.t > PEEK:                                    # a thumb that rests there is about to walk. If it isn't on something
 			_see(n.from)
@@ -406,6 +436,15 @@ func _process(dt: float) -> void:
 				_grab(n)
 				Sfx.buzz(12)
 				shown = Vector2.INF
+			elif n.t > SENDS and not (flat._touched == null and flat._job and flat._job.title() in LONG) and errand.start(flat.at):
+				if errand.ground:                                            # only a tap sends the feet across a meadow
+					errand.stop()
+				else:
+					n.sent = true
+					_mine = false
+					flat.by_finger = false
+					shown = Vector2.INF
+					hud.tapped(n.from)
 	hud.filling(shown, ring)
 	if _walking() and flat.walk != Vector2.ZERO:
 		lessons.walked(dt)
@@ -417,14 +456,14 @@ func _process(dt: float) -> void:
 		_press_big(_hand)
 	if errand.frame(dt) and errand.does:
 		_arrived()
-	_aim(shown)
+	_aim(shown, dt)
 	_look_round(dt)
 	for n: Finger in _f.values():
 		n.fresh = false
 
 
 ## where FlatHands points in this frame, and whether its button is down
-func _aim(shown: Vector2) -> void:
+func _aim(shown: Vector2, dt: float) -> void:
 	if _press > 0:
 		_press -= 1
 		flat.by_finger = _mine
@@ -433,10 +472,13 @@ func _aim(shown: Vector2) -> void:
 		flat.grip = _press > 0
 	elif _hand and _hand.what == "grip":
 		flat.by_finger = true
-		flat.at = view.to_view(_hand.at)
+		flat.at = view.to_view(_hand.at) + _hand.off
 	elif shown != Vector2.INF:
 		flat.by_finger = true
 		flat.at = view.to_view(shown)
+	elif _free() and _hand == null and not errand.on and _goes_on(dt):
+		flat.by_finger = true
+		flat.at = flat.cook.camera.unproject_position(_goes_at)
 	elif _free() or flat.state == FlatHands.HURL or _hand or not _mine:
 		flat.by_finger = false
 	flat.fat = 0.040 if flat.by_finger else SoftAim.FAT
@@ -459,8 +501,19 @@ func _arrived() -> void:
 	if flat.job == "" and flat._touched == null or flat.job in ["shove", "throw"] or _for_feet():
 		flat.by_finger = false
 		return
+	flat.empty.asleep = errand.for_thing()                       # walked up to a pot, one doesn't mean the empty place behind it
+	for n: Finger in _f.values():
+		if n.what == "wait" and n.sent:                              # still down: then it holds on
+			var at := flat.at
+			n.sent = false
+			_grab(n)
+			n.off = at - view.to_view(n.at)
+			flat.at = at
+			Sfx.buzz(12)
+			return
 	_mine = true
 	_press = 3
+	_remembers()
 	Lessons.done("tap")
 
 
@@ -515,6 +568,7 @@ func forget() -> void:
 	_f.clear()
 	_hand = null
 	_press = 0
+	_goes = null
 	_tap_t = -1.0
 	_look = Vector2.ZERO
 	_owed = Vector2.ZERO

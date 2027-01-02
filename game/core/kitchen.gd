@@ -585,6 +585,10 @@ static func _within(it: Item, o: Item) -> bool:
 	if it.global_basis.y.y < -0.2:                            # it has come to lie upside down: what is under it stays there
 		return false
 	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
+	if o is Food and o.skin.mesh and Plates.is_one(it):       # a whole breast is held by its end, and that is over the rim: its middle counts
+		var mid := it.global_transform.affine_inverse() * (o.global_transform * o.shapes_middle())
+		if Vector2(p.x - mid.x, p.z - mid.z).length() > 0.06:
+			p = mid
 	if o.kind == it.kind and p.y < 0.012:                     # plates in a stack: the lower one doesn't lie in the upper one
 		return false
 	var first: Dictionary = it.card.solid[0]

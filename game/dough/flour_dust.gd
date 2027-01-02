@@ -2,8 +2,8 @@ class_name FlourDust
 extends MeshInstance3D
 ## The flour that lies on the board of the bakery's table, as one thin picture over it. What rolls or lies there takes some of it along.
 
-const W := 72                    # squares along the table, 2 cm each
-const D := 36
+const W := 105                   # squares along the table, 2 cm each
+const D := 31
 const MOST := 1.0
 
 var lies := PackedFloat32Array()        # 0 bare wood .. 1 white
