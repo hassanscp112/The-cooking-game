@@ -18,6 +18,9 @@ const TABLES := ["cutting", "stoves", "end_right"]
 ## The slate looks along the cart to where one cooks and serves, like on the food cart (Hassan, 2027-01-01: "It should be the other direction"). On a post of its
 ## own between the two poles, beside the shelf, and inside of the back board when that is folded up
 const SLATE := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-OpenCart.HALF.x + 0.065, OpenCart.TOP + Slate.HANGS, 0.10))
+## Stations that begin somewhere else on a journey, in Moves.ALL: middle, radians. Rice and dolma stand a step further in, so that the first cart has room behind them once it
+## is the storage (KitchenComes.STORE), and whoever cuts at its back board, too
+const STATIONS := {rice = [Vector2(-4.45, -5.00), -PI * 0.5]}
 const ROOM := 10                             # so many crates go on the open cart
 
 static var on := false
@@ -133,8 +136,18 @@ var _kept := false                           # what we unpack is a saved evening
 
 # ------------------------------------------------------------ the other cart
 
+## A journey or not, and with it the places of STATIONS. What a player has put somewhere else stays there
+func _turns(to: bool) -> void:
+	var m := kitchen.get_node("Moves") as Moves
+	var go := STATIONS.keys().filter(func(s: String) -> bool: return m.stands(s).is_equal_approx(Moves.first(s)))
+	on = to
+	for s: String in go:
+		m.goes(s, Moves.first(s))
+
+
 func _dress() -> void:
-	on = true
+	_turns(true)
+	kitchen.child_entered_tree.connect(_has_come)
 	_front(OpenCart.EDGE)
 	var t := kitchen.tables[0]
 	t.at = Vector2(OpenCart.PARKED.origin.x, OpenCart.PARKED.origin.z)
@@ -228,7 +241,8 @@ func _undress() -> void:
 	remove_child(kitchen_cart)
 	kitchen_cart.queue_free()
 	kitchen_cart = null
-	on = false
+	_turns(false)
+	kitchen.child_entered_tree.disconnect(_has_come)
 	_front(INF)
 	fire.leave()
 	fire.clear()
@@ -243,9 +257,9 @@ func _undress() -> void:
 	pulled = 0.0
 	_mend_roof()
 	_raise()
-	for n in _straw:
+	for n in _packed:
 		n.queue_free()
-	_straw.clear()
+	_packed.clear()
 	_stuff = -1
 	pantry().set_out(Callable())
 	for n: Node in [cart, _body, _poles, _tail]:
@@ -640,6 +654,7 @@ var _rides: Array[Array] = []                # [node, where it is when parked]
 func _riders(pose: Transform3D) -> Array[Array]:
 	var out: Array[Array] = []
 	var all: Array[Node] = [cart, _body, _poles, _roof]
+	all.append_array(_packed)
 	if kitchen_cart == null or kitchen_cart.stage < KitchenComes.DONE or stand == Transform3D.IDENTITY:      # from then on they belong to the food cart, see travel/train.gd
 		all.append_array(signs())
 	all.append_array(_hooks().slice(0, 2))
@@ -840,7 +855,23 @@ func _places() -> Array[Transform3D]:
 		out.append(stand * OpenCart.PARKED * p)
 	if shelved():
 		out.append_array(JourneyRoof.places().map(func(p: Transform3D) -> Transform3D: return stand * p))
+	if _tea_on_it():
+		var its := out[TEA]
+		out[TEA] = out[-1]
+		out[-1] = its
 	return out
+
+
+## The kettle on its coals stands where a crate would. That one is the last place then, so it is the first that is taken
+func _tea_on_it() -> bool:
+	return stand == Transform3D.IDENTITY and kitchen.has_node("Tea")
+
+
+## a station has come and needs its place before anything there falls: a crate that still stands in it would knock the kettle over
+func _has_come(what: Node) -> void:
+	if on and STUFF.has(str(what.name)):
+		_look_in = 0.0
+		_load.call_deferred(0.0)
 
 
 ## how full it is, and one sees it: the wheels lean, a pan dangles, and what doesn't fit waits beside it
@@ -854,21 +885,16 @@ func _load(dt: float) -> void:
 	if key != _stuff:
 		_stuff = key
 		pantry().stand_again()
-		for n in _straw:
+		for n in _packed:
 			n.queue_free()
-		_straw.clear()
+		_packed.clear()
 		var at := _places()
-		for i in range(room(), at.size()):                       # packed in straw
-			var g := Grey.new()
-			g.box(Vector3(0, 0.11, 0), Vector3(0.155, 0.11, 0.17), 0.46)
-			for k in 9:
-				g.leaf(Transform3D(Basis.from_euler(Vector3(0.6 * sin(k * 2.0), k * 1.9, 0.5)), Vector3(0.11 * sin(k * 2.3), 0.225, 0.12 * cos(k * 1.7))), 0.05, 0.62)
-			var n := Node3D.new()
-			n.name = "Straw_%d" % i
-			g.show_on(n)
+		for i in range(room(), at.size() - int(_tea_on_it())):
+			var n := Packed.new(i, pantry()._wood)
+			n.name = "Packed_%d" % i
 			n.transform = at[i]
 			add_child(n)
-			_straw.append(n)
+			_packed.append(n)
 	var on_it := pantry().stood.size()
 	cart.sag(float(on_it + stuff()) / all_room())
 	var too_many := on_it > room()
@@ -877,8 +903,9 @@ func _load(dt: float) -> void:
 	_said_full = too_many
 
 
+const TEA := 7                               # in OpenCart.CRATES
 const STUFF := {Tea = 1, Mortars = 1, Frying = 1, Manqal = 2, Bakery = 2, Dolma = 2, Seafood = 2}
-var _straw: Array[Node3D] = []
+var _packed: Array[Node3D] = []
 var _stuff := -1
 var _look_in := 0.0
 var _said_full := false
