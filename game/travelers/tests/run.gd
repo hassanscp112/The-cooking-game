@@ -413,7 +413,7 @@ func _together() -> void:
 	var worst := [0.0]
 	var deep := [0.0, ""]
 	var looks := func() -> void:
-		var now := touching(four, Vector2(0.48, 0.84))           # there their arms cross over the fish
+		var now := touching(four, Vector2(0.48, 0.96))           # there their arms cross over the fish
 		if now[0] > deep[0]:
 			deep.assign(now)
 	get_tree().process_frame.connect(looks)
@@ -465,7 +465,7 @@ func _together() -> void:
 	deep.assign([0.0, ""])
 	var more := [0]
 	var at_once := func() -> void:
-		var now := touching(few, Vector2(0.48, 0.84))
+		var now := touching(few, Vector2(0.48, 0.96))
 		if now[0] > deep[0]:
 			deep.assign(now)
 		more[0] = maxi(more[0], few.filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.kneeling >= 1.0).size())
@@ -530,18 +530,16 @@ func _together() -> void:
 	low.queue_free()
 
 
-## how deep two of these are in each other now, metres, and who. `but`: not between these heights
-func touching(some: Array, but := Vector2.ZERO) -> Array:
+## how deep two of these are in each other now, metres, and who. `arms`: between these heights their arms may cross, over what they share
+func touching(some: Array, arms := Vector2.ZERO) -> Array:
 	var out := [0.0, ""]
 	if Engine.get_process_frames() % 6 != 0:                         # that is a lot of work
 		return out
 	var fills := some.filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.visible).map(func(t: Traveler) -> Bulk: return Bulk.new(t))
-	for b: Bulk in fills:
-		for h in range(int(but.x / Bulk.BAND), int(but.y / Bulk.BAND)):
-			b.far[h] = PackedFloat32Array()
+	var cross := Vector2i(roundi(arms.x / Bulk.BAND), roundi(arms.y / Bulk.BAND))      # (not int(): 0.84 / 0.12 is a little less than 7)
 	for i in fills.size():
 		for j in range(i + 1, fills.size()):
-			var d := Bulk.deep(fills[i], fills[j])
+			var d := Bulk.deep(fills[i], fills[j], cross)
 			if d.x > out[0]:
 				out = [d.x, "%s %s (%s) and %s %s (%s), %.2f m up" % [fills[i].t.kind, fills[i].t.state, fills[i].towards(fills[j], int(d.y)), fills[j].t.kind, fills[j].t.state, fills[j].towards(fills[i], int(d.y)), d.y * Bulk.BAND]]
 	return out

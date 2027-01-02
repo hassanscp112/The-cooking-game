@@ -21,6 +21,7 @@ const LOW := 0.80                          # a table lower than that is knelt at
 const ALONE := 2.5                         # so long nobody's hand has been near it: the cook has finished with it, seconds
 const NEAR := 0.42
 const WIDE := 0.040                        # a handful of fish, metres from its middle
+const GIVES := 0.24                        # so far it leans away when the one beside it leans over to the food, radians: hats are wide
 
 enum {STOPPED, HAD, NOTHING}
 
@@ -213,8 +214,33 @@ static func goes_on(t: Traveler) -> void:
 	t.finished.emit("empty")
 
 
+## Nobody else has a hand over that food right now. They take turns, as one does: whoever leans over to the last pieces would reach through
+## the one across who leans over too
+static func _its_turn(t: Traveler) -> bool:
+	for o: Node in t.get_parent().get_children():
+		if o is Traveler and o != t and o.reaching and not o.feast.is_empty() and is_same(o.feast.tray, t.feast.tray):
+			return false
+	return true
+
+
+## how far it leans to its right now, to make room for the one beside it who leans over to the food on its side
+static func gives_way(t: Traveler) -> float:
+	if t.reaching or t.walking():
+		return 0.0
+	for o: Node in t.get_parent().get_children():
+		if o is Traveler and o != t and o.reaching and not o.feast.is_empty() and is_same(o.feast.tray, t.feast.tray):
+			var there: Vector3 = t.global_transform.affine_inverse() * o.global_position
+			var me: Vector3 = o.global_transform.affine_inverse() * t.global_position
+			if there.length() < 1.0 and absf(there.x) > 0.4 and me.x * o.lean.z > 0.03:
+				return -signf(there.x) * GIVES
+	return 0.0
+
+
 ## Reaches over, pulls a piece off, and up into the hood with it
 static func _handful(t: Traveler, run: int) -> int:
+	t.reaching = false                                                          # (it may have been called away with its hand out)
+	if not await t._until(_its_turn.bind(t), run):
+		return STOPPED
 	var f: Node3D = t.feast.food.call()
 	if f == null or f.left() < 0.03:
 		return NOTHING

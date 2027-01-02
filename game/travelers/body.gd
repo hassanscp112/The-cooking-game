@@ -61,6 +61,7 @@ var _head := Soft.new(Vector3.ZERO, 1.8, 0.56)       # pitch, yaw, roll in its o
 var _shrug := Soft.new(Vector2.ZERO, 2.2, 0.45)
 var _swing := Soft.new(Vector2.ZERO, 1.6, 0.42)       # hanging arms
 var lean := Vector3.ZERO                   # what the acting adds: x forward, y turn, z to its right
+var gives := 0.0                          # and so much to its right it leans out of somebody's way
 var shift := Vector3.ZERO                  # hips
 var stoop := 0.0                           # a very tall one bends its knees so much under the cart's roof, metres
 var bows := 0.0                            # and so much for somebody small at its hand, wherever it walks
@@ -627,7 +628,7 @@ func frame(dt: float) -> void:
 
 	# back and shoulders
 	var air := sin(_t * TAU * 0.23) * breath
-	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x - _stretch, lean.y - 0.20 * cos(ph - 0.35) * firm * twists(), -lean.z - 0.035 * sin(ph - 0.38) * firm)
+	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x - _stretch, lean.y - 0.20 * cos(ph - 0.35) * firm * twists(), -lean.z - gives - 0.035 * sin(ph - 0.38) * firm)
 	var b: Vector3 = _back.follow(want, dt) if dt > 0.0 else want
 	puppet.back = b + Vector3(0.014 * air - 0.55 * bend, 0, 0)
 	var sh: Vector2 = _shrug.follow(shrug, dt)

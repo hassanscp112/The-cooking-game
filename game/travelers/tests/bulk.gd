@@ -132,8 +132,11 @@ func _take(q: Vector3) -> void:
 		far[h][i] = maxf(far[h][i], p.dot(d[i]))
 
 
-## how deep the two are in each other, metres; below 0: so far apart. And in which slice
-static func deep(a: Bulk, b: Bulk) -> Vector2:
+const ELBOWS := 0.03                                     # so much it may be when an elbow is beside somebody: an arm that reaches out counts as thick as a cone
+
+## how deep the two are in each other, metres; below 0: so far apart. And in which slice. `cross`: from this slice to before that one their
+## arms may cross each other, but no arm may be in a body
+static func deep(a: Bulk, b: Bulk, cross := Vector2i.ZERO) -> Vector2:
 	var out := Vector2(-INF, -1)
 	if a.at.distance_to(b.at) > a.wide + b.wide:
 		return Vector2(-(a.at.distance_to(b.at) - a.wide - b.wide), -1)
@@ -146,11 +149,22 @@ static func deep(a: Bulk, b: Bulk) -> Vector2:
 		if o < 0 or o >= HIGH or fa[h].is_empty() or fb[o].is_empty():
 			continue
 		var least := INF
-		for i in DIRS:
-			least = minf(least, fa[h][i] + fb[o][(i + DIRS / 2) % DIRS])
+		if h >= cross.x and h < cross.y:
+			least = maxf(_in_each_other(a.far[h], b.body[o]), _in_each_other(a.body[h], b.far[o])) - ELBOWS
+		else:
+			least = _in_each_other(fa[h], fb[o])
 		if least > out.x:
 			out = Vector2(least, h)
 	return out
+
+
+static func _in_each_other(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
+	if a.is_empty() or b.is_empty():
+		return -INF
+	var least := INF
+	for i in DIRS:
+		least = minf(least, a[i] + b[(i + DIRS / 2) % DIRS])
+	return least
 
 
 ## how far it reaches towards somebody else in that slice, and where that is for it: degrees to its right, 0 straight ahead
