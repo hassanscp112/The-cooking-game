@@ -4,7 +4,8 @@ WAY. No rules of thumb: a real weather model (JAX-GCM with SPEEDY physics, see s
 Trade winds, westerlies, monsoons, storms and dry belts are not written anywhere, they come out. Plants, snow, wet soil and reflection of the land grow out of its own weather; every world begins bare.
 What the model's physics gets wrong we mended by law, never by place: numbers here and at the head of s4_air.py, each with its reason, all measured on the Americas and proven on the rest of the Earth.
 Weather is chance and nobody knows the one right law for tall clouds. So four runs stand side by side, one on every core, each from its own seed and with its own pair of cloud laws, and we keep the mean.
-Two rounds, because the sea needs a wind first:  `first` (4 minutes) lets the ground settle on a coarse globe and gives a wind good enough for the sea;  `run` (9 minutes) goes on from that ground on a finer globe.
+Two rounds, because the sea needs a wind first:  `first` (4 minutes) lets the ground settle on a coarse globe and gives a wind good enough for the sea;  `run` (8 minutes) goes on from that ground on a finer globe.
+Wind makes the sea and the sea makes the wind, so they take turns: heat first, then three times `first` and heat going on (the later `first` take 2.3 minutes), then `run`. On the Earth it settles there.
 `run` without `first` does both. More years (COUNT) make it a little better: one year of the four is as good as thirteen years of two kinds were.
 At the end coasts are made sharp: the model knows the air over land, ice and open water of every cell apart, and the fine map says which of them a place is.
 `quick` is the light way of our own: heat of the air from sun and sea, pressure from heat, wind from pressure and turning. 3 seconds, for quick looks and as a check.
