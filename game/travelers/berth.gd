@@ -28,6 +28,7 @@ const ARM := 0.085                                        # an arm over the coun
 const SITS := 0.20                                        # the middle of somebody who sits is so far behind its feet
 const OWN := 0.72                                         # and its arms and cloaks may come so much nearer to each other
 const KIN := 0.54                                         # a family sits closer, and stands closer on the road
+const HOLDS: Array[String] = ["together", "leaving"]       # then they take each other's hands
 const REACH := 0.60                                       # so far beside its food it can stand at the counter and still get it
 const ONE := 0.70                                         # a gap between two at the counter that is narrower than this is of no use to anybody
 const ENDS := 1.45                                        # of the counter
@@ -197,7 +198,7 @@ func _seated(t: Traveler, p: Vector2) -> bool:
 
 ## how far the middles of these two have to be apart when they are there
 func apart(t: Traveler, p: Vector2, o: Traveler, q: Vector2) -> float:
-	if kin(t, o) and p.y > 2.0:
+	if kin(t, o) and p.y > 2.0 and (t.state in HOLDS or o.state in HOLDS or _seated(t, p) or _seated(o, q)):
 		return KIN
 	return _room(t, p) + _room(o, q)
 
@@ -836,6 +837,7 @@ func _trip(t: Traveler, curve: Curve3D, speed: float, backwards := 0.0) -> Trip:
 	var trip := Trip.new()
 	trip.from = clock
 	var long := curve.get_baked_length()
+	var quick := t.turns_round()
 	var gone := 0.0
 	var v := speed
 	var first := curve.sample_baked(minf(backwards + 0.25, long)) - curve.sample_baked(minf(backwards, long))
@@ -856,7 +858,7 @@ func _trip(t: Traveler, curve: Curve3D, speed: float, backwards := 0.0) -> Trip:
 		if gone >= backwards:
 			if off > 0.9 and gone < backwards + Body.TURN_ROOM:
 				v = minf(v, 0.25)
-			off = maxf(0.0, off - 3.0 * dt)
+			off = maxf(0.0, off - 3.0 * dt * quick)
 		gone += v * dt
 	var end := curve.sample_baked(long)
 	trip.at.append(Vector2(end.x, end.z))
@@ -929,7 +931,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 				var p := trip.at[u]
 				var d := p.distance_to(q) - touch
 				if d < 0.0:
-					d = p.distance_to(q) - minf((KIN if near_kin and p.y > 2.0 else wide_[u] + rs[0]) * squeeze, d0)
+					d = p.distance_to(q) - minf((apart(t, p, o, q) if near_kin else wide_[u] + rs[0]) * squeeze, d0)
 					if parts.size() + qs.size() > 2:
 						for i in parts.size():
 							if u == n and i > 0 and i <= flying:

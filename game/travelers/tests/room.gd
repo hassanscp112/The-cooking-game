@@ -3,7 +3,8 @@ extends "res://travelers/tests/whole_day.gd"
 ## is laid beside what the others fill:
 ##   godot --headless --fixed-fps 20 res://travelers/tests/room.tscn -- [the numbers of whole_day.gd]
 ## Prints every touch between strangers and inside a family: who, how deep, how long, at what height. Nothing deeper than 2 cm is the aim.
-## ROOM_FAST=1 leaves the touches out (who is served, who waits how long), ROOM_CSV=1 prints how wide everybody is, WHY=1 what each one decides.
+## ROOM_FAST=1 leaves the touches out (who is served, who waits how long), ROOM_CSV=1 prints how wide everybody is, WHY=1 what each one decides,
+## ROOM_KIDS=1: everybody brings two children. Look at the line of the families: 0 seconds together may only mean that there was no child.
 ## Two helpings that are always worth playing: `5 170 6 14 4 1 10 14` (four cooks) and `5 60 6 8 4 1 10 14` (far too much food), at 20 and 60
 
 const EVERY := 0.2                                       # seconds
@@ -35,6 +36,8 @@ func _process(dt: float) -> void:
 	super(dt)
 	if g == null or g.who.is_empty():
 		return
+	if OS.has_environment("ROOM_KIDS"):                     # everybody brings two children, as long as there is room
+		g.next_kids = [Figure.kids().pick_random(), Figure.kids().pick_random()]
 	for n: int in g.who:
 		var t: Traveler = g.who[n]
 		if t.walking() and t.speed < 0.03:

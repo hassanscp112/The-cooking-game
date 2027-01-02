@@ -7,7 +7,7 @@ const FROM := Vector2(-6.0, 0.6)                 # the piece of the camp that ha
 const TO := Vector2(6.0, 15.4)
 const ROOM := 0.27                               # from its middle to anything
 const FIRE := 1.32                               # nobody comes nearer to the middle of their fire: the legs over it stand in here
-const CLOSE := 0.56                              # so far from its parent a child sits,
+const CLOSE := 0.61                              # so far from its parent a child sits,
 const SMALL := 0.36                              # with its feet so far in front of the log's middle
 const BEYOND := 7.0                              # they come from so far behind the gate, and go as far
 

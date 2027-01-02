@@ -83,10 +83,7 @@ var cup: Cup                               # its own, with some of the pot over 
 var pot_said := {}                         # and what it thinks of that: {face, good, kids}. From the host
 var _bowl_way := Way.new()
 var _turn := Basis()                       # how the bowl itself was turned when it got it: that stays, only its hands don't care
-var feast := {}:                           # it eats from one big tray with others: {tray, food, edge, low}, see feast.gd
-	set(v):
-		feast = v
-		looks_round = 0.30 if v and Figure.of(kind, "juts") > 0.0 else 1.25      # a light on a long tip stays over the table, not in its neighbour's face
+var feast := {}                            # it eats from one big tray with others: {tray, food, edge, low}, see feast.gd
 var given := false                         # out of a cook's hand, not from the counter
 var _plate := Way.new()                    # the saucer in its left hand, if there is one
 var _spoon_way := Way.new()
@@ -800,6 +797,27 @@ func left_to_go() -> float:
 	return berth.far(self) if berth and berth.waits(self) else super()
 
 
+## a light on a long tip stays over the table, and out of the face of its child beside it
+func looks_round() -> float:
+	if Figure.of(kind, "juts") > 0.0 and (feast or sitting > 0.0 and kids):
+		return 0.30
+	return super()
+
+
+## a family turns like a line of people, slowly enough for whoever is at its end
+func turns_round() -> float:
+	return 0.60 if holds_hands() else 1.0
+
+
+## short arms: a shoulder that swings back takes the hand out of the other one
+func twists() -> float:
+	return 0.25 if holds_hands() else 1.0
+
+
+func holds_hands() -> bool:
+	return kids.any(func(k: Variant) -> bool: return is_instance_valid(k) and not k._free)
+
+
 func _at_most(fast: float) -> float:
 	return berth.at_most(self, fast) if berth else fast
 
@@ -946,7 +964,8 @@ func meet(s: int) -> Vector3:
 	p = global_transform * p
 	if kid:
 		var mine := global_transform * a + global_basis * _down(s) * MY_PALM
-		var its := kid.global_transform * kid.arm_root(1 - s) + kid.global_basis * kid.up() * ITS_PALM + dir(kid.yaw) * kid.speed * _since
+		var there_ := kid.global_transform if kid._free else kid.will_be(_since)
+		var its := there_ * (kid.arm_root(1 - s) + kid.up() * ITS_PALM)
 		for i in 4:
 			p = its + (p - its).limit_length(kid.puppet.arm_length() - SPARE_ARM)
 			p = mine + (p - mine).limit_length(puppet.arm_length() * REACH)
@@ -960,7 +979,8 @@ func _too_tall_for(k: Little) -> float:
 	var its := k.puppet.rest[k.puppet.at.arm_R]
 	var far := puppet.arm_length() * REACH + k.puppet.arm_length() - SPARE_ARM + MY_PALM + ITS_PALM
 	var aside := k.apart() - absf(mine.x) - absf(its.x)
-	return clampf(mine.y - its.y + 0.12 - sqrt(far * far - aside * aside), 0.0, 0.08)
+	var lower := maxf(0.0, _high - k._high) + 0.08 * minf(1.0, absf(_turn_speed) / 1.3)      # (and in a quick bend the arms are stretched)
+	return clampf(mine.y - its.y + 0.12 + lower - sqrt(far * far - aside * aside), 0.0, 0.16)
 
 
 ## this way its fingers point, down to the child's
@@ -994,7 +1014,7 @@ func _calls_kids(way: Array, run: int) -> bool:
 
 ## it stands beside its parent, ready to go
 func is_beside() -> bool:
-	return is_instance_valid(big) and state == "leaving" and not is_down() and spot.distance_to(big.spot) < 0.75
+	return is_instance_valid(big) and state == "leaving" and not is_down() and not walking() and spot.distance_to(big.spot) < 0.75
 
 
 ## a hand on the hood of the one beside it
@@ -1005,8 +1025,7 @@ func _pats(run: int) -> bool:
 	var kid: Traveler = near[_luck.randi() % near.size()]
 	var s := 0 if (global_transform.affine_inverse() * kid.global_position).x > 0.0 else 1
 	see(func() -> Variant: return kid.global_transform * kid.puppet.joint("head") if is_instance_valid(kid) else null)
-	lean = Vector3(0, 0, Puppet.SIGN[s] * 0.10)
-	pat = 0.07
+	pat = 0.07                                          # (without leaning over: hats are wide)
 	hands[s].go(_on_hood.bind(kid, s), 0.65, Vector3(0, 0.10, -0.06))
 	if not await rest(0.72, run): return false
 	for i in 3:

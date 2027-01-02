@@ -8,10 +8,12 @@ const DIRS := 16
 const HIGH := 20                                         # slices
 
 static var _dirs := PackedVector2Array()
+static var _arms := {}                                   # kind -> is that point on a hand or a forearm?
 static var _skins := {}                                  # kind -> [points, their bones, their weights]
 
 var t: Traveler
 var far: Array[PackedFloat32Array] = []                  # slice -> how far it reaches in each direction, in the world; empty: nothing there
+var body: Array[PackedFloat32Array] = []                 # the same without hands and forearms: a family holds hands, and pats a head
 var at := Vector2.ZERO
 var bare := 0.0                                          # the same without what it carries
 var wide := 0.0                                          # the furthest from its middle
@@ -29,6 +31,7 @@ static func _skin(who: Traveler) -> Array:
 		return _skins[who.kind]
 	var sk := who.puppet.bones
 	var pts := []
+	var arms := []
 	for m: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
 		if m.mesh == null or m.skin == null:
 			continue
@@ -56,7 +59,10 @@ static func _skin(who: Traveler) -> Array:
 					continue
 				seen[cell] = true
 				pts.append(one)
+				var on := sk.get_bone_name(bone_of[bs[i * per + most]])
+				arms.append(["elbow_", "hand_", "finger_", "thumb_"].any(func(n: String) -> bool: return on.begins_with(n)))
 	_skins[who.kind] = pts
+	_arms[who.kind] = arms
 	return pts
 
 
@@ -76,13 +82,20 @@ func look() -> void:
 	var bones: Array[Transform3D] = []
 	for i in sk.get_bone_count():
 		bones.append(g * sk.get_bone_global_pose(i))
-	for p: Array in _skin(t):
-		var q := Vector3.ZERO
-		var w := 0.0
-		for o: Array in p:
-			q += (bones[o[0]] * (o[2] as Vector3)) * (o[1] as float)
-			w += o[1]
-		_take(q / w)
+	var skin := _skin(t)
+	var arms: Array = _arms[t.kind]
+	for arm: bool in [false, true]:
+		for n in skin.size():
+			if arms[n] != arm:
+				continue
+			var q := Vector3.ZERO
+			var w := 0.0
+			for o: Array in skin[n]:
+				q += (bones[o[0]] * (o[2] as Vector3)) * (o[1] as float)
+				w += o[1]
+			_take(q / w)
+		if not arm:
+			body = far.duplicate(true)
 	bare = wide
 	if t._holding and is_instance_valid(t.bowl):
 		_box(t.bowl.skin)
@@ -125,13 +138,16 @@ static func deep(a: Bulk, b: Bulk) -> Vector2:
 	if a.at.distance_to(b.at) > a.wide + b.wide:
 		return Vector2(-(a.at.distance_to(b.at) - a.wide - b.wide), -1)
 	var up := int(round((b.t.global_position.y - a.t.global_position.y) / BAND))
+	var own := Berth.kin(a.t, b.t)
+	var fa := a.body if own else a.far
+	var fb := b.body if own else b.far
 	for h in HIGH:
 		var o := h - up
-		if o < 0 or o >= HIGH or a.far[h].is_empty() or b.far[o].is_empty():
+		if o < 0 or o >= HIGH or fa[h].is_empty() or fb[o].is_empty():
 			continue
 		var least := INF
 		for i in DIRS:
-			least = minf(least, a.far[h][i] + b.far[o][(i + DIRS / 2) % DIRS])
+			least = minf(least, fa[h][i] + fb[o][(i + DIRS / 2) % DIRS])
 		if least > out.x:
 			out = Vector2(least, h)
 	return out

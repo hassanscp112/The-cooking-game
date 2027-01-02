@@ -4,7 +4,7 @@ extends Traveler
 ## the road at its parent's hand, pulls itself up to see over the counter, its legs hang down from the log, and it can't sit still.
 ## What a parent does with it is in traveler.gd, who brings one in guests.gd.
 
-const FAST := 3.4                          # keeps up with anybody
+const FAST := 4.2                          # keeps up with anybody
 const UP := 0.36                           # so high it hangs at the counter,
 const OVER := 0.50                         # and so high when it has to lie on it to reach something
 const LIES := 0.56                         # a bit higher still to pay: its coins go over its slip, not through it
@@ -12,7 +12,6 @@ const NEAR := 0.44                         # which begins so far from where it h
 const SEAT := 0.31                         # its back is so far behind its feet when it sits
 
 var _free := true                          # doesn't hold its parent's hand
-var _its_way: Curve3D                      # where that one goes, and this one beside it
 
 
 func dress(figure: Skeleton3D, kind_: String) -> void:
@@ -30,8 +29,8 @@ func belongs_on(number_: int, seat_: Dictionary) -> void:
 
 
 func new_run() -> int:
-	led = Callable()
-	_free = true
+	if not _free:
+		_lets_go()
 	swings = 1.0
 	return super()
 
@@ -71,46 +70,48 @@ func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 
 ## so far beside its parent: neither goes through the other's cloak, and their hands still meet
 func apart() -> float:
-	return clampf(Berth.side(big) + Berth.side(self) - 0.03, 0.50, 0.62) if is_instance_valid(big) else 0.56
+	return clampf(Berth.side(big) + Berth.side(self) - 0.09, 0.50, 0.62) if is_instance_valid(big) else 0.56
 
 
-## The same way as its parent from here on, only a step to the side. In a bend the one on the inside waits and the one outside hurries:
-## `_steps` says how far it has to be when its parent is so far
-func _beside(way: Curve3D, from: float) -> Curve3D:
-	var out := Curve3D.new()
-	out.bake_interval = 0.08
-	out.add_point(spot)
-	var long := way.get_baked_length()
-	var n := maxi(1, ceili((long - from) / 0.3))
-	var last := spot
-	_steps = PackedVector2Array([Vector2(from, 0)])
-	for i in range(1, n + 1):
-		var g := lerpf(from, long, float(i) / n)
-		var p := way.sample_baked(g)
-		var d := way.sample_baked(minf(g + 0.15, long)) - way.sample_baked(maxf(g - 0.15, 0.0))
-		var a := yaw_to(d)
-		p += Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[hand] * apart()
-		if (p - last).dot(d) > 0.01:                                 # (on the inner side of a sharp bend it waits)
-			out.add_point(p)
-			_steps.append(Vector2(g, _steps[-1].y + last.distance_to(p)))
-			last = p
-		else:
-			_steps.append(Vector2(g, _steps[-1].y))
-	return out
+## Beside its parent whatever that one does: where it turns, this one swings round it like the end of a line
+func _travel(dt: float) -> void:
+	if _free or not is_instance_valid(big):
+		super(dt)
+		return
+	if dt <= 0.0:
+		return
+	var was := spot                                                    # (its parent has made its step of this picture already)
+	var now := will_be(dt)
+	spot = Vector3(now.origin.x, 0, now.origin.z)
+	_goes = _goes.lerp((spot - was) / dt, 1.0 - exp(-12.0 * dt))
+	speed = _goes.length()
+	want_yaw = big.yaw                                                 # both look the same way, or their hands slip apart
+	yaw = now.basis.get_euler().y
+	_way = big._way if big._way else _way if speed > 0.12 else null      # (so that its feet walk)
+	_gone = big._gone
+	_turn_speed = big._turn_speed
+	_high = now.origin.y
 
 
-var _steps := PackedVector2Array()
+## where it is at the end of this picture, when its parent has made its step already
+func will_be(dt: float) -> Transform3D:
+	var off := apart() - 0.045 * minf(1.0, absf(big._turn_speed) / 1.3)      # in a quick bend their arms are stretched
+	var p := spot.move_toward(big.spot + Vector3(cos(big.yaw), 0, -sin(big.yaw)) * Puppet.SIGN[hand] * off, FAST * dt)
+	return Transform3D(Basis(Vector3.UP, lerp_angle(yaw, big.yaw, 1.0 - exp(-30.0 * dt))), Vector3(p.x, _ground(p), p.z))
 
-func _so_far(g: float) -> float:
-	for i in range(1, _steps.size()):
-		if _steps[i].x >= g:
-			return lerpf(_steps[i - 1].y, _steps[i].y, inverse_lerp(_steps[i - 1].x, _steps[i].x, maxf(g, _steps[i - 1].x)))
-	return _steps[-1].y if _steps else 0.0
+
+var _goes := Vector3.ZERO                  # metres a second
+
+
+func holds_hands() -> bool:
+	return not _free
+
+
+func _foot_goes(far: float) -> Array:
+	return super(far) if _free else [spot + _goes.normalized() * far, yaw]
 
 
 func _goes_along() -> void:
-	_its_way = null
-	led = _keeps_up
 	_free = false
 	hands[1 - hand].go(_in_its_hand, 0.35)
 	if hand == 1:
@@ -121,7 +122,14 @@ func _goes_along() -> void:
 
 
 func _lets_go() -> void:
-	led = Callable()
+	if not _free:
+		_way = null
+		if speed > 0.12:                                             # runs out, until it has a way of its own
+			var out := Curve3D.new()
+			out.add_point(spot)
+			out.add_point(spot + dir(yaw) * (0.45 * speed * speed + 0.1))
+			_way = out
+			_gone = 0.0
 	_free = true
 	hands_free(0.3)
 	if is_instance_valid(big):
@@ -130,24 +138,6 @@ func _lets_go() -> void:
 			big.close.x = 0.35
 		else:
 			big.close.y = 0.35
-
-
-func _travel(dt: float) -> void:
-	if not _free and is_instance_valid(big) and big._way != null and big._way != _its_way:       # that one sets off, or goes round somebody
-		_its_way = big._way
-		take_way(_beside(_its_way, big._gone), INF)
-	super(dt)
-
-
-func _keeps_up() -> float:
-	if not is_instance_valid(big):
-		return pace
-	if big._way == null or _its_way != big._way or _way == null:
-		return clampf(big.speed + (big.spot - spot).dot(dir(big.yaw)) * 6.0, 0.0, FAST)
-	# its parent has made its step of this picture already, and it makes its own right after this, so it is there at the end of it
-	var now := _so_far(big._gone)
-	var ahead := (_so_far(big._gone + 0.25) - now) / 0.25                # so much faster or slower than that one in this bend
-	return clampf(big.speed * ahead + (now - big.speed * ahead * _since - _gone) * 8.0, 0.0, FAST)
 
 
 func _in_its_hand() -> Transform3D:

@@ -60,7 +60,6 @@ var _sway := Soft.new(Vector3.ZERO, 2.2, 0.6)
 var _head := Soft.new(Vector3.ZERO, 1.8, 0.56)       # pitch, yaw, roll in its own space
 var _shrug := Soft.new(Vector2.ZERO, 2.2, 0.45)
 var _swing := Soft.new(Vector2.ZERO, 1.6, 0.42)       # hanging arms
-var looks_round := 1.25                    # so far its head turns after something, radians
 var lean := Vector3.ZERO                   # what the acting adds: x forward, y turn, z to its right
 var shift := Vector3.ZERO                  # hips
 var stoop := 0.0                           # a very tall one bends its knees so much under the cart's roof, metres
@@ -287,11 +286,31 @@ func _travel(dt: float) -> void:
 			there.emit()
 	else:
 		speed = move_toward(speed, 0.0, dt * 4.0)
+	_face_round(dt)
+
+
+func _face_round(dt: float) -> void:
 	var d := angle_difference(yaw, want_yaw)
-	var quick := 3.6 if _way else 3.2
+	var quick := (3.6 if _way else 3.2) * turns_round()
 	_turn_speed = move_toward(_turn_speed, clampf(d * 5.5, -quick, quick), dt * 16.0)
 	yaw += _turn_speed * dt
 	_high = lerpf(_high, _ground(spot), 1.0 - exp(-7.0 * dt)) if dt > 0.0 else _ground(spot)
+
+
+## so much its shoulders turn with its steps and its look
+func twists() -> float:
+	return 1.0
+
+
+## how quickly it turns, 1: as quickly as anybody by itself
+func turns_round() -> float:
+	return 1.0
+
+
+## where it is when it has gone so much further, and which way it looks there
+func _foot_goes(far: float) -> Array:
+	var at := minf(_gone + far, _way.get_baked_length())
+	return [_way.sample_baked(at), _looks(at, 0.0)]
 
 
 func turned() -> bool:
@@ -322,10 +341,9 @@ func _walk_feet(dt: float) -> void:
 				_from_yaw[s] = _sole_yaw[s]
 			var t := (q - down) / (1.0 - down)
 			_step[s] = t
-			var ahead := _gone + (1.0 - q + down * 0.5) * stride
-			var l := _way.get_baked_length()
-			var a := _looks(minf(ahead, l), 0.0)
-			var c := _way.sample_baked(minf(ahead, l))
+			var there_ := _foot_goes((1.0 - q + down * 0.5) * stride)
+			var a: float = there_[1]
+			var c: Vector3 = there_[0]
 			var r := Vector3(cos(a), 0, -sin(a))
 			var to := Vector3(c.x, 0, c.z) + r * Puppet.SIGN[s] * wide * 0.72
 			var e := t * t * (3.0 - 2.0 * t)
@@ -570,7 +588,7 @@ func frame(dt: float) -> void:
 			if _step[s] >= 0.0:
 				over = -Puppet.SIGN[s] * 0.045 * sin(PI * _step[s])
 	var low_roof := stoop * (1.0 - smoothstep(1.65, 2.20, absf(spot.z))) * (1.0 - smoothstep(2.3, 2.8, absf(spot.x)))
-	_bowed = move_toward(_bowed, bows, dt * 0.15)
+	_bowed = move_toward(_bowed, bows, dt * 0.30)
 	low_roof = maxf(low_roof, _bowed)
 	var h := Vector3(over, bob - 0.018 - 0.012 * tired - low_roof, 0) + shift
 	h = _sway.follow(h, dt) if dt > 0.0 else h
@@ -603,7 +621,7 @@ func frame(dt: float) -> void:
 
 	# back and shoulders
 	var air := sin(_t * TAU * 0.23) * breath
-	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x - _stretch, lean.y - 0.20 * cos(ph - 0.35) * firm, -lean.z - 0.035 * sin(ph - 0.38) * firm)
+	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x - _stretch, lean.y - 0.20 * cos(ph - 0.35) * firm * twists(), -lean.z - 0.035 * sin(ph - 0.38) * firm)
 	var b: Vector3 = _back.follow(want, dt) if dt > 0.0 else want
 	puppet.back = b + Vector3(0.014 * air - 0.55 * bend, 0, 0)
 	var sh: Vector2 = _shrug.follow(shrug, dt)
@@ -615,11 +633,12 @@ func frame(dt: float) -> void:
 		var p: Variant = look.call()
 		if p is Vector3:
 			gaze = _towards(p, "head")
-			gaze.y = clampf(gaze.y, -looks_round, looks_round)
+			var most := looks_round()
+			gaze.y = clampf(gaze.y, -most, most)
 	gaze += tilt + Vector3(0.012 * air, 0.05 * cos(ph) * firm, 0)
 	var g: Vector3 = _head.follow(gaze, dt) if dt > 0.0 else gaze
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
-	puppet.back.y += g.y * 0.22                                  # the shoulders come round with the look
+	puppet.back.y += g.y * 0.22 * twists()                       # the shoulders come round with the look
 
 	# hands
 	_swing.follow(Vector2(cos(ph + PI), cos(ph)) * (0.42 + 0.12 * smoothstep(1.2, 2.4, speed)) * firm, dt)
@@ -632,6 +651,11 @@ func frame(dt: float) -> void:
 		puppet.hand[s] = hands[s].frame(dt)
 	_bend_over(dt)
 	puppet.limbs(dt)
+
+
+## so far its head turns after something, radians
+func looks_round() -> float:
+	return 1.25
 
 
 ## how a head has to turn to look at a place in the world

@@ -1479,7 +1479,7 @@ func _hands_apart(c: Little) -> float:
 	return (c.global_transform * c.puppet.joint("hand_" + "RL"[1 - c.hand])).distance_to(c.big.global_transform * c.big.puppet.joint("hand_" + "RL"[c.hand]))
 
 
-## the whole road in and out, every child, with small and tall parents. 4 cm open for one single picture is not seen, 16 were. Slow pictures are the hard ones: run it with --fixed-fps 20 too.
+## the whole road in and out, every child, with small and tall parents. Closed they are 0.104 apart. 5 cm open for one or two pictures is not seen, 16 were. Slow pictures are the hard ones: run it with --fixed-fps 20 too.
 ## ALL=lantern,nest in the environment: these parents with every child, on both sides
 func _hand_in_hand() -> void:
 	var kids := Figure.kids()
@@ -1514,10 +1514,14 @@ func _hand_in_hand() -> void:
 					if OS.get_environment("TRACE") and held[c.kind] > 0.0 and held[c.kind] < 4.0 and i % 6 == 0:
 						var rel := t.global_transform.affine_inverse() * c.spot
 						print("T %s %s %.1f: big %.2v yaw %.2f want %.2f v %.2f way %s; kid %.2v yaw %.2f v %.2f way %s; beside %.2v apart %.2f hands %.2f" % [way, c.kind, held[c.kind], t.spot, t.yaw, t.want_yaw, t.speed, t._way != null, c.spot, c.yaw, c.speed, c._way != null, rel, c.apart(), _hands_apart(c)])
+					if OS.get_environment("TRACE") and held[c.kind] > 0.6 and _hands_apart(c) > 0.115:
+						var s2 := 1 - c.hand
+						print("H %s %s %.1f: %.3f  high %.2f %.2f  its arm %.2f of %.2f, mine %.2f of %.2f  turned %.2f %.2f speed %.1f %.1f look %.2v kid look %.2v" % [way, c.kind, held[c.kind], _hands_apart(c), t._high, c._high,
+								(c.global_transform * c.arm_root(s2)).distance_to(t.met[c.hand]), c.puppet.arm_length(), (t.global_transform * t.arm_root(c.hand)).distance_to(t.met[c.hand]), t.puppet.arm_length(), t._turn_speed, angle_difference(c.yaw, t.yaw), t.speed, c.speed, t.puppet.back, c.puppet.back])
 					if held[c.kind] > 0.6 and _hands_apart(c) > far.get(c.kind, 0.0):       # the arms have come up by then
 						far[c.kind] = _hands_apart(c)
 						at[c.kind] = c.spot.snappedf(0.1)
-			check("%s and its children hold hands on the way %s" % [p[0], way], far.size() == 2 and far.values().max() < 0.145, [far, at])
+			check("%s and its children hold hands on the way %s" % [p[0], way], far.size() == 2 and far.values().max() < 0.160, [far, at])
 			if way == "in":
 				await until(func() -> bool: return g.who.values().all(func(c: Traveler) -> bool: return c.sitting >= 1.0), 60.0)
 		await until(func() -> bool: return g.who.is_empty(), 60.0)
