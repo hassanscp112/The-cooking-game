@@ -14,3 +14,6 @@ Made in this order (about 3 minutes):
 - `ride/view.gd`: nine rings of ground, real trees to 112 m, then pictures of the same trees to 0.5, 1.1, 2.3 and 4.7 km by rank, and under them the ground rises into the crowns.
 - Checks without hands: `ride/test.gd` (whole road, 280 places, popping, pictures, film). Run with `--headless --fixed-fps 30 -- test ...`.
 - Place of a bridge: one comes onto it only at its ends. Legs and posts never stand in one line, so no wood crosses.
+- `ride/mount.gd`: the horse plans its way exactly as it will really lean into the turn, sees banks too steep to climb (over 0.95) like walls, and deep water little by little. `test wood fast|slow SEED RIDES`
+  counts the stops and says why. 42 gallops of 40 s (seeds 1 to 3, 14 each): 9 with a stop before, 3 now, two of them at water too deep to cross.
+- Under the bridges `pack.py` takes the earth away, else it pokes through the planks where the bank is higher than the road.

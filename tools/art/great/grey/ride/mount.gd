@@ -23,9 +23,11 @@ var yaw := 0.0
 var v := 0.0
 var turning := 0.0
 var _push := 0.0
+var climbs := false                                          # the ground before it rises enough to ask how steep it is
 var _trunks := PackedVector3Array()
 var _asked := Vector2.INF
 var stuck := 0.0
+var held := 0.0                                                # so long a slope has been too steep for it
 var _steps_back := 0.0                                        # its nose is against something: so long it still steps back
 var means := 0.0                                              # where the rider wants to go. Round a tree it leaves that way, and comes back to it
 var _stand := 0.0                                            # how high it stands now
@@ -49,24 +51,45 @@ func room(p: Vector2) -> float:
 		if absf(d[0] - _stand) > 0.8 and p.distance_squared_to(at) < 9.0:      # one comes onto a bridge at its ends, not over the rail
 			return -1.0
 		return minf(r, 2.15 - d[1])                              # the rail
-	if land.deep(p.x, p.y) > WADES:
-		return -1.0
-	return r
+	var w: float = land.deep(p.x, p.y)
+	return r if w < 0.3 else minf(r, SHOULDERS + (WADES - w) * 2.0)     # water gets deep little by little, so that it goes along a shore and doesn't run into it
 
 
-## how far it comes if it turns aside by `off` from where it looks, as sharply as it can, and then goes straight
-func _free(off: float, far: float, rate: float) -> float:
+## how far it comes if it turns aside by `off` from where it looks, and then goes straight. It leans into a turn as slowly here as it really does (step), else it finds gaps
+## that it misses at a gallop. A bank too steep to climb stands in its way like a wall
+func _free(off: float, far: float, most: float, q: float) -> float:
+	const S := 0.5
 	var p := at + ahead() * 0.8
 	var a := yaw
 	var to := yaw + off
+	var w := turning
+	var dt := S / q
+	var lean := 1.0 - exp(-NIMBLE * dt)
+	var need := clampf(room(p) - 0.01, 0.3, SHOULDERS + 0.08)      # where it is tight already, every way is good that doesn't get tighter
+	var h0 := 0.0
+	var h1 := 0.0
+	var h2 := 0.0
+	if climbs:
+		if _rise(at + ahead(to) * 0.3, ahead(to)) > STEEP * 0.96:   # it stands at the foot of a bank: not that way at all
+			return 0.0
+		h0 = _stand
+		h1 = land.floor_at(at.x + ahead().x * 0.3, at.y + ahead().y * 0.3)
+		h2 = land.floor_at(p.x, p.y)
 	var d := 0.0
 	while d < far:
-		var s := 0.5
-		a = move_toward(a, to, rate * s)
-		p += ahead(a) * s
-		d += s
-		if room(p) < SHOULDERS + 0.08:
-			return d - s
+		w += (clampf((to - a) * 4.0, -most, most) - w) * lean
+		a += w * dt
+		p += ahead(a) * S
+		d += S
+		if room(p) < need:
+			return d - S
+		if climbs:
+			var h: float = land.floor_at(p.x, p.y)
+			if h - h0 > STEEP * 0.96 * 3.0 * S:                       # over a metre and a half, as _rise asks
+				return maxf(0.0, d - 2.0 * S)
+			h0 = h1
+			h1 = h2
+			h2 = h
 	return far
 
 
@@ -95,16 +118,16 @@ func step(keys: Vector2, fast: bool, whoa: bool, dt: float) -> void:
 		means = yaw + 1.3 * signf(angle_difference(yaw, means))
 	if want > 0.0:
 		var q := maxf(absf(v), 1.6)
-		var rate := minf(TURN, ASIDE / q) / q                    # radians a metre
+		climbs = _rise(at + ahead() * 4.0, ahead()) > 0.3 or up > 0.3 or land.floor_at(at.x + ahead().x * 9.0, at.y + ahead().y * 9.0) - _stand > 2.5
 		var aim := angle_difference(yaw, means) if keys.x == 0.0 else clampf(-keys.x * most * 0.45, -0.9, 0.9)
 		var far := maxf(LOOKS, v * v / (1.2 * BRAKE) + 2.5)
-		var got := _free(aim, far, rate)
+		var got := _free(aim, far, most, q)
 		var to := aim
 		if got < far:
 			var cost := far - got
 			for e: float in ROUND:
 				for side: float in [1.0, -1.0]:
-					var r := _free(aim + e * side, far, rate)
+					var r := _free(aim + e * side, far, most, q)
 					var c := far - r + e * 2.2 + (0.5 if side * turning < -0.1 else 0.0)      # and it doesn't dither between left and right
 					if c < cost - 0.01:
 						cost = c
@@ -179,11 +202,18 @@ func _goes(dt: float) -> void:
 		if absf(v) > 0.3:
 			v = signf(v) * minf(absf(v), maxf(0.0, (at - p).dot(d) * signf(v)) / dt + 0.2)
 	var way := (at - p).normalized()
-	if now < -0.05 and now < before - 0.0001 or v != 0.0 and _rise(at, way) > STEEP:
+	if now < -0.05 and now < before - 0.0001:
 		at = p
-		yaw = a if now < -0.05 else yaw
+		yaw = a
 		v = 0.0
 		_push = 0.0
+	elif v != 0.0 and _rise(at, way) > STEEP:                   # too steep: it doesn't get on, but goes on turning until the way is less steep. Only then, if that takes too long, it gives up
+		at = p
+		held += dt
+		v = 0.0 if held > 0.8 else minf(v, 1.3)
+		_push = 0.0
+	else:
+		held = maxf(0.0, held - dt)
 
 
 func stands(p: Vector2, a: float) -> void:

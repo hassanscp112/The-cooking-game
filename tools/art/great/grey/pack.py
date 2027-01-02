@@ -26,9 +26,22 @@ z = np.where(wet, np.minimum(z, water - .08), z)
 # ---- water: level under the banks too, 6 m, where the bank is higher than it
 e, (a, b) = ni.distance_transform_edt(~wet, return_indices=True); lv = water[a, b]; dry_by = e > 0; z = np.where(dry_by & (e < 1.5), np.maximum(z, lv + .03), z); ok = wet | ((e < 6) & (z > lv))
 bad = (e < 6) & ~wet & (z <= lv); ok &= ~ni.binary_dilation(bad, iterations=2) | wet
-W = np.where(ok, lv, np.nan); full = np.pad(z, ((0, 1), (0, 1)), 'edge'); two(full, LOW, SPAN).tofile(f'{OUT}/near.bin')
+W = np.where(ok, lv, np.nan)
+# ---- under a bridge the earth stays under the planks (only for feet and picture: the trees are counted on the land as it was)
+g = z.copy()
+for b in P['bridges']:
+    u = np.arange(b['a'], b['b'] + .01, .25); c = np.stack([np.interp(u, np.arange(len(road)), road[:, k_]) for k_ in range(3)], 1); x0, y0 = np.floor(c[:, :2].min(0)).astype(int) - 5; x1, y1 = np.ceil(c[:, :2].max(0)).astype(int) + 6
+    yy, xx = np.mgrid[y0:y1, x0:x1]; far = np.hypot(xx[..., None] - c[:, 0], yy[..., None] - c[:, 1]); n = far.argmin(-1); far = far.min(-1); inside = np.minimum(u[n] - b['a'], b['b'] - u[n])
+    most = c[n, 2] - .05 - .40 * np.clip(inside / 1.5, 0, 1) + .8 * np.maximum(far - 2.3, 0); g[y0:y1, x0:x1] = np.where((far < 4) & (inside > .3), np.minimum(g[y0:y1, x0:x1], most), g[y0:y1, x0:x1])
+print('earth taken away under the bridges, m3:', round(float((z - g).sum())))
+# ---- the water's level as the graphics card mixes it between its points: where it would stand over dry ground beside a brook, the ground is a little higher
+S = W[::2, ::2]; S = np.pad(S, ((0, 1), (0, 1)), constant_values=np.nan); has = np.isfinite(S); S0 = np.where(has, S, 0); I, J = np.mgrid[:6656, :6656]; num = np.zeros(z.shape, 'f4'); den = np.zeros(z.shape, 'f4')
+for a_, b_ in ((0, 0), (0, 1), (1, 0), (1, 1)):
+    w_ = np.where(a_, (I % 2) * .5, 1 - (I % 2) * .5) * np.where(b_, (J % 2) * .5, 1 - (J % 2) * .5); i_, j_ = I // 2 + a_, J // 2 + b_; w_ = w_ * has[i_, j_]; num += w_ * S0[i_, j_]; den += w_
+stands = np.where(den > 0, num / np.maximum(den, 1e-6), -99); over = ~wet & (stands > g - .02); print('dry metres with water over them:', over.sum(), ', how high, 50 90 100 %:', np.percentile((stands - g)[over], [50, 90, 100]).round(2), ', over 0.35 m:', int((over & (stands - g > .35)).sum())); g = np.where(over, np.maximum(g, np.minimum(stands + .03, g + .4)), g)
+full = np.pad(g, ((0, 1), (0, 1)), 'edge'); two(full, LOW, SPAN).tofile(f'{OUT}/near.bin')
 v = two(np.nan_to_num(W[::2, ::2], nan=LOW), LOW, SPAN); v.tofile(f'{OUT}/wet.bin')
-m = z.reshape(3328, 2, 3328, 2).mean((1, 3)); gz, gx = np.gradient(m, 2.); np.clip(np.round(np.stack([gx, gz], -1) / 4 * 255 + 127.5), 0, 255).astype('u1').tofile(f'{OUT}/steep.bin')
+m = g.reshape(3328, 2, 3328, 2).mean((1, 3)); gz, gx = np.gradient(m, 2.); np.clip(np.round(np.stack([gx, gz], -1) / 4 * 255 + 127.5), 0, 255).astype('u1').tofile(f'{OUT}/steep.bin')
 
 # ---- where trees stand: nine tenths of the land, clearings about 60 m wide (steps/s9_ground.py, _wood: dry or stony ground, bog and steep rock are open first)
 q = lambda a: a.reshape(1664, 4, 1664, 4).mean((1, 3)); z4, wet4, damp4 = q(z), q(wet.astype('f4')), q(damp); s4 = np.hypot(*np.gradient(ni.gaussian_filter(z4, 1), 4)); N = lambda width: (lambda a: a / a.std())(ni.gaussian_filter(rng.standard_normal((1664, 1664)), width / 8, mode='wrap'))

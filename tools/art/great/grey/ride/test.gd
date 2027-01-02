@@ -356,11 +356,13 @@ func keys() -> void:
 ## straight through the wood with W alone, 40 s each time: how often does the horse come to a stop?
 func wood() -> void:
 	var l := RandomNumberGenerator.new()
-	l.seed = 9
-	main.auto = func() -> Array: return [Vector2(0, -1), args.size() > 1]
+	l.seed = int(args[2]) if args.size() > 2 else 9
+	var rides := int(args[3]) if args.size() > 3 else 40
+	var fast := args.size() > 1 and args[1] == "fast"
+	main.auto = func() -> Array: return [Vector2(0, -1), fast]
 	var stops := []
 	var far := 0.0
-	for k in 40:
+	for k in rides:
 		var p := Vector2.ZERO
 		while p == Vector2.ZERO or main.land.deep(p.x, p.y) > 0.0 or not main._wooded(p):
 			p = Vector2(l.randf_range(400, 6200), l.randf_range(400, 6200))
@@ -368,8 +370,15 @@ func wood() -> void:
 		main.mount.stands(p, l.randf_range(-PI, PI))
 		main.me = p
 		var still := 0.0
+		var top := 0.0
+		var was := 0.0
 		for f in 1200:
 			await get_tree().process_frame
+			var mm: RefCounted = main.mount
+			top = maxf(top * 0.985, mm.v)
+			if f > 60 and mm.v < 1.0 and was >= 1.0:
+				print("HALT ride %d t %.1f top %.1f from %.1f rise %.2f room %.2f means %.2f turning %.2f" % [k, f / 30.0, top, was, mm._rise(mm.at, mm.ahead()), mm.room(mm.at + mm.ahead() * 1.4), angle_difference(mm.yaw, mm.means), mm.turning])
+			was = mm.v
 			if f > 60 and main.mount.v < 0.3:
 				still += 1.0 / 30.0
 		far += p.distance_to(main.me)
@@ -377,5 +386,5 @@ func wood() -> void:
 			var m: RefCounted = main.mount
 			var d: Vector2 = m.at + m.ahead() * 1.4
 			stops.append("%s %.0fs water %.1f rise %.2f room %.2f" % [main.me.round(), still, main.land.deep(d.x, d.y), m._rise(m.at, m.ahead()), m.room(d)])
-	print("WOOD 40 rides of 40 s, came %.0f m on average, stopped %d: " % [far / 40.0, stops.size()], "\n  ".join(stops))
+	print("WOOD %d rides of 40 s, came %.0f m on average, stopped %d: " % [rides, far / rides, stops.size()], "\n  ".join(stops))
 	get_tree().quit()
