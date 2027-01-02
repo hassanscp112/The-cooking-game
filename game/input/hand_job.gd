@@ -7,6 +7,11 @@ extends RefCounted
 var f: FlatHands                 # the hands: f.cook, f.hand().held, f.cook.kitchen
 
 
+## the one thing among many that a click would be for, such as the steak under the turner: its name and how done it is stand under the dot. Or null
+func meant_one() -> Item:
+	return null
+
+
 ## the word for the little moving picture and for `f.job`
 func title() -> String:
 	return ""
@@ -85,13 +90,18 @@ func fits_back(_held: Item, _hit: Dictionary) -> bool:
 	return false
 
 
-## what stands under the dot while one only looks, if it isn't the name of a thing; and a smaller line under that
+## what stands under the dot while one only looks, if it isn't the name of a thing; and a smaller line under that, or under the name
 func says() -> String:
 	return ""
 
 
 func more() -> String:
 	return ""
+
+
+## a ring that fills up while you keep holding, or {}: {what, word, part 0..1, knocks, grey, busy}, see Hud.ring(). For what must not begin by accident
+func ring() -> Dictionary:
+	return {}
 
 
 var no_place := false                                         # this one only works on things: nobody needs to ask it again about places
@@ -138,6 +148,13 @@ func hover(_dt: float) -> Variant:
 	return null
 
 
+## True: a short click has begun it, and it goes on by itself (in hover()) for as long as one looks there. A finger doesn't stay where it tapped, so touch.gd
+## keeps the look on that place until this is over. A job that says so in a variable called _busy needs nothing here
+func goes_on() -> bool:
+	var b: Variant = get("_busy")
+	return b is bool and b
+
+
 ## Is hover() only a way to carry it, with no work anywhere near? Then it keeps out of posts and crates like everything else one carries
 func only_carries() -> bool:
 	return false
@@ -158,7 +175,7 @@ func glass() -> String:
 
 const BY_HAND := ["stir big", "knead", "mix", "roll", "pull off", "shake up", "stretch", "turn", "coins", "pet", "cut", "tend", "wind", "saw", "hold on", "press", "unhood"]
 const CLICKS := ["take", "put", "give", "lift", "feed", "lay", "lay over", "embers", "boil", "stand", "bait", "pack", "fill", "sit", "eat", "cheers", "drink", "taste", "dip", "dip out",
-		"empty", "pay", "hot", "stack", "more", "press in", "pile"]      # one press is all there is to them
+		"empty", "pay", "hot", "stack", "more", "press in", "pile", "claim", "fire"]      # one press is all there is to them
 const UPWARDS := ["toss", "turn over", "fold", "stove door", "raise"]
 const POURS_DOWN := ["pour", "tip", "draw"]
 
@@ -264,6 +281,11 @@ func as_taken() -> bool:
 ## that throws the food in a pan
 func pace() -> float:
 	return 0.28
+
+
+## what it does goes up and down as fast as a knife: then the hand keeps exactly to it, once it is there, see Glide.follow
+func brisk() -> bool:
+	return false
 
 
 ## how far you go down on your knees for it, metres: for work close to the ground

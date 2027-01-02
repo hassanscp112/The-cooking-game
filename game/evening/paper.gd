@@ -8,6 +8,7 @@ extends Control
 ## a small tick under everything that was right, and what was missing is struck out, with one stroke.
 ## The little one in the rail (`small`) is seen from two steps away and is no larger than a thumbnail there. No hand can be read at that size, so it
 ## shows no words: the dish or the drawing, and whose it is, as large as they fit. A thick line under it: answered. Looking at it brings the words.
+## A cook who has taken it on has a ribbon at it, in the colour of the own sleeves, with the own hood and name; on the little one only the hood.
 ## Children write with a finger, every letter as it comes, or they only draw what they want; then the drawing makes room for their answer.
 
 const SIZE := Vector2(256, 180)
@@ -44,12 +45,14 @@ var draws := ""                                              # what a child has 
 var order := {}                                              # the meal it wants and no other: {name, what, of}, see orders.gd
 var right := []                                              # which of those foods were there
 var side := -1                                               # the cup beside its hood: 1 and more, it liked what is in the pot over the fire; 0, it didn't
+var cook := {}                                               # who cooks it: {seat, name}, see Evening.sign_of()
 var small := false                                           # it stands in the rail, see above
 var written := 1.0                                           # how much of the answer is there, 0 to 1
 var _fit := {}
 var _top := LIST                                             # from here down: what has to be in it
 var _hood := 5                                               # which of the little hoods is theirs
 var _drawn := Control.new()                                  # the drawing has dots, the words have none
+var _ribbon := Control.new()                                 # over both
 
 
 static func hand_of(kind: String) -> Font:
@@ -66,6 +69,9 @@ func _init() -> void:
 	_drawn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_drawn.draw.connect(_remember)
 	add_child(_drawn)
+	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ribbon.draw.connect(_cooks)
+	add_child(_ribbon)
 	if _paper == null:
 		_paper = load(DIR + "paper.png")
 		_hoods = load(DIR + "hoods.png")
@@ -87,6 +93,46 @@ func put(kind: String, words: String, answer := "", part := 1.0, remembered := {
 	side = side_
 	queue_redraw()
 	_drawn.queue_redraw()
+	_ribbon.queue_redraw()
+
+
+func sign_it(who: Dictionary) -> void:
+	if who != cook:
+		cook = who
+		queue_redraw()
+		_ribbon.queue_redraw()
+
+
+## the ribbon hangs over the lower edge, where nothing is written
+func _cooks() -> void:
+	if cook.is_empty():
+		return
+	var s := size.x / SIZE.x
+	var c: Color = Cook.COLORS[cook.seat]
+	if small:                                                # a patch in that colour, so that it is seen from there
+		var patch := Rect2(174, 4, 78, 78) if draws or dish else Rect2(150, 40, 98, 98)
+		_ribbon.draw_rect(Rect2(patch.position * s, patch.size * s), INK)
+		_ribbon.draw_rect(Rect2((patch.position + Vector2(6, 6)) * s, (patch.size - Vector2(12, 12)) * s), c)
+		Marks.draw(_ribbon, "hood", patch.get_center() * s, patch.size.x * 0.085 * s, Color(0.98, 0.95, 0.86))
+		return
+	var n := int(18.0 * s)
+	var name_ := Board._short(cook.name, 120.0 * s, n)
+	var wide := Chalk.FONT.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x / s
+	var b := Rect2(12, 166, 38.0 + wide, 24)
+	var cut := b.end.x + 13.0                                # its end is notched
+	_ribbon.draw_colored_polygon(_at(s, [b.position + Vector2(-2, -2), Vector2(cut + 4.0, b.position.y - 2.0), Vector2(cut - 4.5, b.get_center().y), Vector2(cut + 4.0, b.end.y + 2.0), Vector2(b.position.x - 2.0, b.end.y + 2.0)]), INK)
+	_ribbon.draw_colored_polygon(_at(s, [b.position, Vector2(cut, b.position.y), Vector2(cut - 7.0, b.get_center().y), Vector2(cut, b.end.y), Vector2(b.position.x, b.end.y)]), c.darkened(0.10))
+	Marks.draw(_ribbon, "hood", (b.position + Vector2(16, 12)) * s, maxf(1.0, 2.1 * s), Marks.CHALK)
+	var p := Vector2(b.position.x + 31.0, b.position.y + 18.0) * s
+	_ribbon.draw_string_outline(Chalk.FONT, p, name_, HORIZONTAL_ALIGNMENT_LEFT, -1, n, int(5.0 * s), INK)
+	_ribbon.draw_string(Chalk.FONT, p, name_, HORIZONTAL_ALIGNMENT_LEFT, -1, n, Marks.CHALK)
+
+
+static func _at(s: float, points: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p: Vector2 in points:
+		out.append(p * s)
+	return out
 
 
 ## the biggest letters with which `words` fit into this room, on a paper of the usual size
@@ -94,7 +140,7 @@ func _letters(words: String, room: Vector2, most: float) -> float:
 	var f := hand_of(by)
 	var k: float = most * BIG[by]
 	while k > 9.0:
-		var t := _lines(f, words, room.x * 4.0, k * 4.0)
+		var t := _lines(f, words, room.x * 3.84, k * 4.0)        # a little less than there is: drawn small, letters are rounded up, and one more line would stand below the paper
 		if _high(t, k * 4.0) <= room.y * 4.0 and _widest(f, words, int(k * 4.0)) <= room.x * 4.0:
 			break
 		k -= 1.0
@@ -157,7 +203,7 @@ func _little(s: float) -> void:
 	var pic := Rect2(Vector2(178, 88) * s, Vector2(72, 72) * s) if shown else Rect2(Vector2(10, 18) * s, Vector2(132, 132) * s)
 	for o: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(0, 3), Vector2(3, 3)]:      # twice as bold, or its thin lines are lost from there
 		draw_texture_rect_region(_hoods, Rect2(pic.position + o * s, pic.size), Rect2(_hood * side, 0, side, side), INK)
-	for i in 0 if shown else 4:
+	for i in 0 if shown or cook else 4:
 		var y := 46.0 + 27.0 * i
 		draw_line(Vector2(152, y) * s, Vector2([238, 226, 240, 196][i], y + 1.0) * s, INK, 9.0 * s)
 	if line:

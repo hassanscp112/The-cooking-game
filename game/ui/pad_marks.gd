@@ -1,6 +1,6 @@
 class_name PadMarks
 ## The buttons of a controller, drawn. By what they do in the game, so nobody else has to know where that is:
-##   PadMarks.draw(self, "throw", at)      right left throw turn away swap jump menu orders yes no rub gap
+##   PadMarks.draw(self, "throw", at)      right left throw turn away swap jump run menu orders show yes no rub gap
 ##   PadMarks.stick(self, at, 0, way)      0 the right one, 1 the left one, pushed that way
 ##   PadMarks.arrows(self, at, Vector2.LEFT)
 ## Nothing may look like a cross, so the four arrows are four heads with nothing between them, and where a maker has signs instead of letters on the
@@ -33,6 +33,12 @@ static func draw(on: CanvasItem, what: String, at: Vector2, down := false, slate
 			_trigger(on, at, words[place], 1.0 if place == "right" else -1.0, down, slate)
 		"throw", "turn":
 			_pill(on, Rect2(at - Vector2(24, 14), Vector2(48, 28)), words[place], down, slate)
+		"run":                                               # the left stick, pressed in
+			stick(on, at, 1, Vector2.ZERO, down, slate)
+			for ink: float in ([0.0] if slate else [3.5, 0.0]):
+				on.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -24.0 + ink * 1.4), at + Vector2(-12.0 - ink * 1.5, -42.0 - ink), at + Vector2(12.0 + ink * 1.5, -42.0 - ink)]), INK if ink else CARROT)
+		"show":                                              # the arrow down
+			arrows(on, at, Vector2.DOWN)
 		"menu", "orders":
 			_disc(on, at, 17.0, down, slate)
 			if place == "menu":

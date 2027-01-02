@@ -88,6 +88,12 @@ func take(file: String) -> void:
 		start.emit()
 
 
+## one was thrown away. It was the last one: that word goes, too
+func thrown() -> void:
+	if title.on and "OLD CARTS" in title.words and Saved.old_ones().is_empty():
+		_which_cart()
+
+
 func open() -> void:
 	_busy = false
 	hud.cart({})

@@ -1287,7 +1287,7 @@ func _any_piece(b: Brew, real: Array[int]) -> String:
 
 ## next to nothing liquid left in it, but pieces: turned over far enough, they fall out one by one
 func _shake_out(v: Item, b: Brew, dt: float) -> void:
-	if v.holders.is_empty() or not _mine(v) or v.global_basis.y.angle_to(Vector3.UP) < 0.6 or _dipped.has(v.id) or _under.has(v.id):
+	if not v.being_tipped() or not _mine(v) or v.global_basis.y.angle_to(Vector3.UP) < 0.6 or _dipped.has(v.id) or _under.has(v.id):
 		return
 	var real := bits.of_things(v.id)
 	if not (b.bits or real):
@@ -1862,7 +1862,7 @@ func _who_swims() -> void:
 				loose[k] = [o]
 	var now := {}
 	for v in _vessels:
-		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not tops.has(v.id):
+		if not is_instance_valid(v) or v.card.has("dips") or v.being_tipped() or not tops.has(v.id):
 			continue
 		var dry := not wet(v)
 		if dry and v.wide() < 0.10:                          # no ladle stands in a bowl

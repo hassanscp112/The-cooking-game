@@ -561,7 +561,7 @@ func _move_bits() -> void:
 
 ## the next ones it takes: from the top of the heap. The same on every device
 func _pick(share: float) -> void:
-	var there := bowl.cargo.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.skin.visible and not o.has_method("eaten_to"))      # what gets smaller by itself is eaten bit by bit
+	var there := bowl.cargo.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.skin.visible and not Ware.shrinks(o))      # what gets smaller by itself is eaten bit by bit
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
 	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):
@@ -575,7 +575,7 @@ func _handful() -> Node3D:
 		var some: Node3D = p.handful(bowl) if p.has_method("handful") else null
 		if some:
 			return some
-	return _lump_of(ware.lump)
+	return _lump_of(Ware.lump_of(bowl, ware.lump))
 
 
 func _lump_of(c: Color) -> MeshInstance3D:
@@ -1735,7 +1735,7 @@ func _scoop(run: int, part: float, share: float, i: int) -> bool:
 	if not await rest(0.36, run): return false
 	close = Vector2(0.55, close.y)
 	_pick(share)
-	if _lump:
+	if _lump or Ware.big_ones(bowl):                                 # what lies beside a steak is eaten together with it
 		Ware.less(bowl, Ware.eaten(bowl) + (1.0 - Ware.eaten(bowl)) * share)
 	_hear(ware.sound, _pinch(), ware.loud)
 	if not await rest(0.12, run): return false

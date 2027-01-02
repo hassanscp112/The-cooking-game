@@ -64,7 +64,7 @@ const ALL := {
 	garlic = {say = "Garlic. I walk alone anyway.", want = {has = ["garlic"]}, foods = ["garlic"]},
 	sweet = {say = "Sweet. Nobody is looking.", want = {sweet = [1.8, 99]}, foods = ["sweet"]},
 	kitchen = {say = "It should smell like a kitchen you see from far away.", want = {fragrant = [0.8, 99]}, foods = ["scent"]},
-	coat = {say = "Smoky, like my coat.", want = {smoky = [0.8, 99]}, makes = ["kebab", "masgouf", "roast"]},
+	coat = {say = "Smoky, like my coat.", want = {smoky = [0.8, 99]}, makes = ["kebab", "masgouf", "roast", "grilled"]},
 	potato = {say = "A potato that gave up fighting.", want = {has = ["potato"], soft = true}, foods = ["potato"]},
 	# what the butcher's stall is for, see meats/
 	liver = {say = "Liver, with onions. Nobody at home lets me.", want = {has = ["liver", "onion"]}, foods = ["liver"], no = "Liver, I said. And onions. I can count to two."},
@@ -84,7 +84,7 @@ const ALL := {
 	tea_home = {say = "Tea, like at my grandmother's.", want = {what = ["tea"], fragrant = [0.5, 99]}, makes = ["tea"], foods = ["cardamom"]},
 	cold = {say = "Something cold. I walked too close to the fire.", want = {cool = true}, makes = ["cold"]},
 	scoop = {say = "Something I can scoop up with bread.", want = {what = ["cold", "fried"]}, makes = ["cold", "fried"], by = ["nest"]},
-	kebab = {say = "Meat from the coals. Leave the smoke on it.", want = {what = ["kebab"], has = ["meat"]}, makes = ["kebab"], by = ["wanderer"]},
+	kebab = {say = "Meat from the coals. Leave the smoke on it.", want = {what = ["kebab"], has = ["meat"]}, makes = ["kebab", "grilled"], by = ["wanderer"]},
 	eggs = {say = "Eggs. The rest I leave to you.", want = {has = ["egg"]}, makes = ["fried"], foods = ["egg"], not_by = ["nest"]},
 	noodles = {say = "Something long. I like to pull.", want = {what = ["noodles"]}, makes = ["noodles"]},
 	flat = {say = "Flat bread, with black spots on it.", want = {what = ["bread"]}, makes = ["bread"], by = ["nest"]},

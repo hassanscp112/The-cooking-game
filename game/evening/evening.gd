@@ -41,7 +41,7 @@ const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
 var kitchen: Kitchen
 var on := false                                                   # wishes, judging, pay. Off in other parts' tests: there everybody eats anything
 var open := false                                                 # travelers come by the clock. Only in the real game
-var slips := {}                                                   # traveler -> {say, by, spot, line, page_asked: a dish of the notebook, by its key, or "", draws: what a child has drawn, or "", order: one exact meal, see orders.gd, right: which of its foods were there}, and on the host also id, want, no, verdict, got: the dish it liked
+var slips := {}                                                   # traveler -> {say, by, spot, line, page_asked: a dish of the notebook, by its key, or "", draws: what a child has drawn, or "", order: one exact meal, see orders.gd, right: which of its foods were there, cook: who has put their sign on it}, and on the host also id, want, no, verdict, got: the dish it liked
 var coins := 0                                                    # in the jar
 var today := {meals = 0, coins = 0}
 var last := {}                                                    # the dish the door had last time
@@ -83,6 +83,7 @@ func _ready() -> void:
 	gifts.evening = self
 	gifts.kits.kitchen = kitchen
 	kitchen.cooks_changed.connect(gifts._a_knife, CONNECT_DEFERRED)
+	kitchen.cooks_changed.connect(_signs_again, CONNECT_DEFERRED)
 	gifts.name = "Gifts"
 	add_child(gifts)
 	cozy.kitchen = kitchen
@@ -537,7 +538,7 @@ func _once_more(n: int, say: String, dish: int, page_asked := "", draws := "", o
 			lay_coins(n)
 		_seen[n].erase("said")
 		_seen[n].coins = false
-	for k in ["pays", "face", "eats", "right"]:
+	for k in ["pays", "face", "eats", "right", "cook"]:
 		slips[n].erase(k)
 	if dish != slips[n].get("dish", 0):                      # what it had out of the other pot is paid, too
 		slips[n].erase("side")
@@ -553,6 +554,57 @@ func heap_of(n: int) -> int:
 ## what stands on its slip by now: nothing before it has tasted, though the host knows it a moment earlier
 func answer_of(n: int) -> String:
 	return slips.get(n, {}).get("line", "") if _seen.get(n, {}).has("said") else ""
+
+
+# ------------------------------------------------------------ who cooks it
+
+## nobody has brought it anything yet
+func waits(n: int) -> bool:
+	return slips.has(n) and papers.has(n) and answer_of(n) == "" and not slips[n].has("eats")
+
+
+## whose sign is on this slip, or 0. Whoever has gone home cooks nothing any more
+func cook_of(n: int) -> int:
+	var who: int = slips.get(n, {}).get("cook", 0)
+	return who if kitchen.cooks.has(who) and waits(n) else 0
+
+
+## that sign, for a picture of the slip: {seat, name}, or {}
+func sign_of(n: int) -> Dictionary:
+	var c: Cook = kitchen.cooks.get(cook_of(n))
+	return {seat = c.seat % 4, name = "You" if c.local else c.title} if c else {}
+
+
+## my sign onto it, whoever had it before; or off it again
+func claim(n: int) -> void:
+	var mine := cook_of(n) != kitchen.me()
+	if kitchen.host():
+		_all(_claimed, [n, kitchen.me() if mine else 0])
+	elif kitchen.linked():
+		_ask_claim.rpc_id(1, n, mine)
+
+
+@rpc("any_peer", "reliable")
+func _ask_claim(n: int, mine: bool) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if kitchen.host() and kitchen.cooks.has(who) and waits(n):
+		_all(_claimed, [n, who if mine else 0])
+
+
+@rpc("authority", "reliable")
+func _claimed(n: int, who: int) -> void:
+	if slips.has(n):
+		slips[n].cook = who
+		if papers.has(n):
+			papers._write(n)
+			Sfx.play("nib" if who else "page", papers.at(n), 0.5)
+
+
+## somebody came or went
+func _signs_again() -> void:
+	for n: int in slips:
+		if slips[n].get("cook", 0) != 0:
+			papers._write(n)
 
 
 ## the face shows it first, then the line writes itself
@@ -861,6 +913,7 @@ func begin() -> void:
 	_save_in = OFTEN
 	var w := Saved.read()
 	var c: Dictionary = w.get("cart", Journey.with_both_carts() if Saved.journey and Saved.both_carts else {})
+	Saved.called = str(c.get("name", ""))
 	var same: bool = w.get("game", "") == Saved.game() and w.get("whole", {})
 	if same:
 		_become(_with_early(w.whole))
@@ -1005,7 +1058,7 @@ func pack() -> Dictionary:
 	for n: int in slips:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
-		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF), s.get("page_asked", ""), s.get("want", {}), s.get("no", ""), s.get("draws", ""), s.get("side", -1), s.get("order", {}), s.get("right", [])])
+		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF), s.get("page_asked", ""), s.get("want", {}), s.get("no", ""), s.get("draws", ""), s.get("side", -1), s.get("order", {}), s.get("right", []), s.get("cook", 0)])
 	return {on = on, dark = dark, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages(), side = side.pack()}
 
 
@@ -1039,6 +1092,8 @@ func unpack(w: Dictionary) -> void:
 		slips[s[0]].dish = s[11]
 		if s.size() > 17 and s[17] >= 0:
 			slips[s[0]].side = s[17]
+		if s.size() > 20:
+			slips[s[0]].cook = s[20]
 		if s[7]:
 			_verdict(s[0], s[4], s[5], s[6], s[7], {}, s[19] if s.size() > 19 else [])
 	today = w.today                                          # the answers above have been counted already

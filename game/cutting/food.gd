@@ -36,8 +36,12 @@ var on_at := Transform3D()        # and where I sit there
 var _paint: ShaderMaterial
 var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
+var _bulk := false                # a whole one whose simple shape is much slimmer than its look, see _juts()
 var _pts := PackedVector3Array()  # its outermost points
 var _half := Vector3.ONE * 0.02  # half size of the box around it
+var _seen := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)      # how it lay when somebody last asked for its outline
+var _rim := PackedVector2Array() # that outline from above, in the world, and how high up and low down it goes
+var _rise := Vector2.ZERO
 var _grown_pts := PackedVector3Array()      # the same two before cooking changed them
 var _grown_half := Vector3.ONE * 0.02
 var _bodied := Vector3(1, 1, 0)  # the shape its body was last made for
@@ -46,7 +50,17 @@ var _thin := 0.02
 var _still_until := 0            # see keep_still(), milliseconds
 var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
+var lies := false                 # part of a heap that hands have pushed together: see lie()
+var _bed: Item                    # the board it lies on, or null
+var _bed_seat := Transform3D()    # and where there
+var _lain := 0.0
+var _heard := 0                   # how many had left their heaps when I last looked at what holds me up
+static var _left := 0
 var _marked := false
+var dusted := Color(0, 0, 0, 0)     # what was strewn over it, and a sauce that sticks to it. a: how thick
+var sauced := Color(0, 0, 0, 0)
+var glazed := []                  # what a brush left on it: [colour, a: how sweet, how thick on each side of its box, how that box lay in it, how many cuts there were], see set_glaze()
+var barred := []                  # the lines a grate burnt into it, see set_bars()
 var seeds := false                # I am only what was in it: many small bodies side by side, see Knocking
 var _grown := false               # no knife has been through me: only asked for what can be smashed
 
@@ -104,8 +118,34 @@ func turn_into(k: String) -> void:
 			_paint.set_shader_parameter(n, was.get_shader_parameter(n))
 
 
+const CREEPS := 0.15              # m/s: slower than this nothing round rolls on over wood
+const HELD := 25.0
+const DRAGS := 12.0               # held only against turning it still rolls down a board that leans by two degrees, 4 cm a second, and never falls asleep
+var _creeping := 0.0              # so many seconds already
+var _rolls := -1.0                # how hard it was to roll before it was held, -1: it isn't
+
 func _ready() -> void:
 	angular_damp = _calm()
+
+
+## A carrot on a board that leans a little would roll off it, slowly and without an end. So what only creeps any more is held
+func _stop_creeping(dt: float) -> void:
+	_creeping = _creeping + dt if not freeze and mine() and linear_velocity.length_squared() < CREEPS * CREEPS else 0.0
+	if (_creeping > 0.2) != (_rolls >= 0.0):
+		if _rolls < 0.0:
+			_rolls = angular_damp
+			angular_damp = maxf(HELD, _rolls)
+			linear_damp = DRAGS
+		else:
+			angular_damp = _rolls
+			_rolls = -1.0
+			_let_go()
+
+
+## in a hand or thrown it is not held by the wood any more. Something else may have set its own by now: see homeward.gd
+func _let_go() -> void:
+	if linear_damp == DRAGS:
+		linear_damp = 0.15
 
 
 ## a long thing or a piece rolls a little and then lies still. A round slice never gets as far as the edge of the table
@@ -120,6 +160,60 @@ func keep_still() -> void:
 		_pinned = true
 		freeze_mode = RigidBody3D.FREEZE_MODE_STATIC            # its middle moves when it is cut: that must not push the slice
 		settle()
+
+
+## Hands have pushed it into a heap with others. There it stays as it is, half in between its neighbours, until somebody takes it or takes the
+## board away: its simple body alone would push them all apart again. `bed`: the board, or null
+func lie(bed: Item) -> void:
+	lies = true
+	_bed = bed
+	if bed and bed.card.has("tray"):
+		var into: float = bed.global_position.y + bed.card.tray.y - _lowest()
+		if into > 0.0 and into < 0.04:                          # the others had pressed it into the wood
+			global_position.y += into
+	_bed_seat = bed.global_transform.affine_inverse() * global_transform if bed else global_transform
+	_lain = 0.0
+	_heard = _left
+	keep_still()
+
+
+func _stays_lying() -> bool:
+	if not lies:
+		return false
+	if _bed == null:
+		return global_position.distance_squared_to(_bed_seat.origin) < 1e-5
+	return is_instance_valid(_bed) and (_bed.global_transform * _bed_seat).origin.distance_squared_to(global_position) < 1e-5
+
+
+## what was below it has been taken: it sinks onto what is left there
+func _sink_in() -> void:
+	if _heard == _left:
+		return
+	_heard = _left
+	if not mine() or _bed == null:
+		return
+	var wood: float = _bed.global_position.y + _bed.card.tray.y if _bed.card.has("tray") else _bed.global_position.y
+	var own := low() - wood
+	if own < 0.002:
+		return
+	var under := 0.0
+	for o: Food in kitchen.every(Food):
+		if o != self and o.lies and o._bed == _bed and Vector2(o.global_position.x - global_position.x, o.global_position.z - global_position.z).length() < (o._wide + _wide) * 0.65:
+			var l := o.low() - wood
+			if l < own - 0.0005:
+				under = maxf(under, l + (o.top() - o.low()) * 0.45)
+	if under < own - 0.002:
+		var tween := create_tween()
+		var to := position - Vector3.UP * (own - under)
+		_bed_seat = _bed.global_transform.affine_inverse() * Transform3D(global_basis, to)
+		_lain = -0.3
+		lies = false
+		keep_still()
+		tween.tween_property(self, "position", to, 0.03 + (own - under) * 2.0).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func() -> void:
+			if holders.is_empty() and inside == null and carrier == null:
+				lie(_bed)
+				_left += 1)
 
 
 func _own_freeze() -> bool:
@@ -145,10 +239,33 @@ func press(own: Vector3, much: float) -> void:
 
 
 func _lowest() -> float:
-	var y := INF
-	for q in _pts:
-		y = minf(y, (global_transform * q).y)
-	return y
+	return _lies_so().x
+
+
+## Its outline from above, in the world: a dozen points instead of hundreds. Everybody who cuts asks for it in every picture, for all
+## that lies there: as long as it doesn't move it is the same one
+func rim() -> PackedVector2Array:
+	_lies_so()
+	return _rim
+
+
+func _lies_so() -> Vector2:
+	var t := global_transform
+	if t != _seen:
+		_seen = t
+		_rise = Vector2(INF, -INF)
+		var flat := PackedVector2Array()
+		for q in t * _pts:
+			flat.append(Vector2(q.x, q.z))
+			_rise = Vector2(minf(_rise.x, q.y), maxf(_rise.y, q.y))
+		_rim = Geometry2D.convex_hull(flat) if flat.size() > 3 else flat
+		if _rim.is_empty():
+			_rim = flat
+	return _rise
+
+
+func _new_shape() -> void:
+	_seen = Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 
 ## No knife goes through it for a moment, on this table: its shape is changing. Say it again every frame
@@ -202,7 +319,12 @@ func _fly(yes: bool) -> void:
 
 
 func settle() -> void:
+	if lies and (holders or inside or carrier and carrier != _bed):
+		lies = false
+		_left += 1
 	super.settle()
+	if _bulk:
+		_count(_lies_free())
 	if worn != _bodied and not afloat and dice == null and _hull:       # it was cooked in a pan or a pot and is a thing of its own again
 		_body_worn()
 	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
@@ -220,11 +342,23 @@ func settle() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if _pinned and Time.get_ticks_msec() > _still_until:
+	if lies and carrier == null and not _pinned and mine():
+		if _stays_lying():                                       # the board was carried somewhere, and stands again
+			keep_still()
+		else:
+			lies = false
+	if _pinned and Time.get_ticks_msec() > _still_until and not _stays_lying():
 		_pinned = false
+		lies = false
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		settle()
 	super._physics_process(dt)
+	if not sleeping or freeze:
+		_stop_creeping(dt)
+	if lies and carrier == null:
+		_lain += dt
+		quiet = maxf(0.0, _lain)                                # nothing to tell the others, as long as it lies there
+		_sink_in()
 	if _flies and (_goal_v.length_squared() < 0.04 or _goal_age > 0.3) and global_position.distance_squared_to(_goal.origin) < 1e-5:      # it lies, here too
 		_fly(false)
 	if inside and inside.piled:                              # the others know where it sits: it needs no messages
@@ -352,11 +486,14 @@ func _unsunk(q: Vector3) -> Vector3:
 
 ## its box and its outermost points go with it. The body that others bump into only when it is a thing of its own
 func _take_shape() -> void:
+	if has_meta("shape") and not has_meta("uneaten"):
+		remove_meta("shape")
 	_half = _grown_half * worn.x
 	_half[sags] = _grown_half[sags] * worn.y
 	_pts = _grown_pts.duplicate()
 	for i in _pts.size():
 		_pts[i] = _sunk(_pts[i])
+	_new_shape()
 	_wide = maxf(_half.x, maxf(_half.y, _half.z))
 	_thin = minf(_half.x, minf(_half.y, _half.z)) * 2.0
 	_body_worn()
@@ -370,22 +507,116 @@ func _body_worn() -> void:
 	if mine_:
 		low = _lowest_of(_grown_pts, _bodied)
 	_bodied = worn
-	for c in _smooth:
-		if c.get_parent():
-			remove_child(c)
-	var h := ConvexPolygonShape3D.new()
-	h.points = _pts
-	h.margin = 0.0008
-	_hull.shape = h
-	if _hull.get_parent() == null:
-		add_child(_hull)
+	_bulk = false
+	_hull.shape = _solid(_pts, _turn, traits.get("leaves", false))
+	_count(true)
 	card = _piece_card()
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = heart()
 	angular_damp = 6.0
+	_let_go()
+	_rolls = -1.0
 	if mine_:                                                # its underside stays where it was
 		global_position.y += low - _lowest()
 		reset_physics_interpolation()
+
+
+const FLAT := 0.0015              # a side that bulges by less than this is flat for the engine,
+const BED := 0.004                # and by less than this the two sides a thing lies down on. A bundle of leaves lies down on all its tips, see _solid()
+
+## The body of something cooked. The engine holds it only by the one face that looks most straight down. A side made of a few faces that are almost
+## in line gives it a small one at the rim, now here, now there: a flat thing then wobbles itself down into the table. So such a side is one face.
+## Fresh pieces don't get it: they lie tight beside each other on the board, and there a millimetre more pushes the row apart
+static func _solid(pts: PackedVector3Array, turn: Basis, leaves := false) -> ConvexPolygonShape3D:
+	var p := pts.duplicate()
+	var wide := Vector3.ZERO
+	for i in 3:
+		var lo := INF
+		var hi := -INF
+		for q in p:
+			lo = minf(lo, q.dot(turn[i]))
+			hi = maxf(hi, q.dot(turn[i]))
+		wide[i] = hi - lo
+	var thin := wide.min_axis_index()
+	var bed := wide[thin] * 0.4 if leaves else minf(BED, wide[thin] * 0.25)
+	for i in 6:
+		var n := i % 3
+		var a := turn[n] * (1.0 if i < 3 else -1.0)
+		var far := -INF
+		for q in p:
+			far = maxf(far, q.dot(a))
+		var from := far - (bed if n == thin else minf(FLAT, wide[n] * 0.1))
+		for j in p.size():
+			var d := p[j].dot(a)
+			if d > from:
+				p[j] += a * (far - d)
+	var h := ConvexPolygonShape3D.new()
+	h.points = p
+	h.margin = 0.0008
+	return h
+
+
+## Which shapes are its body: its simple ones, or its edges. Only those that count are children: the hands look at all of them
+func _count(edges: bool) -> void:
+	for yes: bool in [true, false]:                          # first what comes, then what goes: it never is without a body
+		for c: CollisionShape3D in _smooth + [_hull]:
+			var counts := edges == (c == _hull)
+			if yes and counts and c.get_parent() == null:
+				add_child(c)
+			elif not yes and not counts and c.get_parent():
+				remove_child(c)
+
+
+## Nothing has to hold it up in a hand, on a hook or in a pot: there it is as slim as its simple shape, and doesn't cover what is beside it
+func _lies_free() -> bool:
+	return holders.is_empty() and inside == null and carrier == null and on_body == null and not shelved
+
+
+## what it will lie on once the hand lets go of it
+func bedding() -> Array:
+	return [_hull] if _bulk else super.bedding()
+
+
+## The side it is laid down on is a seat, or a neck that stands on the one lowest point of its edge falls over and rolls off the table
+static func _seated(pts: PackedVector3Array) -> PackedVector3Array:
+	var p := pts.duplicate()
+	var lo := INF
+	var hi := -INF
+	for q in p:
+		lo = minf(lo, q.y)
+		hi = maxf(hi, q.y)
+	for i in p.size():
+		if p[i].y < lo + minf(SEAT, (hi - lo) * 0.2):
+			p[i].y = lo
+	return p
+
+
+const SEAT := 0.018
+const JUTS := 0.0135
+static var _jutting := {}
+
+## The simple shape of a leg, a neck or a fish is much slimmer than what you see: it lay with its shank in the wood. Whoever reaches so far out of
+## it on a side it can lie on has the body of its look, and whoever has a part that lies far outside, askew. A long one doesn't stand on its ends,
+## and an onion rolls, stalk or not
+func _juts() -> bool:
+	if not _jutting.has(kind):
+		var solid: Array = Cards.all[kind].solid
+		var most := 0.0
+		if not traits.get("leaves", false) and not solid.any(func(s: Dictionary) -> bool: return s.has("egg")):
+			var long := _half.max_axis_index()
+			var next := maxf(_half[(long + 1) % 3], _half[(long + 2) % 3])
+			for i in 6:
+				if i % 3 == long and _half[long] > next * 1.6:
+					continue
+				var a := _turn[i % 3] * (1.0 if i < 3 else -1.0)
+				var far := -INF
+				for p in _pts:
+					far = maxf(far, p.dot(a))
+				most = maxf(most, far - ShapeMath.far(solid, a))
+			if Array(_pts).any(func(p: Vector3) -> bool: return ShapeMath.distance(solid, p) > 0.02):
+				most = 1.0
+		_jutting[kind] = most > JUTS
+	return _jutting[kind]
 
 
 func _lowest_of(pts: PackedVector3Array, as_: Vector3) -> float:
@@ -492,6 +723,9 @@ func whole() -> void:
 
 ## take on a new shape. `at`: which place of the whole vegetable is my zero point now
 func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
+	for m in ["shape", "uneaten"]:
+		if has_meta(m):
+			remove_meta(m)
 	lump = l
 	mid = at
 	seeds = false
@@ -509,6 +743,14 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	_bodied = Vector3(1, 1, 0)
 	_paint.set_shader_parameter("middle", at)
 	_paint.set_shader_parameter("shrink", 1.0)
+	if dusted.a > 0.0:
+		_paint.set_shader_parameter("dust", dusted)
+	if sauced.a > 0.0:
+		_paint.set_shader_parameter("coat", sauced)
+	if barred:
+		_show_bars()
+	if glazed:
+		_show_glaze()
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
@@ -523,24 +765,19 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	if form != Basis():
 		for i in _pts.size():
 			_pts[i] = form * _pts[i]
-	if is_whole:
-		if _hull.get_parent():
-			remove_child(_hull)
-	else:
+	_new_shape()
+	_measure(_pts)
+	_bulk = is_whole and _juts()
+	if not is_whole:
 		var h := ConvexPolygonShape3D.new()
 		h.points = _pts
 		h.margin = 0.0008
 		_hull.shape = h
-		if _hull.get_parent() == null:
-			add_child(_hull)
-	for c in _smooth:                                        # only shapes that count are children: the hands look at all of them
-		if is_whole and c.get_parent() == null:
-			add_child(c)
-		elif not is_whole and c.get_parent():
-			remove_child(c)
+	elif _bulk:
+		_hull.shape = _solid(_seated(_pts), _turn)
+	_count(not is_whole or _bulk and _lies_free())
 	_core = Vector3.INF
 	mass = maxf(0.002, l.volume * density)
-	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
 	if is_whole:                                             # it stays where it lies instead of rolling to its heavy side
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
@@ -548,6 +785,8 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 		center_of_mass = heart()
 	angular_damp = _calm()
+	_let_go()
+	_rolls = -1.0
 	quiet = 0.0
 	if worn.x != 1.0 or worn.y != 1.0 or limp > 0.0:          # it was cooked before it was cut
 		_look_worn()
@@ -637,6 +876,7 @@ func mound(up: Vector3, wide: float) -> void:
 		var out := x * cos(a) + z * sin(a)
 		_pts.append(c + out * r * 0.95)
 		_pts.append(c + out * r * 0.55 + up * high)
+	_new_shape()
 	var h := ConvexPolygonShape3D.new()
 	h.points = _pts
 	h.margin = 0.0008
@@ -797,7 +1037,65 @@ func set_brown(b: PackedFloat32Array) -> void:
 
 ## something fine was strewn over it. a: how thick it lies, 0 to 1
 func set_dust(c: Color) -> void:
+	dusted = c
 	_paint.set_shader_parameter("dust", c)
+
+
+## a sauce sticks to all of it. a: how thick
+func set_coat(c: Color) -> void:
+	sauced = c
+	_paint.set_shader_parameter("coat", c)
+
+
+## A brush went over it: so thick it lies there now, 0 to 1, on each side of its box: +x +y +z -x -y -z. hue.a: how sweet it is
+func set_glaze(thick: PackedFloat32Array, hue: Color) -> void:
+	if glazed.is_empty():
+		glazed = [hue, thick, form.transposed() * _turn, lump.faces]
+	else:
+		glazed = [hue, thick, glazed[2], lump.faces]
+	_show_glaze()
+
+
+func _show_glaze() -> void:
+	var b: PackedFloat32Array = glazed[1]
+	_paint.set_shader_parameter("basted", glazed[0])
+	_paint.set_shader_parameter("basted_turn", glazed[2])
+	_paint.set_shader_parameter("basted_to", Vector3(b[0], b[1], b[2]))
+	_paint.set_shader_parameter("basted_from", Vector3(b[3], b[4], b[5]))
+	_paint.set_shader_parameter("basted_cuts", float(glazed[3]))
+
+
+## The lines of a grate, on two of its sides at most. Each: [which way that side looks, which way the bars follow each other, where on the grate my zero
+## point lies that way, how dark], in my own space. A cut through them leaves them where they are
+func set_bars(all: Array) -> void:
+	barred = []
+	var back := form.transposed()                            # the picture is painted in the shape it grew in
+	for m: Array in all:
+		var across := back * (m[1] as Vector3)
+		var side := (back * (m[0] as Vector3)).normalized()
+		barred.append([Vector4(side.x, side.y, side.z, m[3]), Vector4(across.x, across.y, across.z, float(m[2]) - across.dot(mid))])
+	_show_bars()
+
+
+## and what one has to tell set_bars() for them to stay as they are
+func bars() -> Array:
+	return barred.map(func(m: Array) -> Array:
+		var side: Vector4 = m[0]
+		var way: Vector4 = m[1]
+		var across := Vector3(way.x, way.y, way.z)
+		return [form * Vector3(side.x, side.y, side.z), form * across, way.w + across.dot(mid), side.w])
+
+
+func _show_bars() -> void:
+	var side := PackedVector4Array()
+	var way := PackedVector4Array()
+	for m: Array in barred:
+		side.append(m[0])
+		way.append(m[1])
+	side.resize(2)
+	way.resize(2)
+	_paint.set_shader_parameter("bars_side", side)
+	_paint.set_shader_parameter("bars_way", way)
 
 
 func round_part() -> float:
@@ -833,11 +1131,7 @@ func reach() -> float:
 
 ## how far a place is from its outline, seen from above. 0: over it
 func beside(w: Vector3) -> float:
-	var flat := PackedVector2Array()
-	for q in _pts:
-		var v := global_transform * q
-		flat.append(Vector2(v.x, v.z))
-	var rim := Geometry2D.convex_hull(flat)
+	var rim := self.rim()
 	var at := Vector2(w.x, w.z)
 	if Geometry2D.is_point_in_polygon(at, rim):
 		return 0.0
@@ -872,6 +1166,15 @@ func long_way() -> Vector3:
 
 ## how far it reaches along a flat direction, in the world: from, to
 func span(dir: Vector3) -> Vector2:
+	if absf(dir.y) < 0.0001:
+		var from := INF
+		var to := -INF
+		var way := Vector2(dir.x, dir.z)
+		for q in rim():
+			var s := q.dot(way)
+			from = minf(from, s)
+			to = maxf(to, s)
+		return Vector2(from, to)
 	var local := dir * global_basis
 	var at := global_position.dot(dir)
 	var lo := INF
@@ -884,10 +1187,7 @@ func span(dir: Vector3) -> Vector2:
 
 
 func top() -> float:
-	var y := -INF
-	for q in _pts:
-		y = maxf(y, (global_transform * q).y)
-	return y
+	return _lies_so().y
 
 
 ## and how low
@@ -897,3 +1197,93 @@ func low() -> float:
 
 func pack() -> PackedByteArray:
 	return PackedByteArray()
+
+
+# ------------------------------------------------------------ eaten bite by bite: a steak, a rib, a whole leg
+
+const MOUTHFUL := 0.055          # kilos: what is lighter goes in whole
+const HEAVY := 4.6               # and more than that nobody lifts to the mouth: it has to be carved first
+
+## a piece of meat or fish one bites off from, in the hand or on a plate. What is smaller is taken whole, what is chopped by the pinch
+func by_bites() -> bool:
+	return mass >= MOUTHFUL and dice == null and ops.is_empty() and not on_body and Larder.SAME.get(kind, kind) in BITTEN and not has_method("eaten_to")
+
+
+const BITTEN := ["beef", "lamb", "lamb_ribs", "chicken", "marinated_chicken", "marinated_beef", "turkey", "venison", "camel", "brisket", "short_ribs", "beef_shank", "lamb_shank",
+		"liver", "quail", "sausage", "pastirma", "sujuk", "carp"]
+
+
+## Would a traveler take it off the counter as it is? Nobody takes raw meat for a meal. What only looks done they do take, and then they say so
+func served() -> bool:
+	if not by_bites() or mass > HEAVY:
+		return false
+	var m := Morsels.at(kitchen)
+	return m != null and (m.of(self).done > 0.12 or m.of(self).brown > 0.15)
+
+
+## How it is held to be eaten, see Ware.shape(): by its thin end, where the bone looks out, and the thick one goes to the mouth
+func bite_shape() -> Dictionary:
+	var long := _half.max_axis_index()
+	var thin := _half.min_axis_index()
+	if thin == long:
+		thin = (long + 1) % 3
+	var c := heart()
+	var a := _turn[long].normalized()
+	var low := INF
+	var high := -INF
+	for p in _pts:
+		low = minf(low, (p - c).dot(a))
+		high = maxf(high, (p - c).dot(a))
+	if high > -low:                                          # the end further from its weight is the thin one
+		a = -a
+		var was := low
+		low = -high
+		high = -was
+	return {from = c + a * high, to = c + a * low, up = _turn[thin].normalized(), half = _half[3 - long - thin]}
+
+
+## So much of it is gone, 0 to 1, from the thick end. A bite takes a real piece of it away: one sees how done it is in there
+func bitten_to(share: float) -> void:
+	if not has_meta("uneaten"):
+		set_meta("uneaten", skin.mesh)
+	skin.visible = share < 1.0
+	if share <= 0.0 or share >= 1.0:
+		skin.mesh = get_meta("uneaten")
+		if share <= 0.0:
+			remove_meta("uneaten")
+		return
+	var s := Ware.shape(self)
+	var out: Vector3 = ((s.from as Vector3) - s.to).normalized()
+	var side := out.cross(s.up).normalized()
+	var tip := (s.from as Vector3).lerp(s.to, share)
+	var rest: Lump = _halved(lump, out, tip).under
+	if rest:                                                 # what hangs on nothing any more was eaten along with it
+		rest = rest.islands()[0]
+	var left := Lump.new()
+	for i in 3 if rest else 0:                               # a mouth is round: three strips side by side, the middle one bitten off deeper
+		var strip := rest
+		if i < 2 and rest:
+			var two := _halved(rest, -side, tip + side * float(s.half) * (0.67 * i - 0.33))
+			strip = two.over
+			rest = two.under
+		if strip == null:
+			continue
+		var way := (out + side * ((i - 1) * 0.30 + 0.16 * sin(share * 31.0 + i * 2.0)) + (s.up as Vector3) * 0.30 * sin(share * 17.0 + i)).normalized()
+		var end: Lump = _halved(strip, way, tip + side * float(s.half) * 0.67 * (i - 1) - out * minf(0.010, float(s.half) * 0.25) * (1.0 - absf(i - 1))).under
+		if end:
+			left.join(end)
+	if left.p.is_empty():
+		left = lump
+	skin.mesh = left.to_mesh(mid)
+
+
+## cut in two at this place: {over: what lies on the side `n` looks to, under: the rest}. One of them is null if the cut misses it. Both in my own space
+func _halved(l: Lump, n: Vector3, at_: Vector3) -> Dictionary:
+	var dir := n * form
+	var long := dir.length()
+	dir /= long
+	var d := n.dot(_unsunk(at_)) / long + dir.dot(mid)
+	var two := l.cut(dir, d)
+	if two:
+		return two
+	return {over = l, under = null} if l.p[0].dot(dir) > d else {over = null, under = l}

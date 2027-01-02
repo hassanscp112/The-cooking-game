@@ -12,7 +12,7 @@ class_name ShapeMath
 ##                                            (base: where its underside is, squash: how much shorter it is front to back)
 
 const WEDGES := 12
-
+const LEVEL := 0.02               # the engine takes a capsule for lying level when its ends differ in height by less than this, see _leans()
 
 static func distance(shapes: Array, p: Vector3) -> float:
 	var d := INF
@@ -87,8 +87,13 @@ static func add_bodies(shapes: Array, body: CollisionObject3D) -> void:
 			b.radius = s.r
 			_put(body, b, Transform3D(Basis(), s.ball))
 		elif s.has("bar"):
-			var c := CapsuleShape3D.new()
 			var ab: Vector3 = s.to - s.bar
+			if _leans(ab.length(), s.r) > 0.002:
+				for end: Vector3 in [s.bar, s.to]:
+					var b := SphereShape3D.new()
+					b.radius = s.r
+					_put(body, b, Transform3D(Basis(), end))
+			var c := CapsuleShape3D.new()
 			c.radius = s.r
 			c.height = ab.length() + 2.0 * float(s.r)
 			_put(body, c, Transform3D(Basis(Quaternion(Vector3.UP, ab.normalized())), (s.bar + s.to) * 0.5))
@@ -114,6 +119,13 @@ static func add_bodies(shapes: Array, body: CollisionObject3D) -> void:
 			_vessel(s, body)
 
 
+## How deep a capsule sinks into the table while it leans or stands. Half level, the engine holds it by its side instead of by its round end.
+## A long one hardly notices, a boiled egg that stands goes down to its middle. So a short one gets a ball at each end, which is always held right
+static func _leans(long: float, r: float) -> float:
+	var tilt := minf(LEVEL / maxf(long, 0.0001), 1.0)
+	return r * (1.0 - sqrt(1.0 - tilt * tilt))
+
+
 ## walls made of wedges, so things can really lie inside and be tipped out
 static func _vessel(s: Dictionary, body: CollisionObject3D) -> void:
 	var w: Array = s.wall
@@ -129,6 +141,8 @@ static func _vessel(s: Dictionary, body: CollisionObject3D) -> void:
 	_put(body, fl, Transform3D())
 	var spread := PI / WEDGES
 	var out := 1.0 / cos(spread)
+	# the rim of a plate lies nearly flat: with its thickness only towards the side it would be as thin as paper, and a pile of plates pushed through itself
+	var under: float = s.thick if float(w[-1][1]) - float(w[0][1]) < (float(w[-1][0]) - float(w[0][0])) * 0.6 else 0.0
 	for i in w.size() - 1:
 		for k in WEDGES:
 			var pts := PackedVector3Array()
@@ -138,6 +152,8 @@ static func _vessel(s: Dictionary, body: CollisionObject3D) -> void:
 				for row in [w[i], w[i + 1]]:
 					pts.append(dir * float(row[0]) + Vector3(0, row[1], 0))
 					pts.append(dir * (float(row[0]) + float(s.thick)) + Vector3(0, row[1], 0))
+					if under:
+						pts.append(dir * float(row[0]) + Vector3(0, maxf(float(row[1]) - under, base), 0))
 			var h := ConvexPolygonShape3D.new()
 			h.points = pts
 			_put(body, h, Transform3D())

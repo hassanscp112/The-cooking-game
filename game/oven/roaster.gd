@@ -194,6 +194,8 @@ func bake(f: Food, secs: float) -> void:
 	var heats := PackedFloat32Array()
 	heats.resize(RoastCrust.PLACES)
 	var open := {}
+	var shut := PackedByteArray()
+	shut.resize(RoastCrust.PLACES)
 	for j in RoastCrust.ALONG:
 		for i in range(j * RoastCrust.AROUND, (j + 1) * RoastCrust.AROUND, 2):
 			var h := oven.heat_at(at_ * l.net.spot[i], at_.basis * l.net.face[i])
@@ -203,9 +205,11 @@ func bake(f: Food, secs: float) -> void:
 					open[c] = not is_instance_valid(a.limbs[c]) or a.limbs[c].on_body != a
 				if not open[c]:
 					h *= 0.12
+					shut[i] = 1
+					shut[i + 1] = 1
 			heats[i] = sqrt(h)                                # hot air goes round it, a side away from the fire is not left pale
 			heats[i + 1] = heats[i]
-	l.crust.bake(heats, secs, INWARDS * maxf(1.0, l.net.most / THICK), BROWNS)
+	l.crust.bake(heats, secs, INWARDS * maxf(1.0, l.net.most / THICK), BROWNS, shut)
 	l.crust.show()
 	l.sear(secs * 0.8, at_, oven.heat_at)
 	var way := oven.room.to_global(Oven.BLAZE) - l.global_position

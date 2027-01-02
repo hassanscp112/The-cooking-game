@@ -53,7 +53,7 @@ func _no_cats() -> void:
 func _out_of(pot: Item, kind: String, lean := 0.0, side := Vector3.ZERO) -> void:
 	var up := 0.05
 	var lot: Variant = Grains.at(k).lot(pot)
-	if lot and lot.heap.ml > 0.0:                            # it falls onto what is in there, as if thrown, it doesn't come up inside of it
+	if lot and lot.heap.ml > 0.0 or lean > 1.0:              # it falls onto what is in there, as if thrown, it doesn't come up inside of it. Lying on its side it would begin in the middle of the pot's floor
 		up = k.rim_of(pot) - pot.global_position.y + 0.06
 	var off := Vector3.ZERO
 	if OS.has_environment("SHAKE"):

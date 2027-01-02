@@ -207,6 +207,8 @@ func _cook(b: JoyButton, down: bool) -> void:
 			f.turning = false
 		JOY_BUTTON_LEFT_STICK when down:
 			_run = not _run
+		JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_RIGHT_STICK when down:
+			f.shows = true
 		JOY_BUTTON_START when down:
 			hud.pressed_button.emit("menu")
 		JOY_BUTTON_BACK, JOY_BUTTON_DPAD_UP, JOY_BUTTON_TOUCHPAD:

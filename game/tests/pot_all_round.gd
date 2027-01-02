@@ -34,7 +34,7 @@ func _there() -> void:
 			await wait(4.0)
 		_:
 			await _looks()
-			k.get_node("Travel").act("lay", [pot.id, "chain", 0.3])
+			k.get_node("Travel").act("lay", [pot.id, "chain", 0.3, Vector2.INF])
 			await wait(1.6)
 	g.crowd.on = false
 	f = k.flat

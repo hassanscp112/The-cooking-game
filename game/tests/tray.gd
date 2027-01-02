@@ -84,6 +84,9 @@ func full() -> Array:
 	thing("knife").global_transform = rest                      # it fell onto the end of the tray now and then, and the next click took the knife instead
 	thing("knife").linear_velocity = Vector3.ZERO
 	await wait(0.6)
+	for o in k.items:                                           # what is left of the carrot itself may be thin enough to come along
+		if o is Food and not o in s and on_it([o]) == 1:
+			s.append(o)
 	return s
 
 
@@ -703,7 +706,7 @@ func _basket() -> void:
 	await wait(3.5)
 	var out := k.items.filter(func(o: Item) -> bool: return not o in had)
 	check("one click empties it onto the tray", b.things.is_empty() and on_it(out) >= n - 2, "%d of %d on it" % [on_it(out), out.size()])
-	check("and the rest lies on the table", out.all(func(o: Item) -> bool: return o.global_position.y > 0.95))
+	check("and the rest lies on the table", out.all(func(o: Item) -> bool: return o.global_position.y > 0.95), out.map(func(o: Item) -> Array: return [o.kind, o.global_position]))
 
 
 # ---------------------------------------------------------------- the hands, every frame

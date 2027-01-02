@@ -78,6 +78,11 @@ func _dress() -> void:
 	_wide = maxf(b.size.x, b.size.z) * 0.5
 
 
+## does somebody hold it so that what is in it may run or fall out?
+func being_tipped() -> bool:
+	return not holders.is_empty()
+
+
 ## how far it reaches sideways
 func wide() -> float:
 	return _wide
@@ -249,6 +254,11 @@ func settle() -> void:
 ## in its crate it has nothing to do at all
 func _dozes() -> bool:
 	return false
+
+
+## the shapes it lies on, see Food.bedding()
+func bedding() -> Array:
+	return get_children().filter(func(c: Node) -> bool: return c is CollisionShape3D)
 
 
 ## a slice says itself how it is held fast, see cutting/food.gd

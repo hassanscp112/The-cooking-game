@@ -131,7 +131,7 @@ func _clear() -> void:
 
 
 func _wrong_tool() -> void:
-	_beast()
+	_beast(Vector3(-0.05, Kitchen.TOP + 0.002, -0.40))        # clear of the knife's own empty place: that catches the click first
 	await wait(0.3)
 	await click(tool("knife").global_position)
 	await wait(0.7)

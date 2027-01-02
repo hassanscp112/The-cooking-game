@@ -31,6 +31,8 @@ func _ready() -> void:
 	if not lively and Saved.dir == "user://":                # a test neither reads nor writes over somebody's cart
 		Saved.dir = "user://test_%d/" % OS.get_process_id()
 	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
+	get_tree().root.process_mode = Node.PROCESS_MODE_ALWAYS   # a pause stops the world and nothing else, see _rest()
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(view)
 	view.view.add_child(world)
 	place = Clearing.new()
@@ -90,6 +92,7 @@ func _ready() -> void:
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
 	hud.board.take.connect(menu.take)
+	hud.board.thrown.connect(menu.thrown)
 	Settings.hear(_heard)
 	to_front()
 	pace.kitchen = kitchen
@@ -243,6 +246,7 @@ func _heard(what: String) -> void:
 
 
 func _exit_tree() -> void:
+	get_tree().paused = false
 	Settings.forget()
 	Letters.forget()
 	Basics.forget()
@@ -254,6 +258,7 @@ func _exit_tree() -> void:
 
 func to_front() -> void:
 	cooking = false
+	_rest()
 	warm.idle = false
 	hud.board.let_go()
 	mouse.flat = null
@@ -437,6 +442,9 @@ func _button(b: String) -> void:
 			hud.show_pause(true)
 		"orders":
 			hud.orders.turn()
+		"show":                                                # what the dot in the middle is on
+			if kitchen.flat:
+				kitchen.flat.shows = true
 
 
 func _input(e: InputEvent) -> void:
@@ -476,14 +484,32 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			touch.forget()
 			mouse.forget()
+			_away = lively and not practising
 			if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.now.hush:
 				AudioServer.set_bus_mute(0, true)
 		NOTIFICATION_APPLICATION_FOCUS_IN:
 			AudioServer.set_bus_mute(0, false)
+			_away = false
+
+
+var _away := false               # another window lies before the game
+
+
+## Alone, the world waits while you read the slate or the notebook, or look at another window: nothing burns behind your back. With friends
+## it goes on, also as soon as one comes in. Flames, wind, signs and the way in for friends don't stop
+func _rest(dt := 0.0) -> void:
+	_rests = _rests + dt if cooking and not title.on and kitchen.cooks.size() < 2 and (hud.paused() or _away) else 0.0
+	var waits := _rests > 0.05                                # what belongs to the slate has gone from its place by then, such as the notebook from its cord
+	if get_tree().paused != waits:
+		get_tree().paused = waits
+
+
+var _rests := 0.0
 
 
 func _process(dt: float) -> void:
 	_t += dt
+	_rest(dt)
 	if not cooking or title.on:
 		return
 	if hud.paused() == (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not hud.touch:
@@ -503,13 +529,14 @@ func _process(dt: float) -> void:
 func _hints() -> void:
 	var f := kitchen.flat
 	if f == null or hud.paused() or _check:
+		Missing.now = null
 		hud.aim("", false)
 		hud.named("")
 		hud.ring({})
 		return
 	hud.row(Steps.now(kitchen))
 	var easy := f._job as EasyJob if f.state in [FlatHands.FREE, FlatHands.CARRY, FlatHands.WORK] else null
-	hud.ring(easy.ring() if easy else {}, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF)
+	hud.ring(easy.ring() if easy else f._job.ring() if f.state == FlatHands.WORK and f._job else {}, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF)
 	if easy:                                                   # the ring says all there is to say
 		hud.aim("easy", false, true)
 		hud.named("")
@@ -528,8 +555,14 @@ func _hints() -> void:
 	var see := f.over if f.state in [FlatHands.FREE, FlatHands.CARRY] and is_instance_valid(f.over) and f.over != f.hand().held else null
 	if what == "add":                                          # not the pot: what goes in next
 		see = f.tray.next
+	elif see and f._job and f._job.title() == what and f._job.meant_one():
+		see = f._job.meant_one()
 	var says := f._job.says() if f._job and not f.working() else ""
-	hud.named((says if says else Deeds.line(what, Names.of(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if says else "")
+	var lost := Missing.look(f) if Settings.now.names and says == "" else {}
+	if lost:
+		hud.named(lost.word, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, lost.more, Cook.COLORS[lost.cook.seat % 4].lightened(0.45) if lost.cook else Marks.CHALK)
+	else:
+		hud.named((says if says else Deeds.line(what, Names.of(see), Names.inside(see))) if Settings.now.names else "", f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, f._job.more() if f._job and not f.working() else "")
 	hud.backs(f.puts_back.word() if f.puts_back and not f.working() else "")
 	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done, not (f.hand().held is Haul or f.hand().held is FireLoad), what == "add" or f.tray.pot != null, f._job == null and what in ["", "put", "throw", "sure", "offer"] or what == "put", f.laying.can_turn())
 

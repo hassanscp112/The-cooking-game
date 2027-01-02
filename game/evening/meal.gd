@@ -47,7 +47,7 @@ static func rough(d: Dictionary) -> Array:
 ## Is `d` that dish again? Cooked the same way, with what it was mostly made of; the little things may be others, and something new in it is
 ## fine as long as one still knows it. Empty: yes. Otherwise what is missing, in the words of Judge.misses()
 static func near(d: Dictionary, like: Dictionary) -> String:
-	if d.get("what", "soup") != like.get("what", "soup"):
+	if not Dish.is_a(d, [like.get("what", "soup")]):
 		return "like"
 	var had := rough(like)
 	var now := {}

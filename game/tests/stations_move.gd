@@ -461,8 +461,8 @@ func _nobody_remembers() -> void:
 
 
 ## what lies there and has nothing to do with the station
-const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*", "haul *", "cauldron *._was*", "trug *._from", "Liquids/embers.gd._begin*", "Liquids/drops.gd._spots*", "*sauce.gd._was", "*surface.gd._said*",
-	"Frying._bed*", "Frying/pool.gd stands", "Frying/pan_sounds.gd*"]      # three are only for as long as something is carried, `_was` is a place in its pan, and an empty pan looks for its oil, its sounds and its bed only when something is in it again
+const FINE := ["@Node*._seen{}", "Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*", "haul *", "cauldron *._was*", "trug *._from", "Liquids/embers.gd._begin*", "Liquids/drops.gd._spots*", "*sauce.gd._was", "*surface.gd._said*",
+	"Frying._bed*", "Frying/pool.gd stands", "Frying/pan_sounds.gd*"]      # `_seen` is core/shades.gd, it looks at every thing twice in a second. Three are only for as long as something is carried, `_was` is a place in its pan, and an empty pan looks for its oil, its sounds and its bed only when something is in it again
 var _seen := {}
 var _found := {}
 var _where: Transform3D
