@@ -676,7 +676,7 @@ func _level_with(food: Food) -> bool:
 
 ## work for this tool, and nobody is just laying it somewhere else
 func _mine_to_cut(food: Food) -> bool:
-	return takes(food) and _lay.get("food") != food
+	return takes(food) and _laying() != food
 
 
 ## is the rest of what it came off still being cut? Going back a little must not make crumbs of its slices
@@ -740,6 +740,8 @@ func hover(dt: float) -> Variant:
 	if _busy():                                                  # the chop of a short press runs to its end by itself
 		_run(dt)
 		return _pose()
+	_lays.clear()                                                # the left hand has let go of what it was just laying ready
+	_lay = {}
 	_choose(food)
 	_turn(f.turn, dt)
 	_find_place(food)
@@ -818,8 +820,8 @@ func slice_on(from: HandJob, food: Food) -> void:
 
 
 func help() -> Item:
-	if not _lay.is_empty():
-		return _lay.food
+	if _laying():
+		return _laying()
 	if not is_instance_valid(_food) or _food.holders or _food.wide() < 0.024:
 		return null
 	if _round_t < _round_long():                              # it is being turned: with the whole hand
@@ -836,10 +838,19 @@ func help() -> Item:
 
 # ---------------------------------------------------------------- the left hand
 
+## what it lays ready right now, or null. Somebody may have eaten that in the meantime
+func _laying() -> Food:
+	var food: Variant = _lay.get("food")
+	if is_instance_valid(food):
+		return food
+	_lay = {}
+	return null
+
+
 ## It holds what is cut, or lays the next one ready, or keeps just ahead of the blade with its fingertips on the board. It is always there
 func left(dt: float) -> Variant:
 	var o := f.other()
-	if blade() != "knife" or o.held or not is_instance_valid(_food) or _food.on_body or not _pressed and _lay.is_empty() and not _busy():
+	if blade() != "knife" or o.held or not is_instance_valid(_food) or _food.on_body or not _pressed and _laying() == null and not _busy():
 		_tip = Vector3.INF
 		return null
 	if _tip == Vector3.INF:                                       # it comes up from your side
@@ -862,8 +873,8 @@ func _hand_on(dt: float) -> Array:
 		var c := _food.global_transform * _food.heart()
 		_tip = Vector3(c.x, _food.top() + 0.002, c.z) - n * minf(0.02, _food.wide() * 0.3)
 		return [_tip, -n]
-	if not _lay.is_empty():
-		var o: Food = _lay.food
+	if _laying():
+		var o := _laying()
 		var c := o.global_transform * o.heart()
 		if _lay.t < 0.0:
 			_tip_in = -_lay.t
