@@ -31,7 +31,7 @@ Light: a leaf lets light through (`shine`), this is what glows from below. Measu
 
 Parts of each .glb: `wood_0`, `leaves_0` (fine), `wood_1`, `leaves_1` (plain), `wood_2`, `leaves_2` (far). Triangles of a grown one: about 26,000, 4,550, 870. Beyond that a picture of 2 triangles.
 Fine to 12 to 16 m, plain to 34 to 42 m, far to 105 to 125 m; small trees change sooner (`NEAR`). Shade is thrown by the plain shape to 24 m, then by the far one to 110 m.
-Near leaves are drawn after the ink (`leaves_near`, render_priority 110), so no black lines cross them. They throw no shade themselves, the plain shape does it.
+Leaves of the fine and the plain shape are drawn after the ink (`leaves_near`, render_priority 110), so no black lines cross them. They throw no shade themselves, the plain shape does it.
 The project needs the global shader values `world_bent` and `world_noise`; where it has none, `Grove.globals()` makes them, before any paint is loaded.
 
 Counted by Grove itself (the engine doesn't count copies in Compatibility): a mixed wood of 110, looking ahead 313,000 triangles seen and 133,000 throwing shade, looking up 385,000 and 153,000.

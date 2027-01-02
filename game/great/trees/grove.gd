@@ -108,7 +108,7 @@ func _kind(k: String) -> void:
 				continue
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = _crowd(mesh.mesh)
-			var m := bark() if part == "wood" else leaves(way == "0")
+			var m := bark() if part == "wood" else leaves(way in ["0", "1"])
 			if not shade:
 				var from: Array = steps[l - 1] if l else [-2.0, -1.0]
 				var to: Array = steps[l]
