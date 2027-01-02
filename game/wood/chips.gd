@@ -31,7 +31,7 @@ func _ready() -> void:
 		_size.append(Vector3.ONE)
 		_age.append(99.0)
 		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), _p[i]))
-	custom_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 4, 8))
+	custom_aabb = Around.WORLD
 
 
 ## a flat, pointed splinter, 1 long

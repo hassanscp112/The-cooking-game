@@ -79,6 +79,8 @@ var _flying: Array[Bit] = []
 var _lying: Array[Bit] = []      # on the table or the ground
 var _rows: Array = [[], [], [], []]      # who stands where in the picture. Only those who moved are written anew
 var _mm: Array[MultiMesh] = []
+var _drawn: Array[GeometryInstance3D] = []      # what draws them
+var _reach: Array[AABB] = []     # and how far they lie apart
 var _beats := {}                 # vessel id -> how often it had its turn. One count for all would miss every sixth turn for good, with two pots on
 var _rng := RandomNumberGenerator.new()
 var _were := {}                  # vessel -> [how wide the soup was, which way the vessel looked, how high the soup stood, where the vessel was, seconds of rest, seconds since the soup was last moved]
@@ -108,8 +110,9 @@ func _many(m: Mesh, mat: Material) -> MultiMesh:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	n.layers = 2 | 4                                         # 2: the coals are under the pot, not over it. 4: the glow over the big pot reaches them
-	n.custom_aabb = AABB(Vector3(-6, -1, -6), Vector3(12, 5, 12))
 	add_child(n)
+	_drawn.append(n)
+	_reach.append(AABB())
 	return mm
 
 
@@ -232,6 +235,8 @@ func clear() -> void:
 	_rows = [[], [], [], []]
 	for m in _mm:
 		m.visible_instance_count = 0
+	for k in _reach.size():
+		_reach[k] = AABB()
 
 
 func _exit_tree() -> void:
@@ -642,6 +647,8 @@ func _swim(v: Item, mine: Array, dt: float, boil: float) -> void:
 				var mm := _mm[b.kind]
 				if shallow:                                          # it can't go down, so it gets less
 					size *= 1.0 - b.sink
+				if seen and not _reach[b.kind].has_point(b.place):
+					_reaches(b)
 				mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), b.place) if seen else NONE)
 				mm.set_instance_color(b.row, c)
 				mm.set_instance_custom_data(b.row, Color(deep, 0, warm, 0))
@@ -1086,6 +1093,16 @@ func _draw(b: Bit) -> void:
 	if b.home >= 0 and liquids.brews[b.home].amount() > 0.5:
 		var top: Surface = liquids.tops.get(b.home)
 		c = top.flow.shown if top and top.flow else liquids.brews[b.home].colour()
+	if not _reach[b.kind].has_point(b.place):
+		_reaches(b)
 	_mm[b.kind].set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3.ONE * b.size), b.place))
 	_mm[b.kind].set_instance_color(b.row, c)
 	_mm[b.kind].set_instance_custom_data(b.row, Color(-1, clampf((1.0 - b.place.y) * 2.5, 0.0, 1.0), 0, 0))      # down there no coals shine on it
+
+
+## the renderer has to know where they are, or it leaves all of them out where the cart is out of view
+func _reaches(b: Bit) -> void:
+	var all_ := _reach[b.kind]
+	all_ = all_.expand(b.place).grow(0.3) if all_.has_volume() else AABB(b.place, Vector3.ZERO).grow(0.3)
+	_reach[b.kind] = all_
+	_drawn[b.kind].custom_aabb = all_.grow(0.1)

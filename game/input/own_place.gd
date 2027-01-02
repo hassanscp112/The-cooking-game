@@ -182,6 +182,10 @@ func _box(it: Item) -> AABB:
 func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 	if d == INF:
 		return false
+	if it.kind == "pot" and f.job == "put":                  # right beside its coals there is a second place: half over them, where a soup only simmers
+		var beside := f.cook.kitchen.seat_for(it, f._spot) - (own.at as Transform3D).origin
+		if absf(Vector2(beside.x, beside.z).length() - Embers.ASIDE) < 0.03:
+			return false
 	if f.job in ["", "put", "throw", "offer", "empty"]:
 		return true
 	var on := f.over

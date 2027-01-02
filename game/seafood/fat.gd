@@ -31,7 +31,7 @@ func _init() -> void:
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	custom_aabb = AABB(Vector3(-4, -0.5, -2), Vector3(8, 4, 9))
+	custom_aabb = Around.WORLD
 	smoke.custom_aabb = custom_aabb
 	add_child(smoke)
 

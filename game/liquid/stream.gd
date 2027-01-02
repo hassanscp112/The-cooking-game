@@ -129,6 +129,8 @@ func _draw(open: bool) -> void:
 			line.push_back([_lip - in_.normalized() * 0.016 * far + Vector3.UP * 0.0008 * far, line[-1][1], line[-1][2], line[-1][3], -0.02 * far, false, false])
 	var a := PackedVector4Array()
 	var b := PackedVector4Array()
+	var low := Vector3.INF
+	var high := -Vector3.INF
 	var m := line.size()
 	var ends := PackedInt32Array()                           # after which knot a piece ends. It is one sleeve, thin as a thread between two pieces
 	for i in range(1, m):
@@ -173,11 +175,13 @@ func _draw(open: bool) -> void:
 				p += Vector3(cos(a_), 0.0, sin(a_)) * ring + Vector3.UP * (0.015 * folds * (1.0 - maxf(c, 0.0) / coils) * smoothstep(0.05, 0.0, up))
 				if c > 0.0:
 					end *= 1.0 - 0.55 * c / coils                  # and sinks in
+		low = low.min(p)
+		high = high.max(p)
 		a.append(Vector4(p.x, p.y, p.z, maxf(half * end, 0.0001)))
 		b.append(Vector4(maxf(depth * end, 0.0001), fmod(Time.get_ticks_msec() * 0.001, 500.0) - age, rate, age))
 	mat.set_shader_parameter("knots", a)
 	mat.set_shader_parameter("shape", b)
-	custom_aabb = AABB(Vector3(-4, 0, -4), Vector3(8, 4, 8))
+	Around.box(self, low, high, 0.15)
 
 
 func dye(c: Color, cloud: float, murk := 340.0) -> void:
