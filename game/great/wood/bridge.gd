@@ -62,18 +62,17 @@ func at(far: float) -> Transform3D:
 	return Transform3D(Basis.looking_at(b - a, Vector3.UP), p)
 
 
-## how high its planks are here; NAN: not on it
-func high(p: Vector2) -> float:
-	var q := Vector2(position.x, position.z)
-	if p.distance_to(q) > _long[-1] + 3.0:
-		return NAN
+## how high its planks are here, and how far from its middle; x NAN: not on it
+func under(p: Vector2, wide := HALF) -> Vector2:
+	var o := Vector2(NAN, wide)
 	for i in deck.size() - 1:
 		var a := Vector2(deck[i].x, deck[i].z)
 		var b := Vector2(deck[i + 1].x, deck[i + 1].z)
 		var t := (p - a).dot(b - a) / (b - a).length_squared()
-		if t >= 0.0 and t <= 1.0 and absf((p - a).cross((b - a).normalized())) < HALF:
-			return lerpf(deck[i].y, deck[i + 1].y, t)
-	return NAN
+		var off := absf((p - a).cross((b - a).normalized()))
+		if t >= 0.0 and t <= 1.0 and off < o.y:                  # in a bend more than one piece is beside it
+			o = Vector2(lerpf(deck[i].y, deck[i + 1].y, t), off)
+	return o
 
 
 func _plank(far: float, w: float) -> void:

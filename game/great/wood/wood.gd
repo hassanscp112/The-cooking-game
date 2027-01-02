@@ -12,6 +12,7 @@ var size := 0                                                # metres a side
 var made := {near = [0, 0, 0], far = [0, 0, 0]}              # how many pieces, microseconds of one core for all of them, for the longest
 var late := 0                                                # pieces that were not there yet when they ought to have been seen
 var bridges: Array[ForestBridge] = []
+var _bridge_at := {}                                         # squares of 16 m
 var far := FarWood.new()
 var _beyond := {}
 var _names: PackedStringArray = []
@@ -70,12 +71,15 @@ func _ready() -> void:
 	paints.bridge = old
 	for b: Dictionary in told.bridges:
 		var way := PackedVector3Array()
-		for i in range(b.a, b.b + 1):
+		for i in range(maxi(b.a - 2, 0), mini(b.b + 3, told.road.size())):      # two metres lie on the ground at each end: there the bank begins to fall
 			way.append(Vector3(told.road[i][0], told.road[i][2], told.road[i][1]))
 		var n := ForestBridge.new()
 		n.make(way, old, high, b.a)
 		add_child(n)
 		bridges.append(n)
+		for q in way:
+			for o: Vector2 in [Vector2(-4, -4), Vector2(4, -4), Vector2(-4, 4), Vector2(4, 4)]:
+				_bridge_at[Vector2i(((Vector2(q.x, q.z) + o) / 16.0).floor())] = n
 	_ground_of.clear()
 	late = 0
 	if not _beyond.is_empty():
@@ -86,6 +90,7 @@ func _ready() -> void:
 
 
 func see(cam: Camera3D, whole := false) -> void:
+	budget = 2500 if _jobs.size() < 1200 else 5000              # a slow machine must not fall behind for ever
 	super(cam, whole)
 	if far.get_parent():
 		far.see(cam.global_position, whole)
@@ -93,11 +98,28 @@ func see(cam: Camera3D, whole := false) -> void:
 
 ## what one stands on: the ground, or the planks of a bridge
 func stand(p: Vector2) -> float:
-	for b in bridges:
-		var h := b.high(p)
-		if not is_nan(h):
-			return h
-	return high(p)
+	var b := bridge_at(p)
+	var h := b.under(p).x if b else NAN
+	return high(p) if is_nan(h) else h
+
+
+## the bridge one is on or next to, or nothing
+func bridge_at(p: Vector2) -> ForestBridge:
+	return _bridge_at.get(Vector2i((p / 16.0).floor()))
+
+
+## the trunks within r metres: where (x, z), and how thick
+func trunks(p: Vector2, r: float) -> PackedVector3Array:
+	var o := PackedVector3Array()
+	var a := Vector2i(((p - Vector2(r, r)) / 32.0).floor())
+	var b := Vector2i(((p + Vector2(r, r)) / 32.0).floor())
+	for z in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var s: PackedFloat32Array = tiles.get(Vector2i(x, z), {}).get("stems", PackedFloat32Array())
+			for i in range(0, s.size(), 3):
+				if absf(s[i] - p.x) < r and absf(s[i + 1] - p.y) < r:
+					o.append(Vector3(s[i], s[i + 1], s[i + 2]))
+	return o
 
 
 func _want(p: Vector3) -> void:
@@ -239,6 +261,78 @@ func _arrived(box: Dictionary) -> void:
 			for k: String in ["high", "spot", "layers", "run"]:
 				(layers_[k] as Texture2DArray).update_layer(box[k], l))
 	super(box)
+
+
+# A piece has hundreds of small crowds. As nodes of the tree each took 40 microseconds to come and to go; the engine's bare instances do it in a third.
+
+## one crowd, drawn without a node. Its instance and its rows go into the piece's list and are freed with it
+func _bare(mesh: Mesh, rows: PackedFloat32Array, m: ShaderMaterial, t: Transform3D, box: AABB, from: float, to: float, shade: bool, into: Array) -> void:
+	var g := RenderingServer
+	var mm := g.multimesh_create()
+	g.multimesh_allocate_data(mm, rows.size() / 20, RenderingServer.MULTIMESH_TRANSFORM_3D, true, true)
+	g.multimesh_set_mesh(mm, mesh.get_rid())
+	g.multimesh_set_custom_aabb(mm, box)
+	g.multimesh_set_buffer(mm, rows)
+	var n := g.instance_create2(mm, get_world_3d().scenario)
+	g.instance_set_transform(n, t)
+	g.instance_geometry_set_material_override(n, m.get_rid())
+	g.instance_set_custom_aabb(n, box)
+	g.instance_geometry_set_visibility_range(n, from, to, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
+	g.instance_geometry_set_cast_shadows_setting(n, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+	into.append(n)
+	into.append(mm)
+	into.append(m)                                            # a bare instance doesn't keep its paint alive
+
+
+func _shape(name: String, rows: PackedFloat32Array, box: AABB, m: ShaderMaterial, from: float, to: float, shade: bool, into: Array) -> void:
+	var mesh: Mesh = meshes[name]
+	var own := mesh.get_aabb().size * 1.4
+	var r := maxf(own.x, own.z)
+	var all := AABB(box.position - Vector3(r, 1.0, r), box.size + Vector3(r * 2.0, own.y + 1.5, r * 2.0))
+	_bare(mesh, rows, m, Transform3D(), all, maxf(from - CHANGE - Vector2(all.size.x, all.size.z).length() * 0.5, 0.0), _farthest(to, all.size), shade, into)
+
+
+func _strew(own: Dictionary, at: Vector3, luck: int, told_: Dictionary, into: Array) -> void:
+	var h: Array = _handfuls[absi(luck) % 4]
+	var turn := Basis(Vector3.UP, absi(luck) / 4 % 4 * PI * 0.5)
+	var low: float = told_.base + told_.low
+	var tall: float = told_.top - told_.low + 0.2
+	for l in 3:                                                # as ForestFloor does it
+		for sub: Array in (h[1][9] if l < 2 else [[0, h[1][2], -4, 0, -4, 4, 0, 4]]):
+			var box := AABB(Vector3(sub[2], low, sub[4]), Vector3(sub[5] - sub[2], tall, sub[7] - sub[4]))
+			_bare(meshes["leaf_%d%s" % [(int(sub[0]) / 7 + absi(luck)) % 4 if l < 2 else 0, ["", "~1", "~2"][l]]], (h[0] as PackedFloat32Array).slice(int(sub[0]) * 20, int(sub[0] + sub[1]) * 20), own.leaf[l], Transform3D(turn, at), box, 0.0, _farthest(REACH.leaf[l], box.size), false, into)
+
+
+var _going := []                                             # what is on its way out
+
+
+func _forget(at: Vector2i, k: String) -> void:
+	var t: Dictionary = tiles[at]
+	var all: Array = t[k + "_nodes"]
+	t[k + "_nodes"] = []
+	super(at, k)
+	for i in range(0, all.size(), 60):
+		_going.append(all.slice(i, i + 60))
+		_jobs.append(func() -> void: _let_go(_going.pop_front()))
+
+
+static func _let_go(all: Array) -> void:
+	for n: Variant in all:
+		if n is RID:
+			RenderingServer.free_rid(n)
+		elif n is Node:
+			n.free()
+
+
+func _exit_tree() -> void:
+	for a: Array in _going:
+		_let_go(a)
+	_going.clear()
+	for t: Dictionary in tiles.values():
+		_let_go(t.near_nodes)
+		_let_go(t.far_nodes)
+		t.near_nodes = []
+		t.far_nodes = []
 
 
 func _lowest(x0: float, z0: float) -> Vector3:

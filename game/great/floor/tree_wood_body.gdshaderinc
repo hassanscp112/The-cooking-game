@@ -37,6 +37,11 @@ void fragment() {
 	if (elsewhere(FRAGCOORD.xy, level_)) {
 		discard;
 	}
+#ifdef AFTER_INK
+	if (before_eye(FRAGCOORD.xy, at, CAMERA_POSITION_WORLD)) {
+		discard;
+	}
+#endif
 #endif
 	vec4 c = texture(skin, UV);
 	vec3 n = normalize(face);

@@ -111,7 +111,7 @@ void fragment() {
 			col = wood;
 		}
 	}
-	if (gone(FRAGCOORD.xy, far_, starts, ends)) {
+	if (gone(FRAGCOORD.xy, far_, starts, ends) || before_eye(FRAGCOORD.xy, at, CAMERA_POSITION_WORLD)) {
 		discard;
 	}
 	vec3 face = normalize(side);
