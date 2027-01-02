@@ -143,6 +143,7 @@ func _level_up(to: int) -> void:
 	var slate := kitchen.get_node_or_null("Slate") as Slate
 	if slate:
 		Sfx.play("page", slate.global_position, 0.8, 0.9)
+		Sfx.play("shop_bell", slate.global_position, 0.6, 1.1)      # the small brass bell of the shop counters
 	grew.emit(to)
 	if to == Specials.FIRST:
 		kitchen.say("Word of this cart travels far now. Somebody special is on the way.", 7.0)
