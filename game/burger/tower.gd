@@ -103,6 +103,8 @@ var bend := Vector2.ZERO         # and its belly the other way
 var bend_v := Vector2.ZERO
 var give := 0.0                  # how far it is pressed together right now, 0.1 is a tenth
 var give_v := 0.0
+var held := false                # by a cook
+var calm := 0.0                  # seconds: it is being picked up. How a hand does that is nobody's fault, so it hardly sways from it
 var _was := Vector3.INF
 var _v := Vector3.ZERO
 var _map := PackedFloat32Array()
@@ -240,8 +242,11 @@ func frame(at: Transform3D, dt: float) -> void:
 	_v = v
 	if push.length() > 4.0:                                    # it was put somewhere else, nobody carried it there
 		push = Vector3.ZERO
-	var own := at.basis.inverse() * push
+	var feels := 1.0 - 0.85 * smoothstep(0.0, 0.3, calm)
+	calm = maxf(0.0, calm - dt)
+	var own := at.basis.inverse() * push * feels
 	var pull := at.basis.inverse() * Vector3.DOWN * 9.8
+	pull *= Vector3(feels, 1.0, feels)
 	var tall := smoothstep(0.02, 0.30, high)
 	sway_v -= Vector2(own.x, own.z) * (0.35 + 0.65 * tall)
 	bend_v += Vector2(own.x, own.z) * 0.35 * tall

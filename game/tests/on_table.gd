@@ -17,7 +17,7 @@ static func before() -> void:
 		walnuts = Vector3(0.750, 0.010, 0), basket = Vector3(-0.92, 0.16, 0), breads = Vector3(-1.115, -0.46, 97),
 		bowl_1 = Vector3(0.84, 0.54, 30), bowl_2 = Vector3(1.05, 0.58, 80), bowl_3 = Vector3(1.26, 0.54, 10), bowl_4 = Vector3(0.03, -0.60, 0),
 		salt = Vector3(0.17, -0.505, 0), spoon = Vector3(-0.105, -0.565, 8), sumac = Vector3(0.178, -0.655, 25), butter = Vector3(0.305, -0.625, 126),
-		eggs = Vector3(0.630, -0.070, 29), falafel = Vector3(0.292, -0.525, 132)}
+		eggs = Vector3(0.630, -0.070, 29), falafel = Vector3(0.292, -0.525, 132), plates = Vector3(1.50, -0.50, 0)}
 	Breads.PILE = Places.on_counter("breads")
 	Embers.BEDS = [Places.on_counter("pot").origin]
 	ToolRest.stand = Places.on_counter("rest")

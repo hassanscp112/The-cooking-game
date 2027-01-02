@@ -504,9 +504,12 @@ func _one(t: Tower, dt: float) -> void:
 	if t.layers.size() != t.counted:
 		t.counted = t.layers.size()
 		_called(t, on)
+	if t.held != not on.holders.is_empty():
+		t.held = not t.held
+		t.calm = 0.8 if t.held else 0.0
 	var at := root(t)
 	t.frame(at, dt)
-	var hidden: bool = not on.holders.is_empty() or on.by_spoon
+	var hidden: bool = t.held or on.by_spoon
 	for i in t.layers.size():
 		var l := t.layers[i]
 		var o := kitchen.thing(l.id)

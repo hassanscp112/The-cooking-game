@@ -157,7 +157,12 @@ func whole(kind: String, at := Vector3(0.05, Kitchen.TOP + 0.012, -0.58)) -> Ite
 func pile(things: Array[Item]) -> Tower:
 	things[0].global_position = Vector3(0.05, Kitchen.TOP + 0.012, -0.58)
 	await wait(0.4)
-	for i in range(1, things.size()):
+	return await heap_on(things, 1)
+
+
+## the rest of them onto the first one, from number `from` on
+func heap_on(things: Array[Item], from: int) -> Tower:
+	for i in range(from, things.size()):
 		b.towers.put(things[0], b.towers.arrange(things[0], [things[i]] as Array[Item], Vector2(sin(i * 2.4), cos(i * 1.7)) * 0.006))
 		await wait(0.12)
 	await wait(0.6)
@@ -722,14 +727,16 @@ func _shaken() -> void:
 
 ## a high one does fall, and nothing gets lost
 func _toppled() -> void:
-	var things: Array[Item] = []
-	for i in 3:
-		things.append_array(burger())
+	var things := burger()
 	var t := await pile(things)
+	for i in 2:                                              # one burger after the other: fifteen things at once push each other under the pile
+		things.append_array(burger())
+		t = await heap_on(things, things.size() - 5)
 	await stand(0.10, -1.05)
 	await look(func() -> Vector3: return things[0].global_position + Vector3.UP * 0.055)
 	await click()
-	await wait(0.8)
+	await wait(1.6)
+	check("picking it up throws nothing down", hold() == things[0] and t.layers.size() == 14, [hold(), t.layers.size(), t.sway])
 	var ids := things.filter(func(o: Item) -> bool: return not o.one_of_many()).map(func(o: Item) -> int: return o.id)      # slices are gone when they fall on the ground
 	for i in 12:
 		t.sway_v += Vector2(1.6, 0.7) * (1.0 if i % 2 else -1.0)
