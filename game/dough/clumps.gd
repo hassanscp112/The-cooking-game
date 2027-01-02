@@ -203,6 +203,8 @@ func _summed(all: Array, tastes: Dictionary, heat: float, free: float, least := 
 			moist += float(own[k]) * (0.6 if Larder.line(k).flows else float(Larder.line(k).wet) * 0.01)      # honey and oil wet it as well
 			flour += float(own[k]) if k == "flour" else 0.0
 		for k: String in b.soaked:
+			if k.begins_with("~"):                            # "~cooked" and the like say something about a soup, they are nothing in it
+				continue
 			moist += float(b.soaked[k]) * float(Larder.line(k).wet) * 0.01
 		size += float(b.size) * (1.0 - float(b.fine)) * float(b.grams)
 		fine += float(b.fine) * float(b.grams)

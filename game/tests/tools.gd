@@ -243,7 +243,7 @@ func _hollow() -> void:
 		return piece
 	cut.call(p, Vector3.RIGHT, -0.008)
 	var side: Food = cut.call(p, Vector3.LEFT, -0.010)                                 # p is a flat frame now
-	check("the stalk stays where it grows", p.volume() + side.volume() < was and cuts._story.all(func(s: Array) -> bool: return s.size() == 7), cuts._story.size())
+	check("the stalk stays where it grows", p.volume() + side.volume() < was and cuts._story.all(func(s: Array) -> bool: return s.size() == 7 or s[5] != p.root), cuts._story.size())      # the cheese beside the iron came sliced
 	cut.call(p, Vector3.BACK, -0.012)
 	cut.call(p, Vector3.FORWARD, -0.004)
 	var all := k.items.filter(func(it: Item) -> bool: return it is Food and it.root == 6950)
