@@ -116,7 +116,7 @@ def wander(s, big, seed):
 
 
 def apart(p, z, to, up, w, size, stay=None):
-    """Side streams that run into a river at one place, or nearly, move away from each other: the biggest keeps its mouth, the others bend and run in a little further down (or up). Changes p, z and to. stay: streams that can't be moved any more"""
+    """Side streams that run into a river at one place, or nearly, move away from each other: the biggest keeps its mouth, the others bend and run in a little further down (or up). Changes p, z and to, and gives how far every point has gone (None: nothing to do). stay: streams that can't be moved any more"""
     me = np.arange(len(p)); side = np.flatnonzero((to >= 0) & (up[np.maximum(to, 0)] != me)); taken = set(); moved = {}; stay = np.zeros(len(p), bool) if stay is None else stay; step = np.where(to >= 0, np.hypot(*(p[to] - p).T), 0.)
     down = lambda x: to[x] if to[x] >= 0 and up[to[x]] == x else -1
 
@@ -136,7 +136,7 @@ def apart(p, z, to, up, w, size, stay=None):
             best = min(((l * k, x) for way, k in ((down, 1.), (lambda v: up[v], 1.3)) for x, l in walk(q, 3.5 * (APART + .5 * w[q]), way) if up[x] >= 0 and to[x] >= 0 and free(x)), default=None)
             if best: moved[i] = q = int(best[1])
         taken.add(q)
-    if not moved: return 0
+    if not moved: return None
     V = np.zeros((len(p), 2)); D = np.zeros(len(p)); W = np.ones(len(p)); go = np.zeros((len(p), 2)); old = p.copy()
     for i in _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p))):                  # from the mouths up: the nearer to its new mouth, the more a stream goes with it
         q = to[i]
@@ -150,7 +150,63 @@ def apart(p, z, to, up, w, size, stay=None):
     for i, q in moved.items(): to[i] = q
     for i in _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p))):
         if to[i] >= 0 and not stay[i]: z[i] = max(z[i], z[to[i]] + .002)
-    return len(moved)
+    return go
+
+
+@njit(cache=True)
+def _way(a, b, p, to, far):
+    """how long the way along the water is between two places, looked for no further than far metres down from each"""
+    x = a; l = 0.
+    while l <= far:
+        y = b; m = 0.
+        while m <= far:
+            if x == y: return l + m
+            q = to[y]
+            if q < 0: break
+            m += np.hypot(p[q, 0] - p[y, 0], p[q, 1] - p[y, 1]); y = q
+        q = to[x]
+        if q < 0: break
+        l += np.hypot(p[q, 0] - p[x, 0], p[q, 1] - p[x, 1]); x = q
+    return 1e9
+
+
+@njit(cache=True)
+def _untie(I, J, p, to, w, size, place, more):
+    """one round of untie. I, J: points that may touch"""
+    n = len(to); kids = np.zeros(n, np.int64); gone = np.zeros(n, np.bool_); A = np.empty(len(I), np.int64); B = np.empty(len(I), np.int64); k = 0
+    for i in range(n):
+        if to[i] >= 0: kids[to[i]] += 1
+    lim = lambda a, b: 14 + 2.5 * (w[a] + w[b])
+    for e in range(len(I)):
+        a, b = I[e], J[e]
+        if a == b or np.hypot(p[a, 0] - p[b, 0], p[a, 1] - p[b, 1]) > .5 * (w[a] + w[b]) + more or (to[a] < 0 and kids[a] == 0) or (to[b] < 0 and kids[b] == 0): continue
+        if _way(a, b, p, to, lim(a, b)) > lim(a, b):
+            if size[a] > size[b] or (size[a] == size[b] and place[a] > place[b]): a, b = b, a
+            A[k] = a; B[k] = b; k += 1
+    o = np.argsort(place[A[:k]]); cuts = 0
+    for e in o:                                                # from the sources down: a stream ends where it first touches a bigger one
+        a, b = A[e], B[e]
+        if gone[a] or gone[b] or _way(a, b, p, to, lim(a, b)) <= lim(a, b): continue
+        q = b
+        while q >= 0 and q != a: q = to[q]
+        if q == a: a, b = b, a                                 # b runs into a further on
+        q = a
+        if to[a] < 0: continue
+        old = to[a]; to[a] = b; kids[b] += 1; kids[old] -= 1; q = old; cuts += 1
+        while q >= 0 and kids[q] == 0 and q != b: gone[q] = True; r = to[q]; to[q] = -1; q = r; kids[max(r, 0)] -= r >= 0          # what is left below has no water any more
+    return gone, cuts
+
+
+def untie(p, z, to, w, size, more=1.5):
+    """Every stream has one way down, and none runs over another: where two touch that don't meet there, the smaller one ends in the bigger one, and the rest of its old way falls dry. Changes to and z; gives which points are left over"""
+    from scipy.spatial import cKDTree
+    gone = np.zeros(len(p), bool)
+    for _ in range(20):
+        use = np.flatnonzero(~gone); near = cKDTree(p[use]).query_ball_point(p[use], w[use] + more); n = np.fromiter(map(len, near), int, len(use)); I = np.repeat(use, n); J = use[np.concatenate([np.asarray(v, int) for v in near])] if n.sum() else I; k = (w[I] > w[J]) | ((w[I] == w[J]) & (I < J)); row = _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p)))[::-1]; place = np.zeros(len(p), np.int64); place[row] = np.arange(len(row)); t = to.astype(np.int64); g, cuts = _untie(I[k], J[k], p, t, w, np.asarray(size, 'f8'), place, more); to[:] = t; gone |= g
+        if not cuts: break
+    for i in _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p))):
+        if to[i] >= 0: z[i] = max(z[i], z[to[i]] + .002)
+    return gone
 
 
 def ends(s, v):
@@ -208,7 +264,12 @@ class Rivers:
         s._join(32.); apart(s.p, s.z, s.to, s.up, width(s.q), s.a); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
         for _ in range(60): y = s.q.copy(); y[k] = .5 * s.q[k] + .25 * s.q[s.to[k]] + .25 * s.q[s.up[k]]; s.q = y           # a river doesn't grow wide in one step
         s.to = s.to.astype(np.int64); s.up = s.up.astype(np.int64); s.born = np.zeros(len(s.p), bool); lean = (ndimage.maximum_filter(H, 5) - ndimage.minimum_filter(H, 5)) / (4 * cell); s.lean = .06 + 1.3 * ndimage.map_coordinates(lean, spot.cells(s.p), order=1, mode='nearest')
-        wander(s, np.zeros(len(s.p), bool), seed + 50)
+        wander(s, np.zeros(len(s.p), bool), seed + 50); s._drop(untie(s.p, s.z, s.to, s.w, s.a))
+        for _ in range(3):                                      # what has ended in another one may have brought two mouths together again
+            go = apart(s.p, s.z, s.to, s.up, s.w, s.a)
+            if go is None: break
+            for v in (s.axis, s.before, s.past): v += go
+            s._drop(untie(s.p, s.z, s.to, s.w, s.a))
 
     def settle(s, ground, big=130000., step=12., still=None):
         """The world's net comes from cells of 36 m, so a stream may lie across a slope or on a ridge. Where the ground beside it is lower, a small stream is given up from there on upwards (the ground finds its own), a big one digs itself in.

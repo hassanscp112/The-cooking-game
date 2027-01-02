@@ -4,7 +4,7 @@ from numba import njit, prange
 from scipy import ndimage
 from scipy.spatial import cKDTree
 import ground_flow as gf
-from ground_rivers import apart, depth, ends, pieces, soft_step, wander, width
+from ground_rivers import apart, depth, ends, pieces, soft_step, untie, wander, width
 
 BAR = .7                                                        # the bank of gravel and sand inside a bend, in widths of its river
 
@@ -117,6 +117,7 @@ def _meet(p, to, up, w, row, most=120.):
     return gone
 
 
+SILT = 34.                      # m: so near to a river that runs an old bend keeps no water
 STUB = 45.                      # m: a side stream shorter than this is none
 
 
@@ -191,7 +192,22 @@ class Bed:
         b = np.flatnonzero(np.arange(n) >= big); s.z[b] = np.minimum(s.z[b], ndimage.map_coordinates(g['z'], [(s.p[b, 1] - g['Z'][0]) / g['dx'], (s.p[b, 0] - g['X'][0]) / g['dx']], order=1, mode='nearest'))
         same = s.up[s.to[small]] == np.flatnonzero(small)      # where a brook meets a bigger one it stays as it is
         for _ in range(20): y = s.q.copy(); y[small] = .5 * s.q[small] + .25 * np.where(same, s.q[s.to[small]], s.q[small]) + .25 * s.q[s.up[small]]; s.q = np.where(s.to >= 0, np.minimum(y, 1.5 * s.q), s.q)
-        apart(s.p, s.z, s.to, s.up, width(s.q), s.q, np.arange(n) < big); wander(s, np.arange(n) < big, seed + 70); s.turn[:big] = R.turn; s.pools[:big] = R.pools; gone = _meet(s.p, s.to, s.up, s.w, _rows(s.to)); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[:] = -1; s.up[s.to[o]] = o; keep = np.zeros(n, bool); keep[:big] = R.born if big else False; _stubs(s.p, s.to, s.up, _rows(s.to), keep); _crowd(s.p, s.to, s.up, big)
+        mine = np.arange(n) >= big; size = s.q + np.where(mine, 0, 1e6); keep = np.zeros(n, bool)
+        if big: keep[:big] = R.born
+
+        def tie():                                    # who is the bigger one at every meeting
+            o = np.argsort(size, kind='stable'); o = o[s.to[o] >= 0]; s.up[:] = -1; s.up[s.to[o]] = o
+
+        def lie(go):                                           # a brook that has moved lies on the ground of its new place, and still runs down
+            if go is None: return
+            far = mine & (np.hypot(*go.T) > .3); s.z[far] = ndimage.map_coordinates(g['z'], [(s.p[far, 1] - g['Z'][0]) / g['dx'], (s.p[far, 0] - g['X'][0]) / g['dx']], order=1, mode='nearest'); row = _rows(s.to)
+            for i in row:
+                if s.to[i] >= big: s.z[s.to[i]] = min(s.z[s.to[i]], s.z[i])
+            for i in row[::-1]:
+                if s.to[i] >= 0 and mine[i]: s.z[i] = max(s.z[i], s.z[s.to[i]] + .002)
+
+        lie(apart(s.p, s.z, s.to, s.up, width(s.q), s.q, ~mine)); wander(s, ~mine, seed + 70); s.turn[:big] = R.turn; s.pools[:big] = R.pools; _meet(s.p, s.to, s.up, s.w, _rows(s.to)); tie()
+        for _ in range(3): untie(s.p, s.z, s.to, s.w, size); tie(); _stubs(s.p, s.to, s.up, _rows(s.to), keep); _crowd(s.p, s.to, s.up, big); tie()
         stair = soft_step((s.S - .03) / .05); l = s.w * np.minimum(2.5, .25 / np.maximum(s.S, .02)); r = s.steps % 1.; s.level = s.z - s.bank; s.stair = stair; s.lift = stair * s.S * l * (soft_step((r - .72) / .28) - r)
 
     def fall(s, level):
@@ -214,8 +230,9 @@ class Bed:
         if not len(b.p): return z, no, z
         i, j, t, u = pieces(b, 4.); on = (b.flat[i] > .35) & (b.w[i] > 5); i, j, t, u = i[on], j[on], t[on], u[on]
         if not len(i): return z, no, z
-        mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); w = .7 * b.w[i]; who, at, off, far = _bed(mix(b.past, t), mix(b.past, u), w, w, np.full(len(i), 6.), X[0], Z[0], dx, n, m); k = who >= 0; W = np.zeros((n, m)); W[k] = w[who[k]]; x = np.clip(np.abs(off) / np.maximum(W / 2 + 3, 1), 0, 1); N = gf.noise(X[0], Z[0], n, m, dx, 150., seed + 77, 2)
-        D = np.where(k, (.12 * W ** .7 + .15) * (1 - x * x) ** 1.5 * soft_step(N * 2.2 + .45), 0) * soft_step(floor * 2 - .8) * ~still; return z - D, k & (N > .28) & (floor > .8), h - .22 * np.maximum(W, 1) ** .5 * .7 - .1
+        mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); w = .7 * b.w[i]; who, at, off, far = _bed(mix(b.past, t), mix(b.past, u), w, w, np.full(len(i), 6.), X[0], Z[0], dx, n, m); k = who >= 0; W = np.zeros((n, m)); W[k] = w[who[k]]; x = np.clip(np.abs(off) / np.maximum(W / 2 + 3, 1), 0, 1); dry = np.full((n, m), 99.); use = np.flatnonzero(s.to >= 0); e = np.nonzero(k); l, q = cKDTree(s.p[use]).query(np.stack([X[e[1]], Z[e[0]]], 1)); dry[e] = l - .5 * s.w[use][q] - np.where(s.w[use][q] > 5, 0, .4 * SILT)          # m to the next river that runs; the ends of an old bend silt up first
+        N = gf.noise(X[0], Z[0], n, m, dx, 150., seed + 77, 2)
+        D = np.where(k, (.12 * W ** .7 + .15) * (1 - x * x) ** 1.5 * soft_step(N * 2.2 + .45), 0) * soft_step(floor * 2 - .8) * ~still * soft_step(dry / SILT); return z - D, k & (N > .28) & (floor > .8) & (dry > SILT), h - .22 * np.maximum(W, 1) ** .5 * .7 - .1
 
     def beds(s, z, x0, y0, dx, still, seed, only=False):
         """the bed itself. Gives ground, water level (nan: dry), flow, how far from the water's edge. only: nothing but the levels of the brooks are set"""

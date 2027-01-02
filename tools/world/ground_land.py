@@ -1,6 +1,6 @@
 """A whole land of many squares, made in pieces that fit together without a step (the first land is 13 x 13 squares, 6.6 km).
 
-    python3 ground_land.py WORLD ROW COL [n=13] [seed=7] [to=FOLDER] [at=X,Z] [only=X,Z] [piece=3] [hands=2] [beside=FOLDER,FOLDER]
+    python3 ground_land.py WORLD ROW COL [n=13] [seed=7] [to=FOLDER] [at=X,Z] [only=X,Z] [piece=3] [hands=2] [beside=FOLDER,FOLDER] [soil=no]
 
 Valleys and rivers are found once for the whole land (`land.pkl`, some minutes), because a river must not change its mind between two pieces. After that every piece of about 3 x 3 squares
 gets its small forms, soil and damp by itself, in about half a minute, whenever it is wanted: only=X,Z makes again the one piece that holds square X, Z of the land (0, 0 is in the north-west).
@@ -49,9 +49,13 @@ def one(to, i, j, sizes, made, tell=print):
 def far_land(to, sizes):
     """the land and what lies round it, a point every 4 m, for the far tables of all pieces (`far.npz`). Where a piece is made it is that piece, seen from afar"""
     L = pickle.load(open(f'{to}/land.pkl', 'rb')); F, box = dict(L['far']), L['told']['box']; i0, j0 = int(round((box[1] - F['Z'][0]) / 4)), int(round((box[0] - F['X'][0]) / 4))
+    F['z'] = F['z'].copy(); n, m = F['z'].shape; out = lambda a, lo, hi: np.maximum(np.maximum(lo - a, a - hi), 0); d = np.maximum(out(F['Z'], box[1], box[3])[:, None], out(F['X'], box[0], box[2])[None]); k = MARGIN // 4
     for z, a in sizes:
         for x, b in sizes:
-            if os.path.exists(f'{to}/{x}_{z}/ground.json'): h = ndimage.gaussian_filter(gq.Made(f'{to}/{x}_{z}').table('z'), 1.2)[MARGIN:MARGIN + a * 512 + 1:4, MARGIN:MARGIN + b * 512 + 1:4]; i, j = i0 + z * 128, j0 + x * 128; F['z'][i:i + h.shape[0], j:j + h.shape[1]] = h
+            if not os.path.exists(f'{to}/{x}_{z}/ground.json'): continue
+            h = ndimage.gaussian_filter(gq.Made(f'{to}/{x}_{z}').table('z'), 1.2)[::4, ::4]; i, j = i0 + z * 128 - k, j0 + x * 128 - k; i1, j1 = max(i, 0), max(j, 0); h = h[i1 - i:n - i, j1 - j:m - j]; q = np.s_[i1:i1 + h.shape[0], j1:j1 + h.shape[1]]
+            edge = d[q] > 0; own = np.zeros(h.shape, bool); own[i + k - i1:i + k - i1 + a * 128 + 1, j + k - j1:j + k - j1 + b * 128 + 1] = True; u = np.clip(1 - d[q] / 150., 0, 1)
+            F['z'][q] = np.where(edge, L['far']['z'][q] * (1 - u) + h * u, np.where(own, h, F['z'][q]))      # outside the land the far ground leans on the piece's margin, so no ledge stands at the land's edge
     np.savez_compressed(f'{to}/far.npz', **F)
 
 
@@ -100,7 +104,7 @@ def main(a):
                 if p.wait(): sys.exit('a piece could not be made')
     far_land(to, sizes); k, most = joined(to, sizes); told = pickle.load(open(f'{to}/land.pkl', 'rb'))['told']; json.dump(dict(told, pieces=len(todo), seams=k, biggest_step=most, seconds=round(time.time() - t0)), open(f'{to}/land.json', 'w'), indent=1); print(f'{to}: {time.time() - t0:.0f} s, {k} seams, biggest step {most} m')
     from steps.s7_piece import land                             # soil, damp and sun know no pieces: once for the whole land
-    if all(World(told['world']).has(v) for v in ('temp', 'rain', 'height')): land(to)
+    if o.get('soil') != 'no' and all(World(told['world']).has(v) for v in ('temp', 'rain', 'height')): land(to)
 
 
 if __name__ == '__main__': main(sys.argv[1:])
