@@ -170,8 +170,9 @@ void Maker::stand() {
 		const Kin &kin = L.kin[t.kind]; if (kin.lies >= 0) continue;
 		if (inside(t.x, t.z, -3)) {                                  // its wood on the ground
 			double w = yaw_of(t), c = dcos(w) * t.big, d = dsin(w) * t.big;
-			for (const auto &p : L.feet[t.kind]) { int j = (int)std::floor((t.x + c * p.first + d * p.second - bx) * CM), i = (int)std::floor((t.z - d * p.first + c * p.second - bz) * CM); if (i >= 0 && j >= 0 && i < N && j < N) full[(size_t)i * N + j] = 1; }
-			if (kin.roots >= 0 && mine(t.x, t.z)) put(ROOTS + (int)kin.roots, w, t.big, unit({land_at(t.x - 1, t.z) - land_at(t.x + 1, t.z), 2.4, land_at(t.x, t.z - 1) - land_at(t.x, t.z + 1)}), t.x, ground_at(t.x, t.z) - .01, t.z, Luck(t.luck, 2).u(.85, 1.1));
+			const float solid = kin.wide > 0 && kin.tall < 6 && kin.thick > .2f ? .3f : 1.f;      // between the many thin stems of a bush there is light and grass, no black hole
+			for (const auto &p : L.feet[t.kind]) { int j = (int)std::floor((t.x + c * p.first + d * p.second - bx) * CM), i = (int)std::floor((t.z - d * p.first + c * p.second - bz) * CM); if (i >= 0 && j >= 0 && i < N && j < N) full[(size_t)i * N + j] = std::max(full[(size_t)i * N + j], solid); }
+			if (kin.roots >= 0 && !t.short_ && mine(t.x, t.z)) put(ROOTS + (int)kin.roots, w, t.big, unit({land_at(t.x - 1, t.z) - land_at(t.x + 1, t.z), 2.4, land_at(t.x, t.z - 1) - land_at(t.x, t.z + 1)}), t.x, ground_at(t.x, t.z) - .01, t.z, Luck(t.luck, 2).u(.85, 1.1));
 		}
 		float a = t.thick * kin.cushion, r = a * 3.2f + .6f, y = t.z - a * .7f; if (!inside(t.x, y, -r)) continue;       // and the moss at its north foot
 		int i = (int)std::floor((y - bz) * CM), j = (int)std::floor((t.x - bx) * CM), k = (int)(r * CM);

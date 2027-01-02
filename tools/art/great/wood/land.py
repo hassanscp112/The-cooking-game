@@ -5,7 +5,7 @@
 What is saved: the ground every metre in centimetres, the water's level, damp and wet hollows every 4 m, how brooks bend and rush every 2 m, every tree, the ways.
 All in squares of 512 m, each packed by itself (zstd), so that later a rider can load them one after the other. Everything finer comes out of rules.
 """
-import json, os, pickle, struct, sys, time
+import json, os, pickle, struct, sys, time, zlib
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, zstandard
 from scipy import ndimage as nd
@@ -71,12 +71,41 @@ for l in S["WAYS"]:
 if "path" in RO.files and len(RO["path"]) > 1:
     l = RO["path"][::4]; ways.append(np.c_[l[:-1], l[1:], np.zeros(len(l) - 1)])
 ways.append(np.c_[road[:-1, :2], road[1:, :2], np.ones(len(road) - 1)][on[:-1] & on[1:]]); ways = np.concatenate(ways).astype("<f4")
+LIE = ("oak_fallen", "beech_fallen", "oak_limb")
+
+
+# beside the road a tree is turned until none of its long roots lies across it, and no fallen trunk or limb either: a horse would walk through them
+def arms():
+    """{kind: points of what reaches far out of it on the ground, in its own metres}"""
+    b = open(TREES_AT + "../floor/wood/shapes.bin", "rb").read(); long = struct.unpack("<i", b[:4])[0]; raw = zlib.decompress(b[8:]); shapes = json.loads(raw[:long])["shapes"]; o = {}
+    numbers = (0, 1, 2, 3, 6, 7, 8, 9, 10, 18, 19, 20)        # as wood.gd, KINDS.roots
+    for k in kinds.ROOTED:
+        at, many = shapes["roots_%d" % numbers[kinds.ROOTED.index(k)]]["v"]; v = np.frombuffer(raw[long + at:long + at + many], "<f4").reshape(-1, 3); o[K[k]] = np.unique(np.round(v[v[:, 1] > -.06][:, [0, 2]] / .15), axis=0) * .15
+    for k in LIE:
+        o[K[k]] = np.stack([S["LIES"][k]["s"], S["LIES"][k]["mid"]], 1)
+    return o
+
+
+def out_of_the_way(T, line, wide):
+    """turns for trees: 0 as before. line: every metre of a way, kept free `wide` metres to each side"""
+    tree = cKDTree(line); d = tree.query(T[:, :2])[0]; worst = []
+    for k, v in arms().items():
+        for i in np.where((T[:, 2] == k) & (d < np.hypot(*v.T).max() * T[:, 3] + wide))[0]:
+            own = (T[i, 4] - 1) / 254 * 2 * np.pi; w = own + np.linspace(0, 2 * np.pi, 48, endpoint=False) * (T[i, 4] > 0) + np.linspace(0, 2 * np.pi, 48, endpoint=False) * (T[i, 4] == 0) if "edge" not in NAMES[k] else own + np.linspace(-.7, .7, 29)[np.argsort(abs(np.linspace(-.7, .7, 29)), kind="stable")]
+            c, e = np.cos(w)[:, None] * T[i, 3], np.sin(w)[:, None] * T[i, 3]; q = np.stack([T[i, 0] + c * v[:, 0] + e * v[:, 1], T[i, 1] - e * v[:, 0] + c * v[:, 1]], -1); inside = (wide - tree.query(q)[0]).clip(0).max(1)
+            best = np.argmax(inside <= 0) if (inside <= 0).any() else int(np.argmin(inside)); T[i, 4] = np.round((w[best] / (2 * np.pi)) % 1 * 254) % 254 + 1
+            if inside[best] > 0: worst.append((round(float(inside[best]), 2), NAMES[k], i))
+    return sorted(worst, reverse=True)
+
+
 # trees, in the order of the tiles of 32 m
-T = PL["trees"]; T = T[(T[:, :2] >= 0).all(1) & (T[:, :2] < n).all(1)]; tile = (T[:, 1] // 32).astype(int) * (n // 32) + (T[:, 0] // 32).astype(int); px, pz = ((T[:, :2] % 32) * 16).astype(int).T
+T = PL["trees"].copy(); say("turned by the road, still in it", len(a := out_of_the_way(T, road[:, :2], 1.6)), a[:12])
+short_ = np.zeros(len(T), bool); short_[[i for deep, k, i in a if k not in LIE]] = True; here = np.ones(len(T), bool); here[[i for _, k, i in a if k in LIE]] = False; T, short_ = T[here], short_[here]
+assert ((T[:, :2] >= 0).all(1) & (T[:, :2] < n).all(1)).all(); T = T[(T[:, :2] >= 0).all(1) & (T[:, :2] < n).all(1)]; tile = (T[:, 1] // 32).astype(int) * (n // 32) + (T[:, 0] // 32).astype(int); px, pz = ((T[:, :2] % 32) * 16).astype(int).T
 o = np.lexsort((px, tile)); many = np.bincount(tile, minlength=(n // 32) ** 2).astype("u2")
 trees = many.tobytes() + px[o].astype("u2").tobytes() + pz[o].astype("u2").tobytes() + b"".join(v[o].astype("u1").tobytes() for v in (T[:, 2], np.round((T[:, 3] - .25) * 100).clip(0, 255), T[:, 4])); say("trees", len(T))
 # the kinds: how thick, how wide, how close, whether the floor lays roots and ivy round it, no cushion, lifted over water, lies. And where the wood of each stands on the ground
-floor_ = {k: i for i, k in enumerate(S["KIND"])}; LIE = ("oak_fallen", "beech_fallen", "oak_limb"); table, feet = [], []
+floor_ = {k: i for i, k in enumerate(S["KIND"])}; table, feet = [], []
 for k, (tall, thick, wide, close) in ALL.items():
     table.append((tall, thick, wide, close, kinds.ROOTED.index(k) if k in kinds.ROOTED else -1, kinds.IVY.index(k) if k in kinds.IVY else -1, .35 if any(a in k for a in kinds.LOW) else 1., .17 if k.startswith("alder") else 0., LIE.index(k) if k in LIE else -1, float(NAMES.index(k) < kinds.PICTURED)))
     if k in floor_:
@@ -123,6 +152,7 @@ sizes["rush"] = give(6, 0, np.round(rush * 255).clip(0, 255).astype("u1").tobyte
 sizes["run"] = give(7, 0, np.round(run * 127).clip(-127, 127).astype("i1").tobytes())
 sizes["watery"] = give(8, 0, watery.tobytes())
 sizes["trees"] = give(9, 0, trees)
+sizes["short"] = give(20, 0, np.where(short_[o])[0].astype("<u4").tobytes())
 sizes["ways"] = give(10, 0, ways.tobytes())
 sizes["places"] = give(11, 0, np.array([camp], "<f4").tobytes())
 sizes["feet"] = give(12, 0, struct.pack("<%di" % len(feet), *map(len, feet)) + np.concatenate([np.round(v * 100) for v in feet]).astype("<i2").tobytes())

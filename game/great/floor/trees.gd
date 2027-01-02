@@ -13,6 +13,7 @@ const ROW := 20                                              # numbers a tree
 const HALF := 11.4                                           # from a square's middle to its corner
 var shade := 50.0                                            # so far away a tree still throws its shade
 var counted := {}
+var lasts := []                                              # so far its plainest shape is drawn, [from, to]: as far as the pictures begin, or, where a kind has none, as far as one sees something of its size
 var _crowds := []                                            # [kind][way]: the nodes that draw it. Ways: fine, plain, far, near shade, farther shade
 var _pictures: MultiMeshInstance3D
 var _squares := {}                                           # Vector2i: {middle, kinds = {kind: rows}}
@@ -29,6 +30,9 @@ func make(paint: Callable, coat: Texture2D, names: Array) -> void:
 		var all: Node = (load(DIR + kinds[k] + ".glb") as PackedScene).instantiate()
 		var tree: String = kinds[k].get_slice("_", 0)
 		var s: float = sooner[k]
+		var size: Vector3 = (all.find_child("wood_2", true, false) as MeshInstance3D).mesh.get_aabb().size
+		var last := STEPS[2][0] * s if k < Grove.PICTURED.size() else maxf(STEPS[2][0] * s, clampf(18.0 * maxf(size.y, size.x * 0.65), 50.0, 120.0))
+		lasts.append([last, last * STEPS[2][1] / STEPS[2][0]])
 		var ways := []
 		for way in 5:
 			var got := []
@@ -57,7 +61,7 @@ func make(paint: Callable, coat: Texture2D, names: Array) -> void:
 				if way < 3:
 					var from: Array = STEPS[way - 1] if way else [-2.0, -1.0]
 					var f := s if way else 1.0
-					m.set_shader_parameter("reach", Vector4(from[0] * f, from[1] * f, STEPS[way][0] * s, STEPS[way][1] * s))
+					m.set_shader_parameter("reach", Vector4(from[0] * f, from[1] * f, STEPS[way][0] * s, STEPS[way][1] * s) if way < 2 else Vector4(from[0] * f, from[1] * f, lasts[k][0], lasts[k][1]))
 				var n := _crowd(found.mesh, m)
 				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if way > 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				got.append(n)
@@ -129,7 +133,7 @@ func look(eye: Vector3, to: Vector3, half: float) -> void:
 			var rows: PackedFloat32Array = q.kinds[k]
 			var s: float = sooner[k]
 			if d - HALF > STEPS[1][1] * s + 1.0 and d - HALF > shade:      # far off: the whole square at once
-				if d - HALF < (STEPS[2][1] + 1.0) * s:
+				if d - HALF < lasts[k][1] + 1.0:
 					lists[k][2].append_array(rows)
 				if k < Grove.PICTURED.size() and d + HALF > STEPS[2][0] * s - 1.0:
 					far.append_array(rows)
@@ -144,7 +148,7 @@ func look(eye: Vector3, to: Vector3, half: float) -> void:
 						lists[k][0].append_array(row)
 					if e > (STEPS[0][0] - 1.6) * s and e < (STEPS[1][1] + 1.6) * s:
 						lists[k][1].append_array(row)
-					if e > (STEPS[1][0] - 1.6) * s and e < (STEPS[2][1] + 1.6) * s:
+					if e > (STEPS[1][0] - 1.6) * s and e < lasts[k][1] + 1.6:
 						lists[k][2].append_array(row)
 				if e < shade * s:
 					lists[k][3 if e < 20.0 * s else 4].append_array(row)

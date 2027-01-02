@@ -2,7 +2,7 @@
 #pragma once
 #include "sums.h"
 
-struct Tree { float x, z, big; u8 kind, turn, seen = 1; u32 luck; float thick; };      // turn 0: as luck has it, else 1 to 255 for once round. seen: its crown sees the sky, so it is there from far away too
+struct Tree { float x, z, big; u8 kind, turn, seen = 1, short_ = 0; u32 luck; float thick; };      // turn 0: as luck has it, else 1 to 255 for once round. seen: its crown sees the sky, so it is there from far away too. short_: its long roots would lie across the road, so it has none
 /// what a kind of tree is like: how high, how thick, how wide its crown, how close; which roots and which ivy the floor lays round it (-1: none); how much cushion of moss; how far
 /// it is lifted where it stands at the water; which of the lying ones it is; whether it has a picture for far away (1)
 struct Kin { float tall, thick, wide, close, roots, ivy, cushion, lift, lies, picture; };
