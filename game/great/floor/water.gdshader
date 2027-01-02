@@ -65,13 +65,22 @@ void fragment() {
 	folds(p, vec2(cos(other), sin(other)), t_, seen, share, a, b, c);
 	vec2 tilt = (a.xy + b.xy) * mix(0.045, 0.34, rush) + c.xy * rush * 0.60;      // a pool is nearly a mirror, over the stones it runs in folds
 	float drop = max(wood_wet.y, 0.07 * smoothstep(0.3, 0.7, wood_wet.x));      // after the rain the leaves still drip
-	if (drop > 0.01) {                                         // rings of the rain
-		vec2 cell = floor(p * 3.0);
-		vec2 r = fract(sin(vec2(dot(cell, vec2(12.9, 78.2)), dot(cell, vec2(39.3, 11.1)))) * 43758.5453);
-		float age = fract(t * 0.9 + r.x);
-		vec2 o = fract(p * 3.0) - 0.25 - 0.5 * r;
-		float ring = length(o) - age * 0.42;
-		tilt += normalize(o + 0.001) * sin(ring * 42.0) * exp(-abs(ring) * 22.0) * (1.0 - age) * 0.5 * step(r.y, drop);
+	float rings = 0.0;
+	if (drop > 0.01) {                                         // rings of the rain: two sheets of them, or one sees the cells they sit in
+		for (int k = 0; k < 2; k++) {
+			vec2 g = k == 0 ? p * 1.5 : vec2(p.y + p.x * 0.4, p.y * 0.4 - p.x) * 1.7 + 0.37;
+			vec2 cell = floor(g);
+			float beat = t * 1.1 + fract(sin(dot(cell, vec2(26.7, 51.3))) * 1731.7);
+			vec2 r = fract(sin(vec2(dot(cell, vec2(12.9, 78.2)), dot(cell, vec2(39.3, 11.1))) + mod(floor(beat), 97.0) * vec2(1.7, 2.3)) * 43758.5453);
+			float age = fract(beat);
+			vec2 o = g - cell - 0.30 - 0.40 * r;                  // it may not reach over the edge of its cell
+			float ring = (length(o) - 0.05 - age * 0.24) / (0.020 + 0.004 * away);
+			vec2 out_ = normalize(o + 0.001);
+			// only the side of it that leans towards the sky behind shines: an arc. A whole ring with a dark middle would look like an eye
+			float w = exp(-ring * ring) * (1.0 - age) * smoothstep(0.0, 0.15, age) * smoothstep(-0.1, 0.9, -dot(out_, normalize(see.xz + 0.001))) * step(fract(r.x * 7.3 + r.y * 3.1), drop) * smoothstep(6.0, 4.0, seen);
+			tilt += out_ * w * 0.12;
+			rings += w;
+		}
 	}
 	vec3 face = normalize(vec3(-tilt.x, 1.0, -tilt.y));
 	float mine = -VERTEX.z;
@@ -124,7 +133,8 @@ void fragment() {
 		}
 	}
 	float f = 0.03 + 0.97 * pow(1.0 - max(dot(see, face), 0.0), 5.0);
-	vec3 col = mix(bed, mirrored, clamp(f * 1.3 + 0.05, 0.0, 1.0));
+	vec3 col = mix(bed, mirrored, clamp(f * 1.3 + 0.05 + rings * 0.35, 0.0, 1.0));
+	col *= 1.0 + min(rings, 1.0) * 0.55;
 	// sun on the folds, and white water
 	float glint = pow(max(dot(reflect(-see, face), wood_sun_to), 0.0), 2200.0);
 	col += min(wood_sun * gate * clouded(at) * glint * 0.5, vec3(0.50, 0.46, 0.38));

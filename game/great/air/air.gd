@@ -101,7 +101,7 @@ func over(overview: Dictionary, area: Vector3, ground: Callable, open: Callable,
 	_sheet("beams", 120)
 	_crowd("rain", 2400, 105)
 	_crowd("fall", 260, 0)
-	_crowd("steam", 220, 110)
+	_crowd("steam", 420, 110)
 	settle()
 	show_hour()
 
@@ -199,8 +199,8 @@ func reckon(t: float) -> Dictionary:
 	var heaps := cloud * (1.0 - grey)
 	var by_day := smoothstep(7.0, 12.5, h) * (1.0 - smoothstep(16.5, 21.0, h))      # heaps grow towards the afternoon and melt in the evening
 	var flat := _sort_is(t, [3, 6])
-	var o := {
-		temp = _ask("temp", t), dew = _ask("dew", t), wind = _ask("wind", t), high = clampf(_ask("base", t), 700.0, 1900.0),
+	var o := {                                                # the table has nights of rain below zero; under such clouds it stays milder
+		temp = lerpf(_ask("temp", t), maxf(_ask("temp", t), 2.5), smoothstep(0.0, 0.3, _ask("rain", t))), dew = _ask("dew", t), wind = _ask("wind", t), high = clampf(_ask("base", t), 700.0, 1900.0),
 		mm = mm, rain = clampf(sqrt(mm / 9.0), 0.0, 1.0), thunder = _ask("thunder", t) / 100.0,
 		heaps = heaps * lerpf(lerpf(0.35, 0.95, by_day), 1.0, flat), veil = clampf(cloud * lerpf(0.75, 0.35, by_day), 0.0, 1.0) * (1.0 - grey),
 		grey = grey, dark = clampf(near / 3.5, 0.0, 1.0), fog = _ask("fog", t) / 100.0,
@@ -374,8 +374,9 @@ func show_hour() -> void:
 	var direct := (1.0 - 0.985 * closed) * (1.0 - 0.30 * float(w.veil)) * (1.0 - 0.9 * fog)
 	var pale := func(v: Vector3, much: float, k: float) -> Vector3: return v.lerp(Vector3(0.93, 1.0, 1.04) * v.dot(Vector3(.3, .59, .11)) * k, much)
 	var shut := maxf(closed, dark * 0.9)
-	c.up = pale.call(c.up, shut * 0.7, 1.10 + 0.40 * closed) * (1.0 - 0.08 * dark)
-	c.down = pale.call(c.down, shut * 0.5, 1.05) * (1.0 - 0.08 * dark)
+	var bright := smoothstep(-4.0, 12.0, height)               # by day clouds give more light than the blue does, and it comes from everywhere
+	c.up = pale.call(c.up, shut * 0.7, 1.10 + 0.40 * closed) * (1.0 - 0.08 * dark) * (1.0 + bright * (0.28 * closed + 0.22 * float(w.heaps) * (1.0 - closed)))
+	c.down = pale.call(c.down, shut * 0.5, 1.05) * (1.0 - 0.08 * dark) * (1.0 + bright * (0.45 * closed + 0.25 * float(w.heaps) * (1.0 - closed)))
 	c.air = pale.call(c.air, shut * 0.8, 1.05) * (1.0 - 0.16 * dark)
 	c.white = pale.call(c.white, shut * 0.6, 1.0) * (1.0 - 0.25 * dark)
 	c.air = c.air.lerp(c.white * 0.92, fog * 0.85)             # fog is pale, not dark
