@@ -175,8 +175,9 @@ def steepest(cell): return min(.43 * (2000 / cell) ** .62, .7)        # how stee
 
 
 def ice_times(w, b, z):
-    """The greatest ice and the ice of today on ground z (grid f). Done on cells of 40 km: on the round Earth on two maps around the poles, on a flat world just as it is."""
-    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); ground = w.get('height') if not w.has('raw') else b['raw']; frozen = np.repeat(np.repeat(w.get('ice').max(0), 4, 0), 4, 1) if w.has('ice') else (np.abs(b['lat']) > 62) * 1.
+    """The greatest ice and the ice of today on ground z (grid f). Done on cells of 40 km: on the round Earth on two maps around the poles, on a flat world just as it is.
+    Heat and rain are as the water cycle found them on the ground it knew: the layer `height` of the turn before, with its ice on it, or `raw` in the first turn. Taking them for the heat of bare ground would keep every ice of the turn before for ever."""
+    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); ground = w.get('height'); frozen = np.repeat(np.repeat(w.get('ice').max(0), 4, 0), 4, 1) if w.has('ice') else (np.abs(b['lat']) > 62) * 1.
     ground = np.asarray(ground, 'f4'); ground = np.where(ground > 0, ground, np.maximum(ground, 0))
     def go(bed, t, p, g, fz, lat, side, wrap, ok=None):
         dry = ice_.sunny(lat); first = ice_.ice(bed, t, p, g, side, 5000, wrap=wrap, sinks=False, ok=ok, dryair=dry)[0]; r = ice_.ice_age(bed, t, p, g, lat, side, start=first, wrap=wrap, ok=ok, frozen=fz, dryair=dry)
@@ -230,9 +231,9 @@ def finish(w, m, fine=None):
     low = m['low'].copy(); ends = sea | (down.reshape(H, W) < 0)
     flat = flow.marshes(low.ravel(), low.ravel(), ends.ravel().astype('u1'), H) * np.clip(np.sqrt(m['q'].ravel()) / FLOOD, 0, 1) * (m['q'].ravel() > 50); flat = np.maximum(flat, (m['fresh'] * ~sea).ravel())
     first = flow.gather(own, down, order); q = flow.gather_dry(own, loss * flat, down, order); q = m['q'].ravel() * q / np.maximum(first, 1e-6)        # the fine net knows better how much comes together, this one what gets lost
-    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); up = (np.maximum(w.get('raw'), 0) - np.maximum(z, 0)) * ice_.FALL if w.has('raw') else 0.; many = lambda a: bigger(a.astype('f4'), 4)
+    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); up = (np.maximum(w.get('height'), 0) - np.maximum(z, 0)) * ice_.FALL; many = lambda a: bigger(a.astype('f4'), 4)
     if not w.has('bed'):
-        ground = np.maximum(w.get('raw' if w.has('raw') else 'height'), 0); line = [ice_.snow_line(temp, rain, ground, ~sea & on, gather=x, dryair=ice_.sunny(np.repeat(lats(H)[:, None], W, 1))) for x, on in ((1., m['now'] + gf(m['now'], 4) > 0), (2.5, m['high'] > 300))]
+        ground = np.maximum(w.get('height'), 0); line = [ice_.snow_line(temp, rain, ground, ~sea & on, gather=x, dryair=ice_.sunny(np.repeat(lats(H)[:, None], W, 1))) for x, on in ((1., m['now'] + gf(m['now'], 4) > 0), (2.5, m['high'] > 300))]
         m['now'], ends = ice_.glaciers(m['now'], line, np.maximum(z, 0), m['low'], m['high'], noise((H, W), cell, 11, (300, 120, 50))); m['now'] = m['now'] * ~sea
     def round_off(on, a):                                                 # no lake, salt flat or field of ice in the shape of a plus
         def switch(k, c):
@@ -244,7 +245,7 @@ def finish(w, m, fine=None):
     wind = np.stack([np.stack([many(x) for x in y]) for y in w.get('wind')]) if w.has('wind') else np.full((12, 2, H, W), 3., 'f4'); warm_sea = many(w.get('sst').min(0)) if w.has('sst') else temp.min(0)
     bag = dict(z=z, low=low, high=m['high'], land=np.where(sea, 0, np.where((lake == 1) | (lake == 2), 2, 1)).astype('u1'), q=q.reshape(H, W) * ~sea, lake=lake, glacier=m['now'], stay=m['age']['stay'] * (m['lie'] > 30), run=m['run'], dry=m['dry'], rain=rain.sum(0),
                temp=temp.mean(0) + up, cold=temp.min(0) + up, rock=w.get('rock') if w.has('rock') else np.zeros((H, W), 'u1'), wind=wind, sea_temp=warm_sea, tide=w.get('tide').astype('f4') if w.has('tide') else None, new=m['new'], flood=flat.reshape(H, W))
-    form, shore = coast.shapes(bag, cell, ew); [round_off((form == c) & ~sea, form) for i in range(3) for c in np.unique(form) if c not in (0, coast.F['lake'], coast.F['ice'])]; [round_off((shore == c) & ~sea, shore) for i in range(3) for c in np.unique(shore) if c]; form[bag['land'] == 2] = coast.F['lake']; form[m['now'] > 75] = coast.F['ice']; deep = coast.under_ground(bag, cell, ew); rel = np.maximum(m['high'] - low, 0)
+    form, shore = coast.shapes(bag, cell, ew); [round_off((form == c) & ~sea, form) for i in range(6) for c in np.unique(form) if c not in (0, coast.F['lake'], coast.F['ice'])]; [round_off((shore == c) & ~sea, shore) for i in range(6) for c in np.unique(shore) if c]; form[bag['land'] == 2] = coast.F['lake']; form[m['now'] > 75] = coast.F['ice']; deep = coast.under_ground(bag, cell, ew); rel = np.maximum(m['high'] - low, 0)
     laid = m['laid'] if m['laid'] is not None else np.where(sea, 0, 150 * np.exp(-rel / 60) * (bag['stay'] < .5)); laid = laid + (form == coast.F['dunes']) * 60. + (form == coast.F['delta']) * 20.
     glacier = np.where(sea, 0, m['now']); height = np.where(sea, np.minimum(z, 0), np.maximum(z, .1)) + (glacier if w.has('raw') else 0)
     return dict(height=height, land=bag['land'], flow=bag['q'], down=down.reshape(H, W), lake=lake * ~sea, glacier=glacier, sediment=np.minimum(laid, 6e4), form=form, shore=shore, deep_water=np.minimum(deep, 3e4), valley=low.astype('f4'), peaks=m['high'].astype('f4'), icy=np.where(sea, 0, m['lie']).astype('f4'))
@@ -286,7 +287,7 @@ def carve_world(w, b, log, k=4, seed=1, only=None):
         if way != me: net[c] = at                                         # its water goes into the lake now, unless the lake runs out over it
     def to_flat(c, mid):
         if not wet[c] and code[c] == 0: code[c] = 3
-    flow.no_plus(code % 3 > 0, worth, to_lake); flow.no_plus(code == 3, worth, to_flat); flow.no_plus(code > 0, worth, to_flat); fresh, salt, pan = code == 1, code == 2, code == 3
+    flow.no_plus(code % 3 > 0, worth, to_lake); flow.no_plus(code == 3, np.where(code > 0, -2e9, worth), to_flat); flow.no_plus(code > 0, worth, to_flat); fresh, salt, pan = code == 1, code == 2, code == 3
     seas = smaller(wet.astype('f4'), k) >= .5; much = smaller(wet.astype('f4'), k); flow.no_plus(~seas, -much, lambda c, mid: seas.__setitem__(c, False)); flow.no_plus(seas, much, lambda c, mid: None)
     part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); flow.no_crossing(down, q.ravel(), H * k, DRAWN); order = flow.from_ends(down); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, order).astype('f4').reshape(z.shape)
     level = np.where(salt, stand, np.where(fresh, level, z)).astype('f4'); flow.run_down(z.reshape(-1), level.reshape(-1), code.reshape(-1), wet.ravel(), down, order); level = np.where(salt | fresh, level, z)
