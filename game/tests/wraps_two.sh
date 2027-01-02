@@ -5,10 +5,10 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 70 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-fill() { echo "go 4.94 -1.05; to 4.896 1.08 -1.802 .3; wait .6; click; wait 1; go $1; to 5.025 .392 .2 .3; wait .6; click; wait 2; look 1"; }
-play "start; hour 12; panful 1 420 chicken; until 2; wait 2; $(fill "4.98 -.55" | sed 's/; look 1//'); until 3; wait 6; fists; wait 4" a &
+fill() { echo "go 4.94 -.50; to 4.896 1.08 -1.252 .3; wait .6; click; wait 1; go $1; to 5.025 .392 .75 .3; wait .6; click; wait 2; look 1"; }
+play "start; hour 12; panful 1 420 chicken; until 2; wait 2; $(fill "4.98 0" | sed 's/; look 1//'); until 3; wait 6; fists; wait 4" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 8; $(fill "4.40 .60" | sed 's/; look 1//'); until 3; wait 6; fists; wait 3" b &
+play "wait 1; join 127.0.0.1; until 2; wait 8; $(fill "4.40 1.15" | sed 's/; look 1//'); until 3; wait 6; fists; wait 3" b &
 sleep 0.5
 play "wait 24; join 127.0.0.1; until 3; wait 6; fists; wait 2" c &
 wait
