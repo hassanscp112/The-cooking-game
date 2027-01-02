@@ -133,6 +133,7 @@ func _ready() -> void:
 		_mean.append(Vector3(p.r, p.g, p.b))
 	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n"]), mean = _mean}
 	_paint("ground_far", _ground.merged({layers = table.call("layers", int(told.n), Image.FORMAT_RGBA8), starts = GROUND}), "ground_far")
+	_paint("ground_far", _ground.merged({layers = paints.ground_far.get_shader_parameter("layers")}), "ground_out")      # where nobody walks there is no fine floor to begin after
 	var w := _paint("water", {waves = picture("waves"), run_map = table.call("run", int(told.n), Image.FORMAT_RG8)}, "water")
 	w.render_priority = 10
 	_coat = picture("ground_3")
@@ -355,7 +356,7 @@ func _arrived(box: Dictionary) -> void:
 		_jobs.append(func() -> void:
 			var low := _lowest(x0, z0)
 			for k: String in (["ground_far", "water"] if low.z < 0.1 else ["ground_far"]):
-				var n := _node(_grids[Vector2(32, 1)], paints[k], into)
+				var n := _node(_grids[Vector2(32, 1)], paints["ground_out" if k == "ground_far" and not t.walked else k], into)
 				n.position = Vector3(x0, 0, z0)
 				n.custom_aabb = AABB(Vector3(0, low.x - 1.0, 0), Vector3(32, low.y - low.x + 2.0, 32))
 				if k == "ground_far":

@@ -685,7 +685,7 @@ litter = np.clip(litter, 0, 1.3) * (1 - .9 * gravel) * (1 - .55 * moss)
 packed = np.maximum(packed, .55 * trod)                      # foot paths are trodden too
 LAYERS = np.stack([litter * (1 - old_), litter * old_, moss, np.maximum(gravel, packed)], -1).clip(0, 1)      # the last one is gravel by the water and a road's packed earth up in the wood
 H += .035 * beside * dry * inner + .018 * moss * dry * inner
-occ = np.clip(1 - .75 * nd.gaussian_filter(full, .10 / C) - .55 * nd.gaussian_filter(full, .38 / C) - .10 * np.clip(hollow, 0, 2), .25, 1)
+occ = np.clip(1 - .75 * nd.gaussian_filter(full, .10 / C) - .55 * nd.gaussian_filter(full, .38 / C) - .10 * np.clip(hollow, 0, 2), .38, 1)      # between a stump and two trunks it is dark, not black
 say("layers; sky", np.percentile(sky, [5, 25, 50, 75, 95]).round(2))
 
 ROADSIDE = carriage * (1 - rut) * (.25 + .75 * smooth(.35, .8, sky)) * smooth(-.3, .7, noise(1.3, 16) + .5 * crown)
