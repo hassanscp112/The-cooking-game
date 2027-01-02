@@ -122,6 +122,8 @@ void fragment() {
 	float w0 = 2.6 / across;                                      // pushed thin between thick places, it is still a film
 	float around_ = max(min(lies(uv + vec2(w0, w0 * 0.4)).y, lies(uv - vec2(w0, w0 * 0.4)).y), min(lies(uv + vec2(-w0 * 0.4, w0)).y, lies(uv + vec2(w0 * 0.4, -w0)).y));
 	float least = mix(0.00015, 0.0013, wet * (1.0 - 0.6 * runny)) + mix(0.0011, 0.0003, wet) * (1.0 - crumbs);
+	float bare = (1.0 - smoothstep(0.0001, 0.0006, thick)) * step(0.00003, pool);      // only a sauce, nothing under it but the plate: its edge is round, and as full of colour as its middle
+	least = mix(least, 0.0007, bare);
 	if (gone > 0.02 || some < mix(0.00015, 0.0009, wet) || some < least * (1.0 - smoothstep(0.0, 0.35, wallside)) * (1.0 - 0.95 * wet * smoothstep(0.0016, 0.0032, around_))) {      // thin places are only a scattering
 		discard;
 	}
@@ -137,7 +139,8 @@ void fragment() {
 	float deep_ = dot(up, vec4(0.25)) * 0.001 / (w * 2.0 * reach);
 	c *= clamp(1.0 - 1.15 * deep_ - 0.25 * low, 0.52, 1.20);    // hollows are darker, ridges lighter
 	c *= 1.0 - speck * step(skin(p * 1.7 + 0.37, vec2(1.0, 1.0)), 0.77);
-	float o = smoothstep(0.0002, 0.0009, pool);                  // the edge of a pool, and what is below it shows through
+	c = mix(c, vec3(0.62, 0.52, 0.38), bare);
+	float o = max(smoothstep(0.0002, 0.0009, pool), bare);       // the edge of a pool, and what is below it shows through
 	vec3 deep = film * mix(1.0, 0.62, smoothstep(0.001, 0.009, pool));
 	vec3 seen = c * pow(min(film * 1.12, vec3(1.0)), vec3(0.45 + pool * 130.0));          // the deeper, the more gold
 	c = mix(c, mix(seen, deep, clamp(veil * (0.25 + pool * 110.0), 0.0, 0.92)), o);

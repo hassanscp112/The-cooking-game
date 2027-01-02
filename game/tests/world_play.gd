@@ -1235,6 +1235,83 @@ func d_cake() -> void:
 			break
 
 
+## a top plate from the pile, on the counter in front of the board
+func plate() -> Item:
+	var v: Item = null
+	for it in main.kitchen.items:
+		if it.kind == "dinner_plate" and it.holders.is_empty() and (v == null or it.global_position.y > v.global_position.y):
+			v = it
+	on_._drop(v, _board() + Vector3(0.0, 0.03, 0.0))
+	for it in main.kitchen.items.duplicate():
+		if it.card.get("food", false) and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(_board()) < 0.3:
+			main.kitchen.vanish(it, false)
+	await wait(0.6)
+	return v
+
+
+## rice and a stew, a ladle of it over the rice, on a flat plate
+func d_plate_stew() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({water = 500.0, tomato_paste = 20.0, flour = 8.0}, 95.0)
+	await put("meat", "cubes", 5, v)
+	await put("pepper", "sliced", 6, v)
+	for n in 70:
+		await on_.second("pot", [] as Array[Item])
+	salt(v, 6.0)
+	var to := await plate()
+	await rice(to, 80)
+	await say(to, "plate_stew_0")
+	var l := thing("ladle")
+	for n in 2:
+		soups()._pass(v.id, l.id, soups().brews[v.id].take(90.0), 90.0)
+		await use(l, to)
+		await let()
+		await say(to, "plate_stew_%d" % (n + 1))
+		print("      plate x1 brew %s %s" % [soups().brews[to.id].amount(), soups().brews[to.id].parts])
+
+
+## noodles, a thick tomato sauce over them
+func d_plate_noodles() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({tomato_sauce = 250.0, oil = 10.0}, 95.0)
+	var to := await plate()
+	var n := on_.pieces("noodles", "whole")[0]
+	on_._drop(n, to.global_position + Vector3.UP * 0.06)
+	await wait(1.0)
+	await say(to, "plate_noodles_0")
+	var l := thing("ladle")
+	soups()._pass(v.id, l.id, soups().brews[v.id].take(90.0), 90.0)
+	await use(l, to)
+	await let()
+	await say(to, "plate_noodles_1")
+	print("      plate x1 brew %s %s" % [soups().brews[to.id].amount(), soups().brews[to.id].parts])
+
+
+## mashed potato with fried meat and a brown sauce
+func d_plate_mash() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({broth = 200.0, roux = 20.0, glaze = 15.0}, 95.0)
+	var to := await plate()
+	var m := (main.kitchen.get_node("Mortars") as Mortars).bed(to)
+	Crush.has("potato")
+	m.burst("potato", 160.0, Vector3(-0.03, 0.03, 0.0), 1.0, 5)
+	m._pulp("potato", 160.0, Vector3(-0.03, 0.03, 0.0))
+	m.mill = 0.8
+	m.heats(160.0, 70.0)
+	var some := on_.pieces("meat", "sliced", 2)
+	for o in some:
+		on_.all.tell(o, {done = 1.0, brown = 0.5, how = "pan", heat = 70.0})
+		on_._drop(o, to.global_position + Vector3(0.05, 0.05, 0.03))
+		await wait(0.3)
+	await say(to, "plate_mash_0")
+	var l := thing("ladle")
+	soups()._pass(v.id, l.id, soups().brews[v.id].take(70.0), 90.0)
+	await use(l, to)
+	await let()
+	await say(to, "plate_mash_1")
+	print("      plate x1 warm %.0f over %s wets %s fine %s" % [m.heat(), m.over, m.wets, m.fine])
+
+
 func t_vessels() -> void:
 	for it in main.kitchen.items:
 		var s: Dictionary = it.card.solid[0]

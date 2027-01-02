@@ -1154,15 +1154,16 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 	if Hollow.of(v) == null and (_pair() or not Frying.fries(held) and (cook.kitchen.get_node("Liquids") as Liquids).pours(held)):      # nobody pours tea or soup over the bread. A pan gives its food away
 		return false
 	var wide := v.round_part()
+	var deep := Hollow.of(v) == null or Hollow.of(v).brim.y - Hollow.of(v).bottom > 0.05      # a ladle stirs in a pot. On a plate it leaves what is in it
 	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full
 		job = "cover"
 	elif held is Animal:
 		job = "drop" if AnimalPots.fits(held, v) else ""
 	elif Plates.is_one(held) and Frying.fries(v) and held.cargo and not held.cargo.any(_fresh_still):      # what has just come from the fire doesn't go back with a click too many
 		job = ""
-	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and not (held.card.has("takes") and (held.cargo.any(func(o: Item) -> bool: return o.is_vessel()) or not held.cargo.any(func(o: Item) -> bool: return o is Food))) and (held.card.has("tray") or held.card.solid[0].has("wall")):
+	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1 and deep) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and not (held.card.has("takes") and (held.cargo.any(func(o: Item) -> bool: return o.is_vessel()) or not held.cargo.any(func(o: Item) -> bool: return o is Food))) and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
-	elif held.kind == "ladle" and wide > 0.1:
+	elif held.kind == "ladle" and wide > 0.1 and deep:
 		job = "stir"
 	elif Plates.fits_on(v, held) or held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85 or v is CatBowl and CatDish.scraps(held):      # a whole fish lies across the cats' dish
 		job = "drop"

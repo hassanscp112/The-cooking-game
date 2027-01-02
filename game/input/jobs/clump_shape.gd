@@ -73,7 +73,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if it == null or not it.is_vessel() and not it.card.get("food", false):
 		return null
 	var v: Item = it if it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, null)
-	if v == null or v.holders or v.inside:
+	if v == null or v.holders or v.inside or Plates.is_one(v):      # what is on a plate is served
 		return null
 	var w := _clumps().inside(v)
 	if w.is_empty() or w.holds < Clumps.HOLDS:

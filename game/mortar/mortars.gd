@@ -144,8 +144,9 @@ func takes(v: Item) -> bool:
 
 
 ## every PC works this out for itself, see liquids.gd
-func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void:
+func pour_in(v: Item, what: Dictionary, degrees: float, place: Vector3) -> void:
 	var m := bed(v)
+	m.heats(Brew.amount_of(what), degrees)
 	var p := v.global_transform.affine_inverse() * place
 	for k: String in what:
 		if k[0] == "~":                                      # what was dissolved in it: salt stays salt
@@ -162,6 +163,7 @@ func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void
 ## Grains says: this heap of rice, flour or lentils fell in there. `h` as Lot.take gives it. Everybody works it out alike
 func grains_in(v: Item, h: Dictionary, place: Vector3) -> void:
 	var m := bed(v)
+	m.heats(Mash._sum(h.parts), h.get("heat", 20.0))
 	var p := v.global_transform.affine_inverse() * place
 	for k: String in h.parts:
 		if k[0] == "~":
@@ -537,6 +539,8 @@ func _hear_burst(v: int, id: int, kind: String, grams: float, at: Vector3, done:
 
 func _burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: float, tastes: Dictionary, soaked: Dictionary, loose: int, seed_: int) -> void:
 	var shell := kitchen.thing(id).kind == "walnut"
+	if Morsels.at(kitchen):
+		beds[v].heats(grams, Morsels.at(kitchen).of(kitchen.thing(id)).heat(Morsels.at(kitchen).now))
 	kitchen.remove_item(id)
 	if shell:
 		_crack(v, grams, at, seed_)
@@ -925,6 +929,11 @@ func eats(thing: Item) -> Dictionary:
 	if m == null or m.empty():
 		return {}
 	var out := m.bites()
+	var thin := m.soft() - float(m.fine.get("salt", 0.0)) < 0.5 and Mash._sum(m.over) + Mash._sum(m.wets) > 1.0      # a sauce under something else, or alone
+	if thin:
+		out = out.filter(func(b: Dictionary) -> bool: return b.kind != "salt")
+		for b: Dictionary in out:
+			b.soaked = {}
 	var all := Morsels.at(kitchen)
 	var lies := 0.0
 	var soft_ := 0.0
@@ -933,8 +942,18 @@ func eats(thing: Item) -> Dictionary:
 			out.append(all.bite(o))
 			lies += limp(o) * o.mass
 			soft_ += o.mass
-	if out.is_empty():
+	var pours_ := Brew.new()
+	if thin:
+		pours_.add(m.over.merged({}), m.heat())
+		pours_.add(m.wets.merged({}), m.heat())
+		for k: String in m.tastes:
+			pours_.add({"~" + k: m.tastes[k]}, m.heat())
+		if m.fine.has("salt"):
+			pours_.add({"~salt": m.fine.salt}, m.heat())
+	if out.is_empty() and pours_.empty():
 		return {}
+	if not pours_.empty():
+		return {what = "cold" if m.heat() < 45.0 else "", how = "none", cool = m.heat() < 45.0, bites = out, brew = pours_}
 	return {what = "cold", how = "none", cool = true, bites = out, colour = m.colour(), smooth = m.fineness(), runny = smoothstep(0.55, 0.85, m.runs()) if m.soft() > 0.0 else 0.0,
 		split = m.split, stiff = m.seized(), bruised = m.bruised(), limp = lies / soft_ if soft_ > 0.0 else 0.0}
 

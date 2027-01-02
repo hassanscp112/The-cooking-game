@@ -445,7 +445,7 @@ func keeps(on: Item, what: String) -> bool:
 
 func eats(thing: Item) -> Dictionary:
 	var b := thing as NoodleBundle if thing is NoodleBundle else in_it(thing)
-	if b == null or b != thing and thing.round_part() > Toppings.WIDEST:
+	if b == null or b != thing and thing.round_part() > Toppings.WIDEST and not Plates.is_one(thing):
 		return {}
 	var all := Morsels.at(kitchen)
 	var own := all.bite(b)
