@@ -2,7 +2,9 @@ extends "res://travelers/tests/whole_day.gd"
 ## Does anybody ever go through anybody else? A busy camp with real orders, and a few times a second what every traveler really fills (bulk.gd)
 ## is laid beside what the others fill:
 ##   godot --headless --fixed-fps 20 res://travelers/tests/room.tscn -- [the numbers of whole_day.gd]
-## Ends with an error when two of them touched. ROOM_LOG=file writes every touch down
+## Prints every touch between strangers and inside a family: who, how deep, how long, at what height. Nothing deeper than 2 cm is the aim.
+## ROOM_FAST=1 leaves the touches out (who is served, who waits how long), ROOM_CSV=1 prints how wide everybody is, WHY=1 what each one decides.
+## Two helpings that are always worth playing: `5 170 6 14 4 1 10 14` (four cooks) and `5 60 6 8 4 1 10 14` (far too much food), at 20 and 60
 
 const EVERY := 0.2                                       # seconds
 const TOUCH := 0.010                                     # metres: less is not a touch

@@ -183,10 +183,8 @@ func _others(t: Traveler) -> Array:
 
 
 var arms := {}                                            # Traveler -> where at the counter it has something to do: x, so far to both sides
-var _why := ""
-var _dbg := []
-var _dbg3 := []
-var _dbg2 := []
+var _why := ""                                            # the last way was no good because
+var tells := OS.has_environment("WHY")
 var _everybody := []
 var _seen := -1.0
 var _all_size := 0
@@ -268,8 +266,6 @@ func at_most(t: Traveler, fast: float) -> float:
 	var trip: Trip = trips.get(t)
 	if trip == null:
 		return fast
-	if clock > trip.ends() + 3.0 and int(clock * 20) % 40 == 0:
-		_say(t, "LATE: gone %.3f of %.3f / %.3f, due %.3f, speed %.3f, fast %.3f short %s bumped %s yaw %.2f want %.2f" % [t._gone, trip.gone[-1], t._way.get_baked_length(), trip.due(clock), t.speed, fast, trip.short, trip.bumped, t.yaw, t.want_yaw])
 	var want := clampf((trip.due(clock + 0.25) - t._gone) / 0.25, 0.0, fast * 1.2)
 	if want > 0.0 and _bumps(t):
 		t.speed = 0.0
@@ -289,7 +285,6 @@ func _bumps(t: Traveler) -> bool:
 		var m := middle(o)
 		var d := q.distance_to(m)
 		if d < 1.8 and d < p.distance_to(m) - 0.002 and d < minf(apart(t, q, o, m) * _squeeze(t, o) - 0.10, trips[t].near.get(o, INF) - 0.04):
-			_say(t, "BUMPS into %d at %.2f, %.2f needed" % [o.number, d, apart(t, q, o, m)])
 			return true
 	return false
 
@@ -359,7 +354,7 @@ func _mind_stuck(dt: float) -> void:
 				_stands[t] = was + (dt if wishes.has(t) else dt * 0.5)      # (it may only let somebody pass, as it was planned)
 				if _stands[t] >= STUCK and was < STUCK:
 					stuck += 1
-					_say(t, "STUCK %s" % (wishes[t].get("why", "") if wishes.has(t) else "on its way"))
+					if tells: _say(t, "STUCK %s" % (wishes[t].get("why", "") if wishes.has(t) else "on its way"))
 
 
 func _squeeze(t: Traveler, o: Traveler) -> float:
@@ -427,7 +422,7 @@ func _meets(t: Traveler, trip: Trip) -> int:
 ## its way is no good any more: another one to the same place, or somewhere aside, or it stops right there
 func _otherwise(t: Traveler, trip: Trip, meets: int) -> void:
 	var w := trip.wish
-	_say(t, "its way is no good: off %.2f moved %s meets %d" % [trip.due(clock) - t._gone, _has_moved(w), meets])
+	if tells: _say(t, "its way is no good: off %.2f moved %s meets %d" % [trip.due(clock) - t._gone, _has_moved(w), meets])
 	if _try(t, w):
 		return
 	if (meets > SOON or meets < 0) and absf(trip.due(clock) - t._gone) < 0.45:      # until then a lot can happen
@@ -438,7 +433,6 @@ func _otherwise(t: Traveler, trip: Trip, meets: int) -> void:
 	w.next = clock + AGAIN
 	if _steps_aside(t, w):
 		return
-	_say(t, "STOPS short %s" % w.get("why", ""))
 	braked += 1
 	t.stop()
 	news = true
@@ -498,7 +492,7 @@ func _tries(t: Traveler, w: Dictionary) -> bool:
 			arms[t] = Vector2(w.x, ARM + REACH - w.get("reach", REACH))
 		else:
 			arms.erase(t)
-		_say(t, "GOES to %.1f %.1f in %.1f s, %.1f m" % [trips[t].at[-1].x, trips[t].at[-1].y, trips[t].ends() - clock, trips[t].gone[-1]] if trips.has(t) else "is there")
+		if tells: _say(t, "GOES to %.1f %.1f in %.1f s, %.1f m" % [trips[t].at[-1].x, trips[t].at[-1].y, trips[t].ends() - clock, trips[t].gone[-1]] if trips.has(t) else "is there")
 		wishes.erase(t)
 		for o: Traveler in _later:                            # they look again at once: that place may be taken now
 			trips[o].look = 0.0
@@ -509,9 +503,10 @@ func _tries(t: Traveler, w: Dictionary) -> bool:
 	return false
 
 
+## what each of them decides and why, for whoever looks for a fault here: WHY=1 godot ...
 func _say(t: Traveler, what: String) -> void:
-	if OS.get_environment("WHY"):
-		print("@%d %.1f %s %s %.1f %.1f: %s" % [t.number, clock, t.kind, t.state, t.spot.x, t.spot.z, what])
+	print("@%d %.1f %s %s %.1f %.1f: %s" % [t.number, clock, t.kind, t.state, t.spot.x, t.spot.z, what])
+
 
 static func _has_moved(w: Dictionary) -> bool:
 	return w.get("live", Callable()).is_valid() and absf(w.live.call() - w.x) > 0.05
@@ -618,7 +613,6 @@ func _goes(t: Traveler, points: Array, facing: float, w: Dictionary) -> bool:
 		var round_ := _round(t, list, all, half)
 		if round_.is_empty():
 			w.why = "no way round"
-			_say(t, "NO WAY ROUND %s half %.2f: %s, %s" % [list, half, _dbg, _dbg2])
 			continue
 		best = _in_time(t, head, round_, foot, backwards, all)
 		if best.is_empty() or best[0].ends() - clock > best[0].at.size() * HALF + SLOW:      # somebody is in its way for so long: is there another one, round their ways too?
@@ -707,8 +701,6 @@ func _round(t: Traveler, list: Array, all: Array, half: float, ways := false) ->
 			for b in _more(o, false):
 				var e := _part(q, o.yaw, b)
 				discs.append(Vector3(e.x, e.y, minf((b.z + half) * _squeeze(t, o), from.distance_to(e) - 0.01)))
-	_dbg = discs
-	_dbg2 = []
 	if discs.is_empty():
 		return list
 	var pts := PackedVector2Array()
@@ -725,7 +717,6 @@ func _round(t: Traveler, list: Array, all: Array, half: float, ways := false) ->
 		var b := i + 1
 		while b < pts.size() and (_in_one(pts[b], discs) or b < pts.size() - 1 and not _in_camp(out[-1]) and pts[b].distance_to(out[-1]) < 1.0):
 			b += 1
-		_dbg2 = [i, b, out]
 		if b == pts.size():
 			_unmark(marked)
 			return []
@@ -951,7 +942,6 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 					continue
 				if stands:
 					since[u] = mini(since[u], k)
-					_dbg3 = [o.kind, o.state, q, u, d]
 				if k > 0:
 					bad[(k - 1) * w + u] = 1
 				bad[k * w + u] = 1
@@ -960,7 +950,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 	var earliest := 0                                         # before that somebody still passes where it wants to stay
 	if near and not (t.state == "leaving" and not _in_camp(trip.at[-1])):
 		if since[n] < NONE:
-			_why = "its end is taken %s" % ["seat" if _seated(t, trip.at[n]) and trip.at[n].y > 2 else "counter" if trip.at[n].y < 2 else "elsewhere"]
+			_why = "its end is taken"
 			return false
 		for k in high + 1:
 			if bad[k * w + n]:
@@ -995,7 +985,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 			if since[u] < NONE:
 				first = u
 				break
-		_why = "%s somebody stands on it %s" % [t.state, _dbg3] if first < NONE else "%s always somebody walking" % t.state
+		_why = "somebody stands on it" if first < NONE else "always somebody walking there"
 		return false
 	var back := PackedInt32Array()
 	while end > 0:
@@ -1110,10 +1100,6 @@ func is_wanted(t: Traveler) -> bool:
 	return false
 
 
-func is_free(t: Traveler, x: float) -> bool:
-	return _before(t, {x = x, since = INF}, clock) != Vector3.INF
-
-
 ## Whoever sits stays there as long as too many stand about already and wait for the counter
 func its_turn() -> bool:
 	_drop()
@@ -1158,7 +1144,7 @@ func _steps_aside(t: Traveler, w: Dictionary) -> bool:
 	for p: Vector2 in all.slice(0, 3):
 		var to := Vector3(p.x, 0, p.y)
 		if _goes(t, Paths.way(t.spot, to), Body.yaw_to(Vector3(0, 0, Traveler.BEFORE) - to), w):
-			_say(t, "ASIDE to %.1f %.1f, %.1f m (%s %s)" % [p.x, p.y, trips[t].gone[-1] if trips.has(t) else 0.0, w.get("why", ""), w.get("taken", "")])
+			if tells: _say(t, "ASIDE to %.1f %.1f, %.1f m (%s)" % [p.x, p.y, trips[t].gone[-1] if trips.has(t) else 0.0, w.get("why", "")])
 			return true
 	return false
 
@@ -1169,8 +1155,3 @@ func aside(t: Traveler) -> void:
 		_steps_aside(t, {points = [], facing = INF, x = INF, since = clock, next = clock, aside = 0.0})
 
 
-## nobody has to move for somebody who comes here to sit
-func sits_well(seat_at: Vector3, face: float, kind: String) -> bool:
-	var p := Vector2(seat_at.x, seat_at.z)
-	return guests.who.values().all(func(o: Traveler) -> bool:
-		return o.seat_spot.is_empty() or o.goes or o.state in ["leaving", "away"] or Vector2(o.seat_spot.at.x, o.seat_spot.at.z).distance_to(p) >= 0.5)
