@@ -38,6 +38,7 @@ LOW_TIME = 6e4      # a: how long rivers ran out over the dry shelf, in all ice 
 WAVES = 5e6          # m3 a year that waves and tides take from every river mouth: the Elbe, the Loire or the Hudson bring less and keep open bays, the Po and the Rhone more and build deltas
 FLOOD = 60.         # root of the m3/s that put all of a flat cell of 20 km under water
 WETTER = 4.         # so many times more water reached closed basins in the wettest times: the salt flats of today
+DRAWN = 10.          # m3/s: from here on a river is a river on the map; three of them never meet in one point from three sides (no plus)
 
 wrap = ('nearest', 'wrap')
 gf = lambda a, s: gaussian_filter(np.asarray(a, 'f4'), s, mode=wrap)
@@ -178,8 +179,8 @@ def ice_times(w, b, z):
     temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); ground = w.get('height') if not w.has('raw') else b['raw']; frozen = np.repeat(np.repeat(w.get('ice').max(0), 4, 0), 4, 1) if w.has('ice') else (np.abs(b['lat']) > 62) * 1.
     ground = np.asarray(ground, 'f4'); ground = np.where(ground > 0, ground, np.maximum(ground, 0))
     def go(bed, t, p, g, fz, lat, side, wrap, ok=None):
-        first = ice_.ice(bed, t, p, g, side, 5000, wrap=wrap, sinks=False, ok=ok)[0]; r = ice_.ice_age(bed, t, p, g, lat, side, start=first, wrap=wrap, ok=ok, frozen=fz)
-        now = ice_.ice(bed, t, p, g, side, 12000, wrap=wrap, ok=ok, start=r[0])[0]; return [now,           # the ice of today is what 12,000 warm years have left of it; some of it only lasts because it is there (Greenland)
+        dry = ice_.sunny(lat); first = ice_.ice(bed, t, p, g, side, 5000, wrap=wrap, sinks=False, ok=ok, dryair=dry)[0]; r = ice_.ice_age(bed, t, p, g, lat, side, start=first, wrap=wrap, ok=ok, frozen=fz, dryair=dry)
+        now = ice_.ice(bed, t, p, g, side, 12000, wrap=wrap, ok=ok, start=r[0], dryair=dry)[0]; return [now,           # the ice of today is what 12,000 warm years have left of it; some of it only lasts because it is there (Greenland)
                 r[0], r[1], r[2], r[3], r[5], r[6]]
     maps = (z, temp, rain, ground, frozen.astype('f4'))
     if w.flat: a = [bigger(x, 2) for x in go(*(np.stack([smaller(y, 2) for y in x]) if x.ndim == 3 else smaller(x, 2) for x in maps), np.repeat(lats(H // 2)[:, None], W // 2, 1), b['cell'] * 2000, True)]
@@ -224,16 +225,23 @@ def found_world(w, log=print):
 def finish(w, m):
     """Out of the river net and the ice: water lost on the way, lakes, shapes of the land, coasts, water under the ground. Gives all layers."""
     sea, z = m['sea'], m['z']; cell, ew = w.cell(); area = np.repeat(w.area(), W); mm = 1e-3 / 31.557; own = np.where(sea, 0, m['run']).ravel() * area * mm; loss = (np.maximum(m['dry'] + m['run'], 0) * ~sea).ravel() * area * mm
-    down = m['down'].copy(); order = flow.from_ends(down); salt, pan, fresh = m['salt'] > .4, m['pan'] > .4, m['fresh'] > .4; lake = np.where(salt, 2, np.where(pan & ~fresh, 3, np.where(fresh, 1, 0))).astype('u1')
+    down = m['down'].copy(); m['q'] = m['q'].copy(); flow.no_crossing(down.reshape(-1), m['q'].reshape(-1), H, DRAWN); order = flow.from_ends(down); salt, pan, fresh = m['salt'] > .4, m['pan'] > .4, m['fresh'] > .4; lake = np.where(salt, 2, np.where(pan & ~fresh, 3, np.where(fresh, 1, 0))).astype('u1')
     low = m['low'].copy(); ends = sea | (down.reshape(H, W) < 0)
     flat = flow.marshes(low.ravel(), low.ravel(), ends.ravel().astype('u1'), H) * np.clip(np.sqrt(m['q'].ravel()) / FLOOD, 0, 1) * (m['q'].ravel() > 50); flat = np.maximum(flat, (m['fresh'] * ~sea).ravel())
     first = flow.gather(own, down, order); q = flow.gather_dry(own, loss * flat, down, order); q = m['q'].ravel() * q / np.maximum(first, 1e-6)        # the fine net knows better how much comes together, this one what gets lost
     temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); up = (np.maximum(w.get('raw'), 0) - np.maximum(z, 0)) * ice_.FALL if w.has('raw') else 0.; many = lambda a: bigger(a.astype('f4'), 4)
-    if not w.has('bed'): ground = w.get('raw' if w.has('raw') else 'height'); m['now'] = ice_.glaciers(m['now'], ice_.snow_line(temp, rain, np.maximum(ground, 0), ~sea & (m['high'] > 300)), m['low'], m['high'], noise((H, W), cell, 11, (300, 120, 50))) * ~sea
+    if not w.has('bed'):
+        ground = np.maximum(w.get('raw' if w.has('raw') else 'height'), 0); line = [ice_.snow_line(temp, rain, ground, ~sea & on, gather=x, dryair=ice_.sunny(np.repeat(lats(H)[:, None], W, 1))) for x, on in ((1., m['now'] + gf(m['now'], 4) > 0), (2.5, m['high'] > 300))]
+        m['now'] = ice_.glaciers(m['now'], line, np.maximum(z, 0), m['low'], m['high'], noise((H, W), cell, 11, (300, 120, 50))) * ~sea
+    def round_off(on, a):                                                 # no lake, salt flat or field of ice in the shape of a plus
+        def switch(k, c):
+            if not sea[k]: a[k] = a[c]
+        flow.no_plus(on, np.where(sea, -1e9, -low), switch)
+    round_off((lake == 1) | (lake == 2), lake); round_off(lake == 3, lake); round_off(lake > 0, lake); round_off(m['now'] > 75, m['now'])
     wind = np.stack([np.stack([many(x) for x in y]) for y in w.get('wind')]) if w.has('wind') else np.full((12, 2, H, W), 3., 'f4'); warm_sea = many(w.get('sst').min(0)) if w.has('sst') else temp.min(0)
     bag = dict(z=z, low=low, high=m['high'], land=np.where(sea, 0, np.where((lake == 1) | (lake == 2), 2, 1)).astype('u1'), q=q.reshape(H, W) * ~sea, lake=lake, glacier=m['now'], stay=m['age']['stay'] * (m['lie'] > 30), run=m['run'], dry=m['dry'], rain=rain.sum(0),
                temp=temp.mean(0) + up, cold=temp.min(0) + up, rock=w.get('rock') if w.has('rock') else np.zeros((H, W), 'u1'), wind=wind, sea_temp=warm_sea, tide=w.get('tide').astype('f4') if w.has('tide') else None, new=m['new'], flood=flat.reshape(H, W))
-    form, shore = coast.shapes(bag, cell, ew); deep = coast.under_ground(bag, cell, ew); rel = np.maximum(m['high'] - low, 0)
+    form, shore = coast.shapes(bag, cell, ew); [round_off((form == c) & ~sea, form) for i in range(3) for c in np.unique(form) if c not in (0, coast.F['lake'], coast.F['ice'])]; [round_off((shore == c) & ~sea, shore) for i in range(3) for c in np.unique(shore) if c]; form[bag['land'] == 2] = coast.F['lake']; form[m['now'] > 75] = coast.F['ice']; deep = coast.under_ground(bag, cell, ew); rel = np.maximum(m['high'] - low, 0)
     laid = m['laid'] if m['laid'] is not None else np.where(sea, 0, 150 * np.exp(-rel / 60) * (bag['stay'] < .5)); laid = laid + (form == coast.F['dunes']) * 60. + (form == coast.F['delta']) * 20.
     glacier = np.where(sea, 0, m['now']); height = np.where(sea, np.minimum(z, 0), np.maximum(z, .1)) + (glacier if w.has('raw') else 0)
     return dict(height=height, land=bag['land'], flow=bag['q'], down=down.reshape(H, W), lake=lake * ~sea, glacier=glacier, sediment=np.minimum(laid, 6e4), form=form, shore=shore, deep_water=np.minimum(deep, 3e4), valley=low.astype('f4'), peaks=m['high'].astype('f4'), icy=np.where(sea, 0, m['lie']).astype('f4'))
@@ -261,10 +269,23 @@ def carve_world(w, b, log, k=4, seed=1, only=None):
         r0, r1, c0, c1 = boxes[i]; d = g[i].down; n = (c1 - c0) * k; return np.where(d < 0, -1, (d // n + r0 * k) * (W * k) + (d % n + c0 * k) % (W * k)).astype('i4')
     blank = lambda kind, v=0: np.full((H * k, W * k), v, kind); b_ = b; z = paste(ground, sea.copy()); wet = paste(lambda i: g[i].ends, blank('u1', 1)) > 0; q = paste(lambda i: g[i].q, blank('f4')); down = paste(index, blank('i4', -1)).ravel()
     level = paste(lambda i: g[i].level, blank('f4', -1e9)); sink = paste(lambda i: g[i].sink, blank('u1')) > 0; mm = 1e-3 / 31.557; area = np.repeat(np.repeat(w.area(), k) / k ** 2, W * k)
+    net = down.reshape(z.shape)
+    def to_land(c, mid): z[c] = level[c] = max(z[c], 1.); wet[c] = sink[c] = False; net[c] = next((r * W * k + x % (W * k) for r in range(c[0] - 1, c[0] + 2) for x in range(c[1] - 1, c[1] + 2) if wet[r, x % (W * k)]), -1)
+    def to_sea(c, mid): z[c] = level[c] = min(z[c], -1.); wet[c] = sink[c] = True; net[c] = -1
+    for i in range(2): flow.no_plus(~wet, z, to_land); flow.no_plus(wet.copy(), -z, to_sea)          # islands and bits of sea
     flow.open_rings(down, z.ravel()); pits = np.nonzero((sink & ~wet).ravel())[0]; loss = many(np.maximum(b['dry'] + b['run'], 0)).ravel() * area * mm; flow.dry_up(z.reshape(-1), level.reshape(-1), (sink | wet).ravel(), q.ravel(), loss, H * k); stand, pan = flow.closed_lakes(z.ravel(), pits, q.ravel().astype('f8'), loss, WETTER, H * k, area, flow.gather(area * ~wet.ravel(), down, flow.from_ends(down))); stand = stand.reshape(z.shape); pan = pan.reshape(z.shape) > 0
-    salt = stand > z; fresh = (level > z + 3) & ~sink & ~wet & ~pan; seas = smaller(wet.astype('f4'), k) >= .5; part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, flow.from_ends(down)).astype('f4').reshape(z.shape)
+    code = np.where((level > z + 3) & ~sink & ~wet & ~pan, 1, np.where(stand > z, 2, np.where(pan, 3, 0))).astype('u1'); worth = np.where(wet, -1e9, np.where((code.ravel()[down] % 3 > 0).reshape(z.shape) & (net >= 0), 1e4, 0) - z)
+    def to_lake(c, mid):
+        if wet[c]: return
+        code[c] = code[mid]; level[c], stand[c] = level[mid], stand[mid]; z[c] = min(z[c], level[mid] - 4 if code[mid] == 1 else stand[mid] - 1)
+    def to_flat(c, mid):
+        if not wet[c] and code[c] == 0: code[c] = 3
+    flow.no_plus(code % 3 > 0, worth, to_lake); flow.no_plus(code == 3, worth, to_flat); flow.no_plus(code > 0, worth, to_flat); fresh, salt, pan = code == 1, code == 2, code == 3
+    seas = smaller(wet.astype('f4'), k) >= .5; much = smaller(wet.astype('f4'), k); flow.no_plus(~seas, -much, lambda c, mid: seas.__setitem__(c, False)); flow.no_plus(seas, much, lambda c, mid: None)
+    part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); flow.no_crossing(down, q.ravel(), H * k, DRAWN); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, flow.from_ends(down)).astype('f4').reshape(z.shape)
     net, fl = flow.coarser(down, q.ravel(), seas.ravel(), H * k, k)
-    f = dict(z=np.where(seas, part(np.where(wet, z, 0)) / np.maximum(1 - part(dry_), 1e-6), part(np.where(wet, 0, z)) / share), low=np.where(seas, b['raw'], smaller(np.where(wet, 1e5, z), k, 'min')), high=np.where(seas, 0, smaller(np.where(wet, -1e5, z), k, 'max')), sea=seas, down=net, q=fl,
+    f = dict(z=np.where(seas, part(np.where(wet, z, 0)) / np.maximum(1 - part(dry_), 1e-6), part(np.where(wet, 0, z)) / share), low=smaller(np.where(wet, 1e5, z), k, 'min'), high=np.where(seas, 0, np.maximum(smaller(np.where(wet, -1e5, z), k, 'max'), 1)), sea=seas, down=net, q=fl,
              fresh=part(fresh) / share, salt=part(salt) / share, pan=part(pan) / share, laid=part(paste(lambda i: g[i].laid, blank('f4'))), new=part(paste(lambda i: g[i].new, blank('f4')) * dry_), now=now, lie=lie, age=age, run=b['run'], dry=b['dry'])
+    f['low'] = np.where(seas, np.minimum(f['z'], 0), np.where(f['low'] > 9e4, 1, f['low'])).astype('f4')
     log(f'  lakes and the river net: {time.time() - t0:.0f} s', flush=True)
-    return f, dict(z=z, q=q, sea=wet, lake=np.where(fresh, 1, np.where(salt, 2, np.where(pan, 3, 0))).astype('u1'), level=np.where(salt, stand, np.where(fresh, level, z)), down=down)
+    return f, dict(z=z, q=q, sea=wet, lake=code, level=np.where(salt, stand, np.where(fresh, level, z)), down=down)
