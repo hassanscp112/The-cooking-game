@@ -1,6 +1,6 @@
 # The first real land: how the green forest gets built
 
-Written 2027-01-02 by the director of the world system, for whoever builds it. Nothing here is started. It begins when Hassan has picked a world ("when I wake up, we're gonna build the first actual in-game biome").
+Written 2027-01-02 by the director of the world system, for whoever builds it. **Hassan picked World 8 on 2027-01-02 13:30 UTC.** Camp, village, sun, weather and the jobs of the first three threads: `/mnt/project-files/world-system/first-forest/` (start with 0-read-this-first.md).
 
 ## What Hassan has said about it
 - "i want the first place to be the current endless mode biome and feel / i dont want to give the good stuff at the start". So: quiet oak and beech wood, the camp and its stream, the village near by. No spectacular sights yet.
@@ -34,7 +34,7 @@ Written 2027-01-02 by the director of the world system, for whoever builds it. N
 ## What is not known or not good yet
 - Frame rate on a real graphics card: unknown.
 - The test's trees are pulled thin out of the farm meadow's. Own trees are the biggest single piece of work.
-- The land tools let the sun stand in the north. In world7, world8 and world24 the forest lies in the northern half, there it has to stand in the south. World1's forest lies in the southern half and fits as it is.
+- The land tools let the sun stand in the north. World 8's forest lies in the northern half, so it has to stand in the south.
 - Falling water, caves and overhangs are not in the ground.
 - The village was built for its own small land: road, ravine and bridges have to find their place on the new ground, or the ground is shaped to them by hand.
 - The map's top and bottom edge need pack ice put there by the game.
