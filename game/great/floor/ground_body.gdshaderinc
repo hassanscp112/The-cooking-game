@@ -126,14 +126,14 @@ void fragment() {
 	float tone = textureLod(gaps, at.xz * 0.021, 2.0).g;
 	col *= 0.80 + 0.45 * tone;                                                        // no two places are of the same brown
 	// dry humus in the open pales, in the shade it stays dark
-	col *= mix(1.0, 1.55, smoothstep(0.55, 0.9, free_.y) * (1.0 - wood_wet.x) * step(what, 0.5) * step(best, 50.0));
+	col *= mix(vec3(1.0), vec3(1.30, 1.42, 1.60), smoothstep(0.55, 0.9, free_.y) * (1.0 - wood_wet.x) * step(what, 0.5) * step(best, 50.0));
 	// where blades are no longer drawn one by one the ground itself is green with them, the more the flatter one looks across it
 	float green = s.a * smoothstep(0.12, 0.3, bed.g) * smoothstep(8.5, 17.0, away);
 	if (green > 0.01) {
 		float flat_ = clamp((CAMERA_POSITION_WORLD.y - at.y) / max(length(at - CAMERA_POSITION_WORLD), 0.1), 0.05, 1.0);
 		float tuft = textureLod(gaps, at.xz * 0.43, max(log2(away * 0.12), 0.0)).g;
-		float cover = clamp(1.0 - pow(1.0 - 0.34 * green, 0.45 / flat_), 0.0, 1.0);
-		col = mix(col, vec3(0.125, 0.185, 0.034) * (0.55 + 0.9 * tuft), smoothstep(0.0, 1.0, cover * 1.25 + (tuft - 0.5) * 1.1 * (1.0 - cover)) );
+		float cover = clamp(1.0 - pow(1.0 - 0.26 * green, 0.45 / flat_), 0.0, 1.0);
+		col = mix(col, vec3(0.190, 0.208, 0.050) * (0.50 + 1.0 * tuft), smoothstep(0.0, 1.0, cover + (tuft - 0.5) * 1.3 * (1.0 - 0.7 * cover)) * 0.88);
 	}
 	float depth = max(-bed.g, 0.0);
 	float over = bed.g;

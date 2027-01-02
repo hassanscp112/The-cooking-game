@@ -231,17 +231,17 @@ OLD = {k: np.concatenate([take(q).reshape(-1, 16) for q in v]) for k, v in MADE[
 rnd = np.random.default_rng(2461209)
 T = np.load(HERE + "/from_grey.npz")["trees"].astype(float)
 T = T[(T[:, 0] > SX + 1) & (T[:, 0] < SX + SEEN - 1) & (T[:, 1] > SZ + 1) & (T[:, 1] < SZ + SEEN - 1)]
-KIND = ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide", "oak_young", "oak_dead", "alder_0", "alder_1", "alder_2", "hornbeam_0", "hornbeam_old", "beech_edge_0", "beech_edge_1", "oak_edge_0",      # these have a picture for far away, in the order of its sheet; floor/trees.gd gets the names from here
+KIND = ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide", "oak_young", "oak_dead", "alder_0", "alder_1", "alder_2", "hornbeam_0", "hornbeam_old", "beech_edge_0", "beech_edge_1", "oak_edge_0", "birch_0", "birch_1", "willow_0",      # these have a picture for far away, in the order of its sheet; floor/trees.gd gets the names from here
         "beech_pole", "beech_sapling", "oak_small", "beech_bush", "hazel_0", "hazel_1", "oak_stump", "oak_stump_small", "oak_stump_old", "beech_stump_old", "beech_stump_torn", "oak_fallen", "beech_fallen", "oak_limb", "alder_young",
-        "hornbeam_1", "hornbeam_young", "hawthorn_0", "hawthorn_1", "blackthorn_0", "blackthorn_1", "bramble_0", "bramble_1"]
+        "hornbeam_1", "hornbeam_young", "hawthorn_0", "hawthorn_1", "blackthorn_0", "blackthorn_1", "bramble_0", "bramble_1", "birch_young", "willow_1"]
 K = {n: i for i, n in enumerate(KIND)}
 TALL_ = dict(beech_0=28.5, beech_1=28.6, beech_2=28.4, beech_old=31.8, beech_young=16.3, beech_dead=14.4, oak_0=30.2, oak_1=31.6, oak_2=27.8, oak_old=27., oak_wide=23.5, oak_young=14.6, oak_dead=14.2, beech_pole=7.7, beech_sapling=2., oak_small=4., beech_bush=1.3, hazel_0=4.3, hazel_1=3., alder_0=17., alder_1=18., alder_2=20.5, alder_young=7.,
-             hornbeam_0=14., hornbeam_1=11., hornbeam_old=16., hornbeam_young=5., beech_edge_0=26., beech_edge_1=19., oak_edge_0=23., hawthorn_0=5., hawthorn_1=1.7, blackthorn_0=2.6, blackthorn_1=1.4, bramble_0=1., bramble_1=.6)      # how high they are made, how thick, how wide their crown
+             hornbeam_0=14., hornbeam_1=11., hornbeam_old=16., hornbeam_young=5., beech_edge_0=26., beech_edge_1=19., oak_edge_0=23., hawthorn_0=5., hawthorn_1=1.7, blackthorn_0=2.6, blackthorn_1=1.4, bramble_0=1., bramble_1=.6, birch_0=19., birch_1=15., birch_young=5., willow_0=5., willow_1=2.8)      # how high they are made, how thick, how wide their crown
 THICK = dict(beech_0=1.03, beech_1=1.02, beech_2=.99, beech_old=1.25, beech_young=.25, beech_dead=.91, oak_0=1.15, oak_1=.95, oak_2=1.4, oak_old=1.8, oak_wide=1.75, oak_young=.25, oak_dead=1.05, beech_pole=.09, beech_sapling=.04, oak_small=.10, beech_bush=.5, hazel_0=.7, hazel_1=.5,
              oak_stump=1.5, oak_stump_small=.4, oak_stump_old=1.6, beech_stump_old=1.2, beech_stump_torn=1.3, alder_0=1.5, alder_1=1.3, alder_2=.55, alder_young=.7,
-             hornbeam_0=.4, hornbeam_1=.35, hornbeam_old=.66, hornbeam_young=.08, beech_edge_0=.95, beech_edge_1=.7, oak_edge_0=1.1, hawthorn_0=.3, hawthorn_1=.3, blackthorn_0=.1, blackthorn_1=.1, bramble_0=.1, bramble_1=.1)      # nobody has to walk round a bramble
-WIDE = dict(beech_0=7.4, beech_1=8.2, beech_2=8.2, beech_old=8.6, beech_young=3.9, oak_0=7.4, oak_1=7.2, oak_2=9.6, oak_old=10., oak_wide=13., oak_young=3.8, beech_pole=2., beech_sapling=1.2, oak_small=1.6, beech_bush=.9, hazel_0=2., hazel_1=1.6, alder_0=4.5, alder_1=4.8, alder_2=3.8, alder_young=2., hornbeam_0=4.2, hornbeam_1=3.6, hornbeam_old=5., hornbeam_young=1.5, beech_edge_0=7.5, beech_edge_1=6., oak_edge_0=7.5, hawthorn_0=2.2, hawthorn_1=.9, blackthorn_0=2.2, blackthorn_1=1.)
-THROWS = dict(beech_old=.9, beech_young=.9, oak_0=.8, oak_1=.75, oak_2=.8, oak_old=.75, oak_wide=.75, oak_young=.75, beech_pole=.6, beech_sapling=.25, oak_small=.4, beech_bush=.15, hazel_0=.55, hazel_1=.45, alder_0=.8, alder_1=.8, alder_2=.8, alder_young=.5, hornbeam_young=.5, hawthorn_0=.6, hawthorn_1=.3, blackthorn_0=.4, blackthorn_1=.25)      # how close it is
+             hornbeam_0=.4, hornbeam_1=.35, hornbeam_old=.66, hornbeam_young=.08, beech_edge_0=.95, beech_edge_1=.7, oak_edge_0=1.1, hawthorn_0=.3, hawthorn_1=.3, blackthorn_0=.1, blackthorn_1=.1, bramble_0=.1, bramble_1=.1, birch_0=.3, birch_1=.4, birch_young=.06, willow_0=.5, willow_1=.3)      # nobody has to walk round a bramble
+WIDE = dict(beech_0=7.4, beech_1=8.2, beech_2=8.2, beech_old=8.6, beech_young=3.9, oak_0=7.4, oak_1=7.2, oak_2=9.6, oak_old=10., oak_wide=13., oak_young=3.8, beech_pole=2., beech_sapling=1.2, oak_small=1.6, beech_bush=.9, hazel_0=2., hazel_1=1.6, alder_0=4.5, alder_1=4.8, alder_2=3.8, alder_young=2., hornbeam_0=4.2, hornbeam_1=3.6, hornbeam_old=5., hornbeam_young=1.5, beech_edge_0=7.5, beech_edge_1=6., oak_edge_0=7.5, hawthorn_0=2.2, hawthorn_1=.9, blackthorn_0=2.2, blackthorn_1=1., birch_0=3., birch_1=2.8, birch_young=1., willow_0=3.4, willow_1=1.8)
+THROWS = dict(beech_old=.9, beech_young=.9, oak_0=.8, oak_1=.75, oak_2=.8, oak_old=.75, oak_wide=.75, oak_young=.75, beech_pole=.6, beech_sapling=.25, oak_small=.4, beech_bush=.15, hazel_0=.55, hazel_1=.45, alder_0=.8, alder_1=.8, alder_2=.8, alder_young=.5, hornbeam_young=.5, hawthorn_0=.6, hawthorn_1=.3, blackthorn_0=.4, blackthorn_1=.25, birch_0=.45, birch_1=.45, birch_young=.3, willow_0=.5, willow_1=.35)      # how close it is
 
 
 def form(h, oak=False):
@@ -407,6 +407,34 @@ def thorn(x, z, names, p):
     stand(x, z, w_ * .8); put.append((x, z, THICK[n_] * s_, TALL_[n_] * s_, K[n_], s_))
 
 
+def birches(a, b, wide, n):
+    """birches come first where light falls in, some of one age together"""
+    for _ in range(n):
+        x, z = np.array([a, b]) + r2.normal(size=2) * wide; n_ = str(r2.choice(["birch_0", "birch_1", "birch_young"], p=[.42, .20, .38])); s_ = r2.uniform(.78, 1.12)
+        clear = all(np.hypot(x - g_[0] - (u := np.clip((x - g_[0]) * np.cos(g_[4]) + (z - g_[1]) * np.sin(g_[4]), -2.5, g_[3])) * np.cos(g_[4]), z - g_[1] - u * np.sin(g_[4])) > 1.3 for g_ in GIANT)
+        if clear and room(x, z, THICK[n_] * s_, 1.5) and free(x, z, 30) and np.hypot(x - CAMP[0], z - CAMP[1]) > 22 and np.hypot(x - OAK[0], z - OAK[1]) > 17:
+            stand(x, z, THICK[n_] * s_); put.append((x, z, THICK[n_] * s_, TALL_[n_] * s_, K[n_], s_))
+
+
+grid_near = lambda x, z: [(a, b, c) for p in range(int(x // 8) - 1, int(x // 8) + 2) for q in range(int(z // 8) - 1, int(z // 8) + 2) for a, b, c in grid.get((p, q), ()) if c > .3]
+n6 = len(put)
+for p in GIANT:
+    if r2.random() < .5:
+        w = r2.uniform(0, 6.28); birches(p[0] + .45 * p[2] * np.cos(w), p[1] + .45 * p[2] * np.sin(w), 2.6, int(r2.integers(7, 13)))
+for x, z in np.c_[r2.uniform(SX, SX + SEEN, 420), r2.uniform(SZ, SZ + SEEN, 420)]:
+    if r2.random() < .5 * smooth(.55, 1.3, -at_close(x, z)[0]):
+        birches(x, z, 3.4, int(r2.integers(6, 12)))
+n7 = len(put)
+for i in r2.permutation(len(BROOK)):                          # grey willows between the alders, half a metre to a metre over the water, where light comes in
+    e = r2.choice([-1, 1]); q = BROOK[i]; o = np.array([-RUN[i, 1], RUN[i, 0]]) * e; line_ = q + o * np.arange(.5, 9, .1)[:, None]
+    if not inside(q[0], q[1], 11) or r2.random() > .05 + .40 * smooth(-.3, .7, -at_close(*q)[0]):
+        continue
+    over_ = sample(H - W, line_[:, 0], line_[:, 1]); j = int(np.argmax(over_ > .45)); a_ = line_[j]
+    if .45 < over_[j] < .9 and max(abs(a_)) > 36 and np.hypot(*(ROAD - a_).T).min() > 5 and np.hypot(*(WAY - a_).T).min() > 3.5 and np.hypot(*(BROOK[RIFFLE] - q).T).min() > 5 and min((np.hypot(a_[0] - a, a_[1] - b) - .5 * c for a, b, c in grid_near(*a_)), default=9) > 1.9:
+        put = [p for p in put if np.hypot(p[0] - a_[0], p[1] - a_[1]) > 2.2]      # young ones go under it
+        n_ = str(r2.choice(["willow_0", "willow_1"], p=[.6, .4])); s_ = r2.uniform(.8, 1.1); stand(*a_, 1.8); put.append((*a_, THICK[n_] * s_, TALL_[n_] * s_, K[n_], s_))
+say("birches", n7 - n6, "willows", sum(KIND[p[4]].startswith("willow") for p in put))
+n5 = len(put)
 for q, (a, b, c) in enumerate(LIT):                          # thorns stand in front of the rim, brambles creep between them
     for _ in range(26 if q == 0 else 7):
         w, d = r2.uniform(0, 6.28), (r2.uniform(13, 18) if q == 0 else c * r2.uniform(.35, 1.1))
@@ -416,7 +444,7 @@ for x, z in np.c_[r2.uniform(SX, SX + SEEN, 3000), r2.uniform(SZ, SZ + SEEN, 300
     if r2.random() < .55 * smooth(.35, 1.2, -at_close(x, z)[0]) * (1. if by_road else .35):
         for _ in range(int(r2.integers(1, 4))):
             thorn(*(np.array([x, z]) + r2.normal(size=2) * 2.2), ["hawthorn_0", "hawthorn_1", "blackthorn_0", "blackthorn_1", "bramble_0", "bramble_1"], [.07, .13, .05, .10, .30, .35])
-say("rim", len(FACE), "hornbeams", n5 - n4, "thorns", len(put) - n5)
+say("rim", len(FACE), "hornbeams", n6 - n4, "thorns", len(put) - n5)
 TREES = np.array([(MADE['beech'][0], MADE['beech'][2], .99, 28.5, 0, 1.)] + old + put + [a[:6] for a in ALDERS])
 TURN = {key(*a[:2]): a[6] for a in ALDERS} | FACE
 say("trees", len(TREES), "of the grey ride", n0, "close", n1 - n0, "young", n2 - n1, "bitten", n3 - n2, "stumps", n4 - n3, "gaps", [(round(p[0]), round(p[1])) for p in GIANT])
@@ -715,12 +743,12 @@ beside = np.clip(nd.gaussian_filter(full, .16 / C) * 2.2 - full, 0, 1)
 sky = at1(open1, GX, GZ).astype(np.float32)
 sky = np.clip(np.maximum(sky, .30 + .55 * np.exp(-(np.clip(shore + 3.2, 0, None) / 4.5) ** 2) * (bog < .02)) + .06 * noise(2.5, 50), 0, 1)
 patchy = noise(1.7, 20) * .6 + noise(.6, 21) * .4
-litter = .74 + .34 * hollow + .5 * beside + .17 * patchy - .55 * smooth(.55, 1.1, slope) - .62 * trod - .20 * carriage - .34 * rut + .10 * crown + .20 * carriage * noise(.8, 17) - .36 * smooth(.62, .95, sky + .12 * noise(1.6, 23)) * smooth(7, 13, camp_far) + .12 * smooth(.35, .2, sky)
+litter = .74 + .34 * hollow + .5 * beside + .17 * patchy - .55 * smooth(.75, 1.3, slope) - .62 * trod - .20 * carriage - .34 * rut + .10 * crown + .20 * carriage * noise(.8, 17) - .36 * smooth(.62, .95, sky + .12 * noise(1.6, 23)) * smooth(7, 13, camp_far) + .12 * smooth(.35, .2, sky)
 litter *= smooth(.02, .45, shore + .10 * noise(.4, 22))
 humps = -hollow * .55 + .5 * noise(1.2, 30) + .25 * noise(.35, 31)
 foot_ = np.zeros((N, N), np.float32)
 for x, z, t, _, k in TREES[:, :5]:
-    if KIND[int(k)].startswith(("oak_stump", "beech_stump", "hazel", "beech_bush", "alder", "hawthorn", "blackthorn", "bramble")):
+    if KIND[int(k)].startswith(("oak_stump", "beech_stump", "hazel", "beech_bush", "alder", "hawthorn", "blackthorn", "bramble", "willow", "birch")):
         t = t * .35                                          # no cushion round these: a stump would drown in it
     i, j, k = int((z - t * .7 - BZ) / C), int((x - BX) / C), int((t * 3.2 + .6) / C)
     if -k < i < N + k and -k < j < N + k:
@@ -728,7 +756,7 @@ for x, z, t, _, k in TREES[:, :5]:
         foot_[s] = np.maximum(foot_[s], smooth(t * 3.2 + .5, t, np.hypot(GX[s] - x, GZ[s] - z + t * .7)))
 moss = smooth(.55, 1.15, humps * .8 + .95 * foot_ + .55 * np.clip(nd.gaussian_filter(full, .3 / C) * 1.5, 0, 1) + .9 * (damp - .6) + .30 * smooth(1.6, .3, shore) + .25 * noise(9, 32))
 moss *= smooth(.02, .2, shore) * (1 - trod) * (1 - .93 * carriage) * (1 - .8 * smooth(.5, 1.2, hollow)) * (1 - .6 * smooth(.6, .95, sky))
-bare = np.clip(.5 * trod + smooth(.45, .9, slope) * smooth(.0, .1, shore) + .25 * smooth(.9, 1.6, noise(1.1, 33)) + .9 * bog * smooth(.10, -.02, H - W), 0, 1)
+bare = np.clip(.5 * trod + smooth(.65, 1.2, slope) * smooth(.0, .1, shore) + .25 * smooth(.9, 1.6, noise(1.1, 33)) + .9 * bog * smooth(.10, -.02, H - W), 0, 1)
 bar = smooth(.010, .045, bend) * smooth(1.5, .2, shore + .25 * noise(.8, 34)) * (bog < .02) * (np.abs(shore) < 9)
 gravel = np.clip(smooth(.14, -.05, shore) * (bog < .02) + bar, 0, 1)
 old_ = smooth(.5, .95, damp + .18 * noise(1.4, 35) + .22 * hollow)
@@ -788,7 +816,7 @@ def sow(name, much, per, space, kinds=4, big=(.8, 1.2), lie=0., bunch=None, sink
         for j in range(1 if bunch is None else rnd.integers(1, bunch[0] + 1)):
             x, z = p + (rnd.normal(size=2) * bunch[1] if j else 0)
             i, l = int((z - BZ) / C), int((x - BX) / C)
-            if not inside(x, z, EDGE) or busy[i - w:i + w + 1, l - w:l + w + 1].any() or shore[i, l] < .04:
+            if not inside(x, z, EDGE) or busy[i - w:i + w + 1, l - w:l + w + 1].any() or shore[i, l] < .04 or (j and much[i, l] < .02):      # nor does one of a bunch stray onto the road
                 continue
             if space >= .1:
                 busy[i - w:i + w + 1, l - w:l + w + 1] = True

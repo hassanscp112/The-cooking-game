@@ -43,7 +43,7 @@ func make(paint: Callable, coat: Texture2D, names: Array) -> void:
 					var bark: String = Grove.SKINS[tree][0] if tree in Grove.SKINS else tree
 					var thin := way < 2 and name in Grove.THIN
 					var lies := "stump" in name or "fallen" in name or "limb" in name
-					m = paint.call("tree_wood_thin" if thin else "tree_wood", {skin = load(DIR + bark + "_bark.png"), skin_way = load(DIR + bark + "_bark_way.png"), coat = coat, fine = ForestFloor.picture("bark_fine"), oak = float(bark != "beech"),
+					m = paint.call("tree_wood_thin" if thin else "tree_wood", {skin = load(DIR + bark + "_bark.png"), skin_way = load(DIR + bark + "_bark_way.png"), coat = coat, fine = ForestFloor.picture("bark_fine"), oak = float(bark in ["oak", "alder"]),
 							slim = Grove.SLIM.get(name, 0.17) if way > 2 else 0.0, lies = float(name in LONG or "limb" in name), top_moss = Grove.MOSSY.get(name, 0.45) if lies else 0.0, tint = Grove.SKINS[tree][1] if tree in Grove.SKINS else Color.WHITE})
 					if lies:
 						m.set_shader_parameter("under_earth", load(DIR + "under_earth.png"))
