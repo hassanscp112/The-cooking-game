@@ -4,7 +4,8 @@ WAY. No rules of thumb: a real weather model (JAX-GCM with SPEEDY physics, see s
 Trade winds, westerlies, monsoons, storms and dry belts are not written anywhere, they come out. Plants, snow, wet soil and reflection of the land grow out of its own weather; every world begins bare.
 What the model's physics gets wrong we mended by law, never by place: numbers here and at the head of s4_air.py, each with its reason, all measured on the Americas and proven on the rest of the Earth.
 Weather is chance and nobody knows the one right law for tall clouds. So four runs stand side by side, one on every core, each from its own seed and with its own pair of cloud laws, and we keep the mean.
-Two rounds, because the sea needs a wind first:  `first` (4 minutes) lets the ground settle on a coarse globe and gives a wind good enough for the sea;  `run` (9 minutes) goes on from that ground on a finer globe.
+Two rounds, because the sea needs a wind first:  `first` (4 minutes) lets the ground settle on a coarse globe and gives a wind good enough for the sea;  `run` (8 minutes) goes on from that ground on a finer globe.
+Wind makes the sea and the sea makes the wind, so they take turns: heat first, then three times `first` and heat going on (the later `first` take 2.3 minutes), then `run`. On the Earth it settles there.
 `run` without `first` does both. More years (COUNT) make it a little better: one year of the four is as good as thirteen years of two kinds were.
 At the end coasts are made sharp: the model knows the air over land, ice and open water of every cell apart, and the fine map says which of them a place is.
 `quick` is the light way of our own: heat of the air from sun and sea, pressure from heat, wind from pressure and turning. 3 seconds, for quick looks and as a check.
@@ -24,7 +25,8 @@ KINDS = (dict(free=dict(KNEAD, stir=0.0), ground=dict(stirred=0.0)), dict(free=d
                             # every run has its own of these changes of s4_air. Nobody knows how to sum up clouds smaller than a cell: the package's own tall clouds are better where the sea feeds them evenly, ours
                             # over hot land and the monsoons. So all four pairs of the two over sea and land, and their mean beats each, in the Americas as in the rest, like the mean of many models in the climate reports
 BLUR = 0.9                  # cells of the model's grid, takes the ripples of its waves away
-DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs
+DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0, most=25.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs;
+                            # m/s that no mean of a month goes beyond
 FRESH = (-1.32, 0.34)       # K and share: air 2 m above water is as warm as the water, plus the first, plus this share of how much warmer the stirred air 400 m up is. Our model has that air too warm by
                             # a steady amount, because rain that dries up as it falls doesn't cool it. Measured on the seas round the Americas; on all other seas the error falls from 1.4 to 0.6 K
 NIGHT = 2.0                 # K, air over land is cooler by this than our model says: its sun shines evenly all day, so it has no still cold nights, and those pull the mean of the day down. Less on high ground, where the wind blows through the
@@ -35,6 +37,13 @@ BRISK = ((32, 48), (1.42, 1.22))     # the wind near the sea is stronger than th
                             # lowest hundred. It changes no direction. Measured on the seas of the Americas
 HUM = ((32, 48), (0.66, 0.53))       # hPa, again for 32 and 48 rows: a coarse model's clouds go on and off and shake the pressure a little everywhere. That is no storm, so it goes out of the storms (squares add up). Only felt where
                             # there are none, near the equator. Measured on the Americas' side
+COAST = dict(turn=1.45, cold=0.89, draw=0.46, stop=0.55, wide=(6.0, 4.0), belt=(2, 50))   # winds along the coasts, which cells of 400 km wash out. Land in the warm belts is a low all round, so air circles it: toward the
+                            # equator on its west side, m/s; stronger by m/s for every K that the water is colder than the rest of its latitude (cold heavy air beside warm land); a little of it is drawn in, m/s; and the land stops this
+                            # share of what blows at it. Reach in cells of grid c, latitudes between which it works. So deserts get their cold coasts. Fitted on the Americas: likeness there .78 to .86, high coasts .39 to .79;
+                            # on all other coasts .83 to .86 and .63 to .72
+WOODS = 0.4                 # share of the wind near the ground that full woods take away: trees are rougher than our model's ground. Measured on the Americas; the error on land falls from 1.85 to 1.75 m/s there, from 1.78 to 1.70 elsewhere
+EAST = (1.8, 0.7, 30)       # m/s over sea, m/s over land, latitude: in the warm belts the model's wind from the east is too weak 3000 m up by this, full on the equator, nothing beyond. Measured on the Americas (the rest of the
+                            # Earth asks for 1.3 and 0.7): likeness .79 to .84 there, .83 to .85 elsewhere
 LAPSE = 0.006               # K a metre, how air is brought down to the height of the sea
 
 
@@ -57,10 +66,10 @@ def member(job):
 def drain(height, chill):
     """Wind that cold heavy air makes as it runs down a slope, turned by the globe: what blows off Greenland and Antarctica all winter. chill: K, how much colder the ground is than the air above"""
     from scipy.ndimage import gaussian_filter
-    y = np.radians(lats(CH))[:, None]; z = gaussian_filter(to_c(np.maximum(height, 0)), DRAIN['wide'], mode=('nearest', 'wrap')); dy = 6.371e6 * np.pi / CH; px = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * dy * np.maximum(np.cos(y), .05)); py = -np.gradient(z, axis=0) / dy
+    y = np.radians(lats(CH))[:, None]; z = gaussian_filter(to_c(np.maximum(height, 0)), DRAIN['wide'], mode=('nearest', 'wrap')); dy = 6.371e6 * np.pi / CH; px = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * dy * np.maximum(np.cos(y), .2)); py = -np.gradient(z, axis=0) / dy
     push = 9.81 * np.maximum(chill - DRAIN['calm'], 0) / 270; fx, fy = -push * px, -push * py; f = 2 * 7.292e-5 * np.sin(y); u = v = np.zeros_like(chill); r = np.full_like(chill, 2e-4)
     for _ in range(12): D = r * r + f * f; u, v = (r * fx + f * fy) / D, (r * fy - f * fx) / D; r = (r + DRAIN['drag'] / DRAIN['deep'] * np.hypot(u, v) + 2e-5) / 2
-    return np.stack([u, v], 1)
+    k = DRAIN['most'] / np.hypot(DRAIN['most'], np.hypot(u, v)); return np.stack([u * k, v * k], 1)
 
 
 def pull(sst):
@@ -68,6 +77,15 @@ def pull(sst):
     from scipy.ndimage import gaussian_filter
     T = np.stack([gaussian_filter(np.asarray(t, 'f8'), PULL['wide'], mode=('nearest', 'wrap')) for t in sst]); y = np.radians(lats(CH))[:, None]; dy = 6.371e6 * np.pi / CH; f = 2 * 7.292e-5 * np.sin(y); r = PULL['drag']; g = 9.81 / 300 * PULL['deep']
     px = -g * (np.roll(T, -1, -1) - np.roll(T, 1, -1)) / (2 * dy * np.maximum(np.cos(y), .05)); py = g * np.gradient(T, axis=-2) / dy; return np.stack([-(r * px + f * py), f * px - r * py], 1) / (r * r + f * f)
+
+
+def coasts(wind, landc, ice, sst):
+    """What warm land and cold water add to the wind along a coast. wind: near the sea, as the model has it."""
+    from scipy.ndimage import gaussian_filter
+    la = lats(CH)[:, None]; side = np.where(la > 0, 1., -1.); wet = (1 - landc) * (1 - ice); a, b = COAST['belt']; belt = np.clip(np.sin(np.pi * (abs(la) - a) / (b - a)), 0, 1) * (abs(la) > a) * (abs(la) < b); sea = landc < .5
+    def edge(s): y, x = np.gradient(gaussian_filter(np.asarray(landc, 'f8'), s, mode=('nearest', 'wrap'))); return np.stack([x, -y]) * s * np.sqrt(2 * np.pi)      # toward land, 1 at a straight coast, small beside islands
+    e, n = (edge(s) for s in COAST['wide']); q = np.hypot(*n) + 1e-12; n /= q; round_ = np.stack([-e[1], e[0]]) * side * belt; cold = np.clip((sst * sea).sum(-1, keepdims=True) / np.maximum(sea.sum(-1), 1)[None, :, None] - sst, 0, 6)
+    return wet[:, None] * (COAST['draw'] * e - (COAST['turn'] + COAST['cold'] * cold[:, None]) * round_ - COAST['stop'] * np.minimum(q, 1) * (wind * n).sum(1, keepdims=True) * n)
 
 
 def fine(M, still, landc, ice, height=None, sst=None):
@@ -79,13 +97,15 @@ def fine(M, still, landc, ice, height=None, sst=None):
     f = np.broadcast_to(landc, ice.shape); i = (1 - f) * ice; s = (1 - f) * (1 - ice); mix = lambda l, c, o: f * up(M[l]) + i * up(M[c]) + s * up(M[o])
     M = dict(M, tL=M['tL'] + LAPSE * np.maximum(still['orog'], 0))
     pressure = up(M['slp']); weigh = np.cos(np.radians(lats(CH)))[:, None]; pressure += 1011 - (pressure * weigh).sum((-2, -1), keepdims=True) / (weigh.sum() * CW)
-    M = dict(M, **{k: M[k] * np.interp(G.n, *BRISK) for k in ('uS', 'vS')}); wind = np.stack([mix('uL', 'uI', 'uS'), mix('vL', 'vI', 'vS')], 1)
+    M = dict(M, **{k: M[k] * np.interp(G.n, *BRISK) for k in ('uS', 'vS')}, **{k: M[k] * (1 - WOODS * still['tree']) for k in ('uL', 'vL') if 'tree' in still}); wind = np.stack([mix('uL', 'uI', 'uS'), mix('vL', 'vI', 'vS')], 1)
     if sst is not None: wind += ((1 - f) * (1 - ice))[:, None] * pull(sst)
     if height is not None and 'chill' in M: wind += landc * drain(height, np.maximum(up(M['chill']), 0))
+    if sst is not None: wind += coasts(wind, landc, ice, np.asarray(sst, 'f8'))
     air = mix('tL', 'tI', 'tS') - 273.15
     if sst is not None and 'stir' in M: air += s * (sst + FRESH[0] + FRESH[1] * (up(M['stir']) - 273.15 - sst) - (up(M['tS']) - 273.15))
     if height is not None: air -= f * NIGHT * np.clip(1.5 - to_c(np.maximum(height, 0)) / 2000, 0, 1)
-    return dict(wind=wind, pressure=pressure, air=air, wind_top=up(np.stack([M['u3'][:, 2], M['v3'][:, 2]], 1)), rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']) / 2 - np.interp(G.n, *HUM) ** 2, .04)), wind_up=up(M['up']))
+    high = up(M['up']); high[:, 1, 0] -= (EAST[0] + (EAST[1] - EAST[0]) * landc) * np.cos(np.radians(90 * np.minimum(abs(lats(CH)) / EAST[2], 1)))[:, None] ** 2
+    return dict(wind=wind, pressure=pressure, air=air, wind_top=up(np.stack([M['u3'][:, 2], M['v3'][:, 2]], 1)), rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']) / 2 - np.interp(G.n, *HUM) ** 2, .04)), wind_up=high)
 
 
 def means(runs):

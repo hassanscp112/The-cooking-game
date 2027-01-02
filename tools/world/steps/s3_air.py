@@ -5,6 +5,7 @@ of the warm currents off their east coasts. The free air above is mixed far and 
 How light and heat rays pass through air and cloud, how cloud hangs on stability, sinking air and storms, and how rain hangs on damp, meeting winds and storms are fitted to the measured
 atmosphere over the Americas and the seas around them (ERA5, 180 W to 30 W), then looked at on the other side. All air temperatures are brought down to the height of the sea (6 C a km)."""
 import numpy as np
+from scipy.ndimage import gaussian_filter, map_coordinates
 from numba import njit, prange
 
 SB, CPA, RHOA, LV = 5.67e-8, 1004., 1.2, 2.5e6
@@ -15,7 +16,8 @@ CE, CH_ = 1.31e-3, 1.2e-3      # -       how easily damp and heat leave the sea 
 CHL = 9.0e-3                   # -       the same over land, for heat
 CD = (1.03e-3, 1.86e-3)        # -       how hard the wind pulls the water: for the mean wind of the month, for what it changes from day to day (gusts pull hardest when they blow with the mean wind)
 CD_NOW = 1.25e-3               # -       the same for the wind of a moment: for the stirring of the water
-DAMP = (.777, .0187, 0., .0029)        # -  dampness of the air over the sea: always, for rain (log of 1 + mm a day), for every C the air is warmer than the sea, less for every m/s of changing wind
+DAMP = (.79, .019, 0., .005, .018) # -  dampness of the air over the sea: always, for rain (log of 1 + mm a day), for every C the air is warmer than the sea, less for every m/s of changing wind, less for every C the sea is warmer than the sea the air comes from
+FROM = 1.5e6                     # m       from how far the air brings its dampness
 DAMP_LAND = (.728, .223, .362) # -       over land: always, for water in the ground (log of 1 + mm a day of the last weeks) when it is warm, less when it is warm (full from 15 C on)
 SOIL = (.318, .216, 45.)       # -, -, days   share of the net light that wet and dry ground use up as vapour: always, for water in the ground; how long rain stays in it
 LOSE = (292., 2.66, 41.7, 13.8, 1.09)   # W/m2    heat rays to space: air high up at 18 C (brought down), for every C, less for cloud, less for the root of the rain (high cold cloud), less for every C above 23
@@ -27,12 +29,12 @@ FREE = 4.9e6                   # J/m2K   heat in the free air
 MIX_LOW = (8.5e5, 2., 3.)      # m2/s, -, -   mixing by storms, low air: where the wind varies by 6 m/s from day to day; it grows with this power of it; at most so many times
 MIX_FREE = (9.0e7, 2.6e6, 7.0e6)       # m2/s    the same, free air: hot belt, where great overturning winds even out everything; storms of the middle latitudes; beyond 55 degrees
 BELT = (16.2, .21)              # degrees, -   half the width of the hot belt, and how far it goes with the sun
-EVEN = (26., 4.)               # degrees, days    near the equator nothing holds differences of heat in the free air: waves even them out along the latitude; half the width of this belt, how long it takes
+EVEN = (26., 1.)               # degrees, days    near the equator nothing holds differences of heat in the free air: waves even them out along the latitude; half the width of this belt, how long it takes
 LIFT = (1.95, 45.)              # W/m2K   exchange between the two layers: always, and for every degree the low air is too warm to lie still
 STEP_UP = -1.3                  # C       by how much the free air (brought down) is warmer when the two are at rest
 COOL = (7., -.5, 2.4)         # W/m2    what the low air loses by its own rays and by cold air that comes down: always, for showers (log of 1 + mm a day), for every m/s of changing wind (storms)
 SOAK = (.176, .0077, .036)     # -       share of the sunlight that air takes up: always, for damp, for cloud
-CLOUD = (.644, .0055, -.0163, -.0079, .140, .0138)# -  cloud over the sea: always, for every C by which the air high up is warmer than the sea, less for sinking air (1e-6/s), for storms (m/s), for the root of the rain (mm a day), less for every C of a warm sea
+CLOUD = (.489, .0146, -.0031, .0116, .1435, .017) # -  cloud over the sea: always, for every C by which the air high up is warmer than the sea, less for sinking air (1e-6/s), for storms (m/s), for the root of the rain (mm a day), less for every C of a warm sea
 ICE_WHITE = (.72, .55)         # -       share of light thrown back by sea ice: cold, melting
 GUST = (.58, 3.43, .39, .36, .30)      # m/s    how much the wind varies from day to day: everywhere, for storms (root of the day to day change of pressure, hPa), for showers (log of 1 + mm of rain a day), for every degree the sea is warmer than the air, less for every m/s of steady wind
 GUST_LAND = .45                # -       so much of it over land, where the ground is rough
@@ -79,9 +81,9 @@ def free_air(T, N, src, damp, u, v, K, Kv, dx, dxv, dy, dt, FREE):
 
 
 @njit(parallel=True, fastmath=True, error_model='numpy', cache=True)
-def ground(dt, Tb, Tf, sst, ice, hice, S, mu, u, v, gust, div, rainin, land, up, thin, sinl, gas, Ts, Ti, snow, soil, o, stormy, knobs):
+def ground(dt, Tb, Tf, sst, far, ice, hice, S, mu, u, v, gust, div, rainin, land, up, thin, sinl, gas, Ts, Ti, snow, soil, o, stormy, knobs):
     """Light, heat rays, damp and heat at every spot of sea, ice and land. Fills the rows of o (names: OUT)."""
-    d0, d1, d2, d3, l0, l1, l2, e0, e1, e2, q0, q1, q2, CE, CH_, CHL, c0, c1, c2, c3, c4, c5, g3, g4, gl, white, white_wet, soak, soak_e, soak_c, v0, v1, v2, v3, v4, w0, w1, w2, k0, k1, k2 = knobs; n, m = Tb.shape
+    d0, d1, d2, d3, d4, l0, l1, l2, e0, e1, e2, q0, q1, q2, CE, CH_, CHL, c0, c1, c2, c3, c4, c5, g3, g4, gl, white, white_wet, soak, soak_e, soak_c, v0, v1, v2, v3, v4, w0, w1, w2, k0, k1, k2 = knobs; n, m = Tb.shape
     for j in prange(n):
         sl4 = sinl[j] ** 4
         for i in range(m):
@@ -90,7 +92,7 @@ def ground(dt, Tb, Tf, sst, ice, hice, S, mu, u, v, gust, div, rainin, land, up,
             if r < 0: qa = .622 * .78 * vapour(min(tb, 40.)) / 1013.; r = max(qa * 1000. * (.076 + .0575 * min(max(-d, -3.), 6.) + .034 * min(max(g + 1.8, 1.4), 9.)), .05) * (.6 if isl else 1.)
             g = max(g + g3 * np.log(1. + r) + g4 * (min(max(w - tb, -3.), 8.) if stormy else -min(max(tf - tb, -3.), 15.) * abs(sinl[j])), .5); g *= gl if isl else 1.; U = np.sqrt(u[j, i] ** 2 + v[j, i] ** 2 + g * g)
             if isl: soil[j, i] += min(dt / (86400. * e2), 1.) * (r - soil[j, i]) if soil[j, i] >= 0 else r + 1.; lw = np.log(1. + soil[j, i]); rh = l0 + (l1 * lw - l2) * warm
-            else: rh = d0 + d1 * np.log(1. + r) + d2 * min(max(tb - w, -6.), 3.) - d3 * g
+            else: rh = d0 + d1 * np.log(1. + r) + d2 * min(max(tb - w, -6.), 3.) - d3 * g - d4 * min(max(w - far[j, i], -5.), 5.)
             e = min(max(rh, .2), .95) * vapour(min(tb, 40.)); re = np.sqrt(e); qa = .622 * e / 1013.
             if isl: C = min(max(q0 + q1 * np.sqrt(r) + q2 * rh, .1), .95)
             else: C = min(max(c0 + c1 * min(max((tf - 18. + 273.15) * 1.107 - (w + 273.15), 5.), 28.) - c2 * min(max(d, -4.), 4.) + c3 * g + c4 * np.sqrt(r) - c5 * w, .2), .95)
@@ -141,7 +143,7 @@ class Air:
         k = n // 2; self.k = k; self.Tf = self.coarse(self.Tb) + STEP_UP; self.Nf = self.Tf.copy(); d2 = np.pi / k; p2 = (np.arange(k) + .5) * d2 - np.pi / 2
         self.dx2, self.dxv2, self.dy2 = R * np.cos(p2) * d2, np.maximum(R * np.cos(p2 + d2 / 2) * d2, 0), R * d2; self.dxv2[-1] = 0; self.f2 = 2 * OMEGA * np.sin(p2)[:, None]
         self.p2 = p2
-        self.gas = 7.                                                                                    # W/m2 held back by greenhouse gas, found while it runs
+        self.far = None; self.gas = 7.                                                                                    # W/m2 held back by greenhouse gas, found while it runs
         self.o = np.zeros((16, n, self.m)); self.none = np.full((n, self.m), -1.)
         self.warm = WARM; self.slow = 3; self.thin = np.exp(-up / 8000.)
         self.soil = np.full((n, self.m), -1.)                                                              # water in the ground, as mm of rain a day
@@ -156,10 +158,10 @@ class Air:
 
     def month(self, u, v, rain=None, storms=None):
         """New wind: what hangs on it alone."""
-        from scipy.ndimage import gaussian_filter
         self.u, self.v = u, v; dx = self.dx[:, None]; c = np.cos(self.phi)[:, None]
         d = (np.roll(u, -1, 1) - np.roll(u, 1, 1)) / (2 * dx) + np.gradient(v * c, axis=0) / self.dy / c
         self.div = np.clip(gaussian_filter(d, 1.5, mode=('nearest', 'wrap')) * 1e6, -6, 4)                  # air that sinks (+) or rises (-), 1e-6/s
+        s = 86400 / self.dx[:, None]; x = np.arange(self.m)[None] - np.clip(u * s, -8, 8); y = np.arange(self.n)[:, None] - np.clip(v * 86400 / self.dy, -8, 8); self.back = np.stack([np.clip(y, 0, self.n - 1), x + 9]); self.near = 1 - np.exp(-(np.hypot(u, v) + .5) * 86400 / FROM)
         self.u2, self.v2 = self.coarse(u), self.coarse(v); self.rain_in = rain; self.storms = storms; self.vec = np.hypot(u, v)
 
     def step(self, dt, sst, ice, hice, S, mu):
@@ -168,7 +170,9 @@ class Air:
         g = np.abs(np.gradient(self.Tf.mean(1)))[:, None] / self.dy2 * 1e6                                    # C in 1000 km
         stormy = self.storms is not None; G = GUST if stormy else GUST_FIRST; o = self.o
         gust = G[0] + G[1] * np.sqrt(self.storms) - G[4] * self.vec if stormy else self.fine((G[0] + G[1] * np.minimum(g, 15) + G[2] * np.abs(self.f2) / (2 * OMEGA)) * np.ones(self.Tf.shape))
-        ground(dt, self.Tb, Tf, sst, ice, hice, np.ravel(S), np.ravel(mu), self.u, self.v, gust, self.div, self.none if self.rain_in is None else self.rain_in, land, self.up, self.thin, self.sin.ravel(), self.gas, self.Ts, self.Ti, self.snow, self.soil, o, stormy, tuple(map(float, (*DAMP, *DAMP_LAND, *SOIL, *CLOUD_LAND, CE, CH_, CHL, *CLOUD, G[2] if stormy else G[3], G[3] if stormy else G[4], GUST_LAND if stormy else 1., *ICE_WHITE, *SOAK, *LOSE, *ALBEDO, *COOL))))
+        if self.far is None: self.far = np.where(land > .5, self.Tb, sst)
+        self.far = map_coordinates(np.pad(self.far, ((0, 0), (9, 9)), mode='wrap'), self.back, order=1, mode='nearest'); self.far += np.where(land > .5, 0., self.near) * (sst - self.far)   # the sea that lies upwind
+        ground(dt, self.Tb, Tf, sst, self.far, ice, hice, np.ravel(S), np.ravel(mu), self.u, self.v, gust, self.div, self.none if self.rain_in is None else self.rain_in, land, self.up, self.thin, self.sin.ravel(), self.gas, self.Ts, self.Ti, self.snow, self.soil, o, stormy, tuple(map(float, (*DAMP, *DAMP_LAND, *SOIL, *CLOUD_LAND, CE, CH_, CHL, *CLOUD, G[2] if stormy else G[3], G[3] if stormy else G[4], GUST_LAND if stormy else 1., *ICE_WHITE, *SOAK, *LOSE, *ALBEDO, *COOL))))
         self.net, self.sun, self.sh, self.lh, self.ev, self.melt_top, self.through, self.rain, self.cloud, self.speed = (o[k] for k in (NET, LIGHT, SH, LH, EV, MELT, THROUGH, RAIN, CLOUDS, SPEED)); U = self.speed; hs, hc, E, r = o[HS], o[HC], o[E_], self.rain
         # what the ground gives the low air
         before = self.Tb.copy(); deep = 1 + DEEP * np.clip(sst - self.Tb, 0, 8) * (land < .5); mix = MIX_LOW[0] * np.minimum((o[GUSTS] / 6.) ** MIX_LOW[1], MIX_LOW[2]); k = max(1, int(np.ceil(dt / self.slow / min(3600, 3.6e9 / (mix * deep).max())))); dtl = dt / self.slow / k

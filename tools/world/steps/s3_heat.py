@@ -26,7 +26,7 @@ TOUCH = 250.                   # W/m2K    heat that water gives to the ice above
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
 CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
 ABYSS, UNDER = 1., 8.          # C        the deep water at the start; the water right under the top outside the cold belts (it fades into the other within 1100 m)
-CALM = 3.8                     # m/s      the plain wind on the equator, from the east
+CALM = 5.5                     # m/s      the plain wind on the equator, from the east
 ALONG_COAST = (4., 1200.)       # m/s, km  the plain wind in the dry belts blows toward the equator along the west sides of continents, so strongly, so far out (the great highs over the seas lie with their east side there)
 WARM_TOP = 80.                 # m        at the start the water is as warm as its top down to here: the warm belt must not begin with a cold sea close below, it would take many years to get rid of it
 THICK = 4.                     # m        ice as thick as this does not let itself be pushed together any more
@@ -154,8 +154,12 @@ class Both:
 
 
 def spread(a, wet):
-    """From the sea's cells to grid c (rows from the north), smooth, land filled from the nearest sea."""
-    from scipy.ndimage import distance_transform_edt, map_coordinates
+    """From the sea's cells to grid c (rows from the north), smooth, land filled from the nearest sea. Near the poles, where narrow cells were taken together, each row is smoothed over the width of such a group."""
+    from scipy.ndimage import distance_transform_edt, map_coordinates, uniform_filter1d, gaussian_filter1d
+    a = np.array(a, 'f8'); k = a.shape[-2]; g = np.clip(2 ** np.ceil(np.log2(np.maximum(7e4 * 2 * k / (4.0075e7 * np.cos(np.radians((np.arange(k) + .5) * 180 / k - 90))), 1))), 1, k // 2).astype(int)
+    for j in np.flatnonzero(g > 1):
+        q = lambda x: uniform_filter1d(uniform_filter1d(x, g[j] + 1, mode='wrap'), g[j] + 1, mode='wrap'); a[..., j, :] = np.where(wet[j], q(a[..., j, :] * wet[j]) / np.maximum(q(wet[j] * 1.), 1e-9), a[..., j, :])
+    polar = np.clip((np.abs((np.arange(k) + .5) * 180 / k - 90) - 55) / 15, 0, 1)[:, None]; q = lambda x: gaussian_filter1d(x, 1., axis=-2, mode='nearest'); a = np.where(wet, a + polar * (q(a * wet) / np.maximum(q(wet * 1.), 1e-9) - a), a)
     n = a.shape[-2]; p = n // 2; i = distance_transform_edt(~np.pad(wet, ((0, 0), (p, p)), mode='wrap'), return_distances=False, return_indices=True)
     Y, X = np.meshgrid(np.clip((np.arange(CH) + .5) * n / CH - .5, 0, n - 1), (np.arange(CW) + .5) * n / CH - .5 + p, indexing='ij')
     return np.stack([map_coordinates(np.pad(b, ((0, 0), (p, p)), mode='wrap')[tuple(i)], [Y, X], order=1)[::-1] for b in a.reshape(-1, n, 2 * n)]).reshape(a.shape[:-2] + (CH, CW))
