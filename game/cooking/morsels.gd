@@ -230,9 +230,14 @@ func _process(_dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	now += dt
 	_step += dt
-	if _step >= STEP:
-		_in_pots(_step)
+	if _step >= STEP and _turn == 0:
+		_turn = 1
+		_took = _step
 		_step = 0.0
+	if _turn > 0 and Engine.get_process_frames() != _pic:    # one third in each picture: all of it at once is a hitch on a weak phone
+		_pic = Engine.get_process_frames()
+		_part(_turn, _took)
+		_turn = (_turn + 1) % 4
 	if not kitchen.host():
 		_new.clear()
 		return
@@ -242,12 +247,28 @@ func _physics_process(dt: float) -> void:
 		_say()
 
 
+var _turn := 0                                             # which third comes next, 0: none is due
+var _took := 0.0                                           # the seconds all three are about
+var _pic := -1
+var _dry := {}                                             # the pots with a dry bottom, as the first one found them
+
+
 func _in_pots(dt: float) -> void:
+	for n in 3:
+		_part(n + 1, dt)
+
+
+func _part(n: int, dt: float) -> void:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	if soups == null:
 		return
-	var dry := _dry_pots(soups, dt)
-	Steaming.step(self, soups, dt)
+	match n:
+		1: _dry = _dry_pots(soups, dt)
+		2: Steaming.step(self, soups, dt)
+		3: _in_soup(soups, _dry, dt)
+
+
+func _in_soup(soups: Liquids, dry: Dictionary, dt: float) -> void:
 	for it in kitchen.items:
 		var body := _body(it)
 		if not body.afloat or it is Animal or body.inside == null or not soups.brews.has(body.inside.id) or dry.has(body.inside.id) or body.inside.card.has("pool"):      # a frying pan tells by itself
@@ -296,7 +317,11 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 			continue
 		var oil := smoothstep(2.0, 12.0, b.amount())
 		var calm := smoothstep(4.0, 9.0, now - float(_stirred.get(v.id, -99.0)))
+		var at := v.global_position
+		var far := pow(Hollow.of(v).brim.length() + 0.6, 2.0)
 		for it in kitchen.items:
+			if it.global_position.distance_squared_to(at) > far:      # nearly all of them
+				continue
 			var o := _body(it)
 			if it.card.get("food", false) and o.holders.is_empty() and (o.afloat and o.inside == v or not o.afloat and (o.inside == null or o.inside == v) and kitchen._lies_in(v, o)):
 				var l := Larder.line(it.kind)

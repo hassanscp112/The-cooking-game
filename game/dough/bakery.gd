@@ -87,7 +87,7 @@ func station_moved(station: String, by: Transform3D) -> void:
 ## the leaven pot stands fast. What is taken out of it comes up again
 ## the pile of flat breads can be moved on the cart's table (moves/on_cart.gd)
 func counter_pieces() -> Dictionary:
-	return {breads = {at = breads.pile.global_transform, half = Vector2(Flatbread.HALF.x, Flatbread.HALF.y) * 0.95, high = Breads.LIES * 0.0098, body = breads.pile}} if breads else {}
+	return {breads = {at = breads.pile.global_transform, half = Vector2(Flatbread.HALF.x, Flatbread.HALF.y) * 0.95, high = breads.high(), body = breads.pile}} if breads else {}
 
 
 func counter_piece_at(_piece: String, to: Transform3D) -> void:

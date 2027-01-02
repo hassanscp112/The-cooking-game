@@ -654,6 +654,8 @@ func _sell() -> void:
 	for id: String in ids:
 		if Worth.ware(id).has("gift"):
 			market.gifts().deliver(Worth.ware(id).gift)
+		elif Worth.tagged(id):
+			Stock.at(kitchen).gets(id, ids[id] * float(Worth.ware(id).lot))
 	market.all(market.sold, [shop, ids, ids.keys().filter(func(id: String) -> bool: return not market.has(id))])
 	for it: Item in kitchen.items.duplicate():               # the keeper takes the tags, and hands the rest over: now it is yours
 		if it.holders.is_empty() and not it.inside and ware_of(it.kind) in ids and over_tray(it.global_position):
@@ -846,8 +848,16 @@ func _process(dt: float) -> void:
 		market.lift(self, false)
 
 
+var _hung := 0.0
+
+
 ## The stations hang from the beams until they are bought. The keeper lets one down hand over hand, and from then on it stands on the carved camp instead
 func _hang(dt: float) -> void:
+	_hung += dt
+	if _coming.is_empty() and _hung < 0.25:                  # nobody waits for one
+		return
+	dt = _hung
+	_hung = 0.0
 	for id: String in wares:
 		if not Worth.ware(id).has("gift"):
 			continue

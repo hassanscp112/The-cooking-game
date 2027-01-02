@@ -17,58 +17,134 @@ func _dress() -> void:
 		_heap_up()
 
 
-# ---------------------------------------------------------------- the dishes one takes from never get empty
+# ---------------------------------------------------------------- the dishes one takes from
 
+## On a journey they get empty, see Stock.pile(): so many leaves, boiled onions, vegetables and chops are in full ones. Elsewhere there are always more
+const FULL := {leaf = 60, onion = 20, cup = 24, rib = 16}
+const WARE := "dolma_basket"
+static var FILLED := load("res://market/filled.gd")
 ## where the onions end and the vegetables begin in the basket, on its own x
 const HALVES := 0.012
+const LEAF := 0.0035             # one on top of the other
+## how the vegetables lie in the basket: what, where, which way, how steep. None goes through another or through the wall
+const HEAP := [["bulb", -.014, .040, .014, 1.35, -.29], ["bulb", -.051, .041, .073, 2.62, .30], ["bulb", -.080, .041, -.013, 2.58, .29], ["bulb", -.027, .041, -.072, 1.40, .26],
+	["zucchini", .036, .029, -.014, 5.35, -.04], ["zucchini", .048, .033, -.071, 5.78, .15], ["pepper", .034, .041, .065, .33, .04], ["tomato", .029, .077, -.039, -.31, -.50], ["tomato", .024, .084, .020, 3.27, 1.08],
+	["bulb", -.065, .079, .028, 3.71, -.01], ["bulb", -.076, .073, -.068, .91, -.22], ["aubergine", .036, .067, -.095, 2.77, -.19], ["pepper", .092, .059, .011, 4.54, .41], ["tomato", .024, .091, .097, 3.33, .13]]
+
 var _pile: Node3D
+var _lies := []                  # [which of them, where, what, its seed]: what one sees in it when it is full, the ones on top last
+var _see := {}                 # which -> so many of these one sees now
+var _stock: Stock
+var _pours := 0.0
 
 
 func _heap_up() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	if kind == "leaf_dish":                                  # a stack of leaves, out of salt water
-		var v := WrapsView.new(9, true)
+		_pile = WrapsView.new(9, true)
 		for i in 9:
-			var w := Wrap.new()
-			w.seed = float(i % 2) + rng.randf() * 0.98
-			v.put(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.03) * Basis.from_scale(Vector3(0.96, 1, 0.96)), Vector3(0, 0.017 + i * 0.0035, 0)) * Transform3D(Basis(), Vector3(0, 0, Wrap.LONG * 0.5)), w, 0.0, 0.0)
-		v.count(9)
-		v.room(AABB(Vector3(-0.13, 0, -0.13), Vector3(0.26, 0.12, 0.26)))
-		_pile = v
+			var s := float(i % 2) + rng.randf() * 0.98
+			_lies.append(["leaf", Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.03) * Basis.from_scale(Vector3(0.96, 1, 0.96)), Vector3(0, 0.017 + i * LEAF, 0)) * Transform3D(Basis(), Vector3(0, 0, Wrap.LONG * 0.5)), "leaf", s])
+		_pile.room(AABB(Vector3(-0.13, 0, -0.13), Vector3(0.26, 0.12, 0.26)))
 	elif kind == "rib_dish":
-		var v := VegView.new(8, true)
+		_pile = VegView.new(8, true)
 		for i in 8:
 			var low := i < 5
 			var a := (i - 2) * 0.035 if low else (i - 6) * 0.034
-			v.thing(i, Transform3D(Basis(Vector3.UP, (0.35 if low else -0.9) + rng.randf_range(-0.15, 0.15)) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)), Vector3(a * 0.35, 0.027 if low else 0.049, a)), "rib", rng.randf())
-		v.count(8)
-		_pile = v
+			_lies.append(["rib", Transform3D(Basis(Vector3.UP, (0.35 if low else -0.9) + rng.randf_range(-0.15, 0.15)) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)), Vector3(a * 0.35, 0.027 if low else 0.049, a)), "rib", rng.randf()])
 	else:                                                    # boiled onions on one side, vegetables on the other
-		var v := VegView.new(16, true)
-		var plan := [["bulb", -.080, -.038, 0], ["bulb", -.034, -.074, 0], ["bulb", -.086, .030, 0], ["bulb", -.030, -.006, 0], ["bulb", -.036, .060, 0], ["bulb", -.060, .000, 1], ["bulb", -.048, -.045, 1],
-			["zucchini", .070, -.066, 0], ["aubergine", .074, -.012, 0], ["zucchini", .078, .034, 0], ["pepper", .030, -.052, 0], ["tomato", .040, .070, 0], ["tomato", .084, .072, 0], ["pepper", .052, .010, 1], ["tomato", .060, -.044, 1], ["zucchini", .056, .052, 1]]
-		for i in plan.size():
-			var o: Array = plan[i]
-			var r: float = Wrap.BODY[o[0]][0].y if Wrap.BODY.has(o[0]) else 0.029
-			v.thing(i, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.6, 0.6) + (0.0 if o[0] == "zucchini" else rng.randf() * TAU)) * Basis(Vector3.BACK, 0.0 if r < 0.028 else rng.randf_range(0.2, 1.1)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(o[1], 0.013 + r + (0.040 if o[3] else 0.0), o[2])), o[0], rng.randf())
-		v.count(plan.size())
-		_pile = v
+		_pile = VegView.new(14, true)
+		for o: Array in HEAP:
+			_lies.append(["onion" if o[0] == "bulb" else "cup", Transform3D(Basis(Vector3.UP, o[4]) * Basis(Vector3.BACK, o[5]) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(o[1], o[2], o[3])), o[0], rng.randf()])
 	_pile.no_shade()
 	add_child(_pile)
+	_looks()
+
+
+## only as many of them as there are, the ones on top go first
+func _looks() -> void:
+	var now := {}
+	for l: Array in _lies:
+		now[l[0]] = now.get(l[0], 0) + 1
+	for what: String in now:
+		now[what] = ceili(now[what] * (_stock.share(what) if _stock else 1.0) - 0.001)
+	if now == _see:
+		return
+	_see = now
+	var n := 0
+	var so := {}
+	for l: Array in _lies:
+		so[l[0]] = so.get(l[0], 0) + 1
+		if so[l[0]] > now[l[0]]:
+			continue
+		if _pile is WrapsView:
+			var w := Wrap.new()
+			w.seed = l[3]
+			_pile.put(n, l[1], w, 0.0, 0.0)
+		else:
+			_pile.thing(n, l[1], l[2], l[3])
+		n += 1
+	_pile.count(n)
+
+
+func _process(dt: float) -> void:
+	if _pile == null:
+		return
+	if _stock == null and kitchen and is_inside_tree():
+		_stock = kitchen.get_node_or_null("Stock")
+		for what: String in FULL if _stock else {}:
+			if _lies.any(func(l: Array) -> bool: return l[0] == what):
+				_stock.pile(what, WARE, self, FULL[what])
+	_looks()
+
+
+func has(what: String) -> bool:
+	return _stock == null or _stock.piled(what) > 0
+
+
+## somebody pours a whole basket for dolma out over it: every dish gets its own
+func gets_pieces(lip: Vector3, dt: float) -> void:
+	_pours += dt
+	while _pours > 0.055:
+		_pours -= 0.055
+		var all := _stock.piles_of(WARE)
+		var to := (all.pick_random() as Stock.Pile).node as DolmaThing
+		var l: Array = to._lies.pick_random()
+		Toss.at(kitchen).go(FILLED.alone(l[2]), Transform3D(Basis(Vector3.UP, randf() * TAU), lip), func() -> Variant: return to.global_transform * (l[1] as Transform3D) if is_instance_valid(to) else null)
 
 
 ## what the hand takes out of the basket there: "onion" or "cup". Out of the others: always the same
 func gives(place: Vector3) -> String:
+	var what := "leaf" if kind == "leaf_dish" else "rib" if kind == "rib_dish" else ""
 	if kind == "veg_basket":
-		return "onion" if (global_transform.affine_inverse() * place).x < HALVES else "cup"
-	return "leaf" if kind == "leaf_dish" else "rib" if kind == "rib_dish" else ""
+		what = "onion" if (global_transform.affine_inverse() * place).x < HALVES else "cup"
+	return what if what and has(what) else ""
+
+
+## the top one of those that are left. Empty: as if it was full, for then nobody asks
+func _top(what: String) -> Array:
+	var so := 0
+	var top := []
+	for l: Array in _lies:
+		if l[0] == what:
+			so += 1
+			if so <= maxi(_see.get(what, 0), 1):
+				top = l
+	return top
+
+
+func _is_full(what: String) -> bool:
+	return _see.get(what, 0) == _lies.filter(func(l: Array) -> bool: return l[0] == what).size()
 
 
 ## The one that a hand takes next: how it lies there, in the world. A leaf's zero is its stalk, of all others it is the middle
 func next_one(what: String, see: Basis) -> Transform3D:
 	if what == "leaf":                                       # its stalk towards whoever takes it
-		return Transform3D(see, global_position + Vector3.UP * 0.052 + see.z * Wrap.LONG * 0.5)
+		return Transform3D(see, global_position + Vector3.UP * (0.052 - LEAF * (_lies.size() - maxi(_see.leaf, 1))) + see.z * Wrap.LONG * 0.5)
+	if not _is_full(what):                                   # not so high any more
+		var at: Vector3 = global_transform * ((_top(what)[1] as Transform3D).origin + Vector3.UP * 0.004)
+		return Transform3D(global_basis * Basis(Vector3.UP, -0.9), at) if what == "rib" else Transform3D(see, at + see.z * 0.06) if what == "onion" else Transform3D(Basis(Vector3.UP, 0.4) * RollBoard.UPRIGHT, at)
 	if what == "rib":
 		return global_transform * Transform3D(Basis(Vector3.UP, -0.9), Vector3(0, 0.056, 0.0))
 	if what == "onion":

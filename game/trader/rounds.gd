@@ -129,8 +129,8 @@ func _thinks() -> Dictionary:
 
 ## These, of which the camp has a place for, what it is short of first. Every day another one is first among equals
 func by_need(list: Array) -> Array:
-	var out := list.filter(func(id: String) -> bool: return market().has(id))
 	var st := Stock.at(kitchen)
+	var out := list.filter(func(id: String) -> bool: return market().has(id) and (not Worth.tagged(id) or Worth.ware(id).has("gift") or st.room(id) >= float(Worth.ware(id).lot)))      # no tag of a sheep while one still lies there
 	var need := {}
 	for i in out.size():
 		need[out[i]] = (st.has(out[i]) / maxf(1.0, st.most(out[i])) if Stock.counts else 0.5) + 0.002 * ((i + Day.number * 5) % out.size())

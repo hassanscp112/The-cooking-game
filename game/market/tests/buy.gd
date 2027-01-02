@@ -119,7 +119,7 @@ func _every_ware() -> void:
 	var sum := 0
 	for id: String in Worth.WARES:
 		var w: Dictionary = Worth.WARES[id]
-		if not w.has("gift") and not Pantry.lines().has(id):      # its food isn't in the game yet
+		if not w.has("gift") and not w.has("tag") and not Pantry.lines().has(id):      # its food isn't in the game yet, or it lies at a station, see stock/tests/list.gd
 			print("       not there yet: ", id)
 			continue
 		sum += w.price
@@ -127,6 +127,8 @@ func _every_ware() -> void:
 		check("%s: fits into the basket" % id, Cards.all["ware_" + id].get("trug", false) == true, id)
 		if w.has("gift"):
 			check("%s: comes to the cart" % id, Worth.gift(w.gift).get("price", 0) > 0 and Gifts.there(Worth.gift(w.gift)), Worth.gift(w.gift))
+		elif w.has("tag"):
+			check("%s: a tag, and dearer than what one cuts off it" % id, w.has("says") and w.price >= 4 and w.price <= 20 and w.shop == "trader" and Worth.meat(id) and Market.paid_kind(id) == "", w)
 		else:
 			check("%s: one knows how much it is, and it costs little" % id, w.get("lot", 0) > 0 and w.has("says") and w.price >= 1 and w.price <= (6 if Worth.meat(id) else 4), w)
 			var kilo: float = Cards.all[id].mass * w.lot if Worth.vessel(id) == "" else 1.0
@@ -136,7 +138,7 @@ func _every_ware() -> void:
 	print("       one of everything: %d coins" % sum)
 	var odd := []
 	for id: String in Worth.for_sale() + Worth.CUTS.map(func(c_: Array) -> String: return c_[0]):
-		var n: String = Cards.all.get(Worth.vessel(id), {}).get("called", Names.said(id)) if not Worth.ware(id).has("gift") else Worth.ware(id).called
+		var n: String = Cards.all.get(Worth.vessel(id), {}).get("called", Names.said(id)) if not Worth.tagged(id) else Worth.ware(id).get("called", Worth.ware(id).get("tag"))
 		var card: Dictionary = Cards.all["ware_" + id]
 		if n.begins_with("Ware") or card.get("called", Names.said(id)) != n:
 			odd.append([id, n, card.get("called")])
@@ -592,12 +594,13 @@ func _friend_later() -> void:
 	await grab("tail_fat")
 	await wait(0.4)
 	await lays_down()
+	s.will_have(k.get_node("Trader").today.get("free", {}).get("butcher", {}))      # the box that the farmer left: this shop was opened after the morning
 	var was := [s.on_tray.duplicate(), s.pack()[0].duplicate()]
 	var t := s.basket()
 	check("the basket stands on the tray", t != null and s.on_tray == {tail_fat = 2}, [t, s.on_tray])
 	k.become(bytes_to_var(var_to_bytes(k.whole())))
 	await wait(0.5)
-	check("a friend who comes now sees the same", s.on_tray == was[0] and s.pack()[0] == was[1] and lie("tail_fat") == 6, [s.on_tray, was[0], lie("tail_fat")])
+	check("a friend who comes now sees the same", s.on_tray == was[0] and s.pack()[0] == was[1] and lie("tail_fat") == 6, [s.on_tray, was[0], lie("tail_fat"), s.pack()[0], was[1]])
 	t = s.basket()
 	check("the basket still stands there", t != null)
 	if t:

@@ -23,6 +23,7 @@ const MOVES := 0.35                                          # so long the shutt
 const FILLED := preload("res://market/filled.gd")
 const BAG := 0.64                                            # a bag of lentils beside the sack they stand in at the cart
 const WOOD := 0.038                                          # the top of a cutting board over its zero, and a hair
+const TAG := preload("res://market/tag.gd")
 const MODEL := "res://market/art/market.glb"
 const PAINT := "res://market/art/market.png"
 
@@ -58,9 +59,14 @@ static func _cards() -> void:
 		var kind := "ware_" + id
 		if Cards.all.has(kind):
 			continue
-		if w.has("gift"):
-			Cards.all[kind] = {called = w.called, model = "Tag", file = MODEL, paint = PAINT, mass = 0.12, sound = "wood", trug = true,
-				solid = [{box = Vector3.ZERO, half = Vector3(0.056, 0.039, 0.008)}], grips = [{edge = Vector2(0.056, 0.008), y = 0.0}]}
+		if Worth.tagged(id):
+			if w.has("tag") and not Cards.all.has(id):       # no such animal in the game
+				continue
+			var big: float = TAG.BIG if w.has("tag") else 1.0
+			Cards.all[kind] = {called = w.get("called", w.get("tag")), model = "Tag", file = MODEL, paint = PAINT, mass = 0.12, sound = "wood", trug = true,
+				solid = [{box = Vector3.ZERO, half = Vector3(0.056, 0.039, 0.008) * big}], grips = [{edge = Vector2(0.056, 0.008) * big, y = 0.0}]}
+			if w.has("tag"):
+				Cards.all[kind].merge({own = (TAG as Script).resource_path, sells = id})
 			continue
 		var thing := Worth.vessel(id)
 		if thing:
@@ -108,7 +114,7 @@ static func _as_ware(food: String) -> void:
 
 ## what it is once it is paid, "" if nothing of it is left in the hand: a station waits at the cart, and where nothing runs out the flask there is full
 static func paid_kind(id: String) -> String:
-	return "" if Worth.ware(id).has("gift") or Worth.vessel(id) and not Stock.counts else own_kind(id)
+	return "" if Worth.tagged(id) or Worth.vessel(id) and not Stock.counts else own_kind(id)
 
 
 ## what it is when it is yours

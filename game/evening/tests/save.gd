@@ -53,6 +53,8 @@ func _go_on() -> void:
 	var whole: Dictionary = k.whole()
 	var t1 := Time.get_ticks_usec()
 	Saved.write({game = Saved.game(), cart = e.to_keep(), whole = whole})
+	Saved.write_soon({game = Saved.game(), cart = e.to_keep(), whole = whole})
+	check("one that is written while the cooking goes on is the same", Saved.read().get("whole", {}).size() == whole.size() and Saved.there(), Saved.read().keys())
 	print("       whole() %.1f ms, writing %.1f ms, %d bytes" % [(t1 - t0) / 1000.0, (Time.get_ticks_usec() - t1) / 1000.0, FileAccess.get_file_as_bytes(Saved.dir + Saved.NAME).size()])
 	main.to_front()
 	await wait(0.3)

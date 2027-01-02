@@ -141,10 +141,20 @@ func place_for(it: Item, near: Vector3) -> Variant:
 
 # ------------------------------------------------------------ the heat
 
+var _lie := []                                              # what lies in there, as it was when it last looked
+var _looked := 1.0
+
+
 func _process(dt: float) -> void:
 	_now += dt
 	var pieces: Array[Food] = []
-	for it in oven.lying():
+	_looked += dt
+	if _looked > 0.1:                                        # everything in the kitchen is asked for that
+		_looked = 0.0
+		_lie = oven.lying()
+	for it: Variant in _lie:
+		if not is_instance_valid(it) or not it.shelved or it.carrier or it.inside:
+			continue
 		if it is Animal:
 			pieces.append_array((it as Animal).here())
 		elif takes(it):

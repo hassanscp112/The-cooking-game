@@ -233,7 +233,7 @@ func _forget(id: int) -> void:
 	for m: Dictionary in [tops, flows, streams, _bubbles, crusts]:
 		if m.has(id) and is_instance_valid(m[id]):           # the crust sits on the vessel and goes with it
 			m[id].queue_free()
-	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, fell, _rolls, crusts, _naps]:
+	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, fell, _rolls, _felt, crusts, _naps]:
 		m.erase(id)
 	slop.forget(id)
 	iron.forget(id)
@@ -1195,10 +1195,18 @@ static func shows(boil: float) -> float:
 	return pow(boil, 0.55)
 
 
+var _felt := {}                                               # number of a vessel -> [seconds since it was asked, how hot it is under it]
+
+
 func _warm(v: Item, b: Brew, dt: float) -> void:
 	if b.amount() < 1.0 or v.card.has("pool"):
 		return
-	var fire := fire_under(v)
+	var felt: Array = _felt.get_or_add(v.id, [99.0, 0.0])
+	felt[0] += dt
+	if felt[0] > 0.08:                                       # every fire in the camp is asked for that, and none changes faster
+		felt[0] = float(v.id % 5) * 0.004                       # not all of them in the same picture
+		felt[1] = fire_under(v)
+	var fire: float = felt[1]
 	_rolls[v.id] = move_toward(float(_rolls.get(v.id, fire)), smoothstep(SIMMERS * 0.7, 1.0, fire) * 0.85 + 0.15 if fire >= SIMMERS * 0.7 else 0.0, dt * 0.7)
 	var goal := lerpf(20.0, 100.0, pow(clampf(fire / SIMMERS, 0.0, 1.0), 0.4)) if fire > 0.0 else 20.0
 	if fire > 0.0 and b.heat < goal:

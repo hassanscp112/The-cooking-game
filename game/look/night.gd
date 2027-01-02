@@ -28,6 +28,8 @@ var ink: ShaderMaterial                                      # the outlines, so 
 var now := {}                                                # this hour's row of look/hours.gd
 var _hung: Array[OmniLight3D] = []
 var _lit: Array[ShaderMaterial] = []
+var _told := PackedVector4Array()                            # the people as these were told of them
+var _told_all := 0
 var _spots := {}                                             # those of them that stand in another place with its own pictures of the shade: material -> that place
 var _burns := []                                             # [material, what, how much, which lantern or -1]
 var _air := Environment.new()
@@ -349,11 +351,16 @@ func _process(dt: float) -> void:
 	_camp = g / f
 	var all := people.duplicate()
 	all.resize(12)
+	var where := Vector4(camp_at.x, camp_at.y + FIRE_HEIGHT, camp_at.z, _camp)
+	var same := all == _told and _told_all == _lit.size()     # who stands still throws the same shade as before
+	_told = all
+	_told_all = _lit.size()
 	for m in _lit:
 		m.set_shader_parameter("fire_light", Vector3(1.0, 0.50, 0.21) * 6.5 * f)
-		m.set_shader_parameter("camp_at", Vector4(camp_at.x, camp_at.y + FIRE_HEIGHT, camp_at.z, _camp))
-		m.set_shader_parameter("people", all)
-		m.set_shader_parameter("people_n", mini(people.size(), 12))
+		m.set_shader_parameter("camp_at", where)
+		if not same:
+			m.set_shader_parameter("people", all)
+			m.set_shader_parameter("people_n", mini(people.size(), 12))
 	# whoever steps out of the shade gets the sun on the hands
 	var eye := get_viewport().get_camera_3d()
 	if eye:

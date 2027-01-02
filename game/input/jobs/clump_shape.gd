@@ -3,7 +3,8 @@ extends HandJob
 ## hands take some of it out and roll it between them, the longer the more. Meanwhile to the side: it gets longer, a little roll. Towards you: flat, a patty.
 ## Away from you: round again. Let go, and it is in your hand. A short click takes the bowl, and so does a quick pull. See dough/clumps.gd
 
-const WAIT := 0.20               # seconds without a movement, and the hands go in
+const WAIT := 0.20               # seconds without a movement, and the hands go there. Until then neither moves: a short click only takes what lies there, and a hand that is already rushing off would shoot through the bowl
+const GETS_THERE := 0.24         # seconds until they are over it
 const GOES := 0.018              # metres moved before that: then it is the bowl one wants to move
 const DIGS := 0.34               # seconds in there
 const FIRST := 28.0              # grams that come out first
@@ -29,6 +30,7 @@ var _base: TurnoverForm
 var _shown := Vector3.ONE
 var _id := -1
 var _left := Transform3D()
+var _from := Transform3D()      # where the hand rested, seen from the cook
 var _turn := 0.0
 
 
@@ -148,16 +150,21 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	match _state:
 		BEGINS:
 			_sum += drag
-			if _sum.length() * 0.55 > GOES and not _let:            # it was the bowl they wanted
+			if _sum.length() * 0.55 > GOES and not _let and _t <= WAIT:            # it was the bowl they wanted
 				_state = DONE
 				f._start_take.call_deferred(_hit if is_instance_valid(_hit) else _v)
 				return h.aim
-			if _t > WAIT:
+			if _t > WAIT + GETS_THERE:
 				_state = DIGS_IN
 				_t = 0.0
 				Sfx.play("squish", _v.global_position, 0.5, 0.9)
 				Sfx.buzz(10)
-			return _pair(_rim() + Vector3.UP * 0.02, 0.055, 0.5)
+			var there := _pair(_rim() + Vector3.UP * 0.02, 0.055, 0.5)
+			var here := f.cook.global_frame()
+			if _t <= WAIT:
+				_from = here.affine_inverse() * h.aim
+				return h.aim
+			return (here * _from).interpolate_with(there, smoothstep(0.0, 1.0, (_t - WAIT) / GETS_THERE))      # all the way, or the hand leaps as far as its goal does
 		DIGS_IN:
 			var in_ := sin(PI * clampf(_t / DIGS, 0.0, 1.0))
 			if _t > DIGS * 0.6 and _grams == 0.0:
@@ -230,7 +237,7 @@ func _palm(p: Vector3, side: float, back: Vector3) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
-	if _state == DONE or _state == BEGINS and _t < 0.10:
+	if _state == DONE or _state == BEGINS and _t <= WAIT:
 		return null
 	var o := f.other()
 	o.mood = f.hand().mood
@@ -247,14 +254,14 @@ func _away() -> void:
 
 func end(moved: float, seconds: float) -> void:
 	_let = true
-	if _state == BEGINS:
+	if _state == BEGINS and _t <= WAIT:
 		_state = DONE
 		if seconds < 0.24 and moved < 0.03 and is_instance_valid(_v):
 			f._start_take.call_deferred(_hit if is_instance_valid(_hit) else _v)
 
 
 func busy() -> bool:
-	return _state in [DIGS_IN, ROLLS, WAITS]
+	return _state in [DIGS_IN, ROLLS, WAITS] or _state == BEGINS and _t > WAIT
 
 
 func grabs() -> Item:

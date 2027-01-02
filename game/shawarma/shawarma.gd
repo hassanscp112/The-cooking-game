@@ -229,6 +229,7 @@ func _begin() -> void:
 			_beside[t.stones] = t
 			_beside[t.wheel] = t
 	_next = STACKS + STUMPS.size()
+	_as_kept()
 
 
 ## `mix`: which line of MIX, -1 for an empty bar. It has been turning over a good fire for so many seconds, whatever burns there just now
@@ -319,8 +320,11 @@ func _say_lay(i: int, id: int) -> void:
 	_lay(clampi(i, 0, STUMPS.size() - 1), id, true)
 
 
-## the host sees to it that there is always a stack of each
+## The host sees to it that there is always a stack of each. Where food runs out nobody does: then one cuts the next one off a piece of meat oneself
+## (cutting/sheets.gd), and lays it there
 func _stock(dt: float) -> void:
+	if Stock.counts:
+		return
 	for i in _lies.size():
 		var it := kitchen.thing(_lies[i]) if _lies[i] >= 0 else null
 		if _lies[i] < 0 or it and it.shelved:
@@ -403,6 +407,10 @@ func home_of(it: Item, at: Vector3) -> Variant:
 				return r
 		return null
 	var kinds := (it as Slices).kinds
+	if Stock.counts:
+		var to := _stump_for(it, at)
+		var on := on_stump(to) if to >= 0 else null
+		return null if to < 0 else _stump(to) * Transform3D(Basis(), Vector3(0, on.kinds.size() * Roll.THICK if on else 0.0, 0))
 	var best := 0
 	for i in STUMPS.size():
 		if _lies[i] >= 0 and i % 2 == int(kinds.count(Roll.CHICKEN) * 2 > kinds.size()) and (_lies[best] < 0 or best % 2 != i % 2 or
@@ -411,8 +419,60 @@ func home_of(it: Item, at: Vector3) -> Variant:
 	return _stump(best) * Transform3D(Basis(), Vector3(0, Slices.MOST * Roll.THICK, 0))
 
 
+## the stack that lies ready there, or null
+func on_stump(i: int) -> Slices:
+	var s := kitchen.thing(_lies[i]) as Slices if _lies[i] >= 0 else null
+	return s if s and s.shelved and s.holders.is_empty() else null
+
+
+## The nearest stump that is free, or has a stack of the same meat on it with room for these too. -1: none
+func _stump_for(it: Slices, at: Vector3) -> int:
+	var best := -1
+	for i in STUMPS.size():
+		if not kitchen.has_node(STUMPS[i][0]):
+			continue
+		var on := on_stump(i)
+		if on and (on.kinds.size() + it.kinds.size() > Slices.MOST or is_bird(on) != is_bird(it)):
+			continue
+		if best < 0 or _stump(i).origin.distance_to(at) < _stump(best).origin.distance_to(at):
+			best = i
+	return best
+
+
+static func is_bird(s: Slices) -> bool:
+	return s.kinds.count(Roll.CHICKEN) * 2 > s.kinds.size()
+
+
+## On every device: these slices lie on that stump now, alone or on top of those that lay there
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_rests(i: int, id: int) -> void:
+	var s := kitchen.thing(id) as Slices
+	if s == null or i < 0 or i >= STUMPS.size() or not kitchen.has_node(STUMPS[i][0]):
+		return
+	var on := on_stump(i)
+	if on and on != s:
+		on.holds((on.kinds + s.kinds).slice(0, Slices.MOST))
+		if kitchen.host():
+			kitchen.vanish(s, true)
+		return
+	_lies[i] = id
+	s.global_transform = Transform3D(s.global_basis.orthonormalized(), _stump(i).origin)
+	s.home = s.global_transform
+	s.reset_physics_interpolation()
+	s.shelve(true)
+
+
 ## and there it is now: slices become part of the stack that lies there
 func laid(it: Item, h: Hand) -> void:
+	if it is Slices and Stock.counts:
+		var to := _stump_for(it, it.global_position)
+		Sfx.play("slap", it.global_position, 0.4, 0.7)
+		kitchen.release(h)
+		if to >= 0:
+			if _friends():
+				_say_rests.rpc(to, it.id)
+			_say_rests(to, it.id)
+		return
 	if it is Slices:
 		Sfx.play("slap", it.global_position, 0.4, 0.7)
 		kitchen.vanish(it, true)
@@ -1024,9 +1084,54 @@ func _calm(s: Seat) -> bool:
 	return not _falling.any(func(f: Dictionary) -> bool: return f.seat == s.number) and not _ribbons.values().any(func(r: Ribbon) -> bool: return r.seat == s.number and r.age < 0.6)
 
 
+## what one can still shave off the rolls, for those who order
+func ready_foods() -> Array:
+	var out := []
+	for s in seats:
+		if s.roll.kinds.size() >= ENOUGH and not s.away:
+			out.append("marinated_chicken" if s.roll.kinds.count(Roll.CHICKEN) * 2 > s.roll.kinds.size() else "marinated_beef")
+	return out
+
+
+const ENOUGH := 8                            # slices: a few wraps
+
+
+## The save: where food runs out the rolls, what lies in the pans, and the stacks on their stumps stay as they were. Else all of it begins anew with the game
+func keep() -> Dictionary:
+	if not Stock.counts or seats.is_empty():
+		return {}
+	return {rolls = seats.map(func(s: Seat) -> PackedByteArray: return s.roll.pack()), pans = seats.map(func(s: Seat) -> PackedByteArray: return s.pile.pack()),
+		stumps = range(STUMPS.size()).map(func(i: int) -> PackedByteArray: return on_stump(i).kinds if on_stump(i) else PackedByteArray())}
+
+
+func kept(w: Dictionary) -> void:
+	_kept = w if Stock.counts else {}
+	if seats:
+		_as_kept()
+
+
+var _kept := {}                              # spit and tower may have to be built first
+
+
+func _as_kept() -> void:
+	var w := _kept
+	_kept = {}
+	for s in seats:
+		if s.number < w.get("rolls", []).size():
+			s.roll.unpack(w.rolls[s.number])
+			s.pile.unpack(w.pans[s.number])
+			_show_pile(s)
+	for i in STUMPS.size() if w.has("stumps") else 0:
+		if on_stump(i):
+			if w.stumps[i].is_empty():
+				kitchen.vanish(on_stump(i))
+			else:
+				on_stump(i).holds(w.stumps[i])
+
+
 ## who comes late asks for the rolls by itself: with them the kitchen would not fit into one message
 func pack() -> Array:
-	return [here, _lies, seats.map(func(s: Seat) -> Array: return [s.away, _lies_at(s), s.moves])]
+	return [here, range(STUMPS.size()).map(func(i: int) -> int: return _lies[i] if on_stump(i) else -1), seats.map(func(s: Seat) -> Array: return [s.away, _lies_at(s), s.moves])]
 
 
 ## the place that was said for it

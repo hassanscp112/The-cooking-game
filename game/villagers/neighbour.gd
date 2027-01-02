@@ -78,7 +78,9 @@ func _process(dt: float) -> void:
 		if _away <= 0.0:
 			_away = 1.0
 			if _is_day():
+				far_off = true
 				_is_there_already()
+				far_off = false
 	if visible:
 		visible = not inside                                             # begin() may have sent it home just now
 	if visible:

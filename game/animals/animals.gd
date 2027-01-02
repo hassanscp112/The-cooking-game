@@ -361,7 +361,11 @@ func _soaks() -> void:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	for a: Variant in all:
 		if soups and is_instance_valid(a) and a.shelved and not a.afloat and a.seat_on == null and a.holders.is_empty() and a.card.get("flat") == null:
+			if a.get_meta("no_pot", Vector3.INF) == a.global_position:      # nobody puts a pot round it while it lies there
+				continue
 			var v := kitchen.vessel_at(a.global_transform * (a.card.solid[0].box as Vector3), a)
+			if v == null:
+				a.set_meta("no_pot", a.global_position)
 			if v and v.holders.is_empty() and soups.wet(v) and AnimalPots.under(a) == v:
 				a.shelve(false)
 				_swim(a, v, soups)
@@ -492,8 +496,14 @@ func _process(dt: float) -> void:
 		_sizzles(dt)
 	_looks -= dt
 	if _looks < 0.0:
+		var since := 0.2 - _looks                               # a slow machine gets here later
 		_looks = 0.2
+		var st := kitchen.get_node_or_null("Stock") as Stock
+		for s: Array in AnimalCart.SLOTS if st else []:          # so many of each there are at most, see Stock.pile()
+			st.pile(s[0], s[0], cart, AnimalCart.SLOTS.filter(func(o: Array) -> bool: return o[0] == s[0]).size())
 		_fold()
+		if Stock.counts and kitchen.host():
+			_counts(since)
 		_count_big()
 		if kitchen.host():
 			_soaks()
@@ -504,15 +514,65 @@ func _process(dt: float) -> void:
 	if not kitchen.host():
 		return
 	all = all.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
-	for i in _gone.size():
+	for i in 0 if Stock.counts else _gone.size():
 		_gone[i] = _gone[i] + dt if _slot_free(i) else 0.0
 		if _gone[i] > SOON and all.size() < MOST and not _something_lies_at(cart.slot(i).origin):
 			_gone[i] = 0.0
 			_new_one(i)
 
 
+## Where food runs out nobody brings another one by himself: each of them has a tag at the butcher's (Worth.WARES), and when that is paid it lies here. Not before
+## your eyes, as long as it can be helped
+func _counts(dt: float) -> void:
+	var st := kitchen.get_node_or_null("Stock") as Stock
+	if st == null:
+		return
+	var late := false
+	var here := Vector2(cart.global_position.x, cart.global_position.z)
+	var seen := kitchen.cooks.values().any(func(c: Cook) -> bool: return c.place.distance_to(here) < NEAR)
+	for kind: String in st.piles:
+		if st.piles[kind].node != cart:
+			continue
+		var old: bool = st.piles[kind].told                     # as a save or the host says
+		var lie := all.filter(func(a: Variant) -> bool: return is_instance_valid(a) and not a.is_queued_for_deletion() and a.kind == kind and _lies_here(a))
+		var n := st.missing(kind, lie.size())
+		while n < 0:
+			n += 1
+			_goes(lie.pop_back())
+			st.brought(kind, -1)
+		late = late or n > 0
+		if n > 0 and (old or _unseen > HIDES or not seen):
+			for i in AnimalCart.SLOTS.size():
+				if n > 0 and AnimalCart.SLOTS[i][0] == kind and _slot_free(i) and not _something_lies_at(cart.slot(i).origin):
+					n -= 1
+					_new_one(i)
+					st.brought(kind, 1)
+	_unseen = _unseen + dt if late and seen else 0.0
+
+
+const NEAR := 7.0
+const HIDES := 30.0                          # so many seconds somebody may stand there before it comes all the same
+var _unseen := 0.0
+
+
+## raw and whole, in its place on the cart
+func _lies_here(a: Animal) -> bool:
+	return a.holders.is_empty() and a.seat_on == null and a.is_new() and range(AnimalCart.SLOTS.size()).any(func(i: int) -> bool: return AnimalCart.SLOTS[i][0] == a.kind and a.global_position.distance_to(cart.slot(i).origin) < 0.12)
+
+
+func _goes(a: Animal) -> void:
+	all.erase(a)
+	for l: Variant in a.limbs:
+		if is_instance_valid(l) and l.on_body == a:
+			kitchen.vanish(l)
+	kitchen.vanish(a)
+
+
+## Something that somebody left there. Not the legs of the bird beside it, which lies where it belongs
 func _something_lies_at(p: Vector3) -> bool:
-	return kitchen.items.any(func(it: Item) -> bool: return it.holders.is_empty() and it.global_position.distance_squared_to(p) < 0.04)
+	return kitchen.items.any(func(it: Item) -> bool:
+		var of: Variant = it.on_body if it is Limb else it
+		return it.holders.is_empty() and it.global_position.distance_squared_to(p) < 0.04 and not (of is Animal and _lies_here(of)))
 
 
 ## Raw ones that only lie there are drawn in one go. Whoever has the blade in hand sees their parts, and so does everybody once something was cut
@@ -747,10 +807,7 @@ func tidy() -> void:
 		if i and a.shelved and a.is_new():
 			seen.append(i[0])
 			continue
-		for l: Variant in a.limbs:
-			if is_instance_valid(l) and l.on_body == a:
-				kitchen.vanish(l)
-		kitchen.vanish(a)
+		_goes(a)
 	care.loose.clear()
 	for i in AnimalCart.SLOTS.size():
 		if not i in seen:

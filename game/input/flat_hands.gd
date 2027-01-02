@@ -194,7 +194,7 @@ func _init() -> void:
 				_more = j
 			if j.either():
 				_either.append(j)
-			if j.get_script().get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "fits_back"):
+			if j.get_script().get_script_method_list().filter(func(m: Dictionary) -> bool: return m.name == "fits_back").size() > 1:      # its own, and the one of HandJob that says no
 				_backs.append(j)
 	var end := jobs.filter(func(j: HandJob) -> bool: return j.last())
 	for j in end:

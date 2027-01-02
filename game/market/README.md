@@ -13,7 +13,7 @@ One motion each: press on a thing and a kilo of it is in your basket, press agai
 | `../input/jobs/a_market_take.gd` | press on a thing, its heap, its slate or a station on its ropes: into the basket, without one into the hand. Every press takes one more, R puts one back |
 | `../input/jobs/a_market_take_full.gd` | both hands full and no basket: a grey ring says so, and nothing is dropped |
 | `../input/jobs/a_market_buy.gd` | the counter: hold and all is laid down, paid and back on your arm. An `EasyJob`, so its ring is the one of the carts and the camp |
-| `sound/`, `art/` | the bell and its recording (`SOURCES.md`), purse, coins, tags |
+| `sound/`, `art/` | the bell and its recording (`SOURCES.md`), purse, coins, tags; `tags.png` are the animals' |
 | `../shops/`, `../villagers/keeper.gd` | the rooms and who stands behind the counter. `Market` puts both together, on every device |
 
 ## How it works
@@ -37,6 +37,7 @@ One motion each: press on a thing and a kilo of it is in your basket, press agai
 - A bag, a jug or a flask: what is in it is part of its shape and comes from `art/full.png`. A new one is a line in `tools/art/market_full.py`.
 - Something that is used up at a station, and has no crate in the pantry (eggs, butter, the mortar's spices, charcoal): `station` in its line, and `brings` if one box fills many vessels. See `stock/README.md`.
 - A station: `gift = "<id>"` and `called = "Tea kettle"` (the word under the dot at its tag) in its line, and `tag_<id>`, `rope_<id>`, `price_<id>` in the room. Travelers stop bringing it by themselves.
+- A whole animal: `tag = "Sheep"` in its line, `station = "Animals"`, and its silhouette in `tools/art/market_tags.py` (`python3 tools/art/market_tags.py game/market/art`). Its tag leans in an empty box at the butcher's and on no wall, and the animal comes to the meat cart (`stock/README.md`). Only for a camp that has the meat cart. `Worth.tagged(id)` is true for it and for stations.
 - Another place later on (larger village, town, capital): open its shops with `open_stall`. Give a gift `shop = true` when it moves into one.
 - Never: a price that changes with time, something drawn by lot, something owed.
 - The village lies on a hill. Ask `Item.near_ground(place, up)` whether something lies on the ground, never its `y`.

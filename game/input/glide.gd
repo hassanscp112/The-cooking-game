@@ -109,7 +109,7 @@ func reach(goal: Transform3D, left: float, dt: float) -> void:
 	if _step == 1:
 		_step = 2
 		_e = x.origin - _g.origin
-		_ev = v - gv
+		_ev = (v - gv).limit_length((_e.length() * 4.0 + 0.35) / maxf(left, dt))      # a hand that was rushing off somewhere else would swing far past it first, and through the table
 		_r = _turned(x.basis * _g.basis.inverse())
 		_rv = w - gw
 	if left <= dt * 1.01:

@@ -1207,6 +1207,9 @@ func _physics_process(dt: float) -> void:
 			o.angular_velocity *= 1.0 - minf(0.5, 5.0 * dt)
 
 
+var _turns := []                                               # numbers of the vessels that are still to be looked at this time
+
+
 func _process(dt: float) -> void:
 	_now += dt
 	_sing(dt)
@@ -1221,10 +1224,13 @@ func _process(dt: float) -> void:
 		_scatter()
 	if _look > 0.4:
 		_look = 0.0
-		for id: int in beds:
+		_turns = beds.keys()                                     # one of them in each picture, all at once is a hitch on a weak phone
+		_rinse()
+	elif _turns:
+		var id: int = _turns.pop_back()
+		if beds.has(id) and kitchen.thing(id):
 			_tend(kitchen.thing(id), beds[id])
 			_mark(kitchen.thing(id), beds[id])
-		_rinse()
 	_tell += dt
 	if _tell > 0.1:
 		_tell = 0.0
