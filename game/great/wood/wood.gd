@@ -1,0 +1,214 @@
+class_name GreatWood
+extends ForestFloor
+## The whole first forest, 6.6 x 6.6 km. Nothing of it is stored but what a place needs to be made: the land's ground to a metre, its water, its damp,
+## its trees and ways (one file, 20 MB). WoodMaker (tools/art/great/wood/maker, C++) makes the pieces of 32 m from that beside the picture, just ahead
+## of whoever rides, always the same ones at the same place. What the floor looks like, and how a piece is put up, is all ForestFloor's.
+const LAND := "res://assets/great/wood/first.land"
+const MIDDLE := Vector2i(2494, 4950)                         # the engine's zero, in metres from the land's north-west corner
+const KINDS := [["fern", 4], ["sapling", 7], ["sedge", 3], ["sorrel", 4], ["grass", 4], ["toad", 3], ["twig", 3], ["leaf", 4], ["pebble", 4], ["stone", 7], ["roots", 9], ["shelf", 2]]      # as maker.h numbers them
+enum { INFO = 1, LAYERS, MORE, HIGH, MOSS, MOSS_AT, CROWDS, SUBS, ROWS, TREES, TREE_ROWS, O_HIGH, O_LAYERS, O_SPOT, O_RUN, O_INFO, STEMS }
+var maker: RefCounted
+var size := 0                                                # metres a side
+var made := {near = [0, 0, 0], far = [0, 0, 0]}              # how many pieces, microseconds of one core for all of them, for the longest
+var late := 0                                                # pieces that were not there yet when they ought to have been seen
+var _names: PackedStringArray = []
+var _ground_of := {}                                         # Vector2i: the heights of a piece, asked before it stood there
+var _count := Mutex.new()
+
+
+## the add-on lies beside the game's file, or, while one works on it, where build.sh puts it
+static func found() -> RefCounted:
+	if not ClassDB.class_exists("WoodMaker"):
+		for p: String in ["res://great/wood/wood_maker.gdextension", ProjectSettings.globalize_path("res://great/wood").path_join("../../../tools/art/great/wood/build/wood_maker.gdextension"), OS.get_environment("WOOD_MAKER")]:
+			if p != "" and FileAccess.file_exists(p) and GDExtensionManager.load_extension(p) == GDExtensionManager.LOAD_STATUS_OK:
+				break
+	return ClassDB.instantiate("WoodMaker")
+
+
+func _land() -> void:
+	for k: Array in KINDS:
+		for i: int in k[1]:
+			_names.append("%s_%d" % [k[0], i])
+	maker = found()
+	var f := FileAccess.open(LAND, FileAccess.READ)
+	var many := f.get_32()
+	var parts := []
+	for i in many:
+		parts.append([f.get_32(), f.get_32(), f.get_32(), f.get_32(), f.get_32()])      # which, which square, bytes unpacked, bytes packed, from where
+	for p: Array in parts:
+		f.seek(p[4])
+		var b := f.get_buffer(p[3]).decompress(p[2], FileAccess.COMPRESSION_ZSTD) if p[2] else PackedByteArray()
+		if p[0] == 0:
+			size = int(b.decode_double(0))
+		maker.take({1: 21, 2: 22}.get(p[0], p[0]), b)
+	told = {x0 = 0, z0 = 0, stems = [], logs = [], fords = []}
+	_layers(Image.FORMAT_RGF)
+
+
+func _want(p: Vector3) -> void:
+	var here := Vector2i(floori(p.x / 32.0), floori(p.z / 32.0))
+	var away := func(at: Vector2i) -> float: return Vector2(maxf(maxf(at.x * 32.0 - p.x, p.x - at.x * 32.0 - 32.0), 0.0), maxf(maxf(at.y * 32.0 - p.z, p.z - at.y * 32.0 - 32.0), 0.0)).length()
+	for at: Vector2i in tiles.keys():
+		var t: Dictionary = tiles[at]
+		var d: float = away.call(at)
+		for k: String in ["near", "far"]:
+			if t[k] == 2 and d > (FAR_LOADS if k == "far" else NEAR_LOADS) + FORGET:
+				_forget(at, k)
+		if t.far == 0 and t.near == 0:
+			tiles.erase(at)
+	if _tasks.size() >= 4:
+		return
+	if here != _from:                                        # which places there are round it, the nearest first
+		_from = here
+		_ring.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return away.call(here + a) < away.call(here + b))
+	for o: Vector2i in _ring:
+		var at := here + o
+		var d: float = away.call(at)
+		if d > FAR_LOADS + 32.0:
+			break
+		for k: String in ["far", "near"]:
+			if d >= (FAR_LOADS if k == "far" else NEAR_LOADS) or (tiles.has(at) and tiles[at][k] != 0):
+				continue
+			if not tiles.has(at):
+				tiles[at] = {walked = true, far = 0, near = 0, far_nodes = [], near_nodes = []}
+			tiles[at][k] = 1
+			var box := {at = at, kind = k}
+			_tasks[WorkerThreadPool.add_task((_read_far if k == "far" else _read_near).bind(box), k == "near")] = box
+			if _tasks.size() >= 4:
+				return
+
+
+var _from := Vector2i(1 << 30, 0)
+var _ring: Array[Vector2i] = _round()
+
+
+static func _round() -> Array[Vector2i]:
+	var o: Array[Vector2i] = []
+	for z in range(-8, 9):
+		for x in range(-8, 9):
+			o.append(Vector2i(x, z))
+	return o
+
+
+# ---------------------------------------------------------------- beside the picture
+
+## the maker's answer: how many parts, for each its name, from where, how many bytes
+func _asked(at: Vector2i, what: int, kind: String) -> Dictionary:
+	var t := Time.get_ticks_usec()
+	var b: PackedByteArray = maker.make(at.x * 32 + MIDDLE.x, at.y * 32 + MIDDLE.y, what)
+	t = Time.get_ticks_usec() - t
+	_count.lock()
+	made[kind][0] += 1
+	made[kind][1] += t
+	made[kind][2] = maxi(made[kind][2], t)
+	_count.unlock()
+	var o := {}
+	for i in b.decode_s32(0):
+		var from := b.decode_s32(8 + i * 12)
+		o[b.decode_s32(4 + i * 12)] = b.slice(from, from + b.decode_s32(12 + i * 12))
+	return o
+
+
+func _read_far(box: Dictionary) -> void:
+	var o := _asked(box.at, 2, "far")
+	box.high = Image.create_from_data(132, 132, false, Image.FORMAT_RGF, o[O_HIGH])
+	box.layers = Image.create_from_data(66, 66, false, Image.FORMAT_RGBA8, o[O_LAYERS])
+	box.spot = Image.create_from_data(66, 66, false, Image.FORMAT_RGBA8, o[O_SPOT])
+	box.run = Image.create_from_data(66, 66, false, Image.FORMAT_RG8, o[O_RUN])
+	box.ground = (o[O_HIGH] as PackedByteArray).to_float32_array()
+	box.info = (o[O_INFO] as PackedByteArray).to_float32_array()
+	box.stems = (o[STEMS] as PackedByteArray).to_float32_array() if o[STEMS] else PackedFloat32Array()
+	var heads := (o[TREES] as PackedByteArray).to_int32_array() if o[TREES] else PackedInt32Array()
+	var rows := (o[TREE_ROWS] as PackedByteArray).to_float32_array() if o[TREE_ROWS] else PackedFloat32Array()
+	box.squares = {}
+	for i in range(0, heads.size(), 5):
+		var where: Vector2i = box.at * 2 + Vector2i(heads[i + 1], heads[i + 2])
+		if not box.squares.has(where):
+			box.squares[where] = {}
+		box.squares[where][heads[i]] = rows.slice(heads[i + 3] * 20, (heads[i + 3] + heads[i + 4]) * 20)
+
+
+func _read_near(box: Dictionary) -> void:
+	var o := _asked(box.at, 1, "near")
+	var info := (o[INFO] as PackedByteArray).to_float32_array()
+	box.told = {n = 258, base = info[0], low = info[1], top = info[2], step = info[3], leaves = _all}
+	box.layers = Image.create_from_data(258, 258, false, Image.FORMAT_RGBA8, o[LAYERS])
+	box.more = Image.create_from_data(258, 258, false, Image.FORMAT_RGBA8, o[MORE])
+	box.high = Image.create_from_data(258, 258, false, Image.FORMAT_RGH, o[HIGH])
+	box.crowds = []
+	if o[CROWDS]:
+		var c := (o[CROWDS] as PackedByteArray).to_int32_array()
+		var c_box := (o[CROWDS] as PackedByteArray).to_float32_array()
+		var s := (o[SUBS] as PackedByteArray).to_int32_array()
+		var s_box := (o[SUBS] as PackedByteArray).to_float32_array()
+		var rows := (o[ROWS] as PackedByteArray).to_float32_array()
+		for i in range(0, c.size(), 12):                       # kind, coats of moss, first, how many, its small squares from, how many of them, and their box
+			var where: Array = [c[i + 2], c[i + 3]] if c[i + 1] else [0, 0, c[i + 3]]
+			for q in range(i + 6, i + 12):
+				where.append(c_box[q])
+			if not c[i + 1]:
+				var subs := []
+				for q in range(c[i + 4] * 8, (c[i + 4] + c[i + 5]) * 8, 8):
+					subs.append([s[q], s[q + 1], s_box[q + 2], s_box[q + 3], s_box[q + 4], s_box[q + 5], s_box[q + 6], s_box[q + 7]])
+				where.append(subs)
+			box.crowds.append([_names[c[i]] + ("_coat" if c[i + 1] else ""), where, rows.slice(c[i + 2] * 20, (c[i + 2] + c[i + 3]) * 20), c[i + 1]])
+	var index := (o[MOSS] as PackedByteArray).to_int32_array() if o[MOSS] else PackedInt32Array()
+	var from := (o[MOSS_AT] as PackedByteArray).to_int32_array()
+	box.moss = []
+	for q in 16:
+		box.moss.append(index.slice(from[q], from[q + 1]))
+	box.baked = {}
+
+
+const _all := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+
+# ---------------------------------------------------------------- and into the scene
+
+func _arrived(box: Dictionary) -> void:
+	if box.kind == "far":
+		var t: Dictionary = tiles[box.at]
+		t.info = box.info
+		t.ground = box.ground
+		t.stems = box.stems
+		_ground_of.erase(box.at)
+		_jobs.append(func() -> void:
+			var l := layer_of(box.at.x, box.at.y)
+			for k: String in ["high", "spot", "layers", "run"]:
+				(layers_[k] as Texture2DArray).update_layer(box[k], l))
+	super(box)
+
+
+func _lowest(x0: float, z0: float) -> Vector3:
+	var i: PackedFloat32Array = tiles[Vector2i(roundi(x0 / 32.0), roundi(z0 / 32.0))].info
+	return Vector3(i[0], i[1], i[2])
+
+
+## the ground of a piece, every quarter of a metre: height, and how high over the water. A piece that doesn't stand there yet is made at once
+func _of(at: Vector2i) -> PackedFloat32Array:
+	if tiles.has(at) and tiles[at].has("ground"):
+		return tiles[at].ground
+	if not _ground_of.has(at):
+		late += 1
+		if _ground_of.size() > 40:
+			_ground_of.clear()
+		_ground_of[at] = (_asked(at, 2, "far")[O_HIGH] as PackedByteArray).to_float32_array()
+	return _ground_of[at]
+
+
+func _between(p: Vector2, part: int) -> float:
+	var at := Vector2i((p / 32.0).floor())
+	var g := _of(at)
+	var q := (p - at * 32.0) * 4.0 + Vector2(1.5, 1.5)          # two dots of the neighbours lie before the first
+	var i := int(q.x)
+	var j := int(q.y)
+	var k := (j * 132 + i) * 2 + part
+	return lerpf(lerpf(g[k], g[k + 2], q.x - i), lerpf(g[k + 264], g[k + 266], q.x - i), q.y - j)
+
+
+func high(p: Vector2) -> float:
+	return _between(p, 0)
+
+
+func over(p: Vector2) -> float:
+	return _between(p, 1)

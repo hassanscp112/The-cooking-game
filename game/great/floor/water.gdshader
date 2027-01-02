@@ -6,7 +6,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_dis
 uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D waves : filter_linear_mipmap, repeat_enable, hint_default_black;
-uniform sampler2D run_map : filter_linear, repeat_disable;      // which way it runs; 0.5, 0.5: it stands
+uniform sampler2DArray run_map : filter_linear, repeat_disable;      // which way it runs; 0.5, 0.5: it stands
 varying vec3 at;
 
 void vertex() {
@@ -43,7 +43,7 @@ void fragment() {
 	if (bed_.g > 0.10) {
 		discard;
 	}
-	vec4 s = textureLod(spot, clamp(in_spot(at.xz), 0.001, 0.999), 0.0);
+	vec4 s = textureLod(spot, in_spot(at.xz), 0.0);
 	float deep = max(-bed_.g, 0.0);
 	float rush = smoothstep(0.35, 0.85, s.a);
 	float t = TIME;
