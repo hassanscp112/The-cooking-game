@@ -37,6 +37,13 @@ def _sheet(path, cut, tones, rib, wide, grow):
         todo.sort(key=lambda x: x[0])
         for z, what, p, q, w in todo:
             p = np.asarray(p) * n
+            if isinstance(what, tuple):                        # a berry of that colour, w its half width: darker to its rim, with a little light on it
+                from PIL import ImageDraw
+                pen, half, hue = ImageDraw.Draw(im), w * n, np.array(what) * g.uniform(.85, 1.15)
+                for f, light, o in ((1., .45, 0.), (.84, .80, .05), (.62, 1.05, .13), (.20, 2.1, .36)):
+                    c = np.clip(hue * light + (.10 if f < .3 else 0), 0, 1) * 255
+                    pen.ellipse([p[0] - half * (f + o), p[1] - half * (f + o), p[0] + half * (f - o), p[1] + half * (f - o)], fill=(*(int(q) for q in c), 255))
+                continue
             if what in ('line', 'cone'):
                 from PIL import ImageDraw
                 q = np.asarray(q) * n
@@ -161,6 +168,95 @@ def hornbeam(path):
                 for o in (-1, 1):
                     todo.append((.80 + .01 * j, 'fruit', q, a + o * .75, .036 * k * (1 - .06 * j)))
     _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet011'), 1.1, (1, 4, 5)), ([.275, .365, .125], [.47, .50, .22]), 2.1, (.86, 1.08), twigs)
+
+
+def _spurs(g, todo, small, one, many=4, fruit=None, size=.014, bunch=(1, 3), spread=1.15, share=.5):
+    """a stiff twig with short side twigs, and on all of them little spurs that carry a few leaves each, between them thorns. fruit: colours of its berries"""
+    def spur(p, a, z):
+        m = int(g.integers(many - 1, many + 2))
+        for i in range(m):
+            b = a + ((i + g.uniform(.2, .8)) / m * 2 - 1) * spread
+            todo.append((z + .3 * g.random(), 'leaf', p, b, one * g.uniform(.72, 1.15)))
+        if fruit and g.random() < share:
+            for i in range(int(g.integers(bunch[0], bunch[1] + 1))):
+                b = a + g.normal(0, .9)
+                q = p + np.array([np.cos(b), -np.sin(b)]) * g.uniform(.022, .050)
+                todo.append((.80, 'line', p, q, .0026))
+                todo.append((.96 + .01 * i, fruit[g.integers(len(fruit))], q, None, size * g.uniform(.85, 1.12)))
+
+    def twig(p, a, long, thick, deep):
+        k = max(3, int(round(long / .062)))
+        q = np.array(p, float)
+        for i in range(k):
+            side = 1 if i % 2 else -1
+            b = a + side * .16 + g.normal(0, .05)
+            e = q + np.array([np.cos(b), -np.sin(b)]) * long / k
+            t = (i + 1) / k
+            todo.append((.02 if deep else .01, 'line', q, e, thick * (1 - .6 * t)))
+            q = e
+            far = .36 * np.interp(t, [0, .15, .45, .8, 1], [.5, .9, 1., .7, .25]) * g.uniform(.7, 1.1)
+            if not deep and i < k - 1 and far > .10 and g.random() < .85:
+                twig(q, a + side * g.uniform(.7, 1.1), far, thick * .6, 1)
+            else:
+                spur(q, a + side * g.uniform(.5, 1.1), .3 * g.random())
+            if g.random() < .6:
+                c = a - side * g.uniform(1.0, 1.5)
+                todo.append((.55, 'cone', q, q + np.array([np.cos(c), -np.sin(c)]) * .032, .0035))
+        spur(q, a, .5)
+    twig((.5, 1.), np.pi / 2 + g.normal(0, .06), .86, .010, 0)
+
+
+def _squat(cut, high):
+    """the same leaves, only so high for their width"""
+    return [np.asarray(Image.fromarray((a * 255).astype('u1'), 'RGBA').resize((a.shape[1], max(8, int(a.shape[0] * high)))), float) / 255 for a in cut]
+
+
+def hawthorn(path):
+    """small lobed leaves: an oak's (the same scan), but as broad as long and a third as big. Dark red haws in twos and threes"""
+    from functools import partial
+    _sheet(path, _squat(_leaves(SCANS.replace('beech', 'oak-green'), 1., (1, 2)), .70), ([.205, .305, .100], [.32, .36, .11]), 1.2, (.86, 1.08), partial(_spurs, one=.082, many=4, fruit=[(.56, .075, .045), (.62, .13, .05), (.50, .26, .06)], size=.0135, bunch=(1, 3), share=.20))
+
+
+def blackthorn(path):
+    """small oval leaves (ambientCG LeafSet022, CC0) close along black twigs, and sloes: blue black with a bloom on them"""
+    from functools import partial
+    _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-rainforest/LeafSet022'), 1., (0, 3)), ([.235, .320, .125], [.38, .40, .14]), 1.3, (.80, 1.), partial(_spurs, one=.088, many=4, fruit=[(.16, .20, .33), (.13, .16, .27), (.22, .27, .38)], size=.0165, bunch=(1, 2), spread=.95, share=.42))
+
+
+def bramble(path):
+    """three or five toothed leaflets on one stalk (ambientCG LeafSet015, CC0), dark green, some already red; berries green, red and black in one bunch"""
+    def cane(g, todo, small):
+        one = .175
+        a = np.pi / 2 + g.normal(0, .08)
+        q = np.array([.5, 1.])
+
+        def leaf(p, b, z, five):
+            long = g.uniform(.085, .15)
+            e = p + np.array([np.cos(b), -np.sin(b)]) * long
+            todo.append((z - .05, 'line', p, e, .0045))
+            for o, k in ((0, 1.12), (1.20, .92), (-1.20, .92)) + (((2.0, .66), (-2.0, .66)) if five else ()):
+                f = e if abs(o) < .1 else p + (e - p) * .96
+                todo.append((z + (.03 if o == 0 else .0), 'leaf', f, b + o + g.normal(0, .08), one * k * g.uniform(.9, 1.08)))
+        k = 6
+        for i in range(k):
+            side = 1 if i % 2 else -1
+            b = a + side * .10
+            e = q + np.array([np.cos(b), -np.sin(b)]) * .58 / k
+            todo.append((.0, 'line', q, e, .010 * (1 - .4 * i / k)))
+            todo.append((.1, 'cone', e, e + np.array([np.cos(a + side * 1.9), -np.sin(a + side * 1.9)]) * .018, .0035))
+            q = e
+            if i:
+                leaf(q, a + side * g.uniform(.65, 1.15), .2 + .1 * i, g.random() < .4)
+        leaf(q, a + .12, .9, True)
+        for j in range(int(g.integers(5, 9)) if g.random() < .8 else 0):      # a bunch of berries beside its tip
+            b = a + .9 + g.normal(0, .55)
+            p = q + np.array([np.cos(b), -np.sin(b)]) * g.uniform(.05, .15)
+            todo.append((.97, 'line', q, p, .003))
+            kind = ((.10, .05, .09), (.10, .05, .09), (.42, .06, .07), (.30, .34, .12))[g.integers(4)]
+            for o in range(7):                                 # each is a heap of small ones
+                c = p + (np.array([np.cos(o * 1.047), np.sin(o * 1.047)]) * .0085 if o < 6 else 0)
+                todo.append((.98 + .001 * o, kind, c, None, .0070))
+    _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet015'), .3), ([.215, .300, .110], [.40, .20, .10]), 1.5, (.80, .98), cane)
 
 
 def oak(path):
