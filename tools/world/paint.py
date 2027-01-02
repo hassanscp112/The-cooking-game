@@ -69,7 +69,7 @@ def paint(w, month=6):
     rock = step(rough, 190, 420) * step(Zs, 900, 2200); im = mix(im, (122, 113, 103), rock * .7)
     # snow that stays in the warmest month, ice
     peak = warm - np.clip(Z - Zs, -900, 1500) * .0062; snow = step(-peak, -3.6, -.4)
-    if fine and 'ice' in more: snow = np.maximum(snow, step(G(half(more['ice']), .7 * BIG) + 12 * n3, 20, 90))
+    if fine and 'ice' in more: thick = G(half(more['ice']), .7 * BIG); snow = np.maximum(snow, step(thick * (1 + .25 * n3), 15, 90))
     elif w.has('glacier'): snow = np.maximum(snow, step(U(w.get('glacier')), 30, 150))
     im = mix(im, (236, 240, 244), snow)
     # light from the north-west
