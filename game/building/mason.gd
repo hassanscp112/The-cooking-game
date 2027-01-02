@@ -100,7 +100,7 @@ static func lump(p: HousePlan, w: int, k: int, stones: HousePen, lime: HousePen,
 				if a < from or a >= to:
 					continue
 				var id := 10000 * (w * 2 + int(inner)) + 100 * r + int(c[3])
-				var turn := HousePlan.T.foot + 90.0 * clampf(1.0 - (-line(p, r, a) + 0.1 * p.luck(30, id)) / 1.3, 0.0, 1.0)
+				var turn := HousePlan.T.foot + 90.0 * clampf(1.0 - (-line(p, r, a) + 0.1 * p.luck(30, id)) / 0.75, 0.0, 1.0)
 				stones.now = Vector2(came.call("s%d" % id), turn)
 				if ends and b - a > 0.56:                        # too much for one: a stone, and then the one at the end
 					var m := a + (b - a) * 0.48
@@ -267,7 +267,7 @@ static func _corner(p: HousePlan, pen: HousePen, r: int, came: Callable) -> void
 	var low := line(p, r + 1, 0.0)
 	var high := line(p, r, 0.0) - low
 	var id := 90000 + r
-	pen.now = Vector2(came.call("q%d" % r), HousePlan.T.foot + 90.0 * clampf(1.0 + line(p, r, 0.0) / 1.3, 0.0, 1.0))
+	pen.now = Vector2(came.call("q%d" % r), HousePlan.T.foot + 90.0 * clampf(1.0 + line(p, r, 0.0) / 0.75, 0.0, 1.0))
 	var j := 0.013
 	var out := 0.014 + 0.018 * p.luck(66, r)
 	var turn := Basis(Vector3.UP, 0.05 * (p.luck(67, r) - 0.5)) * Basis(Vector3.RIGHT, 0.04 * (p.luck(68, r) - 0.5))
@@ -306,7 +306,7 @@ static func _lime(p: HousePlan, pen: HousePen, place: Transform3D, w: int, from:
 		var n := place.basis * Vector3(0, 0, -1.0 if inner else 1.0)
 		for j in rows:
 			var y := deep * (1.0 - float(j) / (rows - 1))
-			pen.now = Vector2(came, HousePlan.T.foot + 90.0 * clampf(1.0 + y / 1.3, 0.0, 1.0))
+			pen.now = Vector2(came, HousePlan.T.foot + 90.0 * clampf(1.0 + y / 0.75, 0.0, 1.0))
 			for i in wide:
 				var s := lerpf(a, to, float(i) / (wide - 1))
 				var b := 0.0 if (i == 0 and first_) or j == rows - 1 else 0.008 * p.bumps.get_noise_2d(s * 7.0 + w * 31.0, y * 7.0 + float(inner) * 9.0) - 0.003
@@ -334,7 +334,7 @@ static func _lime(p: HousePlan, pen: HousePen, place: Transform3D, w: int, from:
 		first = pen.at.size()
 		for j in rows:
 			var y := deep * (1.0 - float(j) / (rows - 1))
-			pen.now = Vector2(came, HousePlan.T.foot + 90.0 * clampf(1.0 + y / 1.3, 0.0, 1.0))
+			pen.now = Vector2(came, HousePlan.T.foot + 90.0 * clampf(1.0 + y / 0.75, 0.0, 1.0))
 			for i in 6:
 				var z := -HousePlan.THICK * i / 5.0
 				var q := place * Vector3(to, y, z)

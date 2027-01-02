@@ -7,6 +7,7 @@ var wood := ForestFloor.new()
 var cam := Camera3D.new()
 var house := House.new()
 var bare := false
+var clearing: HouseClearing
 const PLACE := Vector2(24.5, -51.0)
 const YAW := 2.50
 
@@ -85,6 +86,9 @@ func _do(w: PackedStringArray, out: String) -> void:
 			house.took = {}
 			if not bare:
 				wood.see(cam, true)
+				if clearing == null:
+					clearing = HouseClearing.new(wood, house)
+				clearing.tidy()
 			RenderingServer.render_loop_enabled = true
 			for i in 3:
 				await get_tree().process_frame

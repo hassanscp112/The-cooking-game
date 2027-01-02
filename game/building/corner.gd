@@ -11,9 +11,9 @@ var wood := ForestFloor.new()
 var cam := Camera3D.new()
 var house := House.new()
 var clearing: HouseClearing
-var at := Vector2(20.0, -43.6)
+var at := Vector2.ZERO
 var yaw := 0.0
-var pitch := -0.02
+var pitch := 0.03
 var feet_y := 0.0
 var up_ := 0.0
 var fall := 0.0
@@ -73,7 +73,10 @@ func _ready() -> void:
 	m.vertex_color_use_as_albedo = true
 	cord.material_override = m
 	cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	yaw = atan2(at.x - PLACE.x - 0.5, at.y - PLACE.y + 0.8)
+	var from := house.transform * Vector3(-4.3, 0, -5.3)          # before the corner, both walls in sight
+	var to := house.transform * Vector3(1.3, 0, 1.2)
+	at = Vector2(from.x, from.z)
+	yaw = atan2(from.x - to.x, from.z - to.z)
 	feet_y = wood.high(at)
 	_eye()
 	wood.see(cam, true)
@@ -96,7 +99,14 @@ func _ready() -> void:
 	add_child(point)
 	_sounds()
 	talks = "talk" in OS.get_cmdline_user_args()
+	if "small" in OS.get_cmdline_user_args():
+		_small()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _small() -> void:
+	pix.veiled = not pix.veiled
+	wood.visible = not pix.veiled
 
 
 func _sounds() -> void:
@@ -169,7 +179,8 @@ func _input(e: InputEvent) -> void:
 				var full := get_window().mode == Window.MODE_FULLSCREEN
 				get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
 			KEY_F9:                                              # hands.py: small pictures go quicker, big ones are for looking at
-				pix.veiled = talks and not pix.veiled
+				if talks:
+					_small()
 			KEY_SPACE:
 				if up_ <= 0.0:
 					fall = 3.4
@@ -357,11 +368,14 @@ func _process(dt: float) -> void:
 			done = 1e6
 	if done != house.done:
 		house.done = done if done < HousePlan.T.all else 1e6
+	var t0 := Time.get_ticks_usec()
 	wood.see(cam)
+	var t1 := Time.get_ticks_usec()
 	looked -= dt
 	if looked < 0.0:
 		looked = 0.25
 		clearing.tidy()
+	var t2 := Time.get_ticks_usec()
 	var p := house.plan
 	if held:
 		var lim := HousePlan.TALL if held == "up" else HousePlan.LONG
@@ -370,7 +384,7 @@ func _process(dt: float) -> void:
 	else:
 		hint.text = "" if over == "" else "hold the left mouse button and pull it higher or lower" if over == "up" else "hold the left mouse button and pull it longer or shorter"
 	if talks:
-		print("AT %.3f %.3f %.3f EYE %.4f %.4f OVER %s HELD %s LONG %.3f %.3f TALL %.3f DONE %.0f MS %.1f" % [cam.position.x, cam.position.y, cam.position.z, yaw, pitch, over if over else "-", held if held else "-", p.long[0], p.long[1], p.tall, minf(done, 9999.0), dt * 1000.0])
+		print("AT %.3f %.3f %.3f EYE %.4f %.4f OVER %s HELD %s LONG %.3f %.3f TALL %.3f DONE %.0f SEE %.1f TIDY %.1f AT_ALL %d DRAWN %d MADE %.1f WAITED %.1f MS %.1f" % [cam.position.x, cam.position.y, cam.position.z, yaw, pitch, over if over else "-", held if held else "-", p.long[0], p.long[1], p.tall, minf(done, 9999.0), (t1 - t0) / 1000.0, (t2 - t1) / 1000.0, Time.get_ticks_msec(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), house.lasted.x, house.lasted.y, dt * 1000.0])
 	help.text = "WASD walk   Shift fast   look at a wall's end or the straw's edge, hold the left mouse button and pull\nB builds it from the ground up   mouse wheel: the work by hand, back and on   F last panels finished or not   G other stones and beams\n1 morning   2 midday   3 evening   4 dusk   N night   F11 full screen   H hide this   Esc mouse, again: quit\n%d pictures a second" % Engine.get_frames_per_second()
 
 

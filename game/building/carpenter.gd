@@ -152,7 +152,10 @@ static func wall(p: HousePlan, pen: HousePen, w: int, came: Callable) -> void:
 		for k in 2:                                              # nails above and below, never side by side
 			var j := id + 200 + i * 4 + k
 			peg(p, pen, place, posts[i] + (0.035 if k == 0 else -0.03), HousePlan.SILL * (0.36 if k == 0 else 0.62), o, j)
+			var now := pen.now
+			pen.now.y = HousePlan.T.plate + 4.0                        # these hold the plate, so they come after it
 			peg(p, pen, place, posts[i] + (-0.035 if k == 0 else 0.03), top - HousePlan.PLATE * (0.36 if k == 0 else 0.66), o, j + 50)
+			pen.now = now
 	# the plate on top of them
 	pen.now = Vector2(came.call("plate%d" % w), HousePlan.T.plate + w * 2)
 	var plate := 0.20

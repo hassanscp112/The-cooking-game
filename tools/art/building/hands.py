@@ -8,14 +8,20 @@ from PIL import Image
 out, pack = sys.argv[1], sys.argv[2]
 start = ["godot", "--main-pack", pack] if pack.endswith((".exe", ".pck")) else ["godot", "--path", pack, "res://building/corner.tscn"]
 log = out + "/log.txt"
-g = subprocess.Popen(start + ["--audio-driver", "Dummy", "--resolution", "1280x720", "--position", "0,0", "--", "talk"], stdout=open(log, "w"), stderr=subprocess.STDOUT)
+g = subprocess.Popen(start + ["--audio-driver", "Dummy", "--resolution", "1280x720", "--position", "0,0", "--", "talk", "small"], stdout=open(log, "w"), stderr=subprocess.STDOUT)
 d = display.Display(); root = d.screen().root
+d.change_keyboard_control(auto_repeat_mode=X.AutoRepeatModeOff); d.sync()      # a slow picture must not turn one press into ten
 bad = []
 
 
+def large(yes):                                              # the program draws small while it is steered, and its real picture when one is kept
+    while (says()["drawn"] > 400000) != yes: key("F9", 1); time.sleep(.05); key("F9", 0); pictures(3)
+
+
 def grab(name):
+    large(True); pictures(1)
     a = root.get_image(0, 0, 1280, 720, X.ZPixmap, 0xffffffff)
-    Image.frombytes("RGB", (1280, 720), a.data, "raw", "BGRX").save(f"{out}/{name}.png")
+    Image.frombytes("RGB", (1280, 720), a.data, "raw", "BGRX").save(f"{out}/{name}.png"); large(False)
 
 
 def says():
@@ -24,7 +30,7 @@ def says():
     if not l:
         return None
     w = l[-1].split()
-    return dict(n=len(l), x=float(w[1]), y=float(w[2]), z=float(w[3]), yaw=float(w[5]), pitch=float(w[6]), over=w[8], held=w[10], a=float(w[12]), b=float(w[13]), tall=float(w[15]), done=float(w[17]))
+    return dict(n=len(l), x=float(w[1]), y=float(w[2]), z=float(w[3]), yaw=float(w[5]), pitch=float(w[6]), over=w[8], held=w[10], a=float(w[12]), b=float(w[13]), tall=float(w[15]), done=float(w[17]), drawn=int(w[25]), t=int(w[23]))
 
 
 def pictures(n):
@@ -35,7 +41,7 @@ def pictures(n):
 
 def fake(kind, k): xtest.fake_input(d, kind, k); d.sync()
 def key(k, down): fake(X.KeyPress if down else X.KeyRelease, d.keysym_to_keycode(XK.string_to_keysym(k)))
-def tap(k): key(k, 1); pictures(2); key(k, 0); pictures(2)
+def tap(k): key(k, 1); time.sleep(.05); key(k, 0); pictures(3)
 def button(b, down): fake(X.ButtonPress if down else X.ButtonRelease, b)
 
 
@@ -60,7 +66,7 @@ def world(x, z): return C[0] + x * math.cos(YAW) + z * math.sin(YAW), C[1] - x *
 
 def go(x, z, near=.35):
     key("w", 1)
-    for i in range(80):
+    for i in range(400):
         s = says()
         if math.hypot(x - s["x"], z - s["z"]) < near: break
         turn(at(x, s["y"], z)[0], -0.05); pictures(1)

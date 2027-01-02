@@ -13,7 +13,8 @@ var done := 1e6:
 		_tell("done", v)
 var quiet := true                                            # the first time nothing settles, it has always stood there
 var news := {}                                               # what came new with the last build: stone, wood, straw. For the ear
-var took := {}                                               # milliseconds, for the checks
+var took := {}                                               # milliseconds, for the checks: each lump,
+var lasted := Vector2.ZERO                                   # and the last build from the wish to the new house, and how much of that the picture had to wait
 var _clock := 0.0
 var _came := {}
 var _lumps := {}                                             # name: [what it was made from, its nodes]
@@ -104,6 +105,7 @@ var _drawn: HousePlan                                        # the drawing that 
 var _task := -1
 var _again := false
 var _from := 0.0                                             # the clock when the work began
+var _since := 0
 
 
 ## the whole house as it is drawn, right now
@@ -125,6 +127,7 @@ func _start() -> void:
 	_again = false
 	_drawn = plan.copy()
 	_from = _clock
+	_since = Time.get_ticks_usec()
 	_jobs.clear()
 	_keep = {}
 	_order()
@@ -195,6 +198,7 @@ func _make(i: int) -> void:
 
 ## puts the new lumps in the old ones' places
 func _hang() -> void:
+	var t := Time.get_ticks_usec()
 	news = {}
 	for j in _jobs:
 		var nodes := []
@@ -244,6 +248,7 @@ func _hang() -> void:
 			for n: Node3D in _lumps[name_][1]:
 				n.position.y = _drawn.tall - _lumps[name_][2]
 	_jobs.clear()
+	lasted = Vector2(Time.get_ticks_usec() - _since, Time.get_ticks_usec() - t) / 1000.0
 	built.emit(news)
 
 
