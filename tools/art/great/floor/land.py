@@ -362,12 +362,12 @@ sorrelish = np.clip(smooth(.0, .8, 1.1 * moss + .6 * foot + .35 * noise(1.5, 61)
 grassish = np.clip(smooth(.42, .8, sky + .22 * noise(1.3, 62)) * smooth(.08, .3, shore) * (1 - trod * 1.2) * (1 - .8 * bar), 0, 1)
 young = np.clip(smooth(.1, 1.0, noise(4, 63) + .5 * sky) * smooth(.5, 1, shore) * (1 - trod * 2), 0, 1)
 counts = {}
-counts["fern"] = sow("fern", 190, S_(fernish), .22, bunch=(4, .55), big=(.7, 1.4), lie=.35)
+counts["fern"] = sow("fern", 270, S_(fernish), .22, bunch=(4, .55), big=(.7, 1.4), lie=.35)
 counts["sapling"] = sow("sapling", 120, S_(young), .10, bunch=(4, .6), big=(.6, 1.5), kinds=7)
 counts["sedge"] = sow("sedge", 110, lambda x, z: 3 * sample(smooth(1.3, .3, shore) * smooth(.10, .2, shore) * (1 - bar * .6), x, z), .10, big=(.8, 1.25), kinds=3, lie=.3)
-counts["sorrel"] = sow("sorrel", 1100, S_(sorrelish), .07, bunch=(11, .26), big=(.8, 1.25), lie=.9, sink=.004)
+counts["sorrel"] = sow("sorrel", 1600, S_(sorrelish), .07, bunch=(11, .26), big=(.8, 1.25), lie=.9, sink=.004)
 counts["grass"] = sow("grass", 950, S_(grassish), .05, bunch=(9, .25), big=(.7, 1.25), lie=.5)
-counts["toad"] = sow("toad", 14, lambda x, z: sample(np.clip(beside * moss, 0, 1), x, z), .05, big=(.7, 1.1), kinds=3)
+counts["toad"] = sow("toad", 22, lambda x, z: sample(np.clip(2.5 * beside + .5 * foot, 0, 1) * (1 - trod) * smooth(.3, .6, shore), x, z), .05, bunch=(3, .22), big=(.7, 1.1), kinds=3)
 # twigs: along the storm's way, none over another
 for _ in range(900):
     x, z = rnd.uniform(-16, 16, 2)
@@ -471,6 +471,9 @@ def ivy():
     return F.join(wood), F.join(green)
 
 
+STEMS = []                                                   # what one can walk into
+
+
 def wood_round():
     """the trees farther out, until the haze has them: (x, z, thick, kind). 300 a hectare, thick and thin ones, never in the water or the camp"""
     put = [(a, b, c) for a, b, c, _, _ in TREES]
@@ -486,6 +489,7 @@ def wood_round():
         if ground(x, z) < water(x, z) + .25 or any((x - a) ** 2 + (z - b) ** 2 < (1.3 + 2.6 * (c + t)) ** 2 for a, b, c in put):
             continue
         put.append((x, z, t)); out.append((x, z, t))
+    STEMS.extend([(a, b, c) for a, b, c in put if max(abs(a), abs(b)) < 18])
     return out
 
 
@@ -625,7 +629,7 @@ M4 = lambda T: nd.zoom(T, .25, order=1)
 flow = np.stack(np.gradient(-nd.gaussian_filter(np.where(under, W - H, 0), 8)), 0)
 Image.fromarray((np.stack([M4(sky), M4(occ), M4(np.clip(-shore / 4, 0, 1)), M4(rush)], -1).clip(0, 1) * 255).astype("uint8")).save(OUT + "/spot.png")
 h16 = ((H + 8) / 16 * 65535).clip(0, 65535)
-told.update(wide=WIDE, middle=MIDDLE, level=LEVEL, trees=[list(map(float, t[:3])) for t in TREES], log=[LP[0].tolist(), LP[-1].tolist()], stones=[list(map(float, s[:3])) for s in STONES[:8]], n=N, height=give(H.astype(np.float32), "<f4"))
+told.update(wide=WIDE, middle=MIDDLE, level=LEVEL, trees=[list(map(float, t[:3])) for t in TREES], log=[LP[0].tolist(), LP[-1].tolist()], stems=[[float(q[0]), float(q[1]), float(q[2])] for q in STEMS], stones=[list(map(float, s[:3])) for s in STONES[:8]], n=N, height=give(H.astype(np.float32), "<f4"))
 open(OUT + "/floor.bin", "wb").write(b"".join(blob))
 json.dump(told, open(OUT + "/floor.json", "w"))
 print({k: len(v) for k, v in crowds.items()})

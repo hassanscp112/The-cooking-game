@@ -44,6 +44,12 @@ vec3 from_sky(vec3 face, float open) {
 	return mix(wood_down, wood_up, face.y * 0.5 + 0.5) * mix(leafy * 0.50, vec3(1.0), open);
 }
 
+/// an unshaded material in Compatibility writes straight into the picture: its light has to be turned into picture values first
+vec3 shown(vec3 c) {
+	c = max(c, vec3(0.0));
+	return mix(c * 12.92, pow(c, vec3(1.0 / 2.4)) * 1.055 - 0.055, step(vec3(0.0031), c));
+}
+
 float noise_dot(vec2 p) {
 	return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715))));
 }

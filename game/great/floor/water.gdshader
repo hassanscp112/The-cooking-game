@@ -33,7 +33,7 @@ void fragment() {
 	vec3 b = textureLod(waves, vec2(q.x * 0.9 + 0.3, q.y * 0.5 - t * 0.17), 0.0).rgb - 0.5;
 	vec3 c = textureLod(waves, vec2(q.x * 1.7 + 0.6, q.y * 0.8 - t * 0.42), 0.0).rgb - 0.5;
 	vec2 tilt = (a.xy + b.xy) * mix(0.10, 0.30, rush) + c.xy * rush * 0.55;
-	float drop = wood_wet.y;
+	float drop = max(wood_wet.y, 0.07 * smoothstep(0.3, 0.7, wood_wet.x));      // after the rain the leaves still drip
 	if (drop > 0.01) {                                         // rings of the rain
 		vec2 cell = floor(p * 3.0);
 		vec2 r = fract(sin(vec2(dot(cell, vec2(12.9, 78.2)), dot(cell, vec2(39.3, 11.1)))) * 43758.5453);
@@ -56,12 +56,12 @@ void fragment() {
 	float thick = max(under - mine, 0.0) * length(VERTEX) / mine;
 	vec3 bed = textureLod(picture, uv, 0.0).rgb;
 	float open = near ? s.r : 0.6;
-	vec3 murk = vec3(0.060, 0.072, 0.046) * (wood_up * 0.8 * open + wood_sun * 0.12);
+	vec3 murk = shown(vec3(0.030, 0.038, 0.023) * (wood_up * 0.8 * open + wood_sun * 0.12));
 	bed = mix(murk, bed * exp(-thick * vec3(0.42, 0.40, 0.75)), exp(-thick * 0.62));
 	// what it mirrors
 	vec3 way = reflect(-see, face);
 	way.y = abs(way.y) + 0.02;
-	vec3 mirrored = mix(wood_air, wood_up * vec3(0.50, 0.62, 0.42), smoothstep(0.05, 0.6, way.y)) * mix(0.7, 1.15, open);
+	vec3 mirrored = shown(mix(wood_air, wood_up * vec3(0.26, 0.36, 0.18), smoothstep(0.05, 0.6, way.y)) * mix(0.7, 1.15, open));
 	vec3 v = (VIEW_MATRIX * vec4(way, 0.0)).xyz;
 	float step_ = 0.16;
 	vec3 at_ = VERTEX;
@@ -87,12 +87,12 @@ void fragment() {
 	// sun on the folds, and white water
 	float gate = sun_through(at);
 	float glint = pow(max(dot(reflect(-see, face), wood_sun_to), 0.0), 180.0);
-	col += wood_sun * gate * glint * 0.8;
+	col += wood_sun * gate * glint * 0.6;
 	float white = smoothstep(0.17, 0.30, c.z + b.z * 0.8) * rush * smoothstep(0.0, 0.07, thick);
 	white += smoothstep(0.045, 0.0, thick) * (0.25 + 0.45 * rush) * step(0.0, c.z + 0.12);
-	vec3 foam = vec3(0.62, 0.64, 0.58) * (wood_up * 0.55 * (0.5 + 0.5 * open) + wood_sun * 0.35 * gate);
+	vec3 foam = shown(vec3(0.40, 0.42, 0.37) * (wood_up * 0.55 * (0.5 + 0.5 * open) + wood_sun * 0.35 * gate));
 	col = mix(col, foam, clamp(white, 0.0, 1.0) * 0.62);
 	vec4 air = air_to(at, CAMERA_POSITION_WORLD);
-	ALBEDO = mix(col, air.rgb, air.a);
+	ALBEDO = mix(col, shown(air.rgb), air.a);
 	ALPHA = smoothstep(0.0, 0.015, thick);
 }

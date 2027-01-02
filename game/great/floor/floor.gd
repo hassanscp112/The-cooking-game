@@ -126,6 +126,7 @@ func _ready() -> void:
 		m.set_shader_parameter("gaps", gaps)
 		m.set_shader_parameter("spot", spot)
 	_sheet("sky", -100, gaps, spot)
+	_rain()
 	_beams = _sheet("beams", 110, gaps, spot)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -192,6 +193,32 @@ func show_hour() -> void:
 	sun.visible = to.y > 0.02
 	if to.y > 0.02:
 		sun.look_at_from_position(Vector3.ZERO, -to, Vector3.FORWARD if absf(to.y) > 0.95 else Vector3.UP)
+
+
+## Rain in streaks, and long after it the drops that the leaves let go, one here, one there. The box of them goes along with the eye.
+func _rain() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	mm.mesh = q
+	mm.instance_count = 1400
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	for i in 1400:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), float(i) / 1400.0))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://great/floor/rain.gdshader")
+	m.render_priority = 105
+	m.set_shader_parameter("spot", picture("spot"))
+	n.material_override = m
+	n.extra_cull_margin = 16384.0
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
 
 
 ## how high the ground is at a place
@@ -268,7 +295,7 @@ func _crowd(name: String, where: Array, m: ShaderMaterial, reach: float, kind: S
 	q.multimesh = mm
 	q.material_override = m
 	q.visibility_range_end = reach + (34.0 if kind in ["trunk", "bough"] else 8.0)
-	if kind in ["bough", "leaf", "sorrel", "toad", "twig"]:      # the roof's shade is a picture, and nobody sees that of something flat
+	if kind in ["bough", "leaf", "sorrel", "toad", "twig", "grass", "sedge"]:      # the roof's shade is a picture, and nobody sees that of something flat
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(q)
 

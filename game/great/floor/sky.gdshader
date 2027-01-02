@@ -10,5 +10,5 @@ void fragment() {
 	vec3 way = normalize(mat3(INV_VIEW_MATRIX) * v.xyz);
 	float s = max(dot(way, wood_sun_to), 0.0);
 	vec3 low = wood_air + wood_glow * pow(s, 3.0);
-	ALBEDO = mix(low, max(wood_up * vec3(0.80, 0.90, 0.95), low), smoothstep(0.02, 0.5, way.y)) + wood_sun * 0.25 * pow(s, 300.0);
+	ALBEDO = shown(mix(low, max(wood_up * vec3(0.55, 0.64, 0.66), low), smoothstep(0.02, 0.5, way.y)) + wood_sun * 0.25 * pow(s, 300.0));
 }
