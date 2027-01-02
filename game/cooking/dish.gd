@@ -71,7 +71,10 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	var parts := []
 	var together := []
 	for o in kitchen.riders(thing):
-		var one := {}
+		var one := _whole(kitchen, o)                            # a burger on a plate is a burger, not only the bun that lies on it
+		if one:
+			parts.append(one)
+			continue
 		if o.card.get("food", false):
 			together.append(all.bite(o))
 			continue
@@ -81,6 +84,12 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	if together:
 		parts.push_front(sum({bites = together}))
 	return {} if parts.is_empty() else parts[0] if parts.size() == 1 else plate(parts)
+
+
+static func _whole(kitchen: Kitchen, o: Item) -> Dictionary:
+	var b := kitchen.get_node_or_null("Burger") as Burgers
+	var said := b.eats(o) if b else {}
+	return sum(said) if said else {}
 
 
 ## food lies on it: a little oil or juice that ran onto the plate along with it doesn't make it a soup

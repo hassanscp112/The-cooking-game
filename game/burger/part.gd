@@ -23,6 +23,9 @@ var cards := {
 		solid = [{wall = [[0.182, 0.0044], [0.190, 0.0066], [0.1955, 0.0125]], thick = 0.005, floor = 0.0042}], grips = [{rim = 0.200, y = 0.010}]},
 	smasher = {model = "Press", file = IRON, paint = PAINT, mass = 1.1, sound = "iron", solid = [{can = 0.0, to_y = 0.0165, r = 0.0555}, {bar = Vector3(0.046, 0.0565, 0), to = Vector3(-0.046, 0.0565, 0), r = 0.0135}],
 		grips = [{bar = Vector3(0.026, 0.0565, 0), to = Vector3(-0.026, 0.0565, 0), r = 0.0137, back = Vector3(0, 1, 0), diag = 0.0, any = true}]},
+	# mince that is salted and mixed already, see input/jobs/burger_ball.gd. The kebab's bowl, smaller
+	mince_bowl = {own = "res://kebab/basin.gd", model = "Basin", file = "res://kebab/kebab.glb", paint = "res://kebab/kebab.png", size = 0.72, ready = true, mass = 0.9, sound = "wood", tint = Color.WHITE, two = true,
+		solid = [{wall = [[0.0576, 0.0115], [0.090, 0.0288], [0.105, 0.0576]], thick = 0.0086, floor = 0.010}], grips = [{rim = 0.1123, y = 0.040}]},
 	patty = {own = "res://burger/patty.gd", mass = 0.1, sound = "flop", food = true, goes_in = true, palm = true, solid = [{can = 0.0, to_y = 0.05, r = 0.030}], grips = [{ball = Vector3(0, 0.028, 0), r = 0.028}],
 		eaten = {how = "bite", sound = "grab", loud = 0.3}},
 	bun_bottom = {model = "BunBottom", file = FOODS, food = true, goes_in = true, mass = 0.045, sound = "soft", solid = [{can = 0.0, to_y = 0.021, r = 0.056}], grips = [{edge = Vector2(0.058, 0.058), y = 0.010}], palm = true,
@@ -41,9 +44,10 @@ var shapes := {
 	bun_bottom = {from = 0.0000, to = 0.0211, volume = 2.197e-04, spine = [Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595), Vector3(0.0000, 0.0000, 0.0595)]},
 	cheese_block = {from = -0.0666, to = 0.0666, volume = 1.038e-03, spine = [Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448), Vector3(0.0000, 0.0448, 0.0448)]},
 }
-## in the pantry: whole buns, and a block of cheese to cut slices from
+## Beside the iron, within arm's reach of it: whole buns, and slices of cheese. In the pantry the block of cheese, for whoever cuts slices or cubes of his own
 var crates := {
-	bun_bottom = {by = "end_right", at = Vector3(1.31, -0.4, 0), under = 3, places = [[-0.060, 0.052, -0.008, 0, 24, 4], [0.062, 0.053, 0.010, 0, 150, -4]],
-		heap = {like = "bun_top", many = [[2, 1, 0.012, 0.122, 0.0]], turn = 180.0, tip = 8.0, high = 0.050}},
-	cheese_block = {rack = Vector2(4.38, 2), bare = [[0.094, -0.089, 0.0]]},
+	bun_bottom = {by = "stoves", at = Vector3(0.910, 0.262, 0), half = Vector3(0.136, 0.044, 0.084), stays = true, places = [[-0.061, 0.050, -0.002, 0, 24, 3], [0.061, 0.051, 0.003, 0, 150, -3]],
+		heap = {like = "bun_top", many = [[2, 1, 0.010, 0.122, 0.0]], turn = 180.0, tip = 5.0, high = 0.048}},
+	cheese_block = {rack = Vector2(4.38, 2), bare = [[0.094, -0.089, 0.0]], also = ["cheese_slices"]},
+	cheese_slices = {card = "cheese_block", own = "res://burger/slices.gd", by = "stoves", at = Vector3(0.694, 0.284, 4), stays = true},
 }

@@ -2,6 +2,7 @@ extends HandJob
 ## The turner. Press in the pan and move: its blade goes over the iron, pushes everything along and scrapes off what sticks.
 ## A click on a piece: the blade slides under it, the wrist turns, and it lies on its other side.
 ## Press on a piece and hold still: up it comes, with all that lies on the blade. Then point where it should go and press again.
+## Meat that is done on both sides, or has something lying on it, is what one wants to take off: there the click lifts it, and holding turns it over.
 
 const MOUSE := 0.50              # metres for a movement as high as the picture
 const SLIPS := 0.09              # a click whose mouse slips so far is a click all the same
@@ -35,6 +36,7 @@ var _one := false                # it is over one wide piece: a patty, an egg, a
 var _on := Vector3.ZERO          # where it lay when the button went down
 var _which := -1                 # its number
 var _wide := 0.0                 # and so wide it is
+var _off := false                # a click takes this one off the iron
 
 
 func _frying() -> Frying:
@@ -42,7 +44,18 @@ func _frying() -> Frying:
 
 
 func title() -> String:
-	return "lay" if _laden() else "flip once" if _clicks() else "turn"
+	return "lay" if _laden() else "turn" if not _clicks() else "take off" if _off else "flip once"
+
+
+## Meat on the iron that isn't brown below yet: how it is, and nothing that sounds like "do it now". A click turns it all the same
+func says() -> String:
+	var p := meant_one() as Patty
+	return "%s, %s" % [Names.of(p), p.word()] if p and not _off and p.word() in Patty.WAITS else ""
+
+
+## what holding does instead, until it was done once
+func more() -> String:
+	return "" if _laden() or not _clicks() or f.done.has("held off" if not _off else "held over") else "Hold to lift" if not _off else "Hold to flip"
 
 
 func meant_one() -> Item:
@@ -115,6 +128,12 @@ func _aim(v: Item, p: Vector3) -> void:
 	_one = first != null and first.flat >= WIDE and not first.wet      # a raw egg is stirred, not turned
 	_wide = first.flat if first else 0.0
 	_which = first.id if first else -1
+	_off = first != null and _comes_off(f.cook.kitchen.thing(first.id))
+
+
+func _comes_off(it: Item) -> bool:
+	var b := f.cook.kitchen.get_node_or_null("Burger") as Burgers
+	return it is Patty and (it as Patty).through() or b != null and it != null and b.towers.all.has(it.id)
 
 
 ## Where the blade waits: over small ones, but before a wide piece, at its near edge. So one sees it, and sees what a click will do
@@ -215,7 +234,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			elif _over:
 				_go_under(FLIP)
 			elif _t > HOLDS:
-				_go_under(LIFT)
+				f.done["held over" if _off else "held off"] = true
+				_go_under(FLIP if _off else LIFT)
 			# until it is clear what is meant it waits a finger above the food
 			return _pose(_at, 0.022 if _one else lerpf(0.045, 0.020 if _bits(0.03).size() else 0.0, minf(1.0, _t / 0.10)), 0.0)
 		PUSH:
@@ -288,7 +308,7 @@ func _flip() -> Transform3D:
 	var s := (_t - SLIDES) / TURNS
 	if not _did and s > 0.10:
 		_did = true
-		f.done[title()] = true
+		f.done["flip once"] = true
 		_frying().turn(_pan, _under, _pose(_at, 0.0, 0.0).basis.z * _side)
 		Sfx.buzz(12)
 	_roll = _side * 2.3 * smoothstep(0.0, 0.42, s) * (1.0 - smoothstep(0.55, 1.0, s))
@@ -303,6 +323,7 @@ func _lift() -> Transform3D:
 		return _slide_in(_t / SLIDES / 1.5)
 	if not _did:
 		_did = true
+		f.done["take off"] = true
 		var t: Tumble = _frying().pans[_pan.id]
 		var it := f.hand().held
 		var blade := _pose(_at, _high, 0.0)
@@ -394,7 +415,7 @@ func _lay() -> Transform3D:
 func end(_m: float, _seconds: float) -> void:
 	if _state == DOWN:
 		_t = minf(_t, HOLDS)
-		_go_under(FLIP)
+		_go_under(LIFT if _off and _one else FLIP)
 		if _state == PUSH:
 			_over = true
 	elif _state == PUSH:

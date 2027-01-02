@@ -16,6 +16,7 @@ const DROPS := 0.0075            # so much colder a millilitre of water makes it
 const FAT := ["oil", "dihn"]
 const CRUSTS := 8
 const QUICK_TO_BURN := {garlic = 1.9, chili = 1.5}
+const STAYS_BROWN := {patty = 0.4}      # once it has its crust it goes on so much slower: fat and water keep coming up under it. Time enough to lay the press away and find the turner
 const BINDS := 2.4               # a millilitre of what fell apart holds so much water: with that it is sauce, with less a paste, and more runs off
 const FULL := 1.5                # and so much room it takes by itself. In a Brew it stands for four grams of food
 
@@ -301,7 +302,7 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			_run_away(o, s, hot, l, dt)
 		if float(line.fat) > 5.0 and on and hot > 0.4:
 			greased = minf(1.0, greased + dt * 0.25)
-		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose))
+		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose) * (lerpf(1.0, STAYS_BROWN[kind], smoothstep(0.22, 0.42, s.brown[b.side])) if STAYS_BROWN.has(kind) else 1.0))
 		_stick(b, s, line, on, hot, under, dt)
 		if oily > 1.0 and s.brown[b.side] > 0.9 and (on or under > 0.0):      # what is black crumbles
 			specks = minf(1.0, specks + dt * 0.010)

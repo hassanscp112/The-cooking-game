@@ -62,7 +62,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Basin or not hit.collider.holders.is_empty() or _butcher() == null:
 		return null
 	var b: Basin = hit.collider
-	return b if b.over(hit.position) and b.mix.grams() > 60.0 else null
+	return b if not b.card.get("ready", false) and b.over(hit.position) and b.mix.grams() > 60.0 else null
 
 
 func begin(on: Item, at: Vector3) -> void:

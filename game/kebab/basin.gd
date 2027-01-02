@@ -1,17 +1,22 @@
 class_name Basin
 extends Item
-## The wide wooden bowl minced meat is worked in.
+## The wide wooden bowl minced meat is worked in. `size` on its card: the same bowl, smaller, such as the burgers' own beside their iron.
 
 const WIDE := 0.122              # how far the meat may reach in it
 const BALL := Vector2(0.1992, 0.1855)      # its inside is part of a ball: how high the middle of that is, and how big, see bowl() in tools/art/kebab.py
 const MOST := 2600.0             # grams: more would fall over the rim
 
 var mix := Mix.new()
-var mound := Mound.new(WIDE, BALL)
+var size := 1.0
+var mound: Mound
 
 
 func _dress() -> void:
 	super._dress()
+	size = card.get("size", 1.0)
+	skin.scale = Vector3.ONE * size
+	_wide *= size
+	mound = Mound.new(WIDE * size, BALL * size)
 	skin.material_override = Paint.mat(card.paint)
 	add_child(mound)
 	redraw()
@@ -32,7 +37,7 @@ func pour_in(what: Mix, at: Vector2, heap: Mound = null) -> void:
 	for i in 3 if vol > 6e-5 else 1:                         # in a few lumps
 		var a := i * 2.1 + at.x * 30.0
 		var one := vol / 3.0 if vol > 6e-5 else vol
-		mound.drop(at + Vector2(cos(a), sin(a)) * (0.035 if vol > 6e-5 else 0.0), one, c[0], c[1])
+		mound.drop(at + Vector2(cos(a), sin(a)) * size * (0.035 if vol > 6e-5 else 0.0), one, c[0], c[1])
 	var g := mix.grams()
 	var was := mix.mixed
 	mix.add(what)
@@ -42,10 +47,15 @@ func pour_in(what: Mix, at: Vector2, heap: Mound = null) -> void:
 	redraw()
 
 
+## so many grams go in
+func most() -> float:
+	return MOST * size * size * size
+
+
 ## is this place of the world over what lies in it?
 func over(p: Vector3) -> bool:
 	var q := to_local(p)
-	return Vector2(q.x, q.z).length() < 0.118 and mix.grams() > 1.0
+	return Vector2(q.x, q.z).length() < 0.118 * size and mix.grams() > 1.0
 
 
 func pack() -> PackedByteArray:
@@ -60,15 +70,15 @@ func unpack(data: PackedByteArray) -> void:
 		redraw(0.0)
 
 
-## a whole new filling, evenly spread
-func fill_with(what: Mix) -> void:
+## a whole new filling, evenly spread. `secs`: so slowly it comes up
+func fill_with(what: Mix, secs := 0.0) -> void:
 	mix = what
 	mound.empty()
 	if mix.grams() > 1.0:
 		mound.drop(Vector2.ZERO, mix.volume(), mix.colour(), mix.fine)
 		for k in 6:
-			mound.press(Vector2(cos(k * 2.4), sin(k * 2.4)) * 0.05, Vector2(-sin(k * 2.4), cos(k * 2.4)), 0.5)
-	redraw(0.0)
+			mound.press(Vector2(cos(k * 2.4), sin(k * 2.4)) * 0.05 * size, Vector2(-sin(k * 2.4), cos(k * 2.4)), 0.5)
+	redraw(secs)
 
 
 func redraw(secs := 0.16) -> void:
