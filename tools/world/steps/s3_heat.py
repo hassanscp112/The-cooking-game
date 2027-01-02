@@ -17,7 +17,7 @@ from world import *
 import s3_sea, s3_air
 from s3_sky import orbit, sunlight, sun, sky, MONTHS, MID, LEAN
 
-YEARS = (2, 4, 8)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. Measured: after 2 + 4 or 8 years the error against the real sea is the same as after 13
+YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. Measured on the real Earth with its real wind: from nothing the error is 1.9, 1.7, 1.56, 1.53, 1.53, 1.52 C after 1 to 6 years
 KEEP = 1                       # years    the last ones, of which the mean is taken
 ROWS = 128                     # cells    from pole to pole in the sea (1.4 degrees)
 FREEZE = -1.8                  # C        sea water freezes
@@ -26,16 +26,21 @@ TOUCH = 250.                   # W/m2K    heat that water gives to the ice above
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
 CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
 ABYSS, UNDER = 1., 8.          # C        the deep water at the start; the water right under the top outside the cold belts (it fades into the other within 1100 m)
+CALM = 3.8                     # m/s      the plain wind on the equator, from the east
+ALONG_COAST = (4., 1200.)       # m/s, km  the plain wind in the dry belts blows toward the equator along the west sides of continents, so strongly, so far out (the great highs over the seas lie with their east side there)
+WARM_TOP = 80.                 # m        at the start the water is as warm as its top down to here: the warm belt must not begin with a cold sea close below, it would take many years to get rid of it
 THICK = 4.                     # m        ice as thick as this does not let itself be pushed together any more
 ICE_HEAT = 917 * 3.34e5        # J/m3
 
 def plain_wind(land, n):
-    """A wind by latitude only, for the first round: trade winds, westerlies, weak east winds at the poles; the warm belts follow the sun a little, winter blows harder. (12, 2, n, 2n), rows from the south."""
+    """A wind by latitude only, for the first round: trade winds, westerlies, weak east winds at the poles; the warm belts follow the sun a little, winter blows harder. Only a weak wind on the equator: a stronger one would draw cold water up in all oceans, and the first real winds would then grow round a cold equator and never find the way back. (12, 2, n, 2n), rows from the south."""
     la = (np.arange(n) + .5) * 180 / n - 90; out = np.zeros((12, 2, n, 2 * n)); a, s = np.abs(la), np.sign(la); hill = lambda x, top, wide: np.exp(-((x - top) / wide) ** 2)
+    d = None; far = np.zeros((n, 2 * n)); km = 40075 / (2 * n) * np.cos(np.radians(la))
+    for i in range(4 * n - 1, -1, -1): d = np.where(land[:, i % (2 * n)] > .5, 0, (d if i < 4 * n - 1 else np.full(n, 1e9)) + km); far[:, i % (2 * n)] = d            # km to the next land in the east
     for m in range(12):
         lean = np.degrees(orbit(MID[m])[0]); b = la - .22 * lean; c = np.abs(b); winter = 1 - .35 * np.sin(np.radians(la)) * lean / LEAN
-        out[m, 0] = ((-5.8 * hill(c, 14, 10) - 3.5 * hill(b, 0, 9) + 5.5 * hill(a, 50, 11) - 1.2 * hill(a, 75, 8)) * winter)[:, None]
-        out[m, 1] = ((-np.sign(b) * 2.6 * hill(c, 13, 8) * np.minimum(c / 6, 1) + s * hill(a, 45, 9) - 1.2 * s * hill(a, 72, 9)) * winter)[:, None]
+        out[m, 0] = ((-5.8 * hill(c, 16, 8) - CALM * hill(b, 0, 10) + 5.5 * hill(a, 50, 11) - 1.2 * hill(a, 75, 8)) * winter)[:, None]
+        out[m, 1] = ((-np.sign(b) * 2.6 * hill(c, 13, 8) * np.minimum(c / 6, 1) + s * hill(a, 45, 9) - 1.2 * s * hill(a, 72, 9)) * winter)[:, None] - ALONG_COAST[0] * (s * hill(a, 25, 11))[:, None] * np.exp(-far / ALONG_COAST[1])
     return out * np.where(land > .5, .5, 1)
 
 
@@ -99,7 +104,7 @@ class Both:
         self.A, self.V = np.zeros((n, 2 * n)), np.zeros((n, 2 * n)); self.area = S.area[:, None] * np.ones((1, 2 * n)); self.day = 0.
         phi = np.degrees(S.phi); a = np.abs(phi); self.lat = phi[:, None]; top = np.interp(np.abs(phi), [0, 10, 20, 30, 40, 50, 60, 70, 90], [27.5, 27.5, 25.5, 21.5, 15.5, 8.5, 3, -1, -1.7])        # a first guess
         mid = (UNDER - ABYSS) / (1 + np.exp((a - 50) / 4.)) + np.minimum(top - ABYSS, 0) / (1 + np.exp(-(a - 50) / 4.))                          # the slow warmth under the top: as far as the winds press it down, not in the polar seas
-        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], ABYSS + mid[:, None, None] * np.exp(-S.z[None, :, None] / 1100.) + (top - ABYSS - mid)[:, None, None] * np.exp(-S.z[None, :, None] / (150 + 300 * np.exp(-((a - 28) / 13) ** 2))[:, None, None]), 0)
+        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], ABYSS + mid[:, None, None] * np.exp(-S.z[None, :, None] / 1100.) + (top - ABYSS - mid)[:, None, None] * np.exp(-np.maximum(S.z - WARM_TOP, 0)[None, :, None] / (150 + 300 * np.exp(-((a - 28) / 13) ** 2))[:, None, None]), 0)
         cap = .7 * np.exp(-((a - 25) / 12) ** 2) - CAP / (1 + np.exp(-(a - 52) / 5))                            # salt at the start: much sun and little rain at 25 degrees, a fresh cover on the cold seas
         S.S[:] = np.where(S.T != 0, cap[:, None, None] * np.exp(-S.z / 250.)[None, :, None] - .1, 0); self.A[:] = self.wet * (a > 74)[:, None] * .9; self.V[:] = self.A * 1.5
         # where the rivers of every land cell end
