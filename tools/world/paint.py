@@ -1,4 +1,5 @@
 """A world as one sees it from above: bare ground, grass, woods, snow, sea, rivers.   python3 paint.py earth OUT.png [real|ours]     in a program: paint(w) -> picture 4096 x 2048
+near(w, row, col, km) -> one corner of it from close, 37 m of the game in every point (needs the fine ground of step 6).
 Only for looking. Colours come from warmth and water, not from the biome's number, so that lands fade into each other as they do in nature."""
 import sys
 import numpy as np
@@ -6,21 +7,21 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter as G0, map_coordinates, distance_transform_edt as D
 from world import *
 
-S = 2
+S = 2; N = H; M = W; BIG = 1                                            # points per cell; cells of what is painted; how much larger than the whole world's picture
 MD = ('nearest', 'wrap')
 def G(a, s): return G0(np.asarray(a, 'f4'), s, mode=MD)
 
 
 def up(a, o=1):
     """2048 wide to 4096 wide"""
-    a = np.asarray(a, 'f4'); y = np.clip((np.arange(H * S) + .5) / S - .5, 0, H - 1); x = (np.arange(W * S) + .5) / S - .5 + 4
-    return map_coordinates(np.pad(a, ((0, 0), (4, 4)), mode='wrap'), np.meshgrid(y, x, indexing='ij'), order=o).astype('f4')
+    a = np.asarray(a, 'f4'); y = np.clip((np.arange(N * S) + .5) / S - .5, 0, N - 1); x = (np.arange(M * S) + .5) / S - .5 + 4
+    return map_coordinates(np.pad(a, ((0, 0), (4, 4)), mode='wrap' if MD[1] == 'wrap' else 'edge'), np.meshgrid(y, x, indexing='ij'), order=o).astype('f4')
 
 
 def fb(seed, s, n=5, p=1.7):
     """Uneven ground: sum of noises from size s down, mean 0, spread 1"""
-    r = np.random.default_rng(seed); a = 0
-    for i in range(n): b = G(r.standard_normal((H * S, W * S)).astype('f4'), max(s / 2 ** i, .55)); a = a + b / b.std() / p ** i
+    r = np.random.default_rng(seed); a = 0; s = s * BIG
+    for i in range(n): b = G(r.standard_normal((N * S, M * S)).astype('f4'), max(s / 2 ** i, .55)); a = a + b / b.std() / p ** i
     return a / a.std()
 
 
@@ -32,7 +33,9 @@ def soft(a):
 
 def half(a, how='mean'):
     """The fine ground (8192 wide) at the size of the picture"""
-    a = np.asarray(a); a = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2); return a.max((1, 3)) if how == 'max' else a.astype('f4').mean((1, 3))
+    a = np.asarray(a)
+    if S == 4: return a.astype('f4')
+    a = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2); return a.max((1, 3)) if how == 'max' else a.astype('f4').mean((1, 3))
 
 
 def mix(a, c, t): return a + (np.array(c, 'f4') - a) * np.clip(t, 0, 1)[..., None]
@@ -48,7 +51,7 @@ def paint(w, month=6):
     sea = land == 0; fill = D(sea, return_distances=False, return_indices=True)
     U = lambda a: up(np.asarray(a, 'f4')[fill[0], fill[1]])                                             # land's numbers run on a little way into the sea, so no dark rims
     n1, n2, n3 = fb(1, 60), fb(2, 14), fb(3, 3, 3); wet, low, cold, warm, mean = U(wet) * np.exp(.10 * n2 + .05 * n3), U(low), U(cold), U(warm), U(mean)
-    more = np.load(w._where('fine_more', '.npz')) if fine else None; Zs = half(w.fine()) if fine else up(z); rough = np.sqrt(np.maximum(G((Zs - G(Zs, 3)) ** 2, 4), 0)); Z = Zs + np.clip(rough, 0, 500) * .55 * fb(4, 3.5, 4) * (Zs > 0); L = G(1 - half(more['sea']), .55) + .05 * n3 > .47 if fine else up(G(~sea, .75)) + .05 * n3 > .47
+    more = np.load(w._where('fine_more', '.npz')) if fine else None; more = {k: w.cut4(more[k]) for k in ('q', 'lake', 'sea')} | {'down': more['down']} if isinstance(w, Part) else more; Zs = half(w.fine()) if fine else up(z); rough = np.sqrt(np.maximum(G((Zs - G(Zs, 3)) ** 2, 4), 0)); Z = Zs + np.clip(rough, 0, 500) * .55 * fb(4, 3.5, 4) * (Zs > 0); L = G(1 - half(more['sea']), .55) + .05 * n3 > .47 if fine else up(G(~sea, .75)) + .05 * n3 > .47
     # ground
     sand = step(fb(5, 70), -.2, .9); im = np.ones(Z.shape + (3,), 'f4') * np.array((196, 168, 124), 'f4'); im = mix(im, (214, 184, 132), sand); im = mix(im, (150, 112, 84), step(rough, 60, 260) * .75); im = mix(im, (176, 118, 78), step(fb(6, 90), .5, 1.4) * .6)
     im = mix(im, (150, 142, 126), step(-mean, -9, -1) * .8)                                              # cold deserts are grey
@@ -65,15 +68,36 @@ def paint(w, month=6):
     gy, gx = np.gradient(Z); a = (gx + gy) / 260.; gy2, gx2 = np.gradient(G(Zs, 5)); b = (gx2 + gy2) / 120.; im *= np.clip(1 + .42 * np.tanh(a) + .30 * np.tanh(b), .42, 1.5)[..., None]
     # sea by depth
     d = np.clip(-Zs, 0, 7000); s = np.ones(im.shape, 'f4') * np.array((14, 36, 62), 'f4'); s = mix(s, (24, 58, 88), np.exp(-d / 2500)); s = mix(s, (52, 112, 128), np.exp(-d / 90) * .8); s *= (1 + .02 * n1 + np.clip(.10 * np.tanh((gx2 + gy2) / 300.), -.1, .1))[..., None]
-    if w.has('ice'): s = mix(s, (226, 234, 240), step(up(to_f(soft(w.get('ice')[8]))) + .04 * n2 + .02 * n3, .15, .42) * (.95 + .02 * n2))
+    if w.has('ice'): s = mix(s, (226, 234, 240), step(up(w.ice8() if isinstance(w, Part) else to_f(soft(w.get('ice')[8]))) + .04 * n2 + .02 * n3, .15, .42) * (.95 + .02 * n2))
     im = np.where(L[..., None], im, s); lk = more['lake'] if fine else None; lake = (G(half((lk == 1) | (lk == 2)), .6) > .42) & L if fine else up(G(land == 2, .6)) > .46; im[lake] = (30, 62, 84)
     if w.has('lake'): im = mix(im, (222, 214, 198), step(G(half(lk == 3), 1.1) + .05 * n3 if fine else up(G(w.get('lake') == 3, .9)), .25, .5))
     if fine: return Image.fromarray(np.clip(streams(im, w, more, lake | ~L), 0, 255).astype('u1'))
     im = Image.fromarray(np.clip(im, 0, 255).astype('u1')); rivers(im, w); return im
 
 
+class Part:
+    """A piece of a world, for near()"""
+    def __init__(self, w, r, c, n): self.w, self.n = w, n; self.rows = np.clip(np.arange(r - n // 2, r + n // 2), 0, H - 1); self.cols = np.arange(c - n // 2, c + n // 2) % W
+    def cut(self, a): return np.asarray(a)[..., self.rows[:, None], self.cols[None]]
+    def cut4(self, a): r = (self.rows[:, None] * 4 + np.arange(4)).ravel(); c = (self.cols[:, None] * 4 + np.arange(4)).ravel(); return np.asarray(a)[r[:, None], c[None]]
+    def has(self, name): return self.w.has(name)
+    def get(self, name): return self.cut(self.w.get(name))
+    def ice8(self): return self.cut(to_f(soft(self.w.get('ice')[8])))
+    def fine(self): return self.cut4(self.w.fine())
+    def _where(self, *a): return self.w._where(*a)
+
+
+def near(w, r, c, km=40):
+    """A square of so many km (of the game) around a cell, as from a high mountain of clouds"""
+    global S, N, M, BIG, MD
+    n = int(round(km / 300 * W / 2)) * 2; keep = S, N, M, BIG, MD; S, N, M, BIG, MD = 4, n, n, 2, ('nearest', 'nearest')
+    try: return paint(Part(w, r, c, n))
+    finally: S, N, M, BIG, MD = keep
+
+
 def streams(im, w, more, water, least=90):
     """The fine ground's own rivers, drawn twice as large and then halved, so they are soft and wind as they really do"""
+    if isinstance(w, Part): return brooks(im, w, more, water)
     q, down = more['q'].ravel(), more['down']; n = 2 * W * S; i = np.flatnonzero((q > least) & (down >= 0)); i = i[~more['sea'].ravel()[i]]
     if w.has('glacier'): g = w.get('glacier'); i = i[g[i // n // 4, i % n // 4] < 60]
     j = down[i]; y, x = np.divmod(i, n); y2, x2 = np.divmod(j, n); ok = abs(x - x2) < 3; r = np.random.default_rng(8); jit = (r.random((2, 1 << 16)) - .5) * .8; dr = ImageDraw.Draw(m := Image.new('L', (n, n // 2)))
@@ -81,6 +105,15 @@ def streams(im, w, more, water, least=90):
     for a in o: f = q[i[a]]; dr.line([x[a] + jit[0, k[a]], y[a] + jit[1, k[a]], x2[a] + jit[0, l[a]], y2[a] + jit[1, l[a]]], fill=int(70 + 185 * min(1, np.log(f / least) / 4.5)), width=1 if f < 3000 else 2 if f < 20000 else 3 if f < 80000 else 5)
     t = half(np.asarray(m)) / 255; return mix(im, (40, 80, 102), np.where(water, 0, np.minimum(t * 1.5, .92)))
 
+
+
+def brooks(im, w, more, water, least=12):
+    """The same from close"""
+    n = 4 * M; full = 4 * W; down = more['down']; rr = (w.rows[:, None] * 4 + np.arange(4)).ravel(); cc = (w.cols[:, None] * 4 + np.arange(4)).ravel(); q = more['q']; y, x = np.nonzero((q > least) & ~more['sea']); i = rr[y] * full + cc[x]; j = down[i]; ok = j >= 0
+    y, x, i, j = y[ok], x[ok], i[ok], j[ok]; dy = j // full - i // full; dx = (j % full - i % full + full // 2) % full - full // 2; f = q[y, x]; jit = (np.random.default_rng(8).random((2, 65521)) - .5) * .8; k, l = i % 65521, j % 65521; z = 4; dr = ImageDraw.Draw(m := Image.new('L', (n * z, n * z)))
+    P = lambda a, t, e: (a + .5 + jit[t, e]) * z
+    for a in np.argsort(f): r = max(1, .55 * np.log2(f[a] / least + 1)) * z / 4; A = P(x[a], 0, k[a]), P(y[a], 1, k[a]); B = P(x[a] + dx[a], 0, l[a]), P(y[a] + dy[a], 1, l[a]); dr.line([*A, *B], fill=int(90 + 165 * min(1, np.log(f[a] / least) / 5)), width=max(1, int(round(2 * r)))); dr.ellipse([B[0] - r, B[1] - r, B[0] + r, B[1] + r], fill=int(90 + 165 * min(1, np.log(f[a] / least) / 5)))
+    t = np.asarray(m.resize((n, n), Image.LANCZOS), 'f4') / 255; return mix(im, (40, 80, 102), np.where(water, 0, np.minimum(t * 1.3, .95)))
 
 
 def rivers(im, w, least=250):
