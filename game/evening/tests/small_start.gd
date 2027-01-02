@@ -576,7 +576,7 @@ func _in_its_place_on_the_road() -> void:
 	await wait(0.5)
 	var j := _journey()
 	_puts(k.thing(0), j.stand * (j._lies()[3] as Transform3D).origin + Vector3(0, 0.01, 0))
-	_puts(k.thing(11), j.stand * (j._lies()[6] as Transform3D).origin + Vector3(0, 0.01, 0))
+	_puts(k.thing(11), j.stand * (j._lies()[6] as Transform3D).origin + Vector3(-0.06, 0.01, 0))      # clear of the bowls beside it, else they throw it about
 	await wait(0.3)
 	for id: String in ["jug", "blades", "tray"]:
 		await _sets_up(id)
