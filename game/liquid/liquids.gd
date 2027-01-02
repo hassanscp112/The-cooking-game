@@ -1162,7 +1162,7 @@ func fire_under(v: Item) -> float:
 		fire = maxf(fire, f.heat_under(v))
 	if fire > 0.0:
 		var round_it := stands_in(v)
-		if round_it:                                         # a bowl in a pot gets no fire, only what the pot has: see Steaming
+		if round_it and not round_it.has_meta("shut"):       # a bowl in a pot gets no fire, only what the pot has: see Steaming. The small pot on the kettle is its lid, Tea warms it
 			return 0.0 if brews.has(round_it.id) and brews[round_it.id].liquid() > 30.0 else fire * 0.6
 	return fire
 
