@@ -185,8 +185,17 @@ def go_on(b, path):
     b.A, b.V = np.where(K, z['A'], b.A), np.where(K, z['V'], b.V); b.hold = b.air.gas = float(z['gas']); return True
 
 
+def closed(b, ice, name, beyond=86., parts=12):
+    """Says whether ice closes both ends of the map: of every month and every 30 degrees of longitude beyond 86 degrees, the one with the least ice. Less gas does not close a pole that warm water reaches through a wide open sea: 1.5 C colder for the whole world gave a tenth more ice there and no closed edge. Such a world needs another shape, or it is left out."""
+    phi = np.degrees(b.sea.phi); word = []
+    for pole, q in (('north', phi > beyond), ('south', phi < -beyond)):
+        q, a = np.flatnonzero(q), b.area * b.wet; k = np.array_split(np.arange(ice.shape[-1]), parts); x = [[(ice[m][q][:, i] * a[q][:, i]).sum() / a[q][:, i].sum() if b.wet[q][:, i].any() else 1. for i in k] for m in range(12)]
+        m, i = np.unravel_index(np.argmin(x), (12, parts)); word.append(f'{pole} ' + ('land' if not b.wet[q].any() else f'{x[m][i]:.2f} (month {m + 1}, mean of that month {(ice[m][q] * a[q]).sum() / a[q].sum():.2f})'))
+    print(f'ice beyond {beyond:.0f} degrees in {name}, emptiest month and place: ' + ', '.join(word), flush=True)
+
+
 def write(w, b, o):
-    w.put('sst', spread(o['sst'], b.wet)); w.put('ice', np.clip(spread(o['ice'], b.wet), 0, 1)); w.put('current', spread(np.stack([o['u'], o['v']], 1), b.wet)); w.tell('sky', sky()); return b, o
+    closed(b, o['ice'], w.name); w.put('sst', spread(o['sst'], b.wet)); w.put('ice', np.clip(spread(o['ice'], b.wet), 0, 1)); w.put('current', spread(np.stack([o['u'], o['v']], 1), b.wet)); w.tell('sky', sky()); return b, o
 
 
 def tide(w):
