@@ -7,7 +7,7 @@ extends Node3D
 
 const AT := "res://assets/great/floor/"
 ## up to how many metres each shape of a thing stands there: the full one, a plainer one, the plainest. They change dot by dot.
-const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0]}
+const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0], ivy = [8.0, 48.0]}
 const SHADES := {fern = 5.5, sapling = 12.0, stone = 30.0}      # these throw the shade of their plainer shape, up to here
 const HEM := 0.2
 const CHANGE := 1.5                                          # over so many metres one shape turns into the next
@@ -152,6 +152,7 @@ func _ready() -> void:
 		grass = {plain = 1.0, tint = Color(.50, .60, .25), through = 0.8},
 		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6},
 		sapling = {paint = leaf, through = 0.9},
+		ivy = {paint = picture("ivy"), gives = 0.0, sways = 0.4, through = 0.4},
 		spray = {paint = leaf, through = 0.9, gives = 0.0, sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0},
 		twig = {paint = picture("dead"), cut = -1.0, tint = Color(.80, .74, .70), through = 0.0, sways = 0.0, gives = 0.0},
@@ -161,7 +162,7 @@ func _ready() -> void:
 	}
 	_paint("plant", {paint = picture("ivy"), crowd = 0.0, gives = 0.0, sways = 0.4, through = 0.4, ends = Vector2(25, 32)}, "ivy")
 	for far in 2:
-		for what: String in ["baked", "stone", "roots"]:
+		for what: String in ["baked", "stone", "roots", "log"]:
 			_paint("moss", _moss(far, {crowd = float(what != "baked"), follows = float(what == "roots")}), "moss_%s_%d" % [what, far])
 	var s := opened("shapes")
 	for name: String in s.told.shapes:
@@ -172,7 +173,7 @@ func _ready() -> void:
 	for g: Array in [[8.0, 0.25], [8.0, 0.125], [16.0, 0.25], [16.0, 0.125], [32.0, 1.0]]:
 		_grids[Vector2(g[0], g[1])] = _grid(g[0], g[1])
 	add_child(trees)
-	trees.make(_paint, _coat)
+	trees.make(_paint, _coat, told.kinds)
 	_sheet("sky", -100)
 	_rain()
 	_beams = _sheet("beams", 120)
@@ -311,8 +312,9 @@ func _read_near(box: Dictionary) -> void:
 	for name: String in f.told.crowds:
 		for where: Array in f.told.crowds[name]:
 			var rows := taken(f, where).to_float32_array()
-			box.crowds.append([name, where, rows, 0])
-			if name.begins_with("stone") or name.begins_with("roots"):      # their moss is drawn in so many coats
+			if not name.begins_with("log"):                         # of a fallen trunk only the fur lies here, the wood is a tree's
+				box.crowds.append([name, where, rows, 0])
+			if name.begins_with("stone") or name.begins_with("roots") or name.begins_with("log"):      # their moss is drawn in so many coats
 				for coats: int in [5, 3]:
 					for sub: Array in where[9]:
 						var many := PackedFloat32Array()

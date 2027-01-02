@@ -5,8 +5,8 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 // INSTANCE_CUSTOM: x, y luck, z the kind / 255, w which way round it stands, 0 to 1. The instance's own size is the tree's size; its own turn is not used.
 uniform sampler2D sheet : source_color, filter_nearest_mipmap, repeat_disable;
 uniform sampler2D sheet_way : filter_nearest_mipmap, repeat_disable;
-uniform vec2 forms[12];                                         // how many metres each kind's picture is wide, how high its middle lies
-uniform vec2 cells = vec2(12.0, 9.0);
+uniform vec2 forms[24];                                         // how many metres each kind's picture is wide, how high its middle lies
+uniform vec2 cells = vec2(16.0, 18.0);
 uniform vec3 turned : source_color = vec3(0.75, 0.42, 0.10);
 uniform float turning = 0.0;
 uniform float lit = 0.62;                                      // leaves throw shade on each other. Whole trees show it, a picture only has this share of the sun

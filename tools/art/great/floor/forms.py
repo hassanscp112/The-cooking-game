@@ -478,7 +478,7 @@ def spray(seed, L=1.5):
     return W, join(out)
 
 
-def ivy_line(seed, pts, ups, size=.05, every=.045):
+def ivy_line(seed, pts, ups, size=.05, every=.045, flat=False):
     """ivy along a line on a trunk or over the ground: pts where it lies, ups which way is away from what it clings to"""
     r = rng(seed)
     st = tube(pts, .0028, 4, cap=False)
@@ -495,7 +495,7 @@ def ivy_line(seed, pts, ups, size=.05, every=.045):
         e = -1 if k % 2 else 1
         o = unit(d * r.uniform(-.1, .7) + sd * e + up * r.uniform(.15, .5))
         z = size * r.uniform(.6, 1.2) * (1 - .45 * u / s[-1])
-        out.append(leaf_card(at + up * .006, o, up + o * .2, z, z * 1.05, (r.integers(3), r.integers(2)), (3, 2), .15, .12, r.uniform(.7, 1.1), .05, rows=3))
+        out.append(leaf_card(at + up * .006, o, up + o * .2, z, z * 1.05, (r.integers(3), r.integers(2)), (3, 2), .15, .12, r.uniform(.7, 1.1), .05, rows=3, flat=flat))
     return st, join(out)
 
 
