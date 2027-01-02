@@ -70,7 +70,7 @@ static func left_at_home(m: Market, id: String) -> String:
 		return "All are full at the cart" if st.has(id) > 0.88 else "Some are half full at the cart" if st.has(id) > 0.35 else "Some are nearly empty at the cart"
 	if not m.has(id) or st.has(id) < 1.0:
 		return "None at the cart"
-	return "%d at the cart" % int(st.has(id)) if st.place(id) is Pantry.Crate else "The cart's is full" if st.room(id) < st.most(id) * 0.12 else "The cart's is half full" if st.has(id) > st.most(id) * 0.35 else "The cart's is nearly empty"
+	return "%d at the cart" % int(st.has(id)) if st.place(id) is Pantry.Crate or st.piles_of(id) else "The cart's is full" if st.room(id) < st.most(id) * 0.12 else "The cart's is half full" if st.has(id) > st.most(id) * 0.35 else "The cart's is nearly empty"
 
 
 ## the hands are full, and so is the basket, or there is none
@@ -265,7 +265,7 @@ func _drop(t: Trug, it: Item) -> void:
 
 ## the button is still down, and there is more of it and room for it
 func _goes_on(t: Trug) -> bool:
-	return not _let and not Worth.ware(_id).has("gift") and _shelf.left > 0 and t != null and _m.could_have_room(t, _kind(), _lot())
+	return not _let and not Worth.tagged(_id) and _shelf.left > 0 and t != null and _m.could_have_room(t, _kind(), _lot())
 
 
 ## with an open hand into the heap, and over to the basket with it: the pieces roll in before it, one after the other

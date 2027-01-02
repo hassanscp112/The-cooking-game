@@ -72,6 +72,8 @@ static func build(k: Kitchen, shop: String, at: Vector3, yaw: float) -> StandInS
 		r._board(Vector3(-1.45, 0.78, 0.45), Vector3(0.20, 0.02, 0.32))
 		n.call("ware_cut", Vector3(-1.45, 0.80, 0.45), Basis(Vector3.UP, PI / 2))
 		n.call("price_cut", Vector3(-1.26, 0.75, 0.45), Basis(Vector3.UP, PI / 2))
+		r._board(Vector3(-1.45, 0.78, 1.15), Vector3(0.20, 0.02, 0.20))      # and an empty box, for what comes from far away
+		n.call("free_1", Vector3(-1.45, 0.80, 1.15), Basis(Vector3.UP, PI / 2))
 	return r
 
 

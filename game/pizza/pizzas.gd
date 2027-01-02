@@ -31,13 +31,35 @@ var _oven: Node
 var strings := CheeseStrings.new()
 
 
-## the wooden tub with torn cheese, or one of the little bowls. It never runs out: whatever part of it you point at, there is a handful for you
+## on a journey they run out, see Stock.pile(): so many handfuls are in a full one
+const FULL := 12
+const WARE := "pizza_basket"
+const SEEN := 8                          # so many heights its heap has
+
+
+## The wooden tub with torn cheese, or one of the little bowls. Whatever part of it you point at, there is a handful for you, as long as there is anything in it
 class Tub:
 	extends Pantry.Crate
 	var id := -1
 	var wait := 0.0
 	var wide := 0.14
-	var up := 0.082                      # so high lies the handful in it
+	var up := 0.082                      # so high lies the handful in it when it is full
+	var deep := 0.030                    # and so much lower its heap is when there is hardly anything left
+	var full_to := 1.0                   # what one sees of it
+	var lay := false                     # the handful, until somebody takes it
+	var all: Pizzas
+	var _pours := 0.0
+
+	func lies_at() -> Transform3D:
+		return global_transform * Transform3D(Basis(), Vector3(0, up - deep * (1.0 - full_to), 0))
+
+	## somebody empties a basket over it: everything goes where it belongs
+	func gets_pieces(lip: Vector3, dt: float) -> void:
+		_pours += dt
+		while _pours > 0.05:
+			_pours -= 0.05
+			var to: Tub = all.tubs.pick_random()
+			Toss.at(kitchen).go(load("res://market/filled.gd").bit(to.kind), Transform3D(Basis(Vector3.UP, randf() * TAU), lip), func() -> Variant: return to.lies_at().translated(Vector3.DOWN * 0.02), 0.0, Callable() if randf() > 0.3 else Sfx.play.bind("soft", to.global_position, 0.25, randf_range(0.9, 1.1)))
 
 	func gives(_p: Vector3) -> Item:
 		return kitchen.thing(id)
@@ -70,6 +92,7 @@ func _set_table() -> void:
 	var c := _tub("melting_cheese", spot.call(-0.74, 0.0, 0.7), 0.135, 0.085, 0.082)
 	c.add_child(skin)
 	var heap := MeshInstance3D.new()
+	heap.name = "Heap"
 	heap.mesh = Shreds.heap(0.118, 0.034, 34, 7)
 	heap.material_override = Paint.mat("res://pizza/strewn.png")
 	heap.position.y = 0.054
@@ -122,6 +145,7 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 func _tub(kind: String, where: Transform3D, wide: float, tall: float, up: float) -> Tub:
 	var c := Tub.new()
 	c.name = "Tub_" + kind
+	c.all = self
 	c.kitchen = kitchen
 	c.kind = kind
 	c.wide = wide + 0.005
@@ -152,25 +176,35 @@ func _set_bowls(spot: Callable) -> void:
 	var here := shelf.behind.top
 	var where := Transform3D(Basis(Vector3.UP, shelf.turn), Vector3(shelf.behind.at.x, here, shelf.behind.at.y))
 	var home := where.affine_inverse()
-	var wood := SurfaceTool.new()
 	var clay := SurfaceTool.new()
 	var x := -0.125
 	for kind: String in Strewn.KINDS:
 		if Strewn.KINDS[kind].part == "" or Specials.rare(kind):      # no bowl of what only people from far away bring
 			continue
 		var stands: Transform3D = spot.call(x, 0.0, x * 7.0)
-		var at_ := home * stands
-		clay.append_from(Paint.mesh("res://pizza/pizza.glb", "Crock"), 0, at_ * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
-		wood.append_from(Shreds.heap(0.071, 0.021, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.054, 0)))
+		clay.append_from(Paint.mesh("res://pizza/pizza.glb", "Crock"), 0, home * stands * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
 		_tub(kind, stands, 0.084, 0.071, 0.068)
 		x += 0.215
-	for a: Array in [[wood, Strewn.PAINT], [clay, "res://pizza/pots.png"]]:
+	for a: Array in [[_heaps(), Strewn.PAINT], [clay.commit(), "res://pizza/pots.png"]]:
 		var n := MeshInstance3D.new()
-		n.mesh = a[0].commit()
+		n.mesh = a[0]
 		n.material_override = Paint.mat(a[1])
 		n.transform = where
 		add_child(n)
 		_boards.append(n)
+
+
+## what is in the five bowls is one shape, each heap as high as there is of it
+func _heaps() -> ArrayMesh:
+	var where: Transform3D = _boards[0].global_transform if _boards else Transform3D(Basis(Vector3.UP, shelf.turn), Vector3(shelf.behind.at.x, shelf.behind.top, shelf.behind.at.y))
+	if tubs.all(func(t: Tub) -> bool: return Strewn.KINDS[t.kind].part == "" or t.full_to <= 0.0):
+		return ArrayMesh.new()
+	var out := SurfaceTool.new()
+	for t in tubs:
+		if Strewn.KINDS[t.kind].part and t.full_to > 0.0:
+			var small := 0.80 + 0.20 * t.full_to              # the bowl gets narrower down there
+			out.append_from(Shreds.heap(0.071, 0.021, Strewn.KINDS[t.kind].heap, 5, Strewn.shape(t.kind), Strewn.shade(t.kind)), 0, where.affine_inverse() * t.global_transform * Transform3D(Basis.from_scale(Vector3(small, 1.0, small)), Vector3(0, 0.054 - t.deep * (1.0 - t.full_to), 0)))
+	return out.commit()
 
 
 # ---------------------------------------------------------------- the tub
@@ -191,7 +225,8 @@ func tub_of(c: Object) -> Tub:
 func _stock(t: Tub, id: int, rises: bool) -> void:
 	if kitchen.thing(id):
 		return
-	var it := kitchen.make(t.kind, id, t.global_transform * Transform3D(Basis(), Vector3(0, t.up, 0)))
+	var it := kitchen.make(t.kind, id, t.lies_at()) as Handful
+	it.become(t.kind, it.full() * minf(1.0, _of(t)))
 	it.shelve(true)
 	t.id = id
 	if rises:
@@ -205,15 +240,62 @@ func _say_stock(which: int, id: int) -> void:
 		_stock(tubs[which], id, true)
 
 
+var _stock_: Stock
+
+## so many handfuls are in there, the one on top too
+func _of(t: Tub) -> float:
+	return float(FULL) if _stock_ == null else _stock_.share(t.kind) * FULL
+
+
+func _gives(kind: String, n: float) -> void:
+	if _stock_:
+		_stock_.gives_out(kind, n)
+
+
+## the heaps sink with what is taken, for everybody
+func _heaps_sink() -> void:
+	if _stock_ == null:
+		_stock_ = kitchen.get_node_or_null("Stock")
+		for t in tubs if _stock_ else []:
+			_stock_.pile(t.kind, WARE, t, FULL)
+	var bowls := false
+	for t in tubs:
+		var now := ceili(_of(t) / FULL * SEEN - 0.01) / float(SEEN)
+		if now == t.full_to:
+			continue
+		t.full_to = now
+		var heap := t.get_node_or_null("Heap") as MeshInstance3D
+		if heap:
+			heap.visible = now > 0.0
+			heap.position.y = 0.054 - t.deep * (1.0 - now)
+		bowls = bowls or heap == null
+		var it := kitchen.thing(t.id)
+		if it and it.shelved:
+			it.global_transform = t.lies_at()
+			it.home = it.global_transform
+			it.reset_physics_interpolation()
+	if bowls:
+		_boards[0].mesh = _heaps()
+
+
 func _keep_stocked(dt: float) -> void:
 	for i in tubs.size():
 		var t := tubs[i]
-		var it := kitchen.thing(t.id)
+		var it := kitchen.thing(t.id) as Handful
 		if it and it.shelved:
 			t.wait = 0.0
+			t.lay = true
+			if _of(t) < 0.05:                                   # the last of it went into somebody's hand
+				t.lay = false
+				kitchen.vanish(it)
+			elif it.left > it.full() * _of(t) + 0.1:
+				it.become(t.kind, it.full() * _of(t))
 			continue
+		if t.lay:
+			t.lay = false
+			_gives(t.kind, it.left / it.full() if it else 1.0)
 		t.wait += dt
-		if t.wait > 0.35:
+		if t.wait > 0.35 and _of(t) > 0.05:
 			t.wait = 0.0
 			var id := _next_number()
 			_stock(t, id, true)
@@ -223,6 +305,8 @@ func _keep_stocked(dt: float) -> void:
 		for o in kitchen.items:
 			if o is Handful and not o.shelved and o.holders.is_empty() and o.inside == null and o.carrier == null and o.quiet > 0.2 \
 					and tubs.any(func(t: Tub) -> bool: return t.kind == o.kind and t.over(o.global_position)):
+				if (o as Handful).fresh():
+					_gives(o.kind, -(o as Handful).left / (o as Handful).full())
 				kitchen.vanish(o, true)
 				break
 
@@ -313,6 +397,7 @@ func _physics_process(dt: float) -> void:
 				_sliced.append(it)
 			elif it is Dough and (all.has(it.id) or Pizza.fits(it) and not _in_dish(it)) and it.inside == null:
 				_flat.append(it)
+	_heaps_sink()
 	if kitchen.host():
 		_keep_stocked(dt)
 	if _flat:

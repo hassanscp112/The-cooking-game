@@ -654,6 +654,8 @@ func _sell() -> void:
 	for id: String in ids:
 		if Worth.ware(id).has("gift"):
 			market.gifts().deliver(Worth.ware(id).gift)
+		elif Worth.tagged(id):
+			Stock.at(kitchen).gets(id, ids[id] * float(Worth.ware(id).lot))
 	market.all(market.sold, [shop, ids, ids.keys().filter(func(id: String) -> bool: return not market.has(id))])
 	for it: Item in kitchen.items.duplicate():               # the keeper takes the tags, and hands the rest over: now it is yours
 		if it.holders.is_empty() and not it.inside and ware_of(it.kind) in ids and over_tray(it.global_position):

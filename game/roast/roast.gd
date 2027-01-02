@@ -78,6 +78,8 @@ var _told := Vector2.INF                     # turn and spin as a friend says wh
 var _saying := 0.0
 var _to_swing := START
 var _at := {}                                # number of a food -> how it hangs, where it goes to after a cut
+var _raw := Transform3D()                    # as a raw one hangs there, seen from the peg
+var _at_peg := Node3D.new()                  # and the same in the world: there one out of the basket flies to
 var _leg := -1                               # the number of what hangs on the peg
 var _due := 0.0
 var _now := 0.0
@@ -141,6 +143,7 @@ func _ready() -> void:
 	brush.global_transform = _brush_home()
 	brush.home = brush.global_transform
 	brush.shelve(true)
+	add_child(_at_peg)
 	_say_raw(LEG)
 
 
@@ -454,7 +457,8 @@ func _say_raw(id: int) -> void:
 	if kitchen.thing(id) or _leg >= 0:
 		return
 	var l := kitchen.make("lamb_leg", id, _peg()) as Limb
-	l.global_transform = _peg() * hangs(l)
+	_raw = hangs(l)
+	l.global_transform = _peg() * _raw
 	l.home = l.global_transform
 	_leg = id
 	l.shelve(true)
@@ -577,7 +581,13 @@ func _process(dt: float) -> void:
 	if _looks < 0.0:
 		_looks = 0.2
 		_look_about()
-	if kitchen.host() and _leg < 0:
+		var st := kitchen.get_node_or_null("Stock") as Stock
+		if st:
+			st.pile("lamb_leg", "lamb_leg", _at_peg, 1.0)
+			_at_peg.global_transform = _peg() * _raw
+		if st and Stock.counts and kitchen.host():
+			_counts(st)
+	if kitchen.host() and _leg < 0 and not Stock.counts:
 		_due -= dt
 		if _due <= 0.0:
 			_due = 5.0
@@ -1026,8 +1036,21 @@ func _room(piece: Limb) -> Vector3:
 
 # ------------------------------------------------------------ the next leg, friends who come later, and the start
 
+## Where food runs out nobody hangs up another one: one comes out of the basket (see Stock.belongs_in), and as long as something else is on the peg it waits
+func _counts(st: Stock) -> void:
+	var l := kitchen.thing(_leg) as Limb if _leg >= 0 else null
+	var raw := l != null and l.kind == "lamb_leg" and l.cuts == 0 and not l.crust.touched
+	var n := st.missing("lamb_leg", int(raw))
+	if n < 0:
+		kitchen.vanish(l)
+		st.brought("lamb_leg", -1)
+	elif n > 0 and _leg < 0:
+		_new_leg()
+		st.brought("lamb_leg", int(_leg >= 0))
+
+
 func _new_leg() -> void:
-	if kitchen.items.reduce(func(n: int, it: Item) -> int: return n + int(it is Limb and it.kind == "lamb_leg" and it.root == it.id and not it.on_body is Animal), 0) >= MOST:
+	if not Stock.counts and kitchen.items.reduce(func(n: int, it: Item) -> int: return n + int(it is Limb and it.kind == "lamb_leg" and it.root == it.id and not it.on_body is Animal), 0) >= MOST:
 		return
 	var id := kitchen.new_id()
 	if _friends():

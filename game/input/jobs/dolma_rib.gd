@@ -25,7 +25,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var on: DolmaThing = hit.collider
 	if is_instance_valid(_dish) and on == _pot and _d and _d._t - _laid < AGAIN:       # your eyes aren't back at the dish yet
 		on = _dish
-	if on.kind != "rib_dish" or on.holders:
+	if on.kind != "rib_dish" or on.holders or not on.has("rib"):
 		return null
 	_d = DolmaStation.at(f.cook.kitchen)
 	if _d == null:
@@ -80,16 +80,19 @@ func _work(dt: float, drag: Vector2) -> void:
 	_to[1] = _along(1, [[0.4, _from[1]]])
 	if _pot == null and _heap() == null:                     # the first of a handful
 		_new = f.cook.kitchen.new_id()
+		_d.took("rib")
 		_d.tell(_dish, "rib", [_new, _w.seed])
 		_p = 1.0
 		return
 	var lies := _dish.next_one("rib", f.cook.facing())
-	_packs(dt, drag, _w, lies, func(n: int) -> void: _d.tell_hand([n, "wrap", _w.pack(), lies]))
+	_packs(dt, drag, _w, lies, func(n: int) -> void:
+		_d.took("rib")
+		_d.tell_hand([n, "wrap", _w.pack(), lies]))
 
 
 func _then() -> String:
 	_laid = _d._t
-	return "pack" if _new == 0 and (_pot == null or _d.takes_more(_pot)) and (_pot or _heap() and _heap().wraps.size() < Rolls.MOST) else ""
+	return "pack" if _new == 0 and _dish.has("rib") and (_pot == null or _d.takes_more(_pot)) and (_pot or _heap() and _heap().wraps.size() < Rolls.MOST) else ""
 
 
 func _goes_on() -> bool:
@@ -104,6 +107,7 @@ func left(_dt: float) -> Variant:
 func undo() -> void:
 	if _d.carry.has(_me(), f.hand().number):
 		_d.tell_hand([f.hand().number])
+		_d.took("rib", -1)
 	_step = ""
 	_leave()
 

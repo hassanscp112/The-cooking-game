@@ -274,6 +274,9 @@ func can() -> Dictionary:
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
 	for k: String in soup.stocked() if soup else []:
 		foods[k] = true
+	for p in kitchen.parts:                                  # and what hangs over the coals already
+		for kind: String in p.ready_foods() if p.has_method("ready_foods") else []:
+			foods[Larder.SAME.get(kind, kind)] = true
 	if Stock.counts and stock:                               # a burger without buns is none
 		var with := foods.keys() + Worth.WARES.keys().filter(func(id: String) -> bool: return stock.place(id) != null and stock.enough(id))
 		makes = makes.filter(func(m: String) -> bool: return Worth.can_make(m, with))

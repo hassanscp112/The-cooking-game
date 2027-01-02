@@ -243,12 +243,13 @@ func filling_for(board: Item) -> Item:
 	return best
 
 
-## the dish with the leaves, or the basket
-func leaves_for(board: Item, kind := "leaf_dish") -> Item:
-	var best: Item = null
+## the dish that has this, "leaf", "onion" or "cup", and isn't empty
+func leaves_for(board: Item, what := "leaf") -> DolmaThing:
+	var kind := "leaf_dish" if what == "leaf" else "veg_basket"
+	var best: DolmaThing = null
 	var least := 1.3
 	for it in kitchen.items:
-		if it.kind == kind and it.holders.is_empty():
+		if it.kind == kind and it.holders.is_empty() and (it as DolmaThing).has(what):
 			var d := it.global_position.distance_to(board.global_position)
 			if d < least:
 				least = d
@@ -257,6 +258,13 @@ func leaves_for(board: Item, kind := "leaf_dish") -> Item:
 
 
 # ---------------------------------------------------------------- the same for everybody
+
+## one less in the dish it comes from, -1: it was put back. Whoever takes it says so
+func took(what: String, n := 1) -> void:
+	var s := kitchen.get_node_or_null("Stock") as Stock
+	if s:
+		s.gives_out(what, n)
+
 
 ## something happens to a thing of this station: here at once, and with every friend
 func tell(it: Item, what: String, a: Array) -> void:

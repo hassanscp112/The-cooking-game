@@ -20,7 +20,7 @@ and any bird, raw or half done. It spins, the cord winds up, holds, and turns it
 | `roast_baste.gd` | the brush: a click dips it in the pan or in any other vessel, keep pressing and stroke the meat |
 | `carve_roast.gd` | a knife: press and pull down, or only click. One long slice falls into the pan, or onto the plate somebody holds over it |
 
-- **The next leg** waits raw on the peg of the pole, 25 seconds after the last one was taken. `MOST` legs are about at one time.
+- **The next leg** waits raw on the peg of the pole, 25 seconds after the last one was taken. `MOST` legs are about at one time. On a journey there is another one only when somebody has bought it (`stock/README.md`).
 - **Time**: where the pole stands at first a leg that spins is brown after two and a half minutes. Right beside the flames after one and a half, and its middle is
   rarer then. Furthest away it only keeps warm. All of it is in `SPEED`, `INWARDS`, `SWING`, `START` and `HOT` (it hangs beside the stones, which give back heat).
 - **Where it hangs**: beside the fire, never before it. Between the cook and the flames one saw a black shape. Beside it the fire lights the side one looks at (`GLOW`), and
