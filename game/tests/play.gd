@@ -281,10 +281,6 @@ func _do(c: String) -> void:
 		"net":
 			print("NET %s hosting %s online %s code %s reaching %s cooks %d here %s note '%s' ways %s" % [w[1], Net.hosting, Net.online, Net.code, Net.reaching, main.kitchen.cooks.size(), main.cooking, main.hud._note.text,
 				Net._doors.doors.map(func(d: Doors.Door) -> String: return ("far" if d.far else "near") + str(d.who.size())) if Net._doors else []])
-		"meet":                                             # meet N NAME: goes on when N players have come to this word, all in the same moment
-			FileAccess.open(out.path_join("met_%s_%d" % [w[2], OS.get_process_id()]), FileAccess.WRITE).close()
-			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("met_%s_" % w[2])).size() < int(w[1]):
-				await get_tree().process_frame
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
@@ -354,9 +350,11 @@ func _do(c: String) -> void:
 				j.lift_crate(what)
 		"earn":
 			(main.kitchen.get_node("Evening") as Evening).coins = int(w[1])
-		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine
-			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], OS.get_process_id()]), FileAccess.WRITE).close()
-			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
+		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine. "meet COOKS NAME" is the same
+			var word := w[2] if w[1].is_valid_int() else w[1]
+			var all := int(w[1]) if w[1].is_valid_int() else int(w[2])
+			FileAccess.open(out.path_join("meet_%s_%d" % [word, OS.get_process_id()]), FileAccess.WRITE).close()
+			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % word)).size() < all:
 				await get_tree().create_timer(0.05).timeout
 		"once":                                             # once NAME COOKS: the same, for one who doesn't count
 			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):

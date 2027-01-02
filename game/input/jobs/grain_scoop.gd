@@ -170,7 +170,7 @@ func _pose(it: Item) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + Vector3.UP * (float(Grains.inside(_on)[-1][1]) * 0.8)
+	return _on.global_position + Vector3.UP * (float(Grains.inside(_on)[-1][1]) * 0.8) if is_instance_valid(_on) else f._spot
 
 
 func near() -> float:

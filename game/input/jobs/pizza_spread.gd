@@ -86,7 +86,7 @@ func begin(_on: Item, at: Vector3) -> void:
 
 
 func work_at() -> Vector3:
-	return _d.global_position + Vector3.UP * 0.02
+	return _d.global_position + Vector3.UP * 0.02 if is_instance_valid(_d) else f._spot
 
 
 func near() -> float:

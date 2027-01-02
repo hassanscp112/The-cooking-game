@@ -35,6 +35,7 @@ var _out := {}                   # "from to" -> what goes to the friends with th
 var _mixes := {}                 # item id -> steps of mixing for the friends
 var _tell := 0.0
 var _truth := 0.0
+var _late := 0                  # so many more times everything is told, whether it changed or not: somebody has just come in
 var _fresh := {}                 # item id -> seconds since something happened to it here
 var _dirty := {}                 # what the host still has to tell
 var _beat := 0
@@ -60,6 +61,7 @@ func _ready() -> void:
 			add_child(one)
 	add_child(steam)
 	kitchen.went.connect(_lost)
+	kitchen.cooks_changed.connect(func() -> void: _late = 3)      # what happened on the way in, a newcomer may have missed: the kitchen and the news come on two ways
 	_look_round()
 
 
@@ -1197,6 +1199,10 @@ func _say() -> void:
 	_truth += TELL
 	if _truth >= TRUTH:
 		_truth = 0.0
+		if _late > 0 and kitchen.host():
+			_late -= 1
+			for id: int in lots:
+				_dirty[id] = true
 		if kitchen.host() and _dirty:
 			var out := {}
 			for id: int in _dirty.keys():

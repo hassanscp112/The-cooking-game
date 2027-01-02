@@ -29,7 +29,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 
 
 func work_at() -> Vector3:
-	return _tub.global_position + Vector3.UP * 0.08
+	return _tub.global_position + Vector3.UP * 0.08 if is_instance_valid(_tub) else f._spot
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:

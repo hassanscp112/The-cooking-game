@@ -89,7 +89,7 @@ func _inside(p: Vector2) -> Vector2:
 func work_at() -> Vector3:
 	if _bowl:
 		return _bowl.global_position + Vector3.UP * 0.03
-	return _stand.foot(_stand.shown_far, _stand.shown_lean) * Vector3(0, Seafood.TALL - 0.02, 0) if _stand else _fish.global_position
+	return _stand.foot(_stand.shown_far, _stand.shown_lean) * Vector3(0, Seafood.TALL - 0.02, 0) if _stand else _fish.global_position if is_instance_valid(_fish) else f._spot
 
 
 func near() -> float:

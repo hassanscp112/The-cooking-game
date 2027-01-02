@@ -83,7 +83,7 @@ func near() -> float:
 
 
 func work_at() -> Vector3:
-	return _d.global_position
+	return _d.global_position if is_instance_valid(_d) else f._spot
 
 
 func _middle() -> Vector2:
