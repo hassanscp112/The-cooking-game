@@ -19,6 +19,7 @@ var _did := {}
 var _stuck := 0.0                                        # seconds walkers stood still on their way, all together
 var _stood := {}                                         # number -> how long it has stood still on its way
 var _longest := [0.0, ""]
+var _odd := {}                                           # who waits for its food for ever, and what is known about it
 var _how := {}                                           # doing -> seconds on its way or at work, seconds on the way aside, seconds it waits there, metres
 
 
@@ -43,6 +44,8 @@ func _process(dt: float) -> void:
 		var h: Array = _how.get_or_add(t.state, [0.0, 0.0, 0.0, 0.0])
 		h[3] += t.speed * dt
 		h[0 if not g.berth.waits(t) else 2 if t.speed < 0.03 else 1] += dt
+		if t.waited > 60.0 and t.state == "waiting" and not _odd.has(n):
+			_odd[n] = "%d %s, %.0f s of the day: slip %s, meal %s, bowls for it %s, seat %d" % [n, t.kind, g.berth.clock, e.slips.get(n, {}).get("spot"), g._meals.get(n), k.items.filter(func(it: Item) -> bool: return it.get_meta("for", -1) == n).map(func(it: Item) -> Array: return [it.global_position, g._taken(it), g._good(it), e.whose(it.global_position)]), t.seat_no]
 	_clocked += dt
 	for i in 4:
 		var x := -1.05 + 0.7 * i
@@ -135,6 +138,8 @@ func _one_day(day: Day, o: Array) -> void:
 			print("      %2.0f cm, %4.1f s, %.1f m up, %.2f m apart, at %.1f %.1f: %s / %s" % [100.0 * q.deep, q.secs, q.high, q.apart, q.at.x, q.at.y, q.a, q.b])
 	print("stood still on their way: %.0f s all together, the longest %.1f s (%s)" % [_stuck, _longest[0], _longest[1]])
 	print("   the places at the counter: %s;  there %s" % [", ".join(_used.map(func(v: Vector2) -> String: return "%d %% taken + %d %% kept" % [100.0 * v.x / _clocked, 100.0 * v.y / _clocked])), _did])
+	for n: int in _odd:
+		print("   waits for ever: ", _odd[n])
 	for key: String in _how:
 		var h: Array = _how[key]
 		if h[1] + h[2] > 1.0 or h[3] > 20.0:
@@ -142,7 +147,7 @@ func _one_day(day: Day, o: Array) -> void:
 	for key: String in g.berth.spent:
 		var v: Vector3i = g.berth.spent[key]
 		print("   ways %s: %d, %.1f ms each, %.1f ms at most" % [key, v.x, v.y / 1000.0 / v.x, v.z / 1000.0])
-	print("   stopped short: %d" % g.berth.braked)
+	print("   stopped short: %d, stuck: %d" % [g.berth.braked, g.berth.stuck])
 	if OS.get_environment("ROOM_WIDE"):
 		var keys := _widest.keys()
 		keys.sort()

@@ -31,6 +31,7 @@ const ENDS := 1.45                                        # of the counter
 const KEEP := 6.0                                         # seconds before it is there a place at the counter is kept for somebody, not sooner
 const EARLIER := 1.5                                      # seconds: who is at the counter so much sooner goes first
 const FAIR := 5.0                                         # who has waited so long for a place at the counter gets the next one
+const STUCK := 7.0                                        # seconds
 const QUEUE := 5                                          # so many may stand about near the counter and wait for a place, the next ones wait on their seats
 const NONE := 1 << 30
 
@@ -217,7 +218,7 @@ func _bumps(t: Traveler) -> bool:
 	for o: Traveler in _others(t):
 		var m := middle(o)
 		var d := q.distance_to(m)
-		if d < 1.8 and d < p.distance_to(m) - 0.002 and d < apart(t, q, o, m) - 0.10:
+		if d < 1.8 and d < p.distance_to(m) - 0.002 and d < apart(t, q, o, m) * _squeeze(t, o) - 0.10:
 			return true
 	return false
 
@@ -232,6 +233,7 @@ func tick(dt: float) -> void:
 	for t: Variant in wishes.keys():
 		if not is_instance_valid(t) or not t.visible and t.state == "away":
 			wishes.erase(t)
+	_mind_stuck(dt)
 	var work := 2                                             # ways in one picture of the game, no more
 	for t: Traveler in trips.keys():
 		var trip: Trip = trips[t]
@@ -256,6 +258,35 @@ func tick(dt: float) -> void:
 			_steps_aside(t, w)
 
 
+## Nobody may stand there for ever, whatever has happened: who has found no way for STUCK seconds makes itself thinner and thinner, until it fits through.
+## It should never come to that. A place at the counter is another thing: for that one waits
+func _mind_stuck(dt: float) -> void:
+	for t: Variant in _stands.keys():
+		if not is_instance_valid(t) or not (trips.has(t) or wishes.has(t)):
+			_stands.erase(t)
+	for list: Dictionary in [trips, wishes]:
+		for t: Traveler in list:
+			if list == wishes and trips.has(t):
+				continue
+			if t.speed > 0.05 or t.is_down() or wishes.has(t) and wishes[t].get("why", "") == "no place at the counter":
+				_stands.erase(t)
+			else:
+				var was: float = _stands.get(t, 0.0)
+				_stands[t] = was + (dt if wishes.has(t) else dt * 0.5)      # (it may only let somebody pass, as it was planned)
+				if _stands[t] >= STUCK and was < STUCK:
+					stuck += 1
+					_say(t, "STUCK %s" % (wishes[t].get("why", "") if wishes.has(t) else "on its way"))
+
+
+func _squeeze(t: Traveler, o: Traveler) -> float:
+	var long: float = maxf(_stands.get(t, 0.0), _stands.get(o, 0.0)) - STUCK
+	return 1.0 if long <= 0.0 else maxf(0.0, 1.0 - long * 0.10)
+
+
+var _stands := {}                                         # Traveler -> seconds it has stood still on its way
+var stuck := 0                                            # for the checks: how often
+
+
 ## Step by step beside all others: the first one where it would touch somebody, or -1
 func _meets(t: Traveler, trip: Trip) -> int:
 	var mine := [Vector2(0, 0)] + _tail(t)
@@ -263,6 +294,7 @@ func _meets(t: Traveler, trip: Trip) -> int:
 		var other: Trip = trips.get(o)
 		var k := 0
 		var d0 := middle(t).distance_to(middle(o))
+		var squeeze := _squeeze(t, o)
 		var until := clock + SURE * STEP
 		for a: Trip in [trip, other]:                         # no place is promised to either of them yet: that is seen to when they come nearer
 			if a and _is_late(a):
@@ -277,7 +309,7 @@ func _meets(t: Traveler, trip: Trip) -> int:
 				for b: Vector2 in [Vector2(0, 0)] + _tail(o):
 					var qb := q if b.x == 0.0 else _back(other, c, b.x) if other else q + Vector2(sin(o.yaw), cos(o.yaw)) * b.x
 					var r := apart(t, pa, o, qb) if a.x == 0.0 and b.x == 0.0 else (a.y if a.x > 0.0 else _with_all(t)) + (b.y if b.x > 0.0 else _with_all(o))
-					least = minf(least, pa.distance_to(qb) - minf(r, maxf(0.0, d0 - 0.02)))
+					least = minf(least, pa.distance_to(qb) - minf(r * squeeze, maxf(0.0, d0 - 0.02)))
 			if least < -0.02:
 				return k
 			k += maxi(1, int(least / 0.7))
@@ -517,7 +549,7 @@ func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
 		if q.distance_to(from) > 11.0:                        # until it gets there, who knows
 			continue
 		var r := KIN if kin(t, o) else _with_all(t) + _room(o, q)
-		r = minf(r + MORE, from.distance_to(q) - 0.01)
+		r = minf((r + MORE) * _squeeze(t, o), from.distance_to(q) - 0.01)
 		if _seated(t, to):
 			r = minf(r, to.distance_to(q) - 0.01)
 		if r > 0.05:
@@ -525,7 +557,7 @@ func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
 		if trip == null:
 			for b: Vector2 in _tail(o):
 				var e := q + Vector2(sin(o.yaw), cos(o.yaw)) * b.x
-				discs.append(Vector3(e.x, e.y, minf(b.y + wide(t), from.distance_to(e) - 0.01)))
+				discs.append(Vector3(e.x, e.y, minf((b.y + wide(t)) * _squeeze(t, o), from.distance_to(e) - 0.01)))
 	if discs.is_empty():
 		return list
 	var pts := PackedVector2Array()
@@ -540,7 +572,7 @@ func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
 			i += 1
 			continue
 		var b := i + 1
-		while b < pts.size() and _in_one(pts[b], discs):
+		while b < pts.size() and (_in_one(pts[b], discs) or b < pts.size() - 1 and not _in_camp(out[-1]) and pts[b].distance_to(out[-1]) < 1.0):
 			b += 1
 		if b == pts.size():
 			_unmark(marked)
@@ -599,9 +631,26 @@ func _unmark(cells: Array) -> void:
 		g.set_point_solid(c, false)
 
 
+## out on the road: one step to the side, past the first one who stands there
+func _past(a: Vector2, b: Vector2, discs: Array[Vector3]) -> PackedVector2Array:
+	var first := Vector3.ZERO
+	var near := INF
+	for d in discs:
+		var q := Geometry2D.get_closest_point_to_segment(Vector2(d.x, d.y), a, b)
+		if q.distance_to(Vector2(d.x, d.y)) < d.z and q.distance_to(a) < near:
+			near = q.distance_to(a)
+			first = d
+	var side_ := (b - a).normalized().orthogonal() * (first.z + 0.06)
+	for s: float in [1.0, -1.0]:
+		var q := Vector2(first.x, first.y) + side_ * s
+		if _open(a, q, discs) and _open(q, b, discs):
+			return PackedVector2Array([q, b])
+	return PackedVector2Array()
+
+
 func _search(a: Vector2, b: Vector2, discs: Array[Vector3]) -> PackedVector2Array:
-	if not _in_camp(a):                                       # out on the road everybody goes behind one another
-		return PackedVector2Array()
+	if not _in_camp(a):
+		return _past(a, b, discs)
 	var g := Paths._net()
 	var steps := g.get_point_path(Paths._cell(a), Paths._cell(b))
 	if steps.is_empty():
@@ -679,6 +728,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 	for o: Traveler in all:
 		var other: Trip = trips.get(o)
 		var near_kin := kin(t, o)
+		var squeeze := _squeeze(t, o)
 		var d0 := trip.at[0].distance_to(middle(o))
 		for b: Vector2 in [Vector2(0, _with_all(o))] + _tail(o):
 			for a: Vector2 in mine:
@@ -699,7 +749,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 					var u := 0
 					while u <= most:
 						var p := trip.at[u] if a.x == 0.0 else _behind(trip, u, a.x)
-						var r := KIN if near_kin else (wide_[u] if a.x == 0.0 else a.y) + r2
+						var r := (KIN if near_kin else (wide_[u] if a.x == 0.0 else a.y) + r2) * squeeze
 						var d := p.distance_to(q) - minf(r, maxf(0.0, d0 - 0.01))
 						if d >= 0.0:
 							u += maxi(1, int(d / fastest))

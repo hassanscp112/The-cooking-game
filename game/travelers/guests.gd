@@ -147,7 +147,7 @@ func _somebody(strong := false) -> String:
 	return (others if others else all).pick_random()
 
 
-## The first one nobody has. If there is none, one whose owner is just eating up: whoever sets off now is here when it gets up, and if
+## The first one nobody has. If there is none, one whose owner has its food already: whoever sets off now is here when it gets up, and if
 ## not, it waits at the counter (Traveler._until_free)
 func free_seat() -> int:
 	var soon := -1
@@ -157,7 +157,7 @@ func free_seat() -> int:
 		var on := _owners(i)
 		if on.is_empty():
 			return i
-		if soon < 0 and on.size() == 1 and _evening() and on[0].state in ["settling", "eating", "done"] and family(on[0]).size() == 1:
+		if soon < 0 and on.size() == 1 and _evening() and on[0].state in ["tasting", "tasted", "settling", "eating", "done"] and family(on[0]).size() == 1:
 			soon = i
 	return soon
 
