@@ -44,7 +44,7 @@ def lifted(s):
 
 def thunder(s, k=THUNDER):
     wide = to_f(smooth(s.w.get('air'), 3000)); near = np.exp(-s.coast / 100)
-    z = k['start'] + k['lift'] * np.minimum(lifted(s), 4) + k['rain'] * np.log(s.rain + .1) + k['sun'] * s.sun_ / 300 - k['sea'] * s.open ** 2 + k['lake'] * np.clip(s.sst - wide, -5, 12) / 5 * near + k['storm'] * s.storm + k['warm'] * np.maximum(s.sst - 26, 0) / 2 * np.exp(-s.coast / 500)
+    z = k['start'] + k['lift'] * np.minimum(lifted(s), 4) + k['rain'] * np.log(s.rain + .1) + k['sun'] * s.sun_ / 300 * (1 - .75 * np.minimum(s.w.get('snow'), 20) / 20) - k['sea'] * s.open ** 2 + k['lake'] * np.clip(s.sst - wide, -5, 12) / 5 * near + k['storm'] * s.storm + k['warm'] * np.maximum(s.sst - 26, 0) / 2 * np.exp(-s.coast / 500)
     z += k['high'] * s.h / 1000 * np.clip(s.t - 10, 0, 10) / 10 + k['flow'] * np.minimum(s.flow, 8) / 3 + k['damp'] * np.maximum(s.dew - 16, 0) / 5; return rise(z) * (1 - np.exp(-s.rain / .15))
 
 
