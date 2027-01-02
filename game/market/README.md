@@ -35,6 +35,7 @@ One motion each: press on a thing and a kilo of it is in your basket, press agai
 - From far away: `shop = "trader"`. The trader has it on the cart and the farmer leaves a box of it in the village, once the camp has a place for it. No room has to be changed for it.
 - Its place in a room: an empty node `ware_<id>` (how the top one lies) and `price_<id>`, at least 0.3 m from the next one, and the heap under it, piece by piece ("Goods that run out" in `tools/art/village/BUILDINGS.md` and `shops/README.md`). The same food in more places: `ware_<id>_2`, `ware_<id>_3`, with or without a slate. Nothing on a shelf may only look like food. Hassan about shelves with filler goods, 2026-12-31: "why only one reel ingredints and the others are low effort".
 - A bag, a jug or a flask: what is in it is part of its shape and comes from `art/full.png`. A new one is a line in `tools/art/market_full.py`.
+- Something that is used up at a station, and has no crate in the pantry (eggs, butter, the mortar's spices, charcoal): `station` in its line, and `brings` if one box fills many vessels. See `stock/README.md`.
 - A station: `gift = "<id>"` and `called = "Tea kettle"` (the word under the dot at its tag) in its line, and `tag_<id>`, `rope_<id>`, `price_<id>` in the room. Travelers stop bringing it by themselves.
 - Another place later on (larger village, town, capital): open its shops with `open_stall`. Give a gift `shop = true` when it moves into one.
 - Never: a price that changes with time, something drawn by lot, something owed.

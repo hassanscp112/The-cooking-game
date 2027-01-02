@@ -32,7 +32,7 @@ Lamb and tail fat chopped on the butcher's block, kneaded with onion and salt in
 `Places.at("manqal")` says where, on the ground between the counter and the fire. Its own -Z is the cooks' side, +X their left and the hot end. `Manqal.stand_at(transform)` puts all of it somewhere else, every frame if you like, on every machine: trough, coals, irons, lamp, board, the fan on its hook, the round blocks nobody walks through, and the `home` of everything that belongs there. `Manqal.on_it()` lists the loose things on its board and its shelf; whoever moves the manqal takes those along. Hands may work at it from every side, `work_at()` of each motion starts where you began, so nobody has to lean over all of it.
 
 ## Rules it keeps
-- Nothing here punishes: coals never go out by themselves, they only get gentler. Raw, burnt or fallen meat is the cook's own doing, and everybody sees why.
+- Nothing here punishes: coals never go out by themselves, they only get gentler. On a journey a bed burns down in about a day to its embers, and the basket of charcoal gets empty (`stock/README.md`). Raw, burnt or fallen meat is the cook's own doing, and everybody sees why.
 - Lamb and beef only. Raw meat is dark red with clear white fat, never pale pink. An iron lies straight across the trough, never over another one, and the seams of fat never cross.
 
 ## Playing together

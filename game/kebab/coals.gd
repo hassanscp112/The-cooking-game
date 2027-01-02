@@ -13,6 +13,7 @@ const STEP := 0.1
 const LUMP := 0.0325
 const FLOOR := 0.052                         # where the bed begins, over the counter
 const DEEP := 0.052                          # and how high a full bed is
+const EMBERS := 0.20
 const FLAMES := 9
 const SPECKS := 40
 
@@ -29,6 +30,7 @@ var lick := PackedFloat32Array()             # flames that dripping fat feeds: h
 var sound := "manqal"                        # every bed has a voice of its own, "" has none
 var glow := 0.0                              # all of it together, for the lamp and the sound
 var rests := 1.0                             # how far it glows when nobody fans: 1 as charcoal does of itself. Who can open it or cover it sets this, see spit/turner.gd
+var burns := 0.0                              # so much of a full patch is gone after a second of full heat. It never burns down further than EMBERS: a gentle glow stays
 var quick := 1.0                             # and how fast it gets there
 
 var _t := 0.0
@@ -288,6 +290,8 @@ func step(dt: float) -> void:
 			h = minf(1.0, h + w * dt * 0.80 * (1.12 - h))
 			ash[i] = clampf(ash[i] + dt * (0.045 if wild[i] < 0.2 else 0.0) * quick * (_grey() - ash[i]) - w * dt * 1.6 * ash[i], 0.0, 1.0)
 		hot[i] = h
+		if burns > 0.0 and amount[i] > EMBERS:
+			amount[i] = maxf(EMBERS, amount[i] - burns * h * dt)
 		wild[i] = maxf(0.0, wild[i] - dt * (0.11 + 0.9 * w))        # flames sink, and wind takes them away
 		wind[i] = maxf(0.0, w - dt * 2.6)
 		lick[i] = maxf(0.0, lick[i] - dt * (0.22 + 0.55 * lick[i] + 2.0 * w))

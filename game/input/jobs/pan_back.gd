@@ -23,7 +23,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	for s in fry.stores:
 		var d: Vector3 = hit.position - s.crate.global_position
-		if s.kind == held.kind and Vector2(d.x, d.z).length() < SPOTS and absf(d.y) < 0.2:
+		if s.kind == held.kind and s.crate.room() > 0 and Vector2(d.x, d.z).length() < SPOTS and absf(d.y) < 0.2:
 			_s = s
 			return held
 	return null

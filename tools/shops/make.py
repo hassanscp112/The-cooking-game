@@ -262,6 +262,7 @@ def make(name, quick, glb):
     small = np.isin(t[:, 0], (WOOL, ROPE)) | np.isin(s, list(set(getattr(b, 'fine', ())) | set(getattr(Bag, 'fine', ()))))
     food = np.isin(t[:, 0], FOOD)
     all_, off = (v, uv, c, w, tri), by_reach(v, tri, b.grain) if getattr(b, 'grain', None) else np.full(len(tri), getattr(b, 'off', .009))
+    spared = np.isin(s, list(getattr(b, 'spared', ())))         # single leaves: simplified they become scraps or nothing at all
     most = b.h.get('most', MOST) - (len(shelves[4]) if shelves else 0)
     if swung:                                                  # what swings counts too, and the room gets what is left
         P, U, T, B, S = swung
@@ -272,8 +273,11 @@ def make(name, quick, glb):
         most -= len(TR_)
     for fair in b.h.get('fair', FAIR):
         bits, at = [], 0
+        if spared.any():
+            T_, *more = used(tri[spared], *all_[:4])
+            bits.append([*more, T_])
         for o in np.unique(off):
-            q = off == o
+            q = (off == o) & ~spared
             bits.append(thin(*all_[:4], tri[q], o, small[q], food[q], fair))
         for q in bits:
             q[4][:] += at
@@ -364,7 +368,7 @@ def hanging(b, room, all_):
         e = slice(a, a + many)
         a += many
         v, u, c, w, tri = corners(P[e], U[e], B[e], T[e], S[e], L[e])
-        if long:
+        if long:                                               # a falling leaf stays whole
             v, u, c, w, tri = thin(v, u, c, w, tri, .005, np.isin(T[e][:, 0], (WOOL, ROPE)))
         w = w.copy()
         w[:, 0] += (k + 1) * ONE

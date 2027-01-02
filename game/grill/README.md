@@ -18,7 +18,7 @@ So: whatever comes off a whole animal is a meal by itself, in one piece, from an
 - **Lines** belong to the side that lay still. Moved after they are dark, it gets no second set: crossing lines would be crosses.
 - **Inside**: what is done at 0.20 is rare, from 0.45 pink, from 0.8 done. Beef, venison, camel (and lamb chops from 0.42) may be eaten pink if they are brown all over, everything else below 0.6 is raw. The word under the dot says it (`Names.inside`), also for every part of a whole animal, and for what lies over the turner (`HandJob.meant_one`). Anything can go back on any fire.
 - **Places a fire never reached** (where a leg sits on its body) get done from round about, `RoastCrust._through`. They stayed raw for ever before.
-- **Spices** are kept by name (`Morsel.rubbed`) and lie there as grains (`Morsels.strew`). **Sauce** is what the brush left (`Food.glazed`; on an animal's skin `RoastCrust.moisten`), counted in `soaked`. Sweet sauce burns sooner.
+- **Spices** are kept by name (`Morsel.rubbed`) and lie there as grains (`Morsels.strew`). **Sauce** is what the brush left (`Food.glazed`; on an animal's skin `RoastCrust.moisten`), counted in `soaked`. Sweet sauce burns sooner. On a journey bowl and crock run out (`rub_bowl`, `bbq_pot` in `Worth.WARES`), and the trader has more.
 - A dish says besides `what`: `also`, `core`, `rub`, `sauce`, `sorts`. Judge and orders ask `Dish.is_a(dish, whats)`, so a steak off the grate is "grilled" too.
 
 ## Checks

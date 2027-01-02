@@ -43,7 +43,7 @@ for n in "bcd":
             d = math.dist(r[at:at + 3], [p + (q - p) * f for p, q in zip(a[at:at + 3], b[at:at + 3])])
             if d > worst[who][0]: worst[who] = (round(d, 2), r[0], round(r[1]))
         if r[6] and a[6]:                                       # the farmer on foot: how many seconds ago was it there on the host's device?
-            d, ago = min((math.dist(r[10:13], h[10:13]) + 0.02 * abs(k - h[0] * 1e5 - h[1]), k - h[0] * 1e5 - h[1]) for h in host[max(0, i - 90):i + 8])          # no later ones: it comes back the same way
+            d, ago = min((math.dist(r[10:13], h[10:13]) + 0.05 * abs(k - h[0] * 1e5 - h[1]), k - h[0] * 1e5 - h[1]) for h in host[max(0, i - 90):i + 8])          # no later ones: it comes back the same way
             behind.append((r[1], round(ago, 1), round(d, 1)))
     say(worst["trader"][0] < 1.2 and worst["farmer"][0] < 0.7, n, "sees them where the host does, at most so far apart:", worst, "looks:", seen)
     if n == "d":

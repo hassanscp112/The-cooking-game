@@ -1,5 +1,5 @@
 """The frying pan and the little bowl of coals it stands on.
-   python3 tools/art/pan.py SCANS_DIR game/pan
+   python3 tools/art/pan.py SCANS_DIR game/pan          python3 tools/art/pan.py - game/pan shapes   without the picture
 Metres, Y up. The pan's zero is the middle of its underside, its handle runs along +Z. The fire bowl's zero is on the table.
 One picture for all of it (pan.png), about 225 dots a metre like the rest of the gear on the cart.
 Vertex colours: r shade, g 1 = the inside of the pan (fat lies there), b 1 = wood."""
@@ -308,6 +308,57 @@ def nest():
     return p
 
 
+def egg_dish():
+    """the nest of a journey, where eggs run out: wide enough for twelve, with a deep bed of straw and nothing painted in it. See EGGS"""
+    p = Part()
+    lathe(p, [(.0, .0), (.060, .0), (.072, .004), (.092, .018), (.1060, .038), (.1080, .0420), (.1050, .0430), (.0990, .0385)], CLAY, lambda P: tint(.55 + .45 * smooth(.0, .035, P[..., 1]))(P), 24, True, .006, (3, 1))
+    lathe(p, [(.1020, .0385), (.0940, .0440), (.0850, .0400), (.0640, .0230), (.0320, .0170), (.0, .0160)], STRAW, lambda P: tint(.40 + .60 * smooth(.016, .044, P[..., 1]))(P), 24, True, .02, (4, 1))
+    g = np.random.default_rng(12)
+    for i in range(150):                                   # single straws that stick out, and some that lie on the bottom
+        a = g.uniform(0, 2 * math.pi)
+        low = i >= 30
+        r = .088 * math.sqrt(g.uniform(.0, 1.)) if low else g.uniform(.080, .100)
+        c = V(math.cos(a) * r, (float(np.interp(r, (0, .032, .064, .085), (.0172, .0182, .0242, .0412))) + .0030 * i / 150 if low else .0425 + g.uniform(-.001, .004)), math.sin(a) * r)
+        b = a + math.pi / 2 + g.uniform(-.7, .7) * (3 if low else 1)
+        d = V(math.cos(b), g.uniform(-.02, .05) if low else g.uniform(-.12, .20), math.sin(b)) * g.uniform(.016, .030)
+        w = unit(np.cross(d, V(0, 1, 0))) * (.0017 if low else .0011)
+        for t in ([c - d - w, c + d, c - d + w], [c - d + w, c + d, c - d - w]):
+            n = np.cross(np.subtract(t[1], t[0]), np.subtract(t[2], t[0]))
+            if n[1] > 0:
+                p.flat([t], [spot(STRAW, np.full(3, g.uniform(.1, .9)), np.array([.1, .9, .1]))], [[[g.uniform(.45, .95) if low else g.uniform(.8, 1.15), 0, 0, 1]] * 3])
+    return p
+
+
+def pot_open():
+    """the butter's pot of a journey: one can look down into it"""
+    p = Part()
+    shade = lambda P: tint(.50 + .50 * smooth(.0, .040, P[..., 1]))(P)
+    lathe(p, [(.0, .0), (.026, .0), (.031, .003), (.041, .016), (.0445, .029), (.0425, .040)], CLAY, shade, 18, True, .006, (2, 1))
+    lathe(p, [(.0425, .040), (.0400, .0465), (.0412, .0515), (.0440, .0540), (.0425, .0560), (.0385, .0545), (.0370, .0480), (.0375, .0420)], GLAZE, (1, 0, 0, 1), 18, True, .006, (2, 1))
+    lathe(p, [(.0375, .0420), (.0378, .0330), (.0350, .0215), (.0280, .0165), (.0, .0160)], CLAY, lambda P: tint(.30 + .45 * smooth(.004, .044, P[..., 1]))(P), 18, True, .006, (2, 1))
+    return p
+
+
+def butter_in():
+    """what is in it, as it looks with a full pot; pan/store.gd lets it sink. Its zero is the middle of its top"""
+    p = Part()
+    an = np.arange(19) * 2 * math.pi / 18
+    rs = np.array([.0375, .0345, .0285, .0215, .0140, .0070, .0])
+    P = np.zeros((len(rs), 19, 3))
+    for i, r in enumerate(rs):
+        x, z = r * np.cos(an), r * np.sin(an)
+        y = .0022 * np.sin(x * 160 + 1.) * np.cos(z * 130) * (r < .036)
+        for cx, cz, rr, d in ((.012, .008, .024, .0120), (-.017, -.010, .015, .0065), (.010, -.024, .013, .0045)):
+            k = np.hypot(x - cx, z - cz) / rr
+            y = y - d * np.clip(1 - k ** 2, 0, 1) + d * .30 * np.exp(-((k - 1.12) / .16) ** 2)
+        P[i] = np.stack([x, y * .6 + .0020 * smooth(.030, .0375, r), z], -1)
+    P[:, -1] = P[:, 0]
+    c = np.ones(P.shape[:2] + (4,)) * [1., 0, 0, 1]
+    c[..., 0] = .72 + .28 * smooth(-.008, .002, P[..., 1])
+    p.grid(P, spot(DIHN, .5 + P[..., 0] / .080, .5 + P[..., 2] / .080), c, flip=True)
+    return p
+
+
 def butter_pot():
     """a squat clay pot, glazed only round its mouth, full of clarified butter that a spoon has been in many times"""
     p = Part()
@@ -504,12 +555,13 @@ def length(line):
 R_IN, R_OUT, R_BOWL = length(INSIDE), length(OUTSIDE), length(BOWL_OUT)
 
 if __name__ == '__main__':
-    path = os.path.join(OUT, 'pan.png')
-    Image.fromarray((paint() * 255 + .5).astype(np.uint8)).save(path, optimize=True)
+    if 'shapes' not in sys.argv:                          # only the shapes: the picture stays as it is, and the scans aren't needed
+        path = os.path.join(OUT, 'pan.png')
+        Image.fromarray((paint() * 255 + .5).astype(np.uint8)).save(path, optimize=True)
     glb = Glb()
     m = glb.material('pan')
     n = 0
-    for name, what in (('Pan', pan()), ('Fire_Bowl', bowl()), ('Turner', turner()), ('Mould', mould()), ('Mould_Lever', mould_lever()), ('Falafel', falafel()), ('Egg', egg()), ('Shell_A', shell(0)), ('Shell_B', shell(1)), ('Nest', nest()), ('Butter_Pot', butter_pot()), ('Butter', butter())):
+    for name, what in (('Pan', pan()), ('Fire_Bowl', bowl()), ('Turner', turner()), ('Mould', mould()), ('Mould_Lever', mould_lever()), ('Falafel', falafel()), ('Egg', egg()), ('Shell_A', shell(0)), ('Shell_B', shell(1)), ('Nest', nest()), ('Butter_Pot', butter_pot()), ('Butter', butter()), ('Egg_Dish', egg_dish()), ('Pot_Open', pot_open()), ('Butter_In', butter_in())):
         k = what.put(glb, name, m)
         n += k
     glb.save(os.path.join(OUT, 'pan.glb'))

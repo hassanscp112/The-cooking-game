@@ -1,8 +1,15 @@
 extends Item
-## A tool of the manqal that has nothing special about it but its own picture. `heap` in its card: charcoal lies in it.
+## A tool of the manqal that has nothing special about it but its own picture. `heap` in its card: charcoal lies in it. On a journey it gets less, and
+## another basket of it from the shop is poured in (Stock.opens).
 ## `peg`: it hangs at its place, and put down nearer to it than this (metres), or fallen to the ground, it is back there
 
+const LUMPS := 17
+
+static var _heaps := {}                  # so many lumps -> their mesh
+
 var _alone := 0.0
+var _lumps: MeshInstance3D
+var _many := LUMPS
 
 
 func _dress() -> void:
@@ -10,8 +17,9 @@ func _dress() -> void:
 	skin.material_override = Paint.mat(card.paint)
 	if card.has("heap"):
 		var m := MeshInstance3D.new()
-		m.mesh = _heap()
-		var s := ShaderMaterial.new()
+		_lumps = m
+		m.mesh = _heap(LUMPS)
+		var s := ShaderMaterial.new()                         # a full one from the shop is a market/filled.gd
 		s.shader = preload("res://look/world.gdshader")
 		s.set_shader_parameter("paint", preload("res://liquid/art/coals.png"))
 		s.set_shader_parameter("tint", Color(0.42, 0.40, 0.41))
@@ -20,7 +28,32 @@ func _dress() -> void:
 
 
 
+## how much is still in it, as lumps
+func _shows(share: float) -> void:
+	var n := ceili(clampf(share, 0.0, 1.0) * LUMPS - 0.001)
+	if n != _many:
+		_many = n
+		_lumps.mesh = _heap(n)
+		_lumps.visible = n > 0
+
+
+## Its place is on the shelf under the trough: whoever fills it stands before that, and tips the other one in from there
+func open_side() -> Vector3:
+	var m := kitchen.get_node_or_null("Manqal") as Manqal
+	return -m.global_basis.z if m and global_position.distance_to(m.global_position) < 1.2 and global_position.y < m.global_position.y else Vector3.ZERO
+
+
+## charcoal comes in over that edge
+func gets_some(lip: Vector3, dt: float) -> void:
+	var m := kitchen.get_node_or_null("Manqal") as Manqal
+	if m and randf() < dt * 40.0:
+		m.coals.speck(2, m.to_local(lip + Vector3(randf_range(-0.03, 0.03), 0, randf_range(-0.03, 0.03))), Vector3(randf_range(-0.1, 0.1), -0.5, randf_range(-0.1, 0.1)), 0.16, randf_range(0.030, 0.044))
+		Sfx.play("coal", lip, 0.4, randf_range(1.0, 1.25))
+
+
 func _process(dt: float) -> void:
+	if _lumps and kitchen and Stock.runs_out(self) and kitchen.has_node("Stock"):
+		_shows(Stock.at(kitchen).left(self) / Stock.full(self))
 	if shelved or not card.has("peg") or not holders.is_empty():
 		_alone = 0.0
 		return
@@ -31,17 +64,26 @@ func _process(dt: float) -> void:
 		shelve(true)
 
 
-## crooked lumps of charcoal, a little over the rim
-static func _heap() -> ArrayMesh:
+## crooked lumps of charcoal, a little over the rim. Fewer of them lie lower: seven cover its floor
+static func _heap(many: int) -> ArrayMesh:
+	if not _heaps.has(many):
+		_heaps[many] = _pile(many)
+	return _heaps[many]
+
+
+static func _pile(many: int) -> ArrayMesh:
+	if many <= 0:
+		return ArrayMesh.new()
+	var down := 0.080 * (1.0 - float(many) / LUMPS)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
-	for i in 17:
+	for i in many:
 		var a := i * 2.4
 		var far := 0.078 * sqrt(i / 16.0)
-		var at := Vector3(cos(a) * far, 0.108 + 0.028 * (1.0 - far / 0.078), sin(a) * far)
+		var at := Vector3(cos(a) * far, 0.108 + 0.028 * (1.0 - far / 0.078) * many / LUMPS - down, sin(a) * far)
 		var turn := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
 		var r := rng.randf_range(0.020, 0.028)
 		var u := Vector2(rng.randf(), rng.randf()) * 0.6

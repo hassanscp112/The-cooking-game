@@ -142,7 +142,7 @@ def room(name, quick=False, off=.02, fair=.05, goal=26000, like=None):
     whole, food = np.isin(s[k], list(set(getattr(b, 'fine', ())) | set(Bag.fine))), np.isin(t[k][:, 0], list(make.FOOD) + [NAMES.index(q) for q in ('turmeric', 'lentils', 'peas', 'peppercorn', 'flour', 'chickpeas')])      # what comes off the wheel has no side too many
     # bunches of leaves: to make them fewer would be to pluck them. b.leafy: (middle, how far) of what is full of them
     m = p[k].mean(1)
-    leaves = np.isin(t[k][:, 0], make.FOOD) & np.any([np.linalg.norm(m - q[0], axis=1) < q[1] for q in getattr(b, 'leafy', [((0, 0, 0), 0)])], 0)
+    leaves = np.isin(t[k][:, 0], make.FOOD) & np.any([np.linalg.norm(m - q[0], axis=1) < q[1] for q in getattr(b, 'leafy', [((0, 0, 0), 0)])], 0) | np.isin(s[k], list(getattr(b, 'spared', ())))
     for f in (fair, fair * 1.6, fair * 2.9):
         got = make.thin(v, uv, c, w, tri[~leaves], off, whole[~leaves], food[~leaves], f)
         T, *more = make.used(tri[leaves], v, uv, c, w)

@@ -220,7 +220,7 @@ func _sold_out() -> bool:
 ## Ten boxes, most of them full of vegetables: a few of what comes from far away, if the camp has a place for it, and the rest of what it is short of. Bags and pots
 ## stand in the row behind. Where nothing runs out it has only what is new there, and if there is nothing new it doesn't come. Meat it leaves to the butcher
 func _for_camp() -> Array:
-	var near := Worth.for_sale("grocery").filter(func(id: String) -> bool: return not market().gratis(id) and Cards.all.has("ware_" + id))
+	var near := Worth.for_sale("grocery").filter(func(id: String) -> bool: return not market().gratis(id) and Cards.all.has("ware_" + id) and (not Worth.ware(id).has("station") or market().has(id)))
 	var far := by_need(Worth.for_sale("trader")).filter(func(id: String) -> bool: return not Worth.meat(id)) if Stock.counts else []
 	var st := Stock.at(kitchen)
 	var need := {}

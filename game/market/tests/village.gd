@@ -229,7 +229,7 @@ func _new_cart() -> void:
 	await wait(0.2)
 	for id: String in ["tea", "manqal", "mortar", "pan", "flour_table"]:
 		check("%s hangs there again" % id, hangs(id) == [true, false], hangs(id))
-	check("a new cart: nothing is bought", not Worth.for_sale().any(func(id: String) -> bool: return m.has(id) and id not in Pantry.MORNING), y().owned)
+	check("a new cart: nothing is bought", not Worth.for_sale().any(func(id: String) -> bool: return m.has(id) and id not in Pantry.MORNING and not Worth.ware(id).has("station")), y().owned)       # eggs and the like are always there in this game
 	(k.get_node("Day") as Day).set_to(13.0, 1)
 	await wait(1.5)
 	check("and every shelf is full again by noon", m.stalls.values().all(func(st: Stall) -> bool: return st.shelves.values().all(func(h: Shelf) -> bool: return h.left == h.most)), m.stalls.values().map(func(st: Stall) -> Dictionary: return st.counts()))

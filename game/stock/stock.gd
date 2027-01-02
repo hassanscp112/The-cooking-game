@@ -23,6 +23,7 @@ const HANDFUL := 5                                           # so many go at onc
 const HALF := 0.5                                            # a bag is opened only if this part of it has room: nobody loses what was paid
 const POURS := 0.60                                          # seconds until it is empty
 const STEPS := 4
+const SWEEP := 1.5                                           # a box that fills many bowls goes along over all of them in so many seconds
 
 static var counts := false
 static var empty := {}                                       # number of a sack or a jar -> true: it has just been bought and has nothing in it
@@ -37,7 +38,12 @@ static func at(k: Kitchen) -> Stock:
 
 
 static func runs_out(it: Item) -> bool:
-	return counts and (it.card.has("dry") or it.card.has("refills")) and own(it).keys().all(Worth.comes_again)
+	return counts and (it.card.has("stocked") or (it.card.has("dry") or it.card.has("refills")) and own(it).keys().all(Worth.comes_again))
+
+
+## Is it counted here? What is strewn, and the mortar's bowls, which one pours out of: `stocked` in a card says what is in such a bowl, and how many grams
+static func by_level(it: Item) -> bool:
+	return it.card.has("dry") or it.card.has("stocked")
 
 
 ## what belongs into it, and how much of it when it is full
@@ -46,6 +52,8 @@ static func own(it: Item) -> Dictionary:
 
 
 static func own_of(card: Dictionary) -> Dictionary:
+	if card.has("stocked"):
+		return card.stocked
 	if card.has("grains"):
 		return card.grains
 	if card.has("filled"):
@@ -60,7 +68,7 @@ static func full(it: Item) -> float:
 func left(it: Item) -> float:
 	if not runs_out(it):
 		return 1.0e6
-	if it.card.has("dry"):
+	if by_level(it):
 		if not level.has(it.id):
 			level[it.id] = 0.0 if empty.has(it.id) else full(it)
 		return level[it.id]
@@ -76,7 +84,7 @@ func left(it: Item) -> float:
 func adds(it: Item, much: float) -> void:
 	if not runs_out(it) or much <= 0.0:
 		return
-	if it.card.has("dry"):
+	if by_level(it):
 		act("more", [it.id, much])
 		return
 	var what := {}
@@ -89,7 +97,7 @@ func adds(it: Item, much: float) -> void:
 
 
 func _may_more(_who: int, id: int, much: float) -> bool:
-	return kitchen.thing(id) != null and kitchen.thing(id).card.has("dry") and is_finite(much) and much > 0.0 and much < 10000.0
+	return kitchen.thing(id) != null and by_level(kitchen.thing(id)) and is_finite(much) and much > 0.0 and much < 10000.0
 
 
 func _do_more(_who: int, id: int, much: float) -> void:
@@ -100,11 +108,12 @@ func _do_more(_who: int, id: int, much: float) -> void:
 
 # ------------------------------------------------------------ strewing
 
-## Strew says so, on the device of whoever holds it
-func strewed(it: Item, g: float) -> void:
-	if runs_out(it) and it.card.has("dry"):
+## Strew says so, on the device of whoever holds it. `all`: everybody works that out for themselves, and nobody has to be told
+func strewed(it: Item, g: float, all := false) -> void:
+	if runs_out(it) and by_level(it):
 		level[it.id] = maxf(left(it) - g, 0.0)
-		_gone[it.id] = float(_gone.get(it.id, 0.0)) + g
+		if not all:
+			_gone[it.id] = float(_gone.get(it.id, 0.0)) + g
 
 
 ## one sees how much is in a bowl
@@ -121,10 +130,10 @@ func _process(dt: float) -> void:
 	_pours(dt)
 	for id: int in level.keys():
 		var it := kitchen.thing(id)
-		if it:
-			_look(it)
-		else:
+		if it == null:
 			level.erase(id)
+		elif not it.card.has("stocked"):                     # that heap is made of single grains: Mortars draws it
+			_look(it)
 	_tell += dt
 	if _tell < TELL:
 		return
@@ -138,7 +147,7 @@ func _process(dt: float) -> void:
 func _less(what: Dictionary) -> void:
 	for id: Variant in what:
 		var it := kitchen.thing(int(id))
-		if it and it.card.has("dry") and what[id] is float and is_finite(what[id]) and what[id] > 0.0:
+		if it and by_level(it) and what[id] is float and is_finite(what[id]) and what[id] > 0.0:
 			level[it.id] = maxf(left(it) - what[id], 0.0)
 
 
@@ -150,6 +159,8 @@ func pantry() -> Pantry:
 
 ## a food of the pantry by its name there, or a sack, a jar or a bowl by its card's
 func place(id: String) -> Node3D:
+	if is_set(id):
+		return vessels(id)[0] if vessels(id) else null
 	var p := pantry()
 	if p and p.crate(id):
 		return p.crate(id)
@@ -158,13 +169,22 @@ func place(id: String) -> Node3D:
 		for o: Item in kitchen.of(id):
 			if runs_out(o):
 				return o
+	if it == null and Worth.vessel(id):                      # no sack for it, but a bowl at the mortar
+		for o in kitchen.items:
+			if o.card.has("stocked") and own(o).keys() == [id] and runs_out(o):
+				return o
 	return it if it and runs_out(it) else null
 
 
 ## Everything it is kept in, when that is no crate: the sack in the pantry, the bin at the baking table and the dish on it all have flour
 func vessels(id: String) -> Array[Item]:
-	var first := place(id) as Item
 	var out: Array[Item] = []
+	if is_set(id):
+		for it in kitchen.items:
+			if it.card.get("box", "") == id and it.inside == null and runs_out(it):
+				out.append(it)
+		return out
+	var first := place(id) as Item
 	if first:
 		out.append(first)
 		for it in kitchen.items:
@@ -174,6 +194,8 @@ func vessels(id: String) -> Array[Item]:
 
 
 func has(id: String) -> float:
+	if is_set(id):
+		return vessels(id).reduce(func(a: float, it: Item) -> float: return minf(a, left(it) / full(it)), 1.0)
 	var at_ := place(id)
 	if at_ is Pantry.Crate:
 		return at_.left if at_.counted else 1000.0
@@ -181,6 +203,8 @@ func has(id: String) -> float:
 
 
 func most(id: String) -> float:
+	if is_set(id):
+		return 1.0
 	var at_ := place(id)
 	if at_ is Pantry.Crate:
 		return at_.left + at_.room()
@@ -193,6 +217,10 @@ func room(id: String) -> float:
 
 ## So many more of it. Only the host is asked. First into what has the least, for its size; what is too much stays in the last one
 func gets(id: String, n: float) -> void:
+	if is_set(id):
+		for it in vessels(id):
+			adds(it, minf(n * full(it), full(it) - left(it)))
+		return
 	var at_ := place(id)
 	if at_ is Pantry.Crate:
 		pantry().gets(id, int(n))
@@ -205,6 +233,12 @@ func gets(id: String, n: float) -> void:
 		n -= much
 
 
+## A box with a little of everything in it: it has no jar of its own, but fills every vessel that has its name in its card under `box`, each to the rim.
+## What it still `has` is what the emptiest of them has: 0.0 to 1.0
+static func is_set(id: String) -> bool:
+	return Worth.ware(id).has("brings")
+
+
 ## is there enough of it that somebody may wish for a dish with it?
 func enough(id: String) -> bool:
 	return not counts or has(id) > (0.0 if place(id) is Pantry.Crate else most(id) * ENOUGH)
@@ -213,6 +247,7 @@ func enough(id: String) -> bool:
 # ------------------------------------------------------------ what one brought along goes where it belongs
 
 var _way := {}                                               # a food -> so many are in the air towards their crate
+var _over := {}                                              # number of a box that is being emptied -> {number of a bowl it has passed: so many seconds}
 var _open := {}                                              # number of a bag that is being emptied -> [seconds left, what is in it, the jar]
 var _runs := {}                                              # and its stream, if it is something that flows
 
@@ -229,6 +264,8 @@ func belongs_in(kind: String) -> Node3D:
 		var c := pantry().crate(kind) if pantry() else null
 		return c if c and c.room() > int(_way.get(kind, 0)) else null
 	var id := kind.trim_prefix(BAG)
+	if place(id) is Pantry.Crate:                            # a pot of butter, into the one beside the pan
+		return place(id) if room(id) >= much(kind) * HALF else null
 	var best: Item = null
 	for it in vessels(id):
 		if it.holders.is_empty() and it.carrier == null and (best == null or left(it) / full(it) < left(best) / full(best)):
@@ -324,7 +361,8 @@ func _do_opens(_who: int, id: int) -> void:
 	it.set_meta("open", true)
 	if it.has_method("runs_empty"):
 		it.call("runs_empty")
-	_open[id] = [POURS, it.kind.trim_prefix(BAG), belongs_in(it.kind), 0]
+	_open[id] = [SWEEP if is_set(it.kind.trim_prefix(BAG)) else POURS, it.kind.trim_prefix(BAG), belongs_in(it.kind), 0]
+	_over[id] = {}
 
 
 ## empty: it is gone, folded into the basket
@@ -355,35 +393,88 @@ func _pours(dt: float) -> void:
 		var o: Array = _open[id]
 		var it := kitchen.thing(id)
 		o[0] -= dt
-		if kitchen.host():                                   # a part of it at a time: one sees it rise
+		if is_set(o[1]):
+			_sweeps(it, id, o, dt)
+		elif kitchen.host():                                   # a part of it at a time: one sees it rise
 			while o[3] < STEPS and (o[0] <= POURS * (1.0 - (o[3] + 1.0) / STEPS) or it == null):
 				o[3] += 1
-				gets(o[1], much(BAG + o[1]) / STEPS)
+				var all := much(BAG + o[1])
+				gets(o[1], all / STEPS if not o[2] is Pantry.Crate else floorf(all * o[3] / STEPS) - floorf(all * (o[3] - 1) / STEPS))
 		if it == null or o[0] < -1.5:
 			if it and kitchen.host():                        # whoever had it let go of it: nobody needs an empty bag
 				kitchen.vanish(it, true)
 			if it == null or o[0] < -4.0:
 				_open.erase(id)
-		elif o[0] > 0.0 and is_instance_valid(o[2]):
+				_over.erase(id)
+		elif is_set(o[1]):
+			pass
+		elif o[0] > 0.0 and is_instance_valid(o[2]) and o[2] is Item:
 			_trickles(it, o[2], o[1], dt)
+		elif o[0] > 0.0 and is_instance_valid(o[2]) and floori(o[0] / POURS * STEPS) != floori((o[0] + dt) / POURS * STEPS):
+			_slides(it, o[1], o[2])
+
+
+## A box with many little bags goes along over the bowls, and each gets its own when it is under it. What it didn't pass gets its share at the end
+func _sweeps(it: Item, id: int, o: Array, dt: float) -> void:
+	var done: Dictionary = _over[id]
+	var inv := it.global_transform.affine_inverse() if it else Transform3D()
+	for v in vessels(o[1]) if it and o[0] > 0.0 else []:
+		var at_ := inv * v.global_position
+		var lip := it.global_transform * Vector3(clampf(at_.x, -0.13, 0.13), 0.050, 0.046 * (-1.0 if it.global_basis.z.y > 0.0 else 1.0))
+		if absf(at_.x) > 0.15 or Vector2(lip.x - v.global_position.x, lip.z - v.global_position.z).length() > 0.17:
+			continue
+		if not done.has(v.id):
+			done[v.id] = 0.0
+			if left(v) > full(v) * 0.97:                     # it needs nothing
+				done[v.id] = 9.0
+			elif kitchen.host():
+				adds(v, full(v) - left(v))
+		if done[v.id] < 0.30:
+			done[v.id] += dt
+			_falls_in(lip, v, it.global_basis.x, dt)
+	if kitchen.host() and o[3] == 0 and (it == null or o[0] <= 0.0):
+		o[3] = STEPS
+		gets(o[1], 1.0)
+
+
+## a little of what belongs in this bowl
+func _falls_in(lip: Vector3, v: Item, along: Vector3, dt: float) -> void:
+	var fall := maxf(0.02, lip.y - v.global_position.y - 0.03)
+	var way := (v.global_position - lip) * Vector3(1, 0, 1) / sqrt(2.0 * fall / 9.8)
+	var what: String = own(v).keys()[0]
+	if v.card.has("filled"):
+		if not _runs.has(v.id):
+			_runs[v.id] = _stream(what, v)
+		_runs[v.id].pour(lip, way, 60.0, 0.005, along, dt)
+		(kitchen.get_node("Liquids") as Liquids).sounds.keep("pour", v.id, lip, 0.5, 1.2)
+		return
+	var g := Grains.at(kitchen)
+	if g:
+		var c := (v.card.get("dust", Color(0.90, 0.88, 0.82)) as Color).srgb_to_linear()
+		var big := what.begins_with("chickpeas")
+		g.falls_as(Lot.handful({chickpeas = 100.0}) if big else {parts = {}}).pour(dt * 60.0, lip, way, Vector3(0.008, 0.004, 0.008), fall, [c, c.lerp(c.linear_to_srgb(), 0.3)], 0.0, false)
+		Sfx.hold("box", "grain_pour", lip + Vector3.DOWN * fall, 0.5)
+
+
+## Something soft comes in lumps
+func _slides(it: Item, food: String, to: Pantry.Crate) -> void:
+	var at_ := Transform3D(Basis.from_euler(Vector3(randf(), randf() * TAU, randf())), it.global_transform * mouth(it))
+	Toss.at(kitchen).go(food, at_, func() -> Variant: return to.places[0] if is_instance_valid(to) else null, 0.0, Sfx.play.bind("wet", to.global_position, 0.35, randf_range(0.9, 1.1)))
 
 
 ## Everybody sees and hears it, as it falls anywhere else in the kitchen
 func _trickles(it: Item, jar: Item, food: String, dt: float) -> void:
 	var lip := it.global_transform * mouth(it)
+	if jar.has_method("gets_some"):                          # it knows best how that looks
+		jar.call("gets_some", lip, dt)
+		return
 	var what: String = own(jar).keys()[0]
 	var grams := much(BAG + food) / POURS * dt
 	var fall := maxf(0.02, lip.y - jar.global_position.y - 0.03)
 	var g := Grains.at(kitchen)
 	if jar.card.has("filled") and kitchen.has_node("Liquids"):
-		var b := Brew.new({what: 100.0}, 18.0)
 		if not _runs.has(it.id):
-			var s := Stream.new()
-			s.floor_y = func(_p: Vector3) -> float: return jar.global_position.y + 0.03 if is_instance_valid(jar) else 0.0
-			add_child(s)
-			s.folds = b.folds() * 0.5
-			s.dye(b.thin(), b.cloud())
-			_runs[it.id] = s
+			_runs[it.id] = _stream(what, jar)
 		_runs[it.id].pour(lip, Vector3.ZERO, 130.0, 0.007, it.kitchen.my_cook().facing().x, dt)
 		(kitchen.get_node("Liquids") as Liquids).sounds.keep("pour", it.id, lip, 0.6, 1.1)
 	elif g:
@@ -392,6 +483,16 @@ func _trickles(it: Item, jar: Item, food: String, dt: float) -> void:
 		all = all.map(func(x: Color) -> Color: return x.lerp(x.linear_to_srgb(), 0.38))      # so many at once catch the light like the heap they become
 		g.falls_as(Lot.handful({what: 100.0}) if jar.card.has("grains") else {parts = {}}).pour(minf(grams * 1.2, 12.0), lip, Vector3.ZERO, Vector3(0.007, 0.004, 0.007), fall, all, 0.0, fine)
 		Sfx.hold("bag %d" % it.id, "sugar_fall" if jar.card.has("dry") else "grain_pour", lip + Vector3.DOWN * fall, 0.7)
+
+
+func _stream(what: String, jar: Item) -> Stream:
+	var b := Brew.new({what: 100.0}, 18.0)
+	var s := Stream.new()
+	s.floor_y = func(_p: Vector3) -> float: return jar.global_position.y + 0.03 if is_instance_valid(jar) else 0.0
+	add_child(s)
+	s.folds = b.folds() * 0.5
+	s.dye(b.thin(), b.cloud())
+	return s
 
 
 # ------------------------------------------------------------ the save, and friends who come later. Soups and sacks tell friends about themselves
@@ -417,7 +518,7 @@ func kept(w: Dictionary) -> void:
 
 func _sets(it: Item, much: float) -> void:
 	var share := much / full(it)
-	if it.card.has("dry"):
+	if by_level(it):
 		level[it.id] = much
 	elif it.card.has("grains"):
 		var l := Grains.at(kitchen).lot(it)
