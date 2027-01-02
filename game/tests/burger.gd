@@ -13,6 +13,7 @@ var good := 0
 
 func _enter_tree() -> void:
 	OnTable.before()                                         # these checks were written for the cart's table as it was
+	Places.other.bowl_4 = Vector3(0.62, 0.56, 0)             # it stood where the burgers are piled up here
 
 
 func _ready() -> void:
@@ -155,6 +156,8 @@ func whole(kind: String, at := Vector3(0.05, Kitchen.TOP + 0.012, -0.58)) -> Ite
 
 ## a pile on the counter, the lowest first
 func pile(things: Array[Item]) -> Tower:
+	for i in range(1, things.size()):
+		things[i].shelve(true)
 	things[0].global_position = Vector3(0.05, Kitchen.TOP + 0.012, -0.58)
 	await wait(0.4)
 	return await heap_on(things, 1)
@@ -163,6 +166,9 @@ func pile(things: Array[Item]) -> Tower:
 ## the rest of them onto the first one, from number `from` on
 func heap_on(things: Array[Item], from: int) -> Tower:
 	for i in range(from, things.size()):
+		things[i].shelve(true)                                # they wait, and don't roll under the pile
+	for i in range(from, things.size()):
+		things[i].shelve(false)
 		b.towers.put(things[0], b.towers.arrange(things[0], [things[i]] as Array[Item], Vector2(sin(i * 2.4), cos(i * 1.7)) * 0.006))
 		await wait(0.12)
 	await wait(0.6)
