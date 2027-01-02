@@ -13,6 +13,7 @@ WIND = 1.8                      # a river in flat land swings out so many of its
 ROUNDED = .5                       # how round the corners of the slopes beside it are, in half widths of the valley floor
 FLOOR = 1.3                     # and has made flat ground so many widths beyond its bends
 APART = 34.                     # m, and half the river's width more: no two side streams run in nearer to each other than this. Rivers almost never meet like an X
+PLUS = 2.25                     # river widths: two mouths nearer to each other than this can read like a plus
 D8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 
@@ -136,12 +137,17 @@ def apart(p, z, to, up, w, size, stay=None):
             best = min(((l * k, x) for way, k in ((down, 1.), (lambda v: up[v], 1.3)) for x, l in walk(q, 3.5 * (APART + .5 * w[q]), way) if up[x] >= 0 and to[x] >= 0 and free(x)), default=None)
             if best: moved[i] = q = int(best[1])
         taken.add(q)
+    return _shift(p, z, to, up, moved, stay)
+
+
+def _shift(p, z, to, up, moved, stay, far=None):
+    """gives streams new mouths (moved: the last point of a stream -> the point where it now runs in). Changes p, z and to, and gives how far every point has gone (None: nothing to do). far: m up the stream that go with the mouth"""
     if not moved: return None
-    V = np.zeros((len(p), 2)); D = np.zeros(len(p)); W = np.ones(len(p)); go = np.zeros((len(p), 2)); old = p.copy()
+    step = np.where(to >= 0, np.hypot(*(p[to] - p).T), 0.); V = np.zeros((len(p), 2)); D = np.zeros(len(p)); W = np.ones(len(p)); go = np.zeros((len(p), 2)); old = p.copy()
     for i in _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p))):                  # from the mouths up: the nearer to its new mouth, the more a stream goes with it
         q = to[i]
         if q < 0: continue
-        if i in moved: V[i] = old[moved[i]] + go[moved[i]] - old[q]; D[i] = step[i]; W[i] = 40. + 2. * np.hypot(*V[i])
+        if i in moved: V[i] = old[moved[i]] + go[moved[i]] - old[q]; D[i] = step[i]; W[i] = far or 40. + 2. * np.hypot(*V[i])
         elif V[q].any(): V[i] = V[q]; D[i] = D[q] + step[i]; W[i] = W[q]
         else: continue
         if D[i] < W[i]: go[i] = V[i] * (1 - soft_step(D[i] / W[i]))
@@ -151,6 +157,60 @@ def apart(p, z, to, up, w, size, stay=None):
     for i in _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p))):
         if to[i] >= 0 and not stay[i]: z[i] = max(z[i], z[to[i]] + .002)
     return go
+
+
+def _arm(p, way, x, c, R):
+    """which way a river goes from a place c, seen as far as R metres away, in degrees, and how far it really goes"""
+    for _ in range(4000):
+        if np.hypot(*(p[x] - c)) >= R or way[x] < 0: break
+        x = way[x]
+    v = p[x] - c; return np.degrees(np.arctan2(v[1], v[0])) % 360, np.hypot(*v)
+
+
+def _mouth(p, to, up, w, step, side, mover, fixed, least, ground):
+    """the nearest good place along its river for a stream to run in, at least so many metres away from the point `fixed`: no other mouth near, ground of the same height on the way there, and a bank as wide as half the river between the two
+    until they meet. Gives the stream, the place, and how many metres of the stream go with it (None: there is no such place)"""
+    from scipy.spatial import cKDTree
+    home = int(to[mover]); new = []; river = [home]; others = p[side[side != mover]]
+    for way in (to, up):                                        # along its own river, up and down
+        x, l, own = home, 0., True                              # own: still the river it runs into, not the bigger one below
+        while way[x] >= 0 and l < 4 * least:
+            l += step[x] if way is to else step[way[x]]; y = int(way[x]); own &= way is up or up[y] == x; x = y; river.append(x)
+            if own and up[x] >= 0 and to[x] >= 0 and up[to[x]] == x and np.hypot(*(p[x] - p[fixed])) >= least and not (np.hypot(*(others - p[x]).T) < APART + .5 * w[x]).any(): new.append((np.hypot(*(p[x] - p[home])), x))
+    line, l = [mover], step[mover]; D = [l]
+    while up[line[-1]] >= 0 and l < 500: line.append(int(up[line[-1]])); l += step[line[-1]]; D.append(l)
+    line, D = np.array(line), np.array(D); was = ground(p[line]); tree = cKDTree(p[river]); wide = w[river]
+    for v, x in sorted(new):
+        for part in (2., 1., .5, .2):
+            q = p[line] + (p[x] - p[home]) * (1 - soft_step(D / (40. + part * v)))[:, None]; away = np.hypot(*(q - p[x]).T) > 1.5 * (w[x] + w[mover]); d, k = tree.query(q); bank = d - .5 * (w[line] + wide[k]); moved = D < 40. + part * v
+            if np.abs(ground(q) - was).max() < 1.5 and np.all(bank[away & moved] > np.maximum(.5 * wide[k], 4.)[away & moved]): return mover, x, 40. + part * v
+
+
+def uncross(p, z, to, up, w, ground, rounds=6):
+    """Where two streams run in near each other, and four arms of nearly like width go off in four directions, water reads like a plus from above, whatever banks they come from. That is so too where a stream runs into a river just before
+    this river itself ends in a bigger one. The thinner of the two gets a mouth of its own three river widths and APART metres away, and only as much of its way goes with it as finds ground of the same height there. Near means PLUS river widths. ground: gives heights for places. Changes p, z and to, and gives how far every point has gone (None: no such place)"""
+    me = np.arange(len(p)); whole = None; stay = np.zeros(len(p), bool); given_up = set()
+    for _ in range(rounds):
+        step = np.where(to >= 0, np.hypot(*(p[to] - p).T), 0.); side = np.flatnonzero((to >= 0) & (up[np.maximum(to, 0)] != me)); at = {}; todo = []
+        for i in side: at.setdefault(int(to[i]), []).append(int(i))
+        for i in side:
+            x = q = int(to[i]); l = 0.; other = [j for j in at[q] if j < i]
+            while True:                                         # down the river, and on past its end
+                for j in other:
+                    r, d = x, np.hypot(*(p[x] - p[q])); W = max(w[q], w[r])
+                    if d > PLUS * W or min(w[i], w[j], w[q]) < .25 * W or (i, j) in given_up: continue
+                    c = .5 * (p[q] + p[r]); R = max(45., 3 * W) + d / 2; arms = [_arm(p, up, i, c, R), _arm(p, up, j, c, R), _arm(p, up, up[q], c, R), _arm(p, to, r, c, R)]; t = np.sort([a for a, _ in arms]); g = np.diff(np.append(t, t[0] + 360))
+                    if min(b for _, b in arms) > .6 * R and g.min() > 50 and g.max() < 130: todo.append((d / W, int(i), j, q, r))
+                y = int(to[x])
+                if y < 0 or l + step[x] > 2 * PLUS * w[q]: break
+                l += step[x]; on = up[y] == x; other = at.get(y, []) if on else [int(up[y])] if up[y] >= 0 else []; x = y
+        if not todo: break
+        _, i, j, q, r = min(todo); far = 3 * max(w[q], w[r]) + APART; best = None
+        for mover, fixed in [(i, r)] if up[r] == j else sorted([(i, r), (j, q)], key=lambda m: (w[m[0]], m[0])):      # the thinner one, and if there is no place for it the other
+            best = best or _mouth(p, to, up, w, step, side, mover, fixed, far, ground)
+        if best is None: given_up |= {(i, j), (j, i)}; continue
+        go = _shift(p, z, to, up, {best[0]: best[1]}, stay, best[2]); whole = go if whole is None else whole + go
+    return whole
 
 
 @njit(cache=True)

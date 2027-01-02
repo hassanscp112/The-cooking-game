@@ -4,7 +4,7 @@ from numba import njit, prange
 from scipy import ndimage
 from scipy.spatial import cKDTree
 import ground_flow as gf
-from ground_rivers import apart, depth, ends, pieces, soft_step, untie, wander, width
+from ground_rivers import apart, depth, ends, pieces, soft_step, uncross, untie, wander, width
 
 BAR = .7                                                        # the bank of gravel and sand inside a bend, in widths of its river
 
@@ -201,16 +201,22 @@ class Bed:
         def tie():                                    # who is the bigger one at every meeting
             o = np.argsort(size, kind='stable'); o = o[s.to[o] >= 0]; s.up[:] = -1; s.up[s.to[o]] = o
 
+        def ground(p): return ndimage.map_coordinates(g['z'], [(p[:, 1] - g['Z'][0]) / g['dx'], (p[:, 0] - g['X'][0]) / g['dx']], order=1, mode='nearest')
+
         def lie(go):                                           # a brook that has moved lies on the ground of its new place, and still runs down
             if go is None: return
-            far = mine & (np.hypot(*go.T) > .3); s.z[far] = ndimage.map_coordinates(g['z'], [(s.p[far, 1] - g['Z'][0]) / g['dx'], (s.p[far, 0] - g['X'][0]) / g['dx']], order=1, mode='nearest'); row = _rows(s.to)
+            far = np.hypot(*go.T) > .3; may = mine | far; far &= (s.p[:, 0] > g['X'][0]) & (s.p[:, 1] > g['Z'][0]) & (s.p[:, 0] < g['X'][-1]) & (s.p[:, 1] < g['Z'][-1]); s.z[far] = ground(s.p[far]); row = _rows(s.to)
             for i in row:
-                if s.to[i] >= big: s.z[s.to[i]] = min(s.z[s.to[i]], s.z[i])
+                if s.to[i] >= 0 and may[s.to[i]]: s.z[s.to[i]] = min(s.z[s.to[i]], s.z[i])
             for i in row[::-1]:
-                if s.to[i] >= 0 and mine[i]: s.z[i] = max(s.z[i], s.z[s.to[i]] + .002)
+                if s.to[i] >= 0 and may[i]: s.z[i] = max(s.z[i], s.z[s.to[i]] + .002)
+
+        def tidy(): untie(s.p, s.z, s.to, s.w, size); tie(); _stubs(s.p, s.to, s.up, _rows(s.to), keep); _crowd(s.p, s.to, s.up, big); tie()
 
         lie(apart(s.p, s.z, s.to, s.up, width(s.q), s.q, ~mine)); wander(s, ~mine, seed + 70); s.turn[:big] = R.turn; s.pools[:big] = R.pools; _meet(s.p, s.to, s.up, s.w, _rows(s.to)); tie()
-        for _ in range(3): untie(s.p, s.z, s.to, s.w, size); tie(); _stubs(s.p, s.to, s.up, _rows(s.to), keep); _crowd(s.p, s.to, s.up, big); tie()
+        for _ in range(3): tidy()
+        go = uncross(s.p, s.z, s.to, s.up, s.w, ground)
+        if go is not None: lie(go); tidy()
         stair = soft_step((s.S - .03) / .05); l = s.w * np.minimum(2.5, .25 / np.maximum(s.S, .02)); r = s.steps % 1.; s.level = s.z - s.bank; s.stair = stair; s.lift = stair * s.S * l * (soft_step((r - .72) / .28) - r)
 
     def fall(s, level):

@@ -42,6 +42,8 @@ Every stream has one way down. `untie` (ground_rivers) looks for water that touc
 
 Old river bends (`old` in ground_bed) silt up first where they left the river: nearer than `SILT` (34 m from the river's edge) they hold no water, and their hollow fades out. Before, their water stuck out of both banks and read like a plus.
 
+Last of all `uncross` (ground_rivers) looks at every place where four arms of water of nearly like width go off in four directions, from whatever banks they come: two mouths nearer to each other than 2.25 river widths, or a brook that runs into a river just before this river itself ends in a bigger one. The thinner stream gets a mouth of its own, three river widths and 34 m away, where the ground on its way there has the same height and a bank half a river wide stays between the two; if there is no such place, the other stream moves. Nothing else in the land changes. In the four lands of 2027-01-02 it found 3 such places, and none is left.
+
 To check a land: `python3 crosses_ground.py LANDFOLDER NAME OUT knots` lists loops and old bends that stand opposite each other.
 
 ## Soil and damp of a whole land
