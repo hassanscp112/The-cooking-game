@@ -383,7 +383,20 @@ func _more_room() -> void:
 	check("back again it is as before", range(was.size()).all(func(i: int) -> bool: return p().crates[i].position.distance_to(was[i]) < 0.01) and range(food.size()).all(func(i: int) -> bool: return food[i].global_position.distance_to(lay[i]) < 0.03))
 	k.bring_part("Tea")
 	await wait(1.2)
-	check("a kettle takes a place too", j.room() == 15 and j._straw.size() == 1)
+	check("a kettle takes a place too", j.room() == 15 and j._packed.is_empty() and j._places()[15].origin.is_equal_approx(OpenCart.PARKED * j.cart.places()[Journey.TEA].origin))
+	k.bring_part("Mortars")
+	await wait(1.2)
+	var packed: Array = j._packed.map(func(n: Node3D) -> Vector3: return n.position)
+	check("a mortar too, and one sees its crate", j.room() == 14 and packed.size() == 1 and packed[0].is_equal_approx(j._places()[14].origin), packed)
+	var kettle: Item = k.of("kettle")[0]
+	check("the kettle still stands", kettle.global_basis.y.y > 0.99 and kettle.global_position.distance_to(kettle.home.origin) < 0.03, [kettle.global_position, kettle.home.origin])
+	for i in 20:
+		j.carry(Transform3D.IDENTITY.interpolate_with(road, (i + 1) / 20.0))
+		await wait(0.02)
+	check("on the road the crate with its cloth rides along", j._packed.size() == 1 and j._packed[0].global_position.distance_to(road * packed[0]) < 0.01, [j._packed.map(func(n: Node3D) -> Vector3: return n.global_position), road * packed[0]])
+	j.carry(Transform3D.IDENTITY)
+	await wait(0.5)
+	check("and stands in its place again", j._packed.size() == 1 and j._packed[0].position.is_equal_approx(packed[0]))
 
 
 func _saved() -> void:

@@ -123,6 +123,8 @@ static func _places(station: String) -> Array:
 
 ## where it stands in a new game
 static func first(station: String) -> Transform3D:
+	if Journey.on and Journey.STATIONS.has(station):
+		return flat(Journey.STATIONS[station][0], Journey.STATIONS[station][1])
 	var place := _place(station)
 	if Places.TABLES.has(place):
 		return flat(Places.TABLES[place][0], Places.TABLES[place][1])

@@ -28,15 +28,14 @@ func look(eye: Vector3, to: Vector3, name_: String, wide := 60.0) -> void:
 
 func _starts() -> void:
 	await _begin()
-	(k.get_node("Trader") as Rounds).came = 3                     # it was here already: while it stands in the camp nobody brings a kitchen cart
-	(k.get_node("Day") as Day).set_to(10.0, 3)
+	(k.get_node("Day") as Day).set_to(TraderWay.LATE + 0.5, 3)      # earlier that day the trader stands where the kitchen cart comes
 	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}, roof = Journey.DONE})
 	await wait(0.5)
 	kc = j.kitchen_cart
 	for id: String in ["beef", "blades", "jug", "tray", "baskets"]:      # by then somebody has brought the small things, and they have to move along
 		e.gifts.owned.append(id)
 		e.gifts.give(Worth.gift(id), PackedInt32Array())
-	check("somebody offers the kitchen when the roof is up", j.next_gift(e.gifts) == "kitchen", [j.roof, e.gifts.owned])
+	check("somebody offers the kitchen when the roof is up", j.next_gift(e.gifts) == "kitchen", [j.roof, e.gifts.owned, (k.get_node("Trader") as Rounds).near_camp()])
 
 
 func _led() -> void:
@@ -231,6 +230,36 @@ func _saved_late() -> void:
 	check("the kitten lives on the new counter", not j.kitten().rides and j.kitten().kit.global_position.length() < 2.2, j.kitten().kit.global_position)
 	check("nobody sells a second one", j.next_gift(e.gifts) != "kitchen")
 	await look(Vector3(2.5, 2.3, -5.2), Vector3(-1.0, 1.0, 0), "k14_kitchen")
+	e.gifts.owned.append("rice")
+	e.gifts.give(Worth.gift("rice"), PackedInt32Array())
+	await wait(0.5)
+	check("the rice table stands beside the storage, not in it", rice() != null and in_each_other().is_empty() and rice().gap(flat(KitchenComes.stored() * Vector3(-2.75, 0, 0))) > 0.40, [rice().at if rice() else null, in_each_other()])
+	await look(Vector3(-2.6, 2.2, -5.6), Vector3(-5.6, 0.9, -3.6), "k14_rice")
+	var at_ := rice().at
+	await again()
+	check("saved, it stands there again", rice() != null and rice().at.is_equal_approx(at_) and in_each_other().is_empty(), [rice().at if rice() else null, at_])
+
+
+func rice() -> Table:
+	for t in k.tables:
+		if t.spot == "back_right":
+			return t
+	return null
+
+
+## tables of two different things that go through each other
+func in_each_other() -> Array:
+	var its := k.tables.filter(func(t: Table) -> bool: return t.spot in ["tail", "store"])
+	var out := []
+	for t in k.tables:
+		if t in its:
+			continue
+		for a in 9:
+			for b in 9:
+				var q: Vector2 = t.out(Vector2(lerpf(-t.half.x, t.half.x, a / 8.0), lerpf(-t.half.y, t.half.y, b / 8.0)))
+				if its.any(func(o: Table) -> bool: return o.gap(q) < 0.05) and t.spot not in out:
+					out.append(t.spot)
+	return out
 
 
 ## and then an endless evening: nothing of it is left
@@ -246,6 +275,7 @@ func _over_again() -> void:
 	await wait(1.0)
 	var g_: Gather = k.get_node("Gather")
 	check("the endless game has its own", not Journey.on and not KitchenComes.led and (k.get_node("Stable") as Stable).second == null and k.tables[0].at == Vector2.ZERO and not kitchen_store())
+	check("rice and dolma have their old place", Moves.at(k).stands("rice").is_equal_approx(Moves.flat(Places.TABLES.back_right[0], Places.TABLES.back_right[1])), Moves.at(k).stands("rice").origin)
 	check("its baskets hang where they did", g_.hooks[2].position.y > 0.5 and g_.hooks[0].position.y > 1.0 and g_.hooks[0].position.distance_to(Gather.HOOKS[0][0]) < 0.01, g_.hooks.map(func(b: Node3D) -> Vector3: return b.position))
 	check("everything lies where it belongs", in_the_air().is_empty(), in_the_air())
 	check("the pots, the board and the kitten too", k.of("cauldron").size() == 2 and k.thing(0) != null and not (k.get_node("Cat") as Cat).rides)
