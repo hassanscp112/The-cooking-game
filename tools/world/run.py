@@ -1,12 +1,23 @@
 """The whole system on one world:   python3 run.py earth      python3 run.py first     [from-step]
 Heat and wind, and water and rivers, need each other, so they take turns. 's5_weather.tell' means the function tell of that step; 'first' is a short round that only feeds the next step."""
-import importlib, importlib.util, sys, time
+import importlib, importlib.util, os, sys, time
 from world import *
 
 ORDER = [('s1_continents', 1), ('s2_mountains', 2), ('s3_heat.first', 3), ('s4_wind.first', 4), ('s3_heat', 3), ('s4_wind.first', 4), ('s3_heat', 3), ('s4_wind.first', 4), ('s3_heat', 3), ('s4_wind', 4), ('s5_water', 5), ('s6_rivers', 6), ('s5_water', 5), ('s5_weather', 5), ('s6_rivers', 6), ('s7_soil', 7), ('s8_life', 8), ('s5_weather.tell', 8), ('s9_details', 9)]
 
+BESIDE = {'s3_state': 3, 's4_ground': 4, 'sky': 5, 'weather': 5, 'fine': 6, 'fine_more': 6, 'soils': 7, 'life': 8, 'details': 9}      # what steps keep beside their layers
+
+
+def clean(name, start):
+    """Takes away what an older run of this machine made from this step on, so that no step reads a ground or an ice that is no longer true"""
+    d = f'{MINE}/{name}'
+    for f in os.listdir(d) if os.path.isdir(d) else ():
+        n = f.split('.')[0]; made = LAYERS[n][0] if n in LAYERS else BESIDE.get(n, 0)
+        if made >= start and f.endswith(('.npy', '.npz', '.json')): os.remove(f'{d}/{f}')
+
+
 def go(name, start=1):
-    w = World(name); real_ground = name in ('earth', 'mirror')
+    clean(name, start); w = World(name); real_ground = name in ('earth', 'mirror')
     for turn, (step, n) in enumerate(ORDER):
         if n < start or (real_ground and n in (1, 2)): continue        # the Earth has its mountains already
         t = time.time(); w.memory.clear(); mod, _, job = step.partition('.')
