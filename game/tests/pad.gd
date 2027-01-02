@@ -320,7 +320,7 @@ func _turns() -> void:
 	var a := await lay("carrot", 0.38)
 	await before(a)
 	check("has a carrot", await takes(0, a), c.hands[0].held)
-	f.look_to(Vector3(0.66, Kitchen.TOP, 0.12))
+	f.look_to(Vector3(0.10, Kitchen.TOP, 0.30))
 	await wait(0.3)
 	check("it can be turned", f.laying.can_turn(), [f.job, f.over, f._spot, f._job])
 	await tap(JOY_BUTTON_DPAD_RIGHT)
