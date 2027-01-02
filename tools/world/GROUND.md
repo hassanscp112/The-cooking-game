@@ -38,8 +38,14 @@ Looks for the way a horse with a loaded cart would take (easy up to 6 in 100, ne
 ## Where brooks meet
 Two side streams never run into a river at one place from both banks, because that looks like an X drawn on the map, and nature hardly ever does it. `apart` (ground_rivers) keeps 34 m and half the river's width between any two mouths: the smaller stream bends and runs in further down. Where the bends bring two mouths together again, `_crowd` (ground_bed) lets the smaller brook go. Side streams shorter than 45 m are dropped. Counted over the four lands of 2027-01-02: before 9 to 19 such places in a land, after it none.
 
+Every stream has one way down. `untie` (ground_rivers) looks for water that touches other water without meeting it there, as bent brooks did that ran over others: the smaller one ends in the bigger one, and the rest of its old way falls dry. Two brooks keep 4 m of bank between them. Water that has come as far as a river always runs into it; on very flat ground some used to get lost in the count (`gather_all` in ground_flow), and then a brook stopped in the middle of a meadow.
+
+Old river bends (`old` in ground_bed) silt up first where they left the river: nearer than `SILT` (34 m from the river's edge) they hold no water, and their hollow fades out. Before, their water stuck out of both banks and read like a plus.
+
+To check a land: `python3 crosses_ground.py LANDFOLDER NAME OUT knots` lists loops and old bends that stand opposite each other.
+
 ## Soil and damp of a whole land
-`ground_land.py` lays them at its end once over all pieces (`steps.s7_piece.land`, 4 minutes, 7 GB), because shade, water and soils know no pieces. `python3 -m steps.s7_piece FOLDER` does it again without touching the ground.
+`ground_land.py` lays them at its end once over all pieces (`steps.s7_piece.land`, 4 minutes, 7 GB), because shade, water and soils know no pieces. `python3 -m steps.s7_piece FOLDER` does it again without touching the ground. It needs 8 GB of free memory: when a land is made beside something else, give `soil=no` and lay the soil afterwards, alone: `python3 steps/s7_piece.py LAND`. It is done when it says "laid over 16 pieces"; a program that was stopped for want of memory says nothing.
 
 ## A place for the camp
 `python3 ground_camp.py LAND` finds the best places where a traveller with a cart would stop: a round of 32 m that is flat (falls less than about 1.5 m) and dry, water 25 to 100 m away and one to five metres below over a bank one can walk down with a bucket, a cart comes there, and there is something to look at (it counts the land and the water one sees from 1.7 m height, without trees). It writes `camp.json` (x, z in metres from the land's north-west corner; `look` is the best direction to look, in degrees from north over east), `camp.png` (where they lie) and `camp_1.png` ... (the view from the camp, and the camp from 75 m high).
