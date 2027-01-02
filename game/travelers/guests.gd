@@ -306,6 +306,10 @@ func _keep_bowls() -> void:
 				_meals.erase(n)
 				t.robbed()
 			continue
+		if not t._holding and t.state in ["fetching", "at_counter"] and _meals.get(n, {}).has("bowl") and kitchen.thing(_meals[n].bowl) == null:
+			_meals.erase(n)                                      # it is gone before it was there
+			t.robbed()
+			continue
 		if not t._holding or not is_instance_valid(b):
 			continue
 		if b.holders:                                        # taken back!
@@ -643,11 +647,12 @@ func _on_took(it: Item, n: int) -> void:
 		var how: String = Ware.of(it).how
 		if how == "sip" and _wet_in(it).get("amount", 0.0) < 0.05 and food_in(it):
 			how = "scoop"                                        # only pieces: nobody can drink that
-		_all(_taste, [n, says.face, how, says.eats, says.get("why", "") == "minds"])
+		_all(_taste, [n, says.face, how, says.eats, says.get("why", "") == "minds", berth.is_wanted(who[n])])
 
 
+## `away`: others want its place at the counter, so it takes the first bite on its log
 @rpc("authority", "reliable")
-func _taste(n: int, face: String, how: String, eats: String, minds: bool) -> void:
+func _taste(n: int, face: String, how: String, eats: String, minds: bool, away := false) -> void:
 	if not who.has(n) or not face in Face.FACES:
 		return
 	var t: Traveler = who[n]
@@ -656,13 +661,14 @@ func _taste(n: int, face: String, how: String, eats: String, minds: bool) -> voi
 		_meals[n].how = how
 		_meals[n].eats = eats
 		_meals[n].minds = minds
+		_meals[n].away = away
 	if how == "share":
 		tasted.emit(n, face)
 		Feast.tastes(t, face, eats, minds)
 		return
 	if not t._holding:                                       # the news was quicker than the hands
 		await t.took
-	t.taste(face, how, eats, minds)
+	t.taste(face, how, eats, minds, away)
 	tasted.emit(n, face)
 
 
@@ -763,6 +769,12 @@ func people() -> PackedVector4Array:
 	return out
 
 
+## somebody on its way with a slip finds no room at the counter: may it lay it somewhere else? See Evening.other_spot
+func other_slip(t: Traveler, fits: Callable) -> float:
+	var e := _evening()
+	return e.other_spot(t.number, fits) if e and _boss() and t.state == "coming" and not t.laid else INF
+
+
 ## a free spot on the fire's side of the counter where the cook sees it, the nearest to where it is
 func _free_place(n: int) -> float:
 	var t: Traveler = who[n]
@@ -781,8 +793,8 @@ func _free_place(n: int) -> float:
 		for m: int in _meals:
 			if m != n and _meals[m].has("back") and absf(_meals[m].back - x) < 0.6:
 				far += 3.0
-		if not berth.is_free(t, x):                              # somebody stands there: it would have to wait
-			far += 0.3
+		if absf(x - near) > Berth.REACH:                         # it couldn't pay from there, and would need a second place at the counter
+			far += 1.0
 		if far < least:
 			least = far
 			best = x
@@ -1058,7 +1070,7 @@ func _go_on(n: int, g: Array, stays := false) -> void:
 			t.why = meal.get("face", "")
 			t.eats = meal.get("eats", "all")
 			if g[6] == "" and meal.has("face"):
-				t.taste(meal.face, meal.get("how", ""), t.eats, meal.get("minds", false))
+				t.taste(meal.face, meal.get("how", ""), t.eats, meal.get("minds", false), meal.get("away", false))
 		"settling": t.settle_down()
 		"eating", "done": t.eat_up()
 		"staying": t.stay()

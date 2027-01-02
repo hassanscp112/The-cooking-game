@@ -767,12 +767,12 @@ func walk(points: Array, facing := INF) -> void:
 		super(points, facing)
 
 
-## to the counter, as near to this place as somebody is willing to let it
-func walk_up(p: Vector3, points := []) -> void:
+## to the counter, as near to this place as somebody is willing to let it. `live`: how far along the counter that is now, if it may still change
+func walk_up(p: Vector3, points := [], live := Callable(), reach := Berth.REACH) -> void:
 	if points.is_empty() and seat_spot and spot.distance_to(seat_spot.at) < 0.3:       # first away from the log it sat on
 		points = [seat_spot.stand]
 	if berth:
-		berth.walk(self, points, 0.0, p.x)
+		berth.walk(self, points, 0.0, p.x, live, reach)
 	else:
 		super.walk(points + Paths.way(points[-1] if points else spot, before(p)), 0.0)
 
@@ -1232,12 +1232,11 @@ func _order(points: Array, slip: Callable, sheet: Callable, run: int) -> bool:
 	_slip = slip
 	var there: Vector3 = (slip.call() as Transform3D).origin      # a guess: the host is still thinking about it
 	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
-	walk_up(there, points)
+	walk_up(there, points, func() -> float: return (slip.call() as Transform3D).origin.x)
 	if not await _until(func() -> bool: return left_to_go() < 4.2, run): return false
 	var now: Vector3 = (slip.call() as Transform3D).origin
-	if now.distance_to(there) > 0.1:
+	if now.distance_to(there) > 0.1 and berth == null:
 		walk_up(now)
-		there = now
 	hands[0].go(_in_bag, 0.45)
 	if not await rest(0.50, run): return false
 	_sheet = sheet.call()
@@ -1571,9 +1570,10 @@ func fetch(it: Item, place: Vector3) -> void:
 	if not await _arrived(run): return
 	state = "at_counter"
 	if is_instance_valid(it) and not await _up_to(it.global_position, run): return
+	if not is_instance_valid(it): return                     # somebody has cleared it away: see Guests._keep_bowls
 	lean = Vector3(0.20, 0, 0)
 	_reach_for(it, 0.75)
-	if not await rest(0.95, run): return
+	if not await rest(0.95, run) or not is_instance_valid(it): return
 	_have()
 
 
@@ -1640,8 +1640,8 @@ func _begging(s: int) -> Transform3D:
 	return grip(s, c + Vector3(k * 0.12, -0.13, -0.40) * puppet.small, Vector3(-k * 0.1, 0.1, -1), Vector3(-k * 0.35, 1, 0.1))
 
 
-## the first taste: smells it, lifts it into the dark, and for a moment nothing happens at all
-func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
+## the first taste: smells it, lifts it into the dark, and for a moment nothing happens at all. `away`: on its seat, it is crowded here
+func taste(what: String, way := "", eats_ := "all", minds_ := false, away := false) -> void:
 	var run := new_run()
 	state = "tasting"
 	_said = false
@@ -1654,6 +1654,15 @@ func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 		for s in 2:
 			hands[s].go(_on_it.bind(s), 0.6)
 	_keep_close(0.75, Vector3(0, 0.05, 0))
+	if away and not is_down():
+		if not await rest(0.45, run) or not await _down_from(run) or not await _until_free(run): return
+		see(null)
+		walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
+		if not await _arrived(run): return
+		await _take_seat(run)
+		if run != _run: return
+		state = "tasting"
+		see(cook if cook.is_valid() else null)
 	if not await rest(0.85, run): return
 	_heap = Ware.no_pieces(bowl)
 	reaching = false
@@ -1908,7 +1917,11 @@ func bring_back(place: Vector3) -> void:
 		for s in 2:
 			hands[s].go(_on_bowl.bind(s), 0.6)
 	if is_down() and not await _gets_up_for_counter(run): return
-	walk_up(place)
+	var off: float = (_slip.call() as Transform3D).origin.x - place.x if _slip.is_valid() else INF
+	if berth and absf(off) < Berth.REACH:                            # where it can also pay, without another step
+		walk_up(place + Vector3(off * 0.5, 0, 0), [], Callable(), Berth.REACH - absf(off) * 0.5)
+	else:
+		walk_up(place)
 	if not await _arrived(run): return
 	state = "giving"
 	see(_at_bowl)

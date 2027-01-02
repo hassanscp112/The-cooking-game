@@ -19,6 +19,7 @@ var _did := {}
 var _stuck := 0.0                                        # seconds walkers stood still on their way, all together
 var _stood := {}                                         # number -> how long it has stood still on its way
 var _longest := [0.0, ""]
+var _how := {}                                           # doing -> seconds on its way or at work, seconds on the way aside, seconds it waits there, metres
 
 
 func _ready() -> void:
@@ -39,6 +40,9 @@ func _process(dt: float) -> void:
 				_longest = [_stood[n], "%d %s %s at %.1f %.1f, %.1f to go" % [n, t.kind, t.state, t.spot.x, t.spot.z, t.left_to_go()]]
 		else:
 			_stood.erase(n)
+		var h: Array = _how.get_or_add(t.state, [0.0, 0.0, 0.0, 0.0])
+		h[3] += t.speed * dt
+		h[0 if not g.berth.waits(t) else 2 if t.speed < 0.03 else 1] += dt
 	_clocked += dt
 	for i in 4:
 		var x := -1.05 + 0.7 * i
@@ -58,7 +62,7 @@ func _process(dt: float) -> void:
 			var trip: Berth.Trip = g.berth.trips.get(t)
 			print("%3d %-9s %-10s at %5.1f %5.1f sit %.0f  %s %s" % [t.number, t.kind, t.state, t.spot.x, t.spot.z, t.sitting, "to %5.1f %5.1f in %.1f s" % [trip.at[-1].x, trip.at[-1].y, trip.ends() - g.berth.clock] if trip else "", "WAITS %.0f s: %s, to %s" % [g.berth.clock - w.since, w.get("why", ""), w.points[-1] if w.x == INF else str(w.x) + str(w.get("taken", []))] if w else ""])
 	_since += dt
-	if _since < EVERY:
+	if _since < EVERY or OS.get_environment("ROOM_FAST"):
 		return
 	_counted += _since
 	var fills: Array[Bulk] = []
@@ -131,6 +135,10 @@ func _one_day(day: Day, o: Array) -> void:
 			print("      %2.0f cm, %4.1f s, %.1f m up, %.2f m apart, at %.1f %.1f: %s / %s" % [100.0 * q.deep, q.secs, q.high, q.apart, q.at.x, q.at.y, q.a, q.b])
 	print("stood still on their way: %.0f s all together, the longest %.1f s (%s)" % [_stuck, _longest[0], _longest[1]])
 	print("   the places at the counter: %s;  there %s" % [", ".join(_used.map(func(v: Vector2) -> String: return "%d %% taken + %d %% kept" % [100.0 * v.x / _clocked, 100.0 * v.y / _clocked])), _did])
+	for key: String in _how:
+		var h: Array = _how[key]
+		if h[1] + h[2] > 1.0 or h[3] > 20.0:
+			print("   %-10s %4.0f s, %4.0f s going aside, %4.0f s waiting there, %4.0f m" % [key, h[0], h[1], h[2], h[3]])
 	for key: String in g.berth.spent:
 		var v: Vector3i = g.berth.spent[key]
 		print("   ways %s: %d, %.1f ms each, %.1f ms at most" % [key, v.x, v.y / 1000.0 / v.x, v.z / 1000.0])

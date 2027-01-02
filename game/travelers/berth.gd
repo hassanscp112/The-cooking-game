@@ -12,6 +12,7 @@ extends RefCounted
 const STEP := 0.2                                         # seconds. Everybody's way is known that finely
 const HALF := STEP * 0.5
 const AHEAD := 40                                         # steps that are promised
+const SURE := 32                                          # and so many of them are looked at again
 const WAITS := 50                                         # and so many it would rather stand still on its way than look for another one
 const AGAIN := 0.3                                        # seconds until somebody who found no way looks again,
 const LOOK := 0.5                                         # and until a way that is being walked is looked at again
@@ -24,11 +25,12 @@ const UP_TO := 0.40                                       # and so far before th
 const SITS := 0.20                                        # the middle of somebody who sits is so far behind its feet
 const KIN := 0.34                                         # a family stands closer
 const HANDS := 0.82                                       # a grown-up with children at its hands
-const REACH := 0.52                                       # so far beside its food it can stand at the counter and still get it
+const REACH := 0.60                                       # so far beside its food it can stand at the counter and still get it
 const ONE := 0.70                                         # a gap between two at the counter that is narrower than this is of no use to anybody
 const ENDS := 1.45                                        # of the counter
+const KEEP := 6.0                                         # seconds before it is there a place at the counter is kept for somebody, not sooner
 const EARLIER := 1.5                                      # seconds: who is at the counter so much sooner goes first
-const FAIR := 8.0                                         # unless the other one has waited so much longer
+const FAIR := 5.0                                         # who has waited so long for a place at the counter gets the next one
 const QUEUE := 5                                          # so many may stand about near the counter and wait for a place, the next ones wait on their seats
 const NONE := 1 << 30
 
@@ -164,9 +166,10 @@ static var _side := {}
 
 # ------------------------------------------------------------ what a traveler asks for
 
-## Through these points and no further. `x`: the last one is free to choose, somewhere at the counter near there
-func walk(t: Traveler, points: Array, facing: float, x := INF) -> void:
-	var w := {start = t.spot, points = points, facing = facing, x = x, since = clock, tried = clock, next = clock, aside = false}
+## Through these points and no further. `x`: the last one is free to choose, somewhere at the counter near there. `live` says it anew all the time.
+## `reach`: so far beside it is near enough
+func walk(t: Traveler, points: Array, facing: float, x := INF, live := Callable(), reach := REACH) -> void:
+	var w := {start = t.spot, points = points, facing = facing, x = x, live = live, reach = reach, since = clock, tried = clock, next = clock, aside = false}
 	wishes[t] = w
 	if not _try(t, w) and x != INF and not (t.spot.z < 3.0 and _in_peace(middle(t))):
 		_steps_aside(t, w)                                    # near the counter, and there it waits for its turn
@@ -235,7 +238,7 @@ func tick(dt: float) -> void:
 		if not news and clock < trip.look or trip.short:
 			continue
 		trip.look = clock + LOOK
-		if absf(trip.due(clock) - t._gone) > 0.45 or _meets(t, trip) >= 0:
+		if absf(trip.due(clock) - t._gone) > 0.45 or _has_moved(trip.wish) or _meets(t, trip) >= 0:
 			_otherwise(t, trip)
 			work -= 1
 	news = false
@@ -260,7 +263,11 @@ func _meets(t: Traveler, trip: Trip) -> int:
 		var other: Trip = trips.get(o)
 		var k := 0
 		var d0 := middle(t).distance_to(middle(o))
-		while k <= AHEAD:
+		var until := clock + SURE * STEP
+		for a: Trip in [trip, other]:                         # no place is promised to either of them yet: that is seen to when they come nearer
+			if a and _is_late(a):
+				until = minf(until, a.ends() - 8 * STEP)
+		while clock + k * STEP <= until:
 			var c := clock + k * STEP
 			var p := trip.where(c)
 			var q := other.where(c) if other else middle(o)
@@ -292,6 +299,7 @@ func _back(trip: Trip, c: float, far_: float) -> Vector2:
 ## its way is no good any more: another one to the same place, or somewhere aside, or it stops right there
 func _otherwise(t: Traveler, trip: Trip) -> void:
 	var w := trip.wish
+	_say(t, "its way is no good: off %.2f moved %s meets %d" % [trip.due(clock) - t._gone, _has_moved(w), _meets(t, trip)])
 	if _try(t, w):
 		return
 	wishes[t] = w
@@ -299,6 +307,7 @@ func _otherwise(t: Traveler, trip: Trip) -> void:
 	w.next = clock + AGAIN
 	if _steps_aside(t, w):
 		return
+	_say(t, "STOPS short %s" % w.get("why", ""))
 	braked += 1
 	t.stop()
 	news = true
@@ -330,12 +339,19 @@ func _try(t: Traveler, w: Dictionary) -> bool:
 func _tries(t: Traveler, w: Dictionary) -> bool:
 	plans += 1
 	w.next = clock + AGAIN
+	if _has_moved(w):
+		w.x = w.live.call()
 	var points := _rest(t, w)
 	_later.clear()
 	if w.x != INF:
 		var there := _arrives(t, w, points)
 		_whoever_is_later(t, w, there)
 		var p := _before(t, w, there)
+		if p == Vector3.INF:
+			var x := guests.other_slip(t, func(x: float) -> bool: return _before(t, {x = x, since = w.since}, there) != Vector3.INF) if _length(t, points) < 9.0 else INF
+			if x != INF:
+				w.x = x
+				p = _before(t, w, there)
 		if p == Vector3.INF:
 			if _length(t, points) < 9.0:
 				failed += 1
@@ -345,6 +361,7 @@ func _tries(t: Traveler, w: Dictionary) -> bool:
 		var last: Vector3 = points[-1] if points else t.spot
 		points = points + (Paths.way(last, p) if last.distance_to(p) > 0.12 else [p])
 	if _goes(t, points, w.facing, w):
+		_say(t, "GOES to %.1f %.1f in %.1f s, %.1f m" % [trips[t].at[-1].x, trips[t].at[-1].y, trips[t].ends() - clock, trips[t].gone[-1]] if trips.has(t) else "is there")
 		wishes.erase(t)
 		for o: Traveler in _later:                            # they look again at once: that place may be taken now
 			trips[o].look = 0.0
@@ -353,6 +370,14 @@ func _tries(t: Traveler, w: Dictionary) -> bool:
 	_later.clear()
 	failed += 1
 	return false
+
+
+func _say(t: Traveler, what: String) -> void:
+	if OS.get_environment("WHY"):
+		print("@%d %.1f %s %s %.1f %.1f: %s" % [t.number, clock, t.kind, t.state, t.spot.x, t.spot.z, what])
+
+static func _has_moved(w: Dictionary) -> bool:
+	return w.get("live", Callable()).is_valid() and absf(w.live.call() - w.x) > 0.05
 
 
 var _later := []                                          # for the way that is laid now these don't have a place at the counter yet
@@ -367,16 +392,35 @@ func _arrives(t: Traveler, w: Dictionary, points: Array) -> float:
 func _whoever_is_later(t: Traveler, w: Dictionary, there: float) -> void:
 	for o: Traveler in trips:
 		var trip: Trip = trips[o]
-		if o != t and trip.wish and trip.wish.x != INF and trip.ends() > there + EARLIER and float(trip.wish.since) > w.since - FAIR:
+		if o != t and _is_late(trip):
 			_later.append(o)
 
 
-## The points it hasn't passed yet. If it isn't on that way any more, first back to it
+## it walks out of the picture: at the end of its way there is nobody
+static func _vanishes(t: Traveler, trip: Trip) -> bool:
+	return t.state == "leaving" and not trip.short and not _in_camp(trip.at[-1])
+
+
+func _is_late(trip: Trip) -> bool:
+	return trip.wish and trip.wish.x != INF and trip.ends() > clock + KEEP
+
+
+## The points it hasn't passed yet. If it isn't on that way any more, first back to it. In the camp it needs no points to find its way, except
+## where it has to come from: to the counter from anywhere, to its log from before it
 func _rest(t: Traveler, w: Dictionary) -> Array:
 	var points: Array = w.points
 	if points.is_empty() or t.spot.distance_to(w.start) < 0.1:
 		return points
 	var p := Vector2(t.spot.x, t.spot.z)
+	if _in_camp(p):
+		var last := points.size() if w.x != INF else points.size() - (2 if t.seat_spot and points.size() > 1 and points[-1].distance_to(t.seat_spot.at) < 0.1 else 1)
+		var i := last
+		while i > 0 and not _in_camp(Vector2(points[i - 1].x, points[i - 1].z)):
+			i -= 1
+		if i > 0 or last == 0:                                    # (else its way never comes through here)
+			if i == points.size():
+				return []
+			return (Paths.way(t.spot, points[i]) if p.distance_to(Vector2(points[i].x, points[i].z)) > 0.05 else [points[i]]) + points.slice(i + 1)
 	var a := Vector2(w.start.x, w.start.z)
 	var near := INF
 	var next := 0
@@ -387,7 +431,11 @@ func _rest(t: Traveler, w: Dictionary) -> Array:
 			near = d
 			next = i
 		a = b
-	return (Paths.way(t.spot, points[next]) if near > 0.3 else [points[next]]) + points.slice(next + 1)
+	return points.slice(next)
+
+
+static func _in_camp(p: Vector2) -> bool:
+	return Rect2(Paths.FROM, Paths.TO - Paths.FROM).grow(-0.4).has_point(p)
 
 
 func _length(t: Traveler, points: Array) -> float:
@@ -463,7 +511,7 @@ func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
 					var r1 := minf(r0, minf(from.distance_to(m), to.distance_to(m)) - 0.05)
 					if r1 > 0.2 and m.distance_to(from) < 7.0:
 						discs.append(Vector3(m.x, m.y, r1))
-			if trip.ends() > clock + AHEAD * STEP or o in _later:
+			if trip.ends() > clock + AHEAD * STEP or o in _later or _vanishes(o, trip):
 				continue
 			q = trip.at[-1]
 		if q.distance_to(from) > 11.0:                        # until it gets there, who knows
@@ -498,7 +546,7 @@ func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
 			_unmark(marked)
 			return []
 		if marked.is_empty():
-			marked = _mark(discs)
+			marked = _mark(discs, [from, to])
 		var found := _search(out[-1], pts[b], discs)
 		if found.is_empty():
 			_unmark(marked)
@@ -527,12 +575,15 @@ static func _open(a: Vector2, b: Vector2, discs: Array[Vector3]) -> bool:
 	return true
 
 
-func _mark(discs: Array[Vector3]) -> Array:
+## `free`: whoever is there already, at the edge of somebody else, must be able to get away from there
+func _mark(discs: Array[Vector3], free: Array) -> Array:
 	var g := Paths._net()
 	var out := []
 	for d in discs:
 		var m := (Vector2(d.x, d.y) - Paths.FROM) / Paths.CELL
 		var r := (d.z + 0.05) / Paths.CELL
+		for p: Vector2 in free:
+			r = minf(r, (p.distance_to(Vector2(d.x, d.y)) - 0.10) / Paths.CELL)
 		for y in range(floori(m.y - r), ceili(m.y + r) + 1):
 			for x in range(floori(m.x - r), ceili(m.x + r) + 1):
 				var c := Vector2i(x, y)
@@ -549,6 +600,8 @@ func _unmark(cells: Array) -> void:
 
 
 func _search(a: Vector2, b: Vector2, discs: Array[Vector3]) -> PackedVector2Array:
+	if not _in_camp(a):                                       # out on the road everybody goes behind one another
+		return PackedVector2Array()
 	var g := Paths._net()
 	var steps := g.get_point_path(Paths._cell(a), Paths._cell(b))
 	if steps.is_empty():
@@ -635,7 +688,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 					last = mini(high, ceili((other.ends() - clock) / STEP) - (8 if later else 0))
 				for k in range(0, last + 1):
 					var c := clock + k * STEP
-					var stands := other == null or k == last and not later and c >= other.ends() - 0.001
+					var stands := other == null or k == last and not later and c >= other.ends() - 0.001 and not _vanishes(o, other)
 					var q: Vector2
 					if other:
 						q = other.where(c) if b.x == 0.0 else _back(other, c, b.x)
@@ -726,7 +779,7 @@ func _ends(t: Traveler) -> Array:
 	var out := []
 	for o: Traveler in _others(t):
 		var trip: Trip = trips.get(o)
-		if trip and trip.ends() > clock + AHEAD * STEP or o in _later:
+		if trip and (trip.ends() > clock + AHEAD * STEP or _vanishes(o, trip)) or o in _later:
 			continue
 		out.append([o, trip.at[-1] if trip else middle(o)])
 	return out
@@ -736,7 +789,8 @@ func _ends(t: Traveler) -> Array:
 func _before(t: Traveler, w: Dictionary, there: float) -> Vector3:
 	var z := Traveler.BEFORE
 	var x: float = w.x
-	if absf(t.spot.z - z) < 0.06 and absf(t.spot.x - x) < REACH:
+	var reach: float = w.get("reach", REACH)
+	if absf(t.spot.z - z) < 0.06 and absf(t.spot.x - x) < reach:
 		return t.spot
 	var mine := side(t)
 	var taken: Array[Vector2] = []                            # from here to there
@@ -749,16 +803,17 @@ func _before(t: Traveler, w: Dictionary, there: float) -> Vector3:
 			taken.append(Vector2(q.x - half, q.x + half))
 	for o: Traveler in wishes:                                # who has waited longer and is as near goes first
 		var v: Dictionary = wishes[o]
-		if o != t and v.x != INF and float(v.since) < float(w.since) and _about(o, v) < there + EARLIER and absf(v.x - x) < 0.5:
-			taken.append(Vector2(v.x - 0.2, v.x + 0.2))
+		if o != t and v.x != INF and _rank(o, v) < _rank(t, w) and _about(o, v) < there + EARLIER:
+			var half := side(o) if clock - float(v.since) > FAIR else 0.2      # nobody gets in its way again and again
+			taken.append(Vector2(v.x - half, v.x + half))
 	w.taken = taken
-	var p := _gap(taken, x, mine)
+	var p := _gap(taken, x, mine, reach)
 	return Vector3(p, 0, z) if p != INF else Vector3.INF
 
 
 ## The middle of somebody who is twice `half` wide, as near to `x` as there is room between all these, and so that no gap is left that is too
 ## narrow for the next one
-static func _gap(taken: Array[Vector2], x: float, half: float) -> float:
+static func _gap(taken: Array[Vector2], x: float, half: float, reach := REACH) -> float:
 	var some := [clampf(x, -ENDS, ENDS), -ENDS, ENDS]
 	for d in taken:
 		some.append(d.x - half - 0.005)
@@ -766,7 +821,7 @@ static func _gap(taken: Array[Vector2], x: float, half: float) -> float:
 	var best := INF
 	var least := INF
 	for p: float in some:
-		if absf(p) > ENDS or absf(p - clampf(x, -1.3, 1.3)) > REACH:
+		if absf(p) > ENDS or absf(p - clampf(x, -1.3, 1.3)) > reach:
 			continue
 		var left := p + ENDS                                  # free beside it, on both sides
 		var right := ENDS - p
@@ -794,6 +849,19 @@ static func _gap(taken: Array[Vector2], x: float, half: float) -> float:
 ## the same, only roughly
 func _about(t: Traveler, w: Dictionary) -> float:
 	return clock + 1.2 * Vector2(t.spot.x, t.spot.z).distance_to(Vector2(w.x, Traveler.BEFORE)) / t.pace + (1.0 if t.is_down() else 0.0)
+
+
+## since when it waits. Who comes for its food or brings its bowl back goes before those who come with a slip: they can lay that anywhere
+func _rank(t: Traveler, w: Dictionary) -> float:
+	return float(w.since) - (0.0 if t.state == "coming" else 20.0)
+
+
+## somebody waits for a place at the counter and could have this one's
+func is_wanted(t: Traveler) -> bool:
+	for o: Traveler in wishes:
+		if o != t and wishes[o].x != INF and absf(wishes[o].x - t.spot.x) < 1.0 and not kin(t, o):
+			return true
+	return false
 
 
 func is_free(t: Traveler, x: float) -> bool:
@@ -843,6 +911,7 @@ func _steps_aside(t: Traveler, w: Dictionary) -> bool:
 	for p: Vector2 in all.slice(0, 3):
 		var to := Vector3(p.x, 0, p.y)
 		if _goes(t, Paths.way(t.spot, to), Body.yaw_to(Vector3(0, 0, Traveler.BEFORE) - to), w):
+			_say(t, "ASIDE to %.1f %.1f, %.1f m (%s %s)" % [p.x, p.y, trips[t].gone[-1] if trips.has(t) else 0.0, w.get("why", ""), w.get("taken", "")])
 			return true
 	return false
 
