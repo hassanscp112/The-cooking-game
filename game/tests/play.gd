@@ -281,6 +281,10 @@ func _do(c: String) -> void:
 		"net":
 			print("NET %s hosting %s online %s code %s reaching %s cooks %d here %s note '%s' ways %s" % [w[1], Net.hosting, Net.online, Net.code, Net.reaching, main.kitchen.cooks.size(), main.cooking, main.hud._note.text,
 				Net._doors.doors.map(func(d: Doors.Door) -> String: return ("far" if d.far else "near") + str(d.who.size())) if Net._doors else []])
+		"meet":                                             # meet N NAME: goes on when N players have come to this word, all in the same moment
+			FileAccess.open(out.path_join("met_%s_%d" % [w[2], OS.get_process_id()]), FileAccess.WRITE).close()
+			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("met_%s_" % w[2])).size() < int(w[1]):
+				await get_tree().process_frame
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame

@@ -13,6 +13,7 @@ signal turned(vessel: Item, how_much: float)             # somebody stirs or mix
 const LEAST := 3.0               # millilitres: less than this is nothing
 const TELL := 0.1
 const TRUTH := 3.0
+const FLIES := -2                # no thing has this number: what falls while somebody joins
 const NOWHERE := -1              # on the table, on the ground
 const LIES := 22.0               # seconds spilled grains stay
 const FULL := 1.22               # so much more than up to its rim can be heaped on a vessel
@@ -1138,11 +1139,14 @@ func _say() -> void:
 		_truth = 0.0
 		if kitchen.host() and _dirty:
 			var out := {}
-			for id: int in _dirty:
+			for id: int in _dirty.keys():
+				if lots.has(id) and (float(_fresh.get(id, 99.0)) < 1.2 or _flies_to(id)):      # the friends wouldn't take it now, with hands or grains in it: a little later
+					continue
 				if lots.has(id):
 					out[id] = lots[id].pack()
-			_dirty.clear()
-			_hear_truth.rpc(out)
+				_dirty.erase(id)
+			if out:
+				_hear_truth.rpc(out)
 
 
 @rpc("any_peer", "reliable", "call_remote", 6)
@@ -1201,8 +1205,12 @@ func _hear_mix(id: int, s: PackedFloat32Array) -> void:
 func _hear_truth(w: Dictionary) -> void:
 	for id: int in w:
 		var it := kitchen.thing(id)
-		if it and not inside(it).is_empty() and float(_fresh.get(id, 99.0)) > 0.8 and not _falling.any(func(f: Array) -> bool: return f[1] == id):
+		if it and not inside(it).is_empty() and float(_fresh.get(id, 99.0)) > 0.8 and not _flies_to(id):
 			_lot_of(it).unpack(w[id])
+
+
+func _flies_to(id: int) -> bool:
+	return _falling.any(func(f: Array) -> bool: return f[1] == id)
 
 
 func pack() -> Dictionary:
@@ -1210,6 +1218,8 @@ func pack() -> Dictionary:
 	for id: int in lots:
 		if not lots[id].empty():
 			out[id] = lots[id].pack()
+	if _falling:                                             # and what is in the air just now
+		out[FLIES] = _falling.map(func(f: Array) -> Array: return [f[0], f[1], (f[2] as Dictionary).duplicate(true), f[3], f[4]])
 	return out
 
 
@@ -1219,6 +1229,9 @@ func unpack(w: Dictionary) -> void:
 	for id: int in lots:
 		lots[id].clear()
 	for id: int in w:
+		if id == FLIES:
+			_falling = (w[id] as Array).duplicate(true)
+			continue
 		var it := kitchen.thing(id)
 		if it and not inside(it).is_empty():
 			_lot_of(it).unpack(w[id])
