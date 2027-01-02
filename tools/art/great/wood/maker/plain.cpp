@@ -56,6 +56,7 @@ bool land_take(Land *l, int which, const u8 *b, size_t n) {
 			}
 			break; }
 		case 13: into(l->stone_low); break;
+		case 99: l->finish(); break;                                   // that was all
 		default: return false;
 	}
 	return true;

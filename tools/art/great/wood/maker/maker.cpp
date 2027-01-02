@@ -421,6 +421,7 @@ void Maker::trees_out(Out &o) {
 		const double x = t->x - L.ox, z = t->z - L.oz; auto one = [](double v) { return v - std::floor(v); }; const double a = one(x * 7.13 + z * 3.7), b = one(x * 3.31 - z * 5.9), no = t->kind / 255.;
 		if (L.kin[t->kind].lies >= 0) { const Pose p = pose(*t); put(0, yaw_of(*t), t->big, p.y, t->x, p.at.y, t->z, a, b, no, 0); }
 		else { const Stands s = stands(*t); put(0, s.yaw, t->big, s.up, t->x, s.y, t->z, a, b, no, one(s.yaw / (2 * PI))); }
+		if (!t->seen) things.back().r.own[3] += 1;                // under other crowns: its picture goes before the far view begins
 		int k = key(t); if (k != was) { Head h{t->kind, (i32)((t->x - x0) / 16), (i32)((t->z - z0) / 16), (i32)rows.size(), 0}; heads.push_back(h); was = k; }
 		rows.push_back(things.back().r); heads.back().many++; stems.push_back((float)x); stems.push_back((float)z); stems.push_back(t->thick);
 	}
@@ -443,8 +444,10 @@ void Maker::far_out(Out &o) {                                        // the piec
 }
 
 std::vector<u8> Maker::make(int what) {
-	ground(); ways(); stand(); stones(); piles();
 	Out o;
+	if (what & WHOLE) whole_out(o);
+	if (what & CARDS) cards_out(o, what >> 4);
+	if (what & (NEAR_ | FAR_OFF)) { ground(); ways(); stand(); stones(); piles(); }
 	if (what & NEAR_) {
 		for (const Tree &t : T) { const int v = (int)L.kin[t.kind].ivy; if (v < 0 || !mine(t.x, t.z)) continue; Luck r(t.luck, 5); if (r.u() > .4) continue; const Stands s = stands(t); const double a = r.u(.9, 1.1), b = r.u(); put(IVY + v, s.yaw, t.big, s.up, t.x, s.y, t.z, a, b); }
 		grow(); road_stones(); brook_bits(); twigs(); near_out(o);

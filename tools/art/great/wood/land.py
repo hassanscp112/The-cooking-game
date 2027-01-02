@@ -1,6 +1,6 @@
 """Saves the first land as the few tables out of which the game makes its wood by itself (maker/, game/great/wood/).
 
-    python3 land.py LAND.npz brooks.npz road.npz plan.npz PLACES.json SHARED.pkl OUT.land        # all.sh says where each comes from
+    python3 land.py LAND.npz brooks.npz road.npz plan.npz PLACES.json SHARED.pkl OUT.land [GROUND_FOLDER WORLD_FOLDER]        # all.sh says where each comes from
 
 What is saved: the ground every metre in centimetres, the water's level, damp and wet hollows every 4 m, how brooks bend and rush every 2 m, every tree, the ways.
 All in squares of 512 m, each packed by itself (zstd), so that later a rider can load them one after the other. Everything finer comes out of rules.
@@ -78,7 +78,7 @@ trees = many.tobytes() + px[o].astype("u2").tobytes() + pz[o].astype("u2").tobyt
 # the kinds: how thick, how wide, how close, whether the floor lays roots and ivy round it, no cushion, lifted over water, lies. And where the wood of each stands on the ground
 floor_ = {k: i for i, k in enumerate(S["KIND"])}; LIE = ("oak_fallen", "beech_fallen", "oak_limb"); table, feet = [], []
 for k, (tall, thick, wide, close) in ALL.items():
-    table.append((tall, thick, wide, close, kinds.ROOTED.index(k) if k in kinds.ROOTED else -1, kinds.IVY.index(k) if k in kinds.IVY else -1, .35 if any(a in k for a in kinds.LOW) else 1., .17 if k.startswith("alder") else 0., LIE.index(k) if k in LIE else -1))
+    table.append((tall, thick, wide, close, kinds.ROOTED.index(k) if k in kinds.ROOTED else -1, kinds.IVY.index(k) if k in kinds.IVY else -1, .35 if any(a in k for a in kinds.LOW) else 1., .17 if k.startswith("alder") else 0., LIE.index(k) if k in LIE else -1, float(NAMES.index(k) < kinds.PICTURED)))
     if k in floor_:
         feet.append(S["FEET"][floor_[k]])
     else:
@@ -92,6 +92,17 @@ for k in LIE:
 q = z.reshape(n // 4, 4, n // 4, 4).min((1, 3)); y, x = np.ogrid[-11:12, -11:12]; mist = nd.gaussian_filter(nd.minimum_filter(q, footprint=x * x + y * y <= 128), 5.6).reshape(n // 16, 4, n // 16, 4).mean((1, 3)) - LEVEL
 told_ = dict(kinds=NAMES, camp=(camp - M).tolist(), **{k: (np.array(places[k]) - M).tolist() for k in ("village", "bay", "hill", "north", "wood")}, houses=[dict(at=(np.array(v["at"]) - M).tolist(), turn=v["turn"], walls=v["walls"], name=v["name"]) for v in places["houses"]], road_wide=places["road_wide"],
     road=np.round(road - [*M, LEVEL], 2).tolist(), path=np.round(RO["path"] - M, 2).tolist() if "path" in RO.files else [], bridges=[dict(a=int(a), b=int(b), level=round(float(l - LEVEL), 2), top=round(float(t - LEVEL), 2)) for a, b, l, t in RO["bridges"]])
+# what lies beyond the land: every 16 m as far as 1.5 km out, and every 73 m out of the map of the whole world, which is further than one sees on this round world. Height or water in 1/4 m (i2), water, wood (u1)
+def beyond(h, water, wood):
+    return np.round(h * 4).clip(-32768, 32767).astype("<i2").tobytes() + np.round(np.stack([water, wood], 2) * 255).astype("u1").tobytes()
+
+
+if len(sys.argv) > 9:
+    F = np.load(sys.argv[8] + "/far.npz"); fz, fw = F["z"][:2400, :2400], F["water"][:2400, :2400]; isw = np.isfinite(fw) | (fz < 0); top = np.where(isw, np.fmax(np.nan_to_num(fw, nan=0), fz), fz); sl = np.hypot(*np.gradient(nd.gaussian_filter(fz, 1.5), 4)); m16 = lambda a: a.reshape(600, 4, 600, 4).mean((1, 3))
+    r_ = nd.gaussian_filter(np.random.default_rng(8).standard_normal(fz.shape), 7.5); r_ /= r_.std(); wood = np.clip(.5 + (r_ + 1.1) / .5, 0, 1) * ~isw * np.clip((1.1 - sl) / .2, 0, 1); far_ = dict(x=float(F["X"][0]) - box[0] - 2494, z=float(F["Z"][0]) - box[1] - 4950, cell=16, n=600); parts_far = beyond(m16(top) - LEVEL, m16(isw.astype("f4")), m16(wood))
+    c = 300000 / 8192; R = 792; r0, c0 = int(box[1] / c) + 91 - R, int(box[0] / c) + 91 - R; rows, cols = np.arange(r0, r0 + 2 * R), np.arange(c0, c0 + 2 * R) % 8192; W_ = sys.argv[9]; more = np.load(W_ + "/fine_more.npz"); G_ = np.load(W_ + "/fine.npy", mmap_mode="r")[rows][:, cols] / 8.; sea = more["sea"][rows][:, cols]; lake = more["lake"][rows][:, cols] > 0; level = more["level"][rows][:, cols] / 8.
+    iw = sea | lake; top = np.where(sea, 0, np.where(lake, np.maximum(level, 0), np.maximum(G_, .5))); kind_ = np.load(W_ + "/biome.npy", mmap_mode="r")[np.clip(rows // 4, 0, 1023)][:, (cols // 4) % 2048]; wo = np.array([0, .97, .75, .7, .86, .9, .85, .22, .05, .15, .06, .03, .35, .01, .9, 0, 0])[np.clip(kind_, 0, 16)] * ~iw; m2 = lambda a: a.reshape(R, 2, R, 2).mean((1, 3))
+    world_ = dict(x=c0 * c - box[0] - 2494, z=r0 * c - box[1] - 4950, cell=2 * c, n=R); parts_world = beyond(m2(top) - LEVEL, m2(iw.astype("f4")), m2(nd.gaussian_filter(wo.astype("f4"), 2) * ~iw)); told_.update(far=far_, world=world_)
 pack = zstandard.ZstdCompressor(level=19); parts = []
 
 
@@ -119,6 +130,8 @@ sizes["stones"] = give(13, 0, np.array(S["stone_low"], "<f4").tobytes())
 sizes["lies"] = give(15, 0, np.array(lies, "<f4").tobytes())
 sizes["told"] = give(16, 0, json.dumps(told_, separators=(",", ":")).encode())
 sizes["mist"] = give(17, 0, mist.astype("<f4").tobytes())
+if len(sys.argv) > 9:
+    sizes["beyond"] = give(18, 0, parts_far) + give(19, 0, parts_world)
 with open(sys.argv[7], "wb") as f:                           # how many parts, for each: which, which square, bytes unpacked, bytes packed, from where. Then the parts
     f.write(struct.pack("<i", len(parts))); at = 4 + 20 * len(parts)
     for a, b, c, d in parts:

@@ -109,7 +109,7 @@ struct Out {                                                         // a file i
 	void give(int name, const void *p, size_t bytes) { dir.push_back(name); dir.push_back((i32)b.size()); dir.push_back((i32)bytes); size_t a = b.size(); b.resize(a + ((bytes + 3) & ~(size_t)3)); if (bytes) memcpy(&b[a], p, bytes); }
 	template <class A> void give(int name, const std::vector<A> &v) { give(name, v.data(), v.size() * sizeof(A)); }
 };
-enum Part { INFO = 1, LAYERS, MORE, HIGH, MOSS, MOSS_AT, CROWDS, SUBS, ROWS, TREES, TREE_ROWS, O_HIGH, O_LAYERS, O_SPOT, O_RUN, O_INFO, STEMS };
+enum Part { INFO = 1, LAYERS, MORE, HIGH, MOSS, MOSS_AT, CROWDS, SUBS, ROWS, TREES, TREE_ROWS, O_HIGH, O_LAYERS, O_SPOT, O_RUN, O_INFO, STEMS, W_HIGH, W_ROOF };
 
 struct Maker {
 	const Land &L; int x0, z0;                                       // the piece's corner on the land
@@ -189,6 +189,8 @@ struct Maker {
 	struct Stands { double yaw, y; V3 up; };
 	Stands stands(const Tree &t) const;
 	std::vector<u8> make(int what);
+	void whole_out(Out &o);                                          // distance.cpp
+	void cards_out(Out &o, int level);
 };
 
-enum What { NEAR_ = 1, FAR_OFF = 2 };
+enum What { NEAR_ = 1, FAR_OFF = 2, WHOLE = 4, CARDS = 8 };      // CARDS + 16 * level: pictures of trees for a square of 128 m << level

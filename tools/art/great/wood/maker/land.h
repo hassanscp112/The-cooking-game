@@ -2,10 +2,10 @@
 #pragma once
 #include "sums.h"
 
-struct Tree { float x, z, big; u8 kind, turn; u32 luck; float thick; };      // turn 0: as luck has it, else 1 to 255 for once round
+struct Tree { float x, z, big; u8 kind, turn, seen = 1; u32 luck; float thick; };      // turn 0: as luck has it, else 1 to 255 for once round. seen: its crown sees the sky, so it is there from far away too
 /// what a kind of tree is like: how high, how thick, how wide its crown, how close; which roots and which ivy the floor lays round it (-1: none); how much cushion of moss; how far
-/// it is lifted where it stands at the water; which of the lying ones it is
-struct Kin { float tall, thick, wide, close, roots, ivy, cushion, lift, lies; };
+/// it is lifted where it stands at the water; which of the lying ones it is; whether it has a picture for far away (1)
+struct Kin { float tall, thick, wide, close, roots, ivy, cushion, lift, lies, picture; };
 struct Alive { int kind; float m[9], o[3], own[4]; };                 // something that lives on a fallen trunk, in the trunk's own measures
 struct Lie { float half; std::vector<float> s, low, mid; std::vector<Alive> life; };      // how deep its underside hangs along its length
 struct Way { float x0, z0, x1, z1; u8 kind; };                       // kind 0: a path of feet, 1: a road with two ruts
@@ -28,8 +28,10 @@ struct Land {
 	std::vector<Place> places;                                       // kept free: camps
 	std::vector<std::vector<std::pair<float, float>>> feet;          // per kind of tree: where its wood stands on the ground
 	std::vector<float> stone_low;                                    // how deep the lowest point of each stone lies under its middle
+	std::vector<float> far_h; std::vector<u8> far_roof;              // for the far view, every 4 m (distance.cpp): ground or water, and r how high the crowns stand (1/6 m), g how much they cover, b over 128 water, under it road, a dark kinds of trees
 	std::vector<u8> watery;                                          // by tiles: is there any water within reach
 
+	void finish();                                                   // all parts are there
 	int tiles() const { return n / T; }
 	float at(const std::vector<u16> &a, int m, int i, int j) const { i = std::min(std::max(i, 0), m - 1); j = std::min(std::max(j, 0), m - 1); return a[(size_t)i * m + j]; }
 };
