@@ -192,11 +192,11 @@ func _input(e: InputEvent) -> void:
 					fall = 3.4
 
 
-const PLACES := [[1.5, -6.0, PI, -0.12, 11.0], [79.0, -148.0, 2.3, -0.05, 11.0], [75.0, 4.0, -0.75, -0.05, 18.0], [48.0, -88.0, 0.2, -0.10, 6.6], [32.0, -40.0, 0.55, -0.05, 11.0]]      # where, which way, hour
+const PLACES := [[1.5, -6.0, PI, -0.12, 11.0], [79.0, -148.0, 2.3, -0.05, 11.0], [75.0, 4.0, -0.75, -0.05, 18.0], [48.0, -88.0, 0.2, -0.10, 6.6], [32.0, -40.0, 0.55, -0.05, 11.0], [1.5, -6.0, PI, -0.12, 13.0, 264]]      # where, which way, hour, day (or 21 August, which has mist at 6.6); the last one stands in the rain
 var measuring := false
 
 
-## stands at five places, in the picture as it is and in the one of 720 lines, and writes down how fast they were drawn
+## stands at six places, in the picture as it is and in the one of 720 lines, and writes down how fast they were drawn
 func measure(seconds := 4.0, to := "") -> void:
 	if measuring:
 		return
@@ -205,7 +205,7 @@ func measure(seconds := 4.0, to := "") -> void:
 	var sync := DisplayServer.window_get_vsync_mode()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	RenderingServer.viewport_set_measure_render_time(v, true)
-	var was := [at, yaw, pitch, wood.hour, pix.look, pose]
+	var was := [at, yaw, pitch, wood.hour, pix.look, pose, wood.air.day]
 	var out := PackedStringArray(["First forest, 200 x 200 m, speed", "%s, %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name()], "window %s, %s" % [get_window().size, OS.get_name()], ""])
 	for look: int in ([0, 2] if seconds > 0.5 or seconds == 0.0 else [0]):
 		pix.choose(look, false)
@@ -213,8 +213,7 @@ func measure(seconds := 4.0, to := "") -> void:
 			var p: Array = PLACES[k]
 			at = Vector2(p[0], p[1]); yaw = p[2]; pitch = p[3]; pose = 0
 			leap(p[0], p[1], p[2]); pitch = p[3]
-			wood.hour = p[4]
-			wood.show_hour()
+			_to(p[5] if p.size() > 5 else 232, p[4])
 			for i in (12 if seconds > 0.5 else 2):                                          # the first pictures of a new place don't count
 				await get_tree().process_frame
 			if k == 0:
@@ -236,11 +235,10 @@ func measure(seconds := 4.0, to := "") -> void:
 			out.append("  place %d: %5.1f pictures a second, slowest in a hundred %5.1f ms, graphics card %5.1f ms, %d triangles and %d for the shade, %d draws" % [k + 1, 1000.0 * all.size() / sum, all[int(all.size() * 0.99)], card / all.size(),
 					RenderingServer.viewport_get_render_info(v, 0, 1), RenderingServer.viewport_get_render_info(v, 1, 1), RenderingServer.viewport_get_render_info(v, 0, 2)])
 	pix.choose(0, false)
-	for k in ([1, 4] if seconds > 0.5 else [1] if seconds > 0.0 else []):                # what costs how much there: the same picture without one thing after the other
+	for k in ([1, 3, 5] if seconds > 0.5 else [1] if seconds > 0.0 else []):                # what costs how much there: the same picture without one thing after the other
 		var p: Array = PLACES[k]
 		leap(p[0], p[1], p[2]); pitch = p[3]
-		wood.hour = p[4]
-		wood.show_hour()
+		_to(p[5] if p.size() > 5 else 232, p[4])
 		var full: float = await _card(v, minf(seconds, 1.5))
 		out.append("place %d, 360 lines, %.1f ms of the graphics card. Without:" % [k + 1, full])
 		var kinds := wood.by_paint()
@@ -257,8 +255,8 @@ func measure(seconds := 4.0, to := "") -> void:
 		leap(PLACES[1][0], PLACES[1][1], PLACES[1][2]); pitch = PLACES[1][3]
 		out.append("place 2 with a shade of %d dots: %.1f ms" % [dots, await _card(v, minf(seconds, 1.5))])
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
-	at = was[0]; yaw = was[1]; pitch = was[2]; wood.hour = was[3]; pose = was[5]
-	wood.show_hour()
+	at = was[0]; yaw = was[1]; pitch = was[2]; pose = was[5]
+	_to(was[6], was[3])
 	pix.choose(was[4], false)
 	DisplayServer.window_set_vsync_mode(sync)
 	RenderingServer.viewport_set_measure_render_time(v, false)
@@ -375,7 +373,7 @@ func _process(dt: float) -> void:
 	_loud("crowns", 0.75 * maxf(blows - 0.10, 0.0), dt)        # the gust itself: first where it is, then here
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain) * smoothstep(7.0, 14.0, float(w_.temp)), dt)
 	_loud("rain", maxf(wood.rain * 0.5, smoothstep(0.1, 1.0, wood.air.leaf) * 0.10), dt)
-	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about 75 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
+	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about 100 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
 
 
 ## a foot comes down: the loose leaves give way there, and it is heard

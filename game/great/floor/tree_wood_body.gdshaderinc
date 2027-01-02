@@ -65,7 +65,7 @@ void fragment() {
 	c.rgb *= 1.0 - 0.5 * smoothstep(0.28, 0.47, edge);           // it stands off the bark and darkens it at its edge
 	c.rgb = under(c.rgb * tint, COLOR.g, UV, here, w, rag, grows);
 	n = normalize(n + (cross(round_, n) * k.y - round_ * k.x) * (1.0 - grows) * 0.6);
-	vec3 col = mix(wetted(c.rgb, 0.8), m.rgb * (1.0 + 0.55 * step(0.01, top_moss)) * mix(vec3(1.0, 0.98, 0.88), vec3(1.0, 1.15, 0.72), wood_wet.x), grows);      // low wood lies in the shade of everything, without that it is a black lump
+	vec3 col = mix(wetted(c.rgb, 0.8), m.rgb * (1.0 + 0.55 * step(0.01, top_moss)) * mix(vec3(1.0, 0.98, 0.88), vec3(0.80, 0.94, 0.58), wood_wet.x), grows);      // low wood lies in the shade of everything, without that it is a black lump
 	float bare = COLOR.b;                                       // broken, or the bark has fallen: wood with its grain up and down
 	if (bare > 0.01) {
 		float grain = texture(skin_way, vec2(UV.x * 5.0, UV.y * 0.35)).x - 0.5 + (texture(skin, vec2(UV.x * 3.0, UV.y * 0.22)).a - 0.5) * 0.8;

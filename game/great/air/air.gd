@@ -14,15 +14,15 @@ const LEAVES_HOLD := 2.0                                     # mm of rain stay u
 ## towards the sun, the mist, the sky overhead, at its rim, and its rim under the sun, clouds from their bright and their dark side; and how blind the eye is for colour.
 ## So one table does for all the year. Under -8 the moon shines instead of the sun.
 const LIGHT := [
-	{at = -18., up = [1.10, 1.34, 1.72], down = [.66, .75, .90], sun = [1.250, 1.660, 2.280], air = [.034, .058, .102], glow = [.012, .018, .026], white = [.085, .125, .190], top = [.014, .028, .068], rim = [.042, .070, .124], west = [.042, .070, .124], lit = [.105, .140, .210], dim = [.028, .044, .076], blind = .80},
-	{at = -12., up = [1.22, 1.38, 1.68], down = [.74, .78, .86], sun = [.0, .0, .0], air = [.050, .070, .112], glow = [.090, .048, .034], white = [.115, .145, .205], top = [0.040, 0.070, 0.150], rim = [0.120, 0.145, 0.225], west = [0.360, 0.200, 0.165], lit = [.130, .135, .195], dim = [.046, .062, .106], blind = .62},
-	{at = -6., up = [1.240, 1.300, 1.460], down = [0.720, 0.680, 0.660], sun = [.0, .0, .0], air = [.098, .108, .142], glow = [0.400, 0.175, 0.085], white = [.210, .208, .250], top = [0.110, 0.180, 0.350], rim = [0.340, 0.330, 0.400], west = [0.950, 0.480, 0.270], lit = [0.660, 0.370, 0.330], dim = [0.150, 0.160, 0.235], blind = .36},
-	{at = -2.5, up = [1.360, 1.330, 1.340], down = [0.820, 0.710, 0.600], sun = [.0, .0, .0], air = [.150, .146, .162], glow = [0.580, 0.260, 0.105], white = [.282, .276, .300], top = [0.180, 0.270, 0.460], rim = [0.460, 0.420, 0.460], west = [1.02, .520, .230], lit = [1.000, 0.550, 0.390], dim = [.215, .200, .260], blind = .18},
-	{at = 1., up = [1.38, 1.33, 1.28], down = [.84, .71, .56], sun = [3.4, 1.38, .46], air = [.190, .180, .180], glow = [.560, .255, .096], white = [.378, .362, .362], top = [.214, .310, .480], rim = [.470, .440, .435], west = [1.08, .640, .300], lit = [1.00, .640, .390], dim = [.325, .295, .332], blind = .06},
-	{at = 5., up = [1.28, 1.26, 1.20], down = [.76, .65, .49], sun = [5.0, 2.62, 1.06], air = [.210, .216, .204], glow = [.480, .248, .096], white = [.432, .426, .412], top = [.258, .378, .574], rim = [.565, .565, .545], west = [1.05, .780, .460], lit = [1.00, .800, .580], dim = [.405, .395, .425], blind = .0},
-	{at = 14., up = [1.20, 1.24, 1.17], down = [.63, .56, .42], sun = [4.7, 3.20, 1.72], air = [.215, .245, .235], glow = [.240, .160, .075], white = [.460, .470, .450], top = [.290, .435, .665], rim = [.640, .700, .730], west = [.980, .880, .700], lit = [1.00, .930, .820], dim = [.470, .490, .540], blind = .0},
-	{at = 32., up = [1.42, 1.52, 1.44], down = [.71, .65, .48], sun = [4.4, 3.55, 2.42], air = [.230, .285, .280], glow = [.110, .095, .050], white = [.480, .500, .490], top = [.300, .460, .700], rim = [.680, .780, .840], west = [.920, .920, .870], lit = [1.00, .980, .940], dim = [.510, .550, .610], blind = .0},
-	{at = 62., up = [1.56, 1.68, 1.58], down = [.77, .72, .52], sun = [4.2, 3.66, 2.74], air = [.235, .300, .300], glow = [.060, .060, .035], white = [.500, .530, .520], top = [.290, .455, .710], rim = [.690, .800, .870], west = [.900, .930, .920], lit = [1.00, .990, .960], dim = [.530, .570, .630], blind = .0},
+	{at = -18., up = [.92, 1.30, 1.98], down = [.55, .72, 1.00], sun = [.36, .54, 1.04], air = [.034, .058, .102], glow = [.012, .018, .026], white = [.085, .125, .190], top = [.014, .028, .068], rim = [.042, .070, .124], west = [.042, .070, .124], lit = [.105, .140, .210], dim = [.028, .044, .076], blind = .62},
+	{at = -12., up = [1.02, 1.48, 2.34], down = [.60, .80, 1.10], sun = [.0, .0, .0], air = [0.065, 0.091, 0.146], glow = [.090, .048, .034], white = [.115, .145, .205], top = [.062, .112, .235], rim = [.200, .260, .385], west = [.420, .290, .300], lit = [.130, .135, .195], dim = [.046, .062, .106], blind = .50},
+	{at = -6., up = [1.730, 1.803, 2.022], down = [0.999, 0.950, 0.926], sun = [.0, .0, .0], air = [0.122, 0.135, 0.177], glow = [.560, .245, .115], white = [.210, .208, .250], top = [0.110, 0.180, 0.350], rim = [0.340, 0.330, 0.400], west = [0.950, 0.480, 0.270], lit = [0.660, 0.370, 0.330], dim = [0.150, 0.160, 0.235], blind = .36},
+	{at = -2.5, up = [1.993, 1.942, 1.942], down = [1.202, 1.035, 0.882], sun = [.0, .0, .0], air = [0.180, 0.175, 0.194], glow = [0.989, 0.425, 0.161], white = [.282, .276, .300], top = [0.180, 0.270, 0.460], rim = [0.460, 0.420, 0.460], west = [1.02, .520, .230], lit = [1.000, 0.550, 0.390], dim = [.215, .200, .260], blind = .18},
+	{at = 1., up = [1.983, 1.903, 1.822], down = [1.233, 1.045, 0.831], sun = [3.4, 1.38, .46], air = [0.218, 0.207, 0.207], glow = [1.120, .480, .150], white = [.378, .362, .362], top = [.214, .310, .480], rim = [.470, .440, .435], west = [1.08, .640, .300], lit = [1.00, .640, .390], dim = [.325, .295, .332], blind = .06},
+	{at = 5., up = [1.741, 1.714, 1.632], down = [1.034, 0.884, 0.666], sun = [5.0, 2.62, 1.06], air = [0.241, 0.248, 0.235], glow = [1.020, .500, .165], white = [.432, .426, .412], top = [.258, .378, .574], rim = [.565, .565, .545], west = [1.05, .780, .460], lit = [1.00, .800, .580], dim = [.405, .395, .425], blind = .0},
+	{at = 14., up = [1.800, 1.860, 1.755], down = [0.945, 0.840, 0.630], sun = [4.7, 3.20, 1.72], air = [0.262, 0.299, 0.287], glow = [.440, .285, .120], white = [.460, .470, .450], top = [.290, .435, .665], rim = [.640, .700, .730], west = [.980, .880, .700], lit = [1.00, .930, .820], dim = [.470, .490, .540], blind = .0},
+	{at = 32., up = [2.016, 2.158, 2.045], down = [1.029, 0.943, 0.696], sun = [4.4, 3.55, 2.42], air = [0.288, 0.356, 0.350], glow = [.110, .095, .050], white = [.480, .500, .490], top = [.300, .460, .700], rim = [.680, .780, .840], west = [.920, .920, .870], lit = [1.00, .980, .940], dim = [.510, .550, .610], blind = .0},
+	{at = 62., up = [2.153, 2.318, 2.180], down = [1.093, 1.022, 0.738], sun = [4.2, 3.66, 2.74], air = [0.294, 0.375, 0.375], glow = [.060, .060, .035], white = [.500, .530, .520], top = [.290, .455, .710], rim = [.690, .800, .870], west = [.900, .930, .920], lit = [1.00, .990, .960], dim = [.530, .570, .630], blind = .0},
 ]
 var hour := 11.0                                              # by the sun: at 12 it stands highest
 var day := 232                                                # counted from 0 on 1 January: 21 August
@@ -41,6 +41,7 @@ var sheets := {}                                              # name: its paint
 var leaf := 0.0                                              # mm of water up in the crowns
 var wet := 0.0                                               # the ground and the bark, 0 to 1
 var steam := 0.0
+var _dawn := 0.0
 var flash := 0.0                                             # of a far lightning
 var clear_eye := 0.0                                         # how much the eye stands in the open, 0 in the wood, 1 on a bare hill
 var _year := {}
@@ -101,7 +102,7 @@ func over(overview: Dictionary, area: Vector3, ground: Callable, open: Callable,
 	_sheet("beams", 120)
 	_crowd("rain", 2400, 105)
 	_crowd("fall", 260, 0)
-	_crowd("steam", 220, 110)
+	_crowd("steam", 420, 110)
 	settle()
 	show_hour()
 
@@ -199,13 +200,14 @@ func reckon(t: float) -> Dictionary:
 	var heaps := cloud * (1.0 - grey)
 	var by_day := smoothstep(7.0, 12.5, h) * (1.0 - smoothstep(16.5, 21.0, h))      # heaps grow towards the afternoon and melt in the evening
 	var flat := _sort_is(t, [3, 6])
-	var o := {
-		temp = _ask("temp", t), dew = _ask("dew", t), wind = _ask("wind", t), high = clampf(_ask("base", t), 700.0, 1900.0),
+	var o := {                                                # the table has nights of rain below zero; under such clouds it stays milder
+		temp = lerpf(_ask("temp", t), maxf(_ask("temp", t), 2.5), smoothstep(0.0, 0.3, _ask("rain", t))), dew = _ask("dew", t), wind = _ask("wind", t), high = clampf(_ask("base", t), 700.0, 1900.0),
 		mm = mm, rain = clampf(sqrt(mm / 9.0), 0.0, 1.0), thunder = _ask("thunder", t) / 100.0,
 		heaps = heaps * lerpf(lerpf(0.35, 0.95, by_day), 1.0, flat), veil = clampf(cloud * lerpf(0.75, 0.35, by_day), 0.0, 1.0) * (1.0 - grey),
 		grey = grey, dark = clampf(near / 3.5, 0.0, 1.0), fog = _ask("fog", t) / 100.0,
 	}
 	o.mist = _mist(t, h)
+	o.dawn = _dawn                                            # dew, and a thin light between the trunks until about eight, on every clear calm morning
 	return o
 
 
@@ -221,6 +223,7 @@ func _mist(t: float, h: float) -> float:
 		damp += (_ask("temp", d + k + 0.5) - _ask("dew", d + k + 0.5)) / 6.0
 	var much := smoothstep(0.62, 0.38, cloud) * smoothstep(2.3, 1.7, wind) * smoothstep(6.0, 2.5, damp)
 	var rise := 12.0 - _half_day(fposmod(d / 24.0, 365.0))
+	_dawn = smoothstep(0.75, 0.50, cloud) * smoothstep(3.2, 2.2, wind) * smoothstep(rise - 0.5, rise + 0.4, h) * smoothstep(rise + 3.4, rise + 2.5, h)
 	return much * (smoothstep(rise - 5.5, rise - 0.3, h if h < 21.0 else h - 24.0) * smoothstep(rise + 2.1, rise + 0.5, h if h < 21.0 else h - 24.0))
 
 
@@ -260,6 +263,7 @@ func _hold_shower(w: Dictionary) -> void:
 	w.heaps = lerpf(w.heaps, 0.97, smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.6, 0.9, s)))
 	w.wind = w.wind + 3.5 * smoothstep(0.02, 0.10, s) * (1.0 - smoothstep(0.15, 0.5, s))
 	w.mist = 0.0
+	w.dawn = 0.0
 	w.thunder = maxf(w.thunder, 0.6 * smoothstep(0.05, 0.12, s) * (1.0 - smoothstep(0.5, 0.7, s)))
 
 
@@ -374,12 +378,14 @@ func show_hour() -> void:
 	var direct := (1.0 - 0.985 * closed) * (1.0 - 0.30 * float(w.veil)) * (1.0 - 0.9 * fog)
 	var pale := func(v: Vector3, much: float, k: float) -> Vector3: return v.lerp(Vector3(0.93, 1.0, 1.04) * v.dot(Vector3(.3, .59, .11)) * k, much)
 	var shut := maxf(closed, dark * 0.9)
-	c.up = pale.call(c.up, shut * 0.7, 1.10 + 0.40 * closed) * (1.0 - 0.08 * dark)
-	c.down = pale.call(c.down, shut * 0.5, 1.05) * (1.0 - 0.08 * dark)
+	var bright := smoothstep(-4.0, 12.0, height)               # by day clouds give more light than the blue does, and it comes from everywhere
+	c.up = pale.call(c.up, shut * 0.7, 1.10 + 0.40 * closed) * (1.0 - 0.08 * dark) * (1.0 + bright * (0.02 * closed + 0.10 * float(w.heaps) * (1.0 - closed)))
+	c.down = pale.call(c.down, shut * 0.5, 1.05) * (1.0 - 0.08 * dark) * (1.0 + bright * (0.12 * closed + 0.12 * float(w.heaps) * (1.0 - closed)))
 	c.air = pale.call(c.air, shut * 0.8, 1.05) * (1.0 - 0.16 * dark)
 	c.white = pale.call(c.white, shut * 0.6, 1.0) * (1.0 - 0.25 * dark)
 	c.air = c.air.lerp(c.white * 0.92, fog * 0.85)             # fog is pale, not dark
 	c.glow *= (1.0 - closed * 0.9) * (1.0 - dark * 0.9)
+	c.glow *= 1.0 + 0.9 * float(w.dawn)
 	c.sun *= direct * smoothstep(0.0, 0.07, to.y)
 	shines = direct * (1.0 - smoothstep(-0.02, 0.10, cloud_at(Vector2(_at.x, _at.z) + Vector2(to.x, to.z) / maxf(to.y, 0.08) * float(w.high), w.heaps)))
 	if flash > 0.0:
@@ -389,9 +395,19 @@ func show_hour() -> void:
 		g.global_shader_parameter_set("wood_" + k, c[k])
 	g.global_shader_parameter_set("wood_sun_to", to)
 	# the air: clear by day; damp, rain and real fog take the far trunks away
-	var near := near_air * lerpf(1.0, 0.62, clampf(float(w.rain) * 1.3, 0.0, 1.0)) * lerpf(1.0, 0.80, closed) * lerpf(1.0, 0.13, fog)
+	var near := near_air * lerpf(1.0, 0.62, clampf(float(w.rain) * 1.3, 0.0, 1.0)) * lerpf(1.0, 0.80, closed) * lerpf(1.0, 0.13, fog) * lerpf(1.0, 0.62, w.dawn)
 	var thin := lerpf(1.0 / near, 1.0 / (far_air * lerpf(1.0, 0.3, maxf(closed, dark)) * lerpf(1.0, 0.02, fog)), clear_eye)
-	g.global_shader_parameter_set("wood_haze", Vector4(1.0 / thin, c.blind, 0, roof))
+	g.global_shader_parameter_set("wood_haze", Vector4(1.0 / thin, c.blind, clear_eye, roof))
+	# and over the crowns. The land is small and round, from a hill of 100 m it ends after 4 to 5 km: there two thirds are haze on a clear day,
+	# more in the damp of the morning and under cloud, nearly all in rain
+	var hang := maxf(closed, dark)
+	var end: Vector3 = c.dim.lerp(c.rim, 0.6) * lerpf(1.0, 0.5, dark)
+	var edge: Vector3 = c.rim.lerp(end, hang)
+	var warm: Vector3 = c.rim.lerp(c.west, smoothstep(0.62, 0.05, sun_to.y)).lerp(end, hang)
+	var early := smoothstep(-6.0, 2.0, height) * smoothstep(30.0, 8.0, height)
+	var more := 1.0 + 1.2 * closed + 2.0 * float(w.rain) + 60.0 * fog
+	g.global_shader_parameter_set("wood_rim", Vector4(edge.x, edge.y, edge.z, more / 6500.0))
+	g.global_shader_parameter_set("wood_west", Vector4(warm.x, warm.y, warm.z, more * lerpf(1.0, 2.2, early) / 4600.0))
 	var mist: float = w.mist
 	var tall := lerpf(1.2, 4.2, mist)
 	g.global_shader_parameter_set("wood_mist", Vector4(0.060 * mist, tall, _hollow(Vector2(_at.x, _at.z)) + tall, 0.35 + 0.45 * tall * 0.5))
@@ -412,9 +428,11 @@ func show_hour() -> void:
 			m.set_shader_parameter("turn", (day + hour / 24.0) * TAU)
 			m.set_shader_parameter("wall", wall * (1.0 - clear_eye))
 			m.set_shader_parameter("flash", flash)
-	var strong := clampf(mist, 0.0, 1.0) * smoothstep(0.01, 0.08, c.sun.x * 0.25)
+	var beamy: float = w.dawn * (1.0 - clear_eye)              # where no roof is, nothing cuts the light into beams
+	var strong := maxf(clampf(mist, 0.0, 1.0) * (1.0 - clear_eye), beamy) * smoothstep(0.01, 0.08, c.sun.x * 0.25)
 	if sheets.has("beams"):
 		sheets.beams.set_shader_parameter("strong", strong)
+		sheets.beams.set_shader_parameter("thin", 0.011 * beamy * (1.0 - 0.7 * mist))
 		sheets.beams.get_meta("node").visible = strong > 0.01      # no mist, no beams, and nothing to pay for
 	sun.visible = to.y > 0.02 and c.sun.x > 0.01
 	if to.y > 0.02:

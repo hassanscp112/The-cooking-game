@@ -10,7 +10,7 @@ python3 - "$here/project.godot" "$w/project.godot" <<'P'
 import re, sys
 s = open(sys.argv[1]).read()
 part = lambda n: re.search(r"(?ms)^\[" + n + r"\]\n.*?(?=^\[|\Z)", s).group(0)
-open(sys.argv[2], "w").write('config_version=5\n\n[application]\n\nconfig/name="First forest"\nrun/main_scene="res://great/floor/walk.tscn"\nconfig/features=PackedStringArray("4.8", "GL Compatibility")\nrun/max_fps=0\nboot_splash/bg_color=Color(0.05, 0.07, 0.05, 1)\nboot_splash/show_image=false\nrun/flush_stdout_on_print=true\n\n'
+open(sys.argv[2], "w").write('config_version=5\n\n[application]\n\nconfig/name="First forest"\nrun/main_scene="res://great/floor/walk.tscn"\nconfig/features=PackedStringArray("4.8", "GL Compatibility")\nrun/max_fps=0\nrun/flush_stdout_on_print=true\nboot_splash/show_image=false\nboot_splash/bg_color=Color(0.08, 0.10, 0.08, 1)\n\n'
     + part("display") + part("rendering").replace("textures/vram_compression/import_etc2_astc=true\n", "") + part("shader_globals"))
 P
 cat > "$w/export_presets.cfg" <<'P'

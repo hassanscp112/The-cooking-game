@@ -159,7 +159,7 @@ void fragment() {
 	}
 	float edge = smoothstep(0.20, 0.03, over + 0.09 * (tone - 0.5) + 0.06 * (textureLod(gaps, at.xz * 0.31, 1.0).g - 0.5));      // earth drinks: a dark band above the water
 	float soaked = max(max(wood_wet.x, edge), smoothstep(0.0, 0.05, depth) + more.y * 0.15 * (1.0 - step(2.5, what) * step(what, 3.5)));
-	col *= mix(vec3(1.0), what > 2.5 && what < 3.5 ? vec3(0.95, 1.25, 0.90) : vec3(0.60, 0.57, 0.55), clamp(soaked, 0.0, 1.0));
+	col *= mix(vec3(1.0), what > 2.5 && what < 3.5 ? vec3(0.80, 0.98, 0.66) : vec3(0.60, 0.57, 0.55), clamp(soaked, 0.0, 1.0));
 	col *= free_.x;
 	vec3 face = normalize(side + vec3(bump.x, 0.0, bump.y) * 1.1 * exp(-d * 0.05));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);

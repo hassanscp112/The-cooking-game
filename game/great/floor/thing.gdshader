@@ -76,7 +76,7 @@ void fragment() {
 	float k = grows + (m.a - 0.5) * 0.7 * step(0.02, grows) - h * 0.25;
 	float green = step(0.34, k);
 	col *= mix(1.0, 0.55, smoothstep(0.16, 0.34, k) * (1.0 - green));
-	col = mix(wetted(col, 0.9), m.rgb * mix(vec3(1.0), vec3(0.95, 1.25, 0.9), wood_wet.x), green) * own.x;
+	col = mix(wetted(col, 0.9), m.rgb * mix(vec3(1.0), vec3(0.80, 1.0, 0.70), wood_wet.x), green) * own.x;
 	// in the brook: wet, dark, a line of slime where the water stands
 	float wet = smoothstep(0.20, 0.0, bed.g) * smoothstep(0.13, 0.03, at.y - bed.r + bed.g);
 	col *= mix(vec3(1.0), vec3(0.46, 0.47, 0.43), wet);
