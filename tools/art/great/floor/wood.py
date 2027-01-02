@@ -231,18 +231,27 @@ OLD = {k: np.concatenate([take(q).reshape(-1, 16) for q in v]) for k, v in MADE[
 rnd = np.random.default_rng(2461209)
 T = np.load(HERE + "/from_grey.npz")["trees"].astype(float)
 T = T[(T[:, 0] > SX + 1) & (T[:, 0] < SX + SEEN - 1) & (T[:, 1] > SZ + 1) & (T[:, 1] < SZ + SEEN - 1)]
-KIND = ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "beech_pole", "beech_sapling"]      # the order of floor/trees.gd: the first seven have a picture for far away, in the order of its sheet
-TALL_ = [28.5, 28.6, 28.4, 31.8, 16.3, 14.4, 30.2, 7.7, 2.0]       # how high they are made, and how thick
-THICK = [1.03, 1.02, .99, 1.25, .25, .91, 1.15, .09, .04]
+KIND = ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide", "oak_young", "oak_dead",      # the order of floor/trees.gd: these have a picture for far away, in the order of its sheet
+        "beech_pole", "beech_sapling", "oak_small", "beech_bush", "hazel_0", "hazel_1", "oak_stump", "oak_stump_small", "oak_stump_old", "beech_stump_old", "beech_stump_torn", "oak_fallen", "beech_fallen", "oak_limb"]
+K = {n: i for i, n in enumerate(KIND)}
+TALL_ = dict(beech_0=28.5, beech_1=28.6, beech_2=28.4, beech_old=31.8, beech_young=16.3, beech_dead=14.4, oak_0=30.2, oak_1=31.6, oak_2=27.8, oak_old=27., oak_wide=23.5, oak_young=14.6, oak_dead=14.2, beech_pole=7.7, beech_sapling=2., oak_small=4., beech_bush=1.3, hazel_0=4.3, hazel_1=3.)      # how high they are made, how thick, how wide their crown
+THICK = dict(beech_0=1.03, beech_1=1.02, beech_2=.99, beech_old=1.25, beech_young=.25, beech_dead=.91, oak_0=1.15, oak_1=.95, oak_2=1.4, oak_old=1.8, oak_wide=1.75, oak_young=.25, oak_dead=1.05, beech_pole=.09, beech_sapling=.04, oak_small=.10, beech_bush=.5, hazel_0=.7, hazel_1=.5,
+             oak_stump=1.5, oak_stump_small=.4, oak_stump_old=1.6, beech_stump_old=1.2, beech_stump_torn=1.3)
+WIDE = dict(beech_0=7.4, beech_1=8.2, beech_2=8.2, beech_old=8.6, beech_young=3.9, oak_0=7.4, oak_1=7.2, oak_2=9.6, oak_old=10., oak_wide=13., oak_young=3.8, beech_pole=2., beech_sapling=1.2, oak_small=1.6, beech_bush=.9, hazel_0=2., hazel_1=1.6)
+THROWS = dict(beech_old=.9, beech_young=.9, oak_0=.8, oak_1=.75, oak_2=.8, oak_old=.75, oak_wide=.75, oak_young=.75, beech_pole=.6, beech_sapling=.25, oak_small=.4, beech_bush=.15, hazel_0=.55, hazel_1=.45)      # how close it is
 
 
 def form(h, oak=False):
     """which of the made trees stands for one of this height, how big, how thick"""
-    k = 8 if h < 3.6 else 7 if h < 11.5 else 4 if h < 21.5 and not oak else 6 if oak else int(rnd.choice([0, 1, 2, 3, 5], p=[.31, .31, .31, .05, .02]))
-    s = float(np.clip(h / TALL_[k], .74, 1.62)) if k != 5 else rnd.uniform(.8, 1.2)
-    return k, s, THICK[k] * s
+    if oak:
+        n = "oak_small" if h < 6 else "oak_young" if h < 20 else str(rnd.choice(["oak_0", "oak_1", "oak_2", "oak_old", "oak_dead"], p=[.34, .33, .24, .06, .03]))
+    else:
+        n = "beech_sapling" if h < 3.6 else "beech_pole" if h < 11.5 else "beech_young" if h < 21.5 else str(rnd.choice(["beech_0", "beech_1", "beech_2", "beech_old", "beech_dead"], p=[.31, .31, .31, .05, .02]))
+    s = float(np.clip(h / TALL_[n], .74, 1.62)) if "dead" not in n else rnd.uniform(.8, 1.2)
+    return K[n], min(s, 1.15) if n in ("oak_2", "oak_old") else s, THICK[n] * (min(s, 1.15) if n in ("oak_2", "oak_old") else s)
 
 
+OAK = CAMP + [-7.5, -12.5]                                   # the broad old oak that everybody camps under: it stands free
 GIANT = []                                                   # gaps: every hectare or two an old one has fallen, and light comes in
 for i in range(-5, 4):
     for j in range(-4, 5):
@@ -250,7 +259,7 @@ for i in range(-5, 4):
         if r.random() > .55:
             continue
         p = np.array([j, i]) * 62. + r.uniform(8, 54, 2); q = r.uniform(7.5, 11)
-        if (np.abs(p).max() < 44 or np.hypot(*(p - CAMP)) < 32 or not (SX + 12 < p[0] < SX + SEEN - 12 and SZ + 12 < p[1] < SZ + SEEN - 12)):
+        if (np.abs(p).max() < 44 or np.hypot(*(p - CAMP)) < 36 or not (SX + 12 < p[0] < SX + SEEN - 12 and SZ + 12 < p[1] < SZ + SEEN - 12)):
             continue
         if of_land(RH - RW, *p) < .8 or np.hypot(*(ROAD - p).T).min() < q + 3 or np.hypot(*(BROOK - p).T).min() < 14:
             continue
@@ -267,7 +276,7 @@ light, dark = smooth(.35, 1.0, -k), smooth(.35, 1.1, k)
 thick = np.where(h < 21.5, .2, .9)
 out = (rnd.random(len(h)) < light * np.where(kind == 0, .25, .62)) | (np.abs(T[:, :2]).max(1) < 32)
 out |= (np.hypot(x - CAMP[0], z - CAMP[1]) < 11.5 + 3 * (h > 20)) | (line_far(ROAD, x, z)[0] < 1.9 + thick * .6) | (line_far(WAY, x, z)[0] < .7 + thick * .6)
-out |= of_land(RH - RW, x, z) < .12
+out |= (of_land(RH - RW, x, z) < .12) | (np.hypot(x - OAK[0], z - OAK[1]) < 7 + .35 * h)
 for p in GIANT:
     d = np.hypot(x - p[0], z - p[1])
     u = (x - p[0]) * STORM[0] + (z - p[1]) * STORM[1]; v = np.abs((z - p[1]) * STORM[0] - (x - p[0]) * STORM[1])
@@ -296,9 +305,11 @@ for a, b, c in TREES0:
     stand(a, b, c)
 for p in old:
     stand(*p[:3])
+stand(*OAK, 1.9)
 put = [p for p in sorted(put, key=lambda p: -p[2]) if room(*p[:3], .55) and not stand(*p[:3])]
+put.append((*OAK, 1.75 * 1.05, 24., K["oak_wide"], 1.05))
 n0 = len(put)
-free = lambda x, z, e: (np.hypot(x - CAMP[0], z - CAMP[1]) > 14.5 and np.maximum(abs(x), abs(z)) > 32.3 and SX + 1 < x < SX + SEEN - 1 and SZ + 1 < z < SZ + SEEN - 1 and of_land(RH - RW, x, z) > .25
+free = lambda x, z, e: (np.hypot(x - CAMP[0], z - CAMP[1]) > 14.5 and np.hypot(x - OAK[0], z - OAK[1]) > 13.5 - e and np.maximum(abs(x), abs(z)) > 32.3 and SX + 1 < x < SX + SEEN - 1 and SZ + 1 < z < SZ + SEEN - 1 and of_land(RH - RW, x, z) > .25
         and np.hypot(*(ROAD - [x, z]).T).min() > 2.2 and np.hypot(*(WAY - [x, z]).T).min() > .8 and not any(np.hypot(x - p[0], z - p[1]) < p[2] - e for p in GIANT))
 for x, z in np.c_[rnd.uniform(SX, SX + SEEN, 14000), rnd.uniform(SZ, SZ + SEEN, 14000)]:      # a young closed wood: trunk by trunk, none has won yet
     if rnd.random() < .8 * smooth(.35, 1.1, at_close(x, z)[0]):
@@ -309,14 +320,37 @@ n1 = len(put)
 for x, z in np.c_[rnd.uniform(SX, SX + SEEN, 1500), rnd.uniform(SZ, SZ + SEEN, 1500)]:        # and where light comes in the young stand in groups of one age
     if rnd.random() > .10 + .75 * smooth(.3, 1., -at_close(x, z)[0]) + .5 * any(np.hypot(x - p[0], z - p[1]) < p[2] for p in GIANT):
         continue
-    age, wide = rnd.choice([1.9, 2.6, 6.5, 9.5], p=[.3, .2, .3, .2]), rnd.uniform(1.3, 3.4)
+    lit = float(smooth(.1, .8, -at_close(x, z)[0]))
+    if rnd.random() < .12 + .38 * lit:                       # hazel: some bushes together where it is lighter
+        for _ in range(int(rnd.integers(1, 5))):
+            a, b = np.array([x, z]) + rnd.normal(size=2) * 2.6; n_ = str(rnd.choice(["hazel_0", "hazel_1"])); s_ = rnd.uniform(.8, 1.3)
+            if room(a, b, .6, 1.5) and free(a, b, 3):
+                stand(a, b, .6); put.append((a, b, .5 * s_, TALL_[n_] * s_, K[n_], s_))
+        continue
+    oaks_ = rnd.random() < .30 * lit
+    age, wide = rnd.choice([1.9, 2.6, 6.5, 9.5], p=[.3, .2, .3, .2]) if not oaks_ else 3.6, rnd.uniform(1.3, 3.4)
     for _ in range(int(rnd.integers(3, 13))):
         d, w = abs(rnd.normal()) * wide, rnd.uniform(0, 6.28)
-        a, b, h_ = x + d * np.cos(w), z + d * np.sin(w), age * rnd.uniform(.75, 1.25) * (1.2 - .25 * min(d / wide, 2)); k_ = form(h_); t = k_[2]
+        a, b, h_ = x + d * np.cos(w), z + d * np.sin(w), age * rnd.uniform(.75, 1.25) * (1.2 - .25 * min(d / wide, 2)); k_ = form(h_, oaks_); t = k_[2]
         if room(a, b, t, .55 + .05 * h_) and free(a, b, 4):
             stand(a, b, t); put.append((a, b, t, h_, *k_[:2]))
+n2 = len(put)
+for x, z in np.c_[rnd.uniform(SX, SX + SEEN, 2600), rnd.uniform(SZ, SZ + SEEN, 2600)]:        # young beeches that deer bite back every winter, low and dense
+    if rnd.random() < .10 + .35 * smooth(-.2, .7, -at_close(x, z)[0]) and room(x, z, .5, 1.1) and free(x, z, 3):
+        stand(x, z, .5); s_ = rnd.uniform(.6, 1.35); put.append((x, z, .25 * s_, 1.3 * s_, K["beech_bush"], s_))
+n3 = len(put)
+for i in range(int((SEEN / 50) ** 2 * 2.2)):                 # stumps: by the road and round the camp they were felled, elsewhere they are old and rotten
+    near_road = rnd.random() < .45
+    if near_road:
+        q = ROAD[rnd.integers(len(ROAD))] + rnd.normal(size=2) * 6 if rnd.random() < .6 else CAMP + F.unit(rnd.normal(size=2)) * rnd.uniform(16, 34)
+        n_ = str(rnd.choice(["oak_stump", "oak_stump_small"], p=[.4, .6]))
+    else:
+        q = np.array([rnd.uniform(SX, SX + SEEN), rnd.uniform(SZ, SZ + SEEN)]); n_ = str(rnd.choice(["oak_stump_old", "beech_stump_old", "beech_stump_torn"], p=[.42, .46, .12]))
+    s_ = rnd.uniform(.75, 1.15)
+    if room(q[0], q[1], THICK[n_] * s_, .9) and free(q[0], q[1], 3) and np.hypot(*(ROAD - q).T).min() > 2.4 + THICK[n_]:
+        stand(q[0], q[1], THICK[n_] * s_); put.append((q[0], q[1], THICK[n_] * s_, .5, K[n_], s_))
 TREES = np.array([(MADE['beech'][0], MADE['beech'][2], .99, 28.5, 0, 1.)] + old + put)
-say("trees", len(TREES), "of the grey ride", n0, "close", n1 - n0, "young", len(put) - n1, "gaps", [(round(p[0]), round(p[1])) for p in GIANT])
+say("trees", len(TREES), "of the grey ride", n0, "close", n1 - n0, "young", n2 - n1, "bitten", n3 - n2, "stumps", len(put) - n3, "gaps", [(round(p[0]), round(p[1])) for p in GIANT])
 
 # ---------------------------------------------------------------- shapes of trunks and stones, one for many
 ARMS, FEET, SHAPES = {}, {}, {}
@@ -349,7 +383,7 @@ def grown(k):
     v, _ = trimesh.sample.sample_surface(g.submesh([np.where(g.triangles_center[:, 1] < .8)[0]], append=True), 30000, seed=4)
     v = v[v[:, 1] > -.03]
     FEET[k] = np.unique(np.round(v[:, [0, 2]] / .1), axis=0) * .1
-    if k > 3 and k != 6:
+    if KIND[k] not in ROOTED:
         return
     a = np.degrees(np.arctan2(v[:, 2], v[:, 0])); far = np.hypot(v[:, 0], v[:, 2])
     r = np.random.default_rng(40 + k)
@@ -376,7 +410,8 @@ def grown(k):
     SHAPES[f"roots_{k}_coat"] = shells(F.join(furry))
 
 
-for k in range(9):
+ROOTED = ("beech_0", "beech_1", "beech_2", "beech_old", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide")
+for k in range(len(KIND)):
     grown(k)
 for k in range(7):
     m = F.stone(50 + k, 4)
@@ -437,15 +472,14 @@ for x, z, t, h, k, s in TREES:
         c, d = np.cos(yaw) * s, np.sin(yaw) * s
         p = FEET[k]; i, j = ((z - d * p[:, 0] + c * p[:, 1] - BZ) / C).astype(int), ((x + c * p[:, 0] + d * p[:, 1] - BX) / C).astype(int)
         q = (i >= 0) & (j >= 0) & (i < N) & (j < N); full[i[q], j[q]] = 1
-        if (k < 4 or k == 6) and yaw != 0:
+        if KIND[k] in ROOTED and yaw != 0:
             add(f"roots_{k}", row(turned(yaw, s), (x, y + .03, z), (rnd.uniform(.85, 1.1), 0, 0, 0)))
-    if k == 5:
+    if KIND[k] not in WIDE:
         continue
-    wide = [7.4, 8.2, 8.2, 8.6, 3.9, 0, 7.4, 2.0, 1.2][k] * s
+    wide = WIDE[KIND[k]] * s
     i, j = int(z - SZ), int(x - SX); e = int(wide * 1.5) + 1
     q = np.s_[max(0, i - e):i + e + 1, max(0, j - e):j + e + 1]
-    OPEN1[q] += np.exp(-((xx[q] - (x - SX)) ** 2 + (yy[q] - (z - SZ)) ** 2) / (.60 * wide) ** 2) * [1, 1, 1, .9, .9, 0, .8, .6, .25][k]
-ROWS = np.array(ROWS, np.float32)
+    OPEN1[q] += np.exp(-((xx[q] - (x - SX)) ** 2 + (yy[q] - (z - SZ)) ** 2) / (.60 * wide) ** 2) * THROWS.get(KIND[k], 1.)
 for r in OLD["bough"]:                                       # the small trees and the oak of land.py
     add("bough", r)
 say("feet")
@@ -463,50 +497,89 @@ def coat(m, base=0., seed=1):
     return m
 
 
-def fallen(x, z, L, r0, seed):
-    """the log of land.py: pit and mound where it stood, the trunk sunk into the leaves, torn at its end, and what lives on it"""
+LIES = {}                                                    # of each shape that lies: how deep its underside hangs along its length, and what lives on it
+for n in ("oak_fallen", "beech_fallen", "oak_limb"):
+    import trimesh
+    g = trimesh.load(HERE + "/../../../../game/assets/great/trees/" + n + ".glb").geometry["wood_0"]
+    v, nn = np.array(g.vertices), np.array(g.vertex_normals); half_ = v[:, 0].max() - .15
+    s = np.arange(-half_, half_, .25); low_, mid_ = [], []
+    for x in s:
+        q = v[np.abs(v[:, 0] - x) < .3]; q = q[np.abs(q[:, 2] - np.median(q[:, 2])) < .55] if len(q) else np.zeros((1, 3))
+        low_.append(np.percentile(q[:, 1], 3)); mid_.append(np.median(q[:, 2]))
+    LIES[n] = dict(s=s, low=nd.gaussian_filter1d(np.array(low_), 1.5), mid=np.array(mid_), half=half_)
+    if n == "oak_limb":
+        continue
+    # what lives on it, in its own measures, once for the shape: young trees in rows, sorrel on its back, shelves at its north side
+    f_, r = [], np.random.default_rng(len(n))
+    back = np.flatnonzero((nn[:, 1] > .72) & (np.abs(v[:, 0]) < half_ - 1.2) & (np.abs(v[:, 2]) < .45) & (v[:, 1] > .45) & (v[:, 1] < 1.25))
+    side_ = np.flatnonzero((np.abs(nn[:, 1]) < .3) & (np.abs(v[:, 0]) < half_ - 2) & (np.abs(v[:, 2]) < .7) & (v[:, 1] > .3) & (v[:, 1] < .9))
+    for name, many, size in (("sapling", 11, (.35, .95)), ("sorrel", 44, (.6, 1.1)), ("toad", 7, (.7, 1.1))):
+        for i in r.choice(back, many, replace=False):
+            f_.append((f"{name}_{r.integers(5 if name == 'sapling' else 4 if name == 'sorrel' else 3)}", turned(r.uniform(0, 6.28), r.uniform(*size), nn[i] if name == "sorrel" else F.unit(nn[i] + [0, 2., 0])), v[i] - nn[i] * .012, (r.uniform(.9, 1.1), r.random(), 0, 0)))
+    for at_ in r.uniform(-half_ * .6, half_ * .5, 3):        # shelves grow in groups, one over the other
+        for i in r.choice(side_[np.argsort(np.abs(v[side_, 0] - at_))[:60]], 4, replace=False):
+            o = F.unit(nn[i] * [1, 0, 1]); f_.append(("shelf_1", np.stack([np.cross([0, 1., 0], o), [0, 1., 0], o], 1) * r.uniform(.5, 1.15), v[i] - o * .02, (1.1, 0, 0, 0)))
+    LIES[n]["life"] = f_
+
+
+def lay(n, x, z, d, s):
+    """something long comes to lie with its middle here, its thin end towards d. It takes the slope as it is, and where a hollow is left under it earth and leaves have gathered"""
     global H
-    r = np.random.default_rng(seed)
-    a = np.array([x, z]); q = np.array([-STORM[1], STORM[0]]); k_ = r0 / .34
-    for c, much, al, ac in ((a - STORM * 1.55 * k_, -.42 * k_, .75 * k_, 1.2 * k_), (a - STORM * .25 * k_, .46 * k_, .62 * k_, 1.45 * k_)):
-        u = (GX - c[0]) * STORM[0] + (GZ - c[1]) * STORM[1]; v = (GX - c[0]) * q[0] + (GZ - c[1]) * q[1]
-        H += (much * np.exp(-(u / al) ** 2 - (v / ac) ** 2)).astype(H.dtype)
-    n = 44
-    s = np.linspace(.35, L, n)
-    c = a + STORM * s[:, None] + q * (r.uniform(.1, .22) * np.sin(s * r.uniform(.35, .6) + r.uniform(0, 3)))[:, None]
-    rad = r0 * np.interp(s, [0, L], [1.0, .60])
-    y = nd.gaussian_filter1d(ground(c[:, 0], c[:, 1]), 5) + rad * .52 - .30 * smooth(1.3, .2, s) - .10 * smooth(L - 1.6, L, s)
-    p = np.stack([c[:, 0], y, c[:, 1]], 1)
-    m = coat(F.splintered(F.tube(p, rad, 24, .92, seed=seed % 997, rough=.10, cap=False), p, rad, .92, seed % 991), .20, seed % 983)
-    m["c"][:, 1] *= smooth(L - .1, L - .9, (m["v"][:, [0, 2]] - a) @ STORM)
-    BAKED.append(("dead", m))
-    for k in range(3):
-        u, e, l = r.uniform(.3, .9) * L, r.choice([-1, 1]), r.uniform(.35, .8)
-        i = int(np.argmin(np.abs(s - u)))
-        d = F.unit(np.array([STORM[0] * .7 - STORM[1] * e * .6, .55, STORM[1] * .7 + STORM[0] * e * .6]))
-        BAKED.append(("dead", coat(F.tube(p[i] + d * np.linspace(rad[i] * .6, rad[i] + l, 6)[:, None], np.linspace(.07, .045, 6), 9, seed=k, rough=.2), .1, k)))
-    stamp(c[:, 0], c[:, 1], rad * .9)
-    LOGS.append(dict(a=p[0].tolist(), b=p[-1].tolist(), r=[float(rad[0]), float(rad[-1])]))
-    u = 1.2
-    while u < L - .6:                                        # young trees in a row
-        i = int(np.argmin(np.abs(s - u)))
-        add(f"sapling_{r.integers(5)}", row(turned(r.uniform(0, 6.28), r.uniform(.45, 1.25)), (p[i, 0], p[i, 1] + rad[i] * .85, p[i, 2]), (r.uniform(.9, 1.1), r.random(), 0, 0)))
-        u += r.uniform(.5, 1.3)
-    for name, many in (("sorrel", int(3 * L)), ("toad", 5)):
-        for k in range(many):
-            i = r.integers(3, n - 2); e = np.clip(r.normal() * .4, -.85, .85)
-            o = F.unit(np.array([-STORM[1] * e, np.sqrt(1 - e * e), STORM[0] * e])); b = p[i] + o * rad[i] * .93
-            add(f"{name}_{r.integers(4 if name == 'sorrel' else 3)}", row(turned(r.uniform(0, 6.28), r.uniform(.6, 1.1), o if name == "sorrel" else F.unit(o + [0, 1.5, 0])), b, (1.05, r.random(), 0, 0)))
-    o = np.array([-STORM[1], 0, STORM[0]])
-    for k in range(r.integers(4, 9)):                        # shelves, in rows one over the other
-        i = int(np.argmin(np.abs(s - r.uniform(.2, .75) * L))); hh = r.uniform(-.08, .18)
-        b = p[i] + o * rad[i] * np.cos(np.arcsin(np.clip(hh / rad[i], -.8, .8))) * .92 + [0, hh, 0]
-        add("shelf_1", row(np.stack([np.cross([0, 1., 0], o), [0, 1., 0], o], 1) * r.uniform(.5, 1.1), b, (1.1, 0, 0, 0)))
+    d = F.unit(np.asarray(d, float)); L = LIES[n]; u = np.arange(-L["half"], L["half"], .25) * s
+    h = nd.gaussian_filter1d(ground(x + d[0] * u, z + d[1] * u), 4)
+    b, a = np.polyfit(u, h, 1)
+    a += .6 * np.percentile(h - a - b * u, 75) - (.05 if n == "oak_limb" else .10) * s
+    along = F.unit(np.array([d[0], b, d[1]])); up = F.unit(np.array([0, 1., 0]) - along * along[1])
+    M = np.stack([along, up, np.cross(along, up)], 1) * s
+    p = np.array([x, a, z]); k = K[n]
+    ROWS.append(np.r_[row(M, p, ((x * 7.13 + z * 3.7) % 1, (x * 3.31 - z * 5.9) % 1, k / 255., 0)), k])
+    c = p + (M @ np.stack([L["s"], L["low"], L["mid"]])).T   # its underside
+    near = np.maximum(np.abs(GX - x), np.abs(GZ - z)) < L["half"] * s + 2
+    i0, i1 = np.flatnonzero(near.any(1))[[0, -1]]; j0, j1 = np.flatnonzero(near.any(0))[[0, -1]]; q = np.s_[i0:i1 + 1, j0:j1 + 1]
+    far, i = line_far(c[:, [0, 2]], GX[q], GZ[q])
+    H[q] += (np.clip(c[i, 1] + .05 * s - H[q], 0, .24) * smooth(.75, .25, far) * (L["low"][i] < .22)).astype(H.dtype)
+    stamp(c[:, 0], c[:, 2], .34 * s if n != "oak_limb" else .10)
+    for name, m, o, own in L.get("life", []):
+        add(name, row(M / s @ m, p + M @ o, own))
+    if n != "oak_limb":
+        add(f"log_{k}", row(M, p, (1, 0, 0, 0)))             # its coat of moss
+        e = np.array([L["s"][4], L["s"][-6]]) * s; LOGS.append(dict(a=(p + along * e[0] + up * .55 * s).tolist(), b=(p + along * e[1] + up * .5 * s).tolist(), r=[.42 * s, .30 * s]))
+    return M, p
 
 
-for p in GIANT:
-    if inside(p[0], p[1], 16):
-        fallen(p[0], p[1], p[3], p[4], p[5])
+def hole(c, d, much, al, ac):
+    """a pit or a heap: al long towards d, ac across"""
+    global H
+    u = (GX - c[0]) * d[0] + (GZ - c[1]) * d[1]; v = (GX - c[0]) * -d[1] + (GZ - c[1]) * d[0]
+    H += (much * np.exp(-(u / al) ** 2 - (v / ac) ** 2)).astype(H.dtype)
+
+
+for n, p in enumerate(GIANT):
+    if not inside(p[0], p[1], 18):
+        continue
+    r = np.random.default_rng(p[5]); w = np.arctan2(STORM[1], STORM[0]) + r.normal() * .22; d = np.array([np.cos(w), np.sin(w)]); at_ = np.array(p[:2])
+    if n % 5 < 3:                                            # torn out with its roots: a pit behind them, and the earth they threw up
+        s = r.uniform(.82, 1.02)
+        hole(at_ - d * 1.15 * s, d, -.58 * s, .85 * s, 1.5 * s); hole(at_ + d * .75 * s, d, .16 * s, .7 * s, 1.7 * s)
+        lay("oak_fallen", *(at_ + d * 7.5 * s), d, s)
+    else:                                                    # broken off: the torn stump stands
+        s = r.uniform(.85, 1.05)
+        ROWS.append(np.r_[row(turned(-w, s), (at_[0], float(ground(*at_)) - .04, at_[1]), (r.random(), r.random(), K["beech_stump_torn"] / 255., (-w / 6.28318) % 1)), K["beech_stump_torn"]])
+        stamp(at_[0], at_[1], .75 * s); TREES0.append((*at_, 1.3 * s))
+        lay("beech_fallen", *(at_ + d * (6.8 * s + r.uniform(.9, 1.8))), d, s)
+limbs = 0
+for x, z, t_, h_, k, s in TREES[1:]:                         # a limb or two under the old oaks
+    if KIND[int(k)] in ("oak_2", "oak_old", "oak_0", "oak_wide", "oak_dead") and rnd.random() < .38:
+        w = rnd.uniform(0, 6.28); q = np.array([x + np.cos(w) * rnd.uniform(2.6, 6), z + np.sin(w) * rnd.uniform(2.6, 6)]); v_ = rnd.uniform(0, 6.28); s = rnd.uniform(.6, 1.05)
+        if inside(q[0], q[1], 4) and max(abs(q)) > 34 and room(q[0], q[1], .2, 1.2) and np.hypot(*(ROAD - q).T).min() > 3.2 and np.hypot(*(WAY - q).T).min() > 2.2 and np.hypot(*(q - CAMP)) > 12 and float(sample(shore, *q)) > 1.5:
+            lay("oak_limb", *q, (np.cos(v_), np.sin(v_)), s); stand(q[0], q[1], .8); limbs += 1
+ROWS = np.array(ROWS, np.float32)
+say("lying", len(LOGS), "limbs", limbs)
+for n in ("oak_fallen", "beech_fallen"):                     # their moss as fur, on the upper side where the paint has it too
+    g = trimesh.load(HERE + "/../../../../game/assets/great/trees/" + n + ".glb").geometry["wood_0"].simplify_quadric_decimation(face_count=2600)
+    v, nn = np.array(g.vertices), np.array(g.vertex_normals); c = np.tile([1., 0, 0, 1], (len(v), 1))
+    c[:, 1] = np.clip(1.25 * smooth(.05, .80, nn[:, 1]) - .25 + .30 * F.lump(v, 5, .55) + .16 * F.lump(v, 6, .17), 0, 1) * (v[:, 0] > -6.6 if n == "oak_fallen" else 1)
+    SHAPES[f"log_{K[n]}_coat"] = shells(dict(v=v, n=nn, uv=v[:, :2] * 0, c=c, i=np.array(g.faces)))
 shore = np.where(bog > .02, nd.distance_transform_edt(H >= W) * C - nd.distance_transform_edt(H < W) * C, shore)
 
 # stones: most in the riffles, some in the brook, a few where a bank is steep enough to lose them
