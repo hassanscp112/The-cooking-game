@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://11awb3oosycl"
 path.s3tc="res://.godot/imported/under_earth.png-f4c7846374ed554a784fa3d0a5998898.s3tc.ctex"
+path.etc2="res://.godot/imported/under_earth.png-f4c7846374ed554a784fa3d0a5998898.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/great/trees/under_earth.png"
-dest_files=["res://.godot/imported/under_earth.png-f4c7846374ed554a784fa3d0a5998898.s3tc.ctex"]
+dest_files=["res://.godot/imported/under_earth.png-f4c7846374ed554a784fa3d0a5998898.s3tc.ctex", "res://.godot/imported/under_earth.png-f4c7846374ed554a784fa3d0a5998898.etc2.ctex"]
 
 [params]
 

@@ -2,7 +2,7 @@
 #include "light.gdshaderinc"
 uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tile_n : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 mean[6];                                          // the middle colour of each pile
+uniform vec3 mean[7];                                          // the middle colour of each pile
 #ifdef PLAIN
 uniform sampler2DArray layers : filter_linear, repeat_disable; // dry leaves, wet leaves, moss, gravel
 #else
@@ -60,7 +60,11 @@ void fragment() {
 	bed.g = here.g;
 	vec3 side = normalize(vec3(textureLod(high, t - CELL.xy, 0.0).r - textureLod(high, t + CELL.xy, 0.0).r, 64.0 / (tile.w - 2.0), textureLod(high, t - CELL.yx, 0.0).r - textureLod(high, t + CELL.yx, 0.0).r));
 #endif
-	float w[6] = float[](0.30, lie.r, lie.g, lie.b, lie.a, more.x);
+	float up_ = smoothstep(0.20, 0.42, bed.g + 0.10 * sin(at.x * 2.1 + 1.3 * sin(at.z * 1.7)));      // gravel is the brook's; up in the wood the same number means a road's trodden earth
+	float w[7] = float[](0.30, lie.r, lie.g, lie.b, lie.a * (1.0 - up_), more.x, lie.a * up_);
+#ifdef PLAIN
+	w[5] = max(more.x - w[6], 0.0);                              // the overview says with one number what is bare or trodden
+#endif
 	// far away the piles are told apart by their share alone
 	vec2 uv = at.xz / WIDE;
 	vec2 dx = dFdx(uv);
@@ -75,7 +79,7 @@ void fragment() {
 	vec3 col = vec3(0.0);
 	vec2 bump = vec2(0.0);
 	float what = 0.0;
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 7; i++) {
 		if (w[i] < 0.04) {
 			continue;
 		}
@@ -104,7 +108,7 @@ void fragment() {
 	if (away > 50.0) {
 		vec3 c = vec3(0.0);
 		float all = 0.0;
-		for (int i = 0; i < 6; i++) {
+		for (int i = 0; i < 7; i++) {
 			c += mean[i] * w[i] * w[i];
 			all += w[i] * w[i];
 		}
@@ -119,7 +123,7 @@ void fragment() {
 	col *= 0.80 + 0.45 * tone;                                                        // no two places are of the same brown
 	float depth = max(-bed.g, 0.0);
 	float over = bed.g;
-	if (what > 4.5) {                                                                 // grey mud belongs to the brook; bare earth up in the wood is brown
+	if (what > 4.5 && what < 5.5) {                                                                 // grey mud belongs to the brook; bare earth up in the wood is brown
 		col = mix(col, col * mean[0] / max(mean[5], vec3(0.01)), 0.8 * smoothstep(0.3, 0.9, over));
 	}
 	float edge = smoothstep(0.20, 0.03, over + 0.09 * (tone - 0.5) + 0.06 * (textureLod(gaps, at.xz * 0.31, 1.0).g - 0.5));      // earth drinks: a dark band above the water

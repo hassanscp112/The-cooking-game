@@ -3,7 +3,7 @@ river gravel, earth, moss, bark. Every tile repeats without a seam and carries i
 
     python3 tiles.py            # about half a minute, writes game/assets/great/floor/*.png
 """
-import os
+import os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
@@ -294,6 +294,8 @@ def bark_fine():
 def job(k):
     if k == 8:
         bark_fine()
+    elif k == 9:
+        made("ground_6", toned("scans/ground_earth-stony", (.285, .240, .185), .40, 1.0))                             # a road: packed dry earth with small stones pressed in
     elif k == 0:
         made("ground_0", toned("scans/ground_forest-floor-dark", (.150, .112, .080), .45, .8))                       # earth under the leaves
     elif k == 1:
@@ -355,4 +357,4 @@ def bleed(im):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     with ProcessPoolExecutor(4) as p:
-        list(p.map(job, [1, 2, 4, 3, 6, 7, 0, 5, 8]))
+        list(p.map(job, [int(k) for k in sys.argv[1:]] or [1, 2, 4, 3, 6, 7, 0, 5, 8, 9]))
