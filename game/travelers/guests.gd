@@ -498,7 +498,7 @@ func _hand_over(n: int) -> bool:
 	var t: Traveler = who[n]
 	var out := t.wants_at()
 	var best: Item = null
-	for it in kitchen.items:
+	for it in kitchen.in_hands():
 		if it.holders and _for_them(it, t):
 			for o: Item in _of(it):
 				var far := o.global_position.distance_to(out)

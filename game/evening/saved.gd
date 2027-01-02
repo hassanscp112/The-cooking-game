@@ -29,6 +29,7 @@ static func game() -> String:
 
 
 static func there() -> bool:
+	_wait()
 	return FileAccess.file_exists(dir + NAME) or FileAccess.file_exists(dir + NAME + ".old")
 
 
@@ -67,6 +68,7 @@ static func read() -> Dictionary:
 
 
 static func _read(f: String) -> Dictionary:
+	_wait()
 	if not FileAccess.file_exists(f):
 		return {}
 	var all := FileAccess.get_file_as_bytes(f)
@@ -91,9 +93,30 @@ static func write(w: Dictionary) -> bool:
 	return _put(w, dir + NAME, true)
 
 
+## The same while the cooking goes on: a slow card of a phone takes its time, and nobody should see that. Whoever wants to read it waits until it is there
+static func write_soon(w: Dictionary) -> void:
+	_wait()
+	if called:
+		w.cart.name = called
+	_busy = WorkerThreadPool.add_task(_store.bind(var_to_bytes(w), dir + NAME, true))
+
+
+static var _busy := -1                                        # the one that is being written right now
+
+
+static func _wait() -> void:
+	if _busy >= 0:
+		WorkerThreadPool.wait_for_task_completion(_busy)
+		_busy = -1
+
+
 static func _put(w: Dictionary, to: String, keeps_old := false) -> bool:
+	_wait()
+	return _store(var_to_bytes(w), to, keeps_old)
+
+
+static func _store(raw: PackedByteArray, to: String, keeps_old: bool) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to.get_base_dir()))
-	var raw := var_to_bytes(w)
 	var f := FileAccess.open(to + ".new", FileAccess.WRITE)
 	if f == null:
 		return false

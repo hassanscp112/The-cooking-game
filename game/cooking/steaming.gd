@@ -49,9 +49,18 @@ static func step(all: Morsels, soups: Liquids, dt: float) -> void:
 		return
 	var covers: Array[Item] = []
 	var foods: Array[Item] = []
-	var near := func(p: Vector3) -> bool: return some.any(func(w: Array) -> bool: return Vector2(p.x - w[1].x, p.z - w[1].z).length() < w[2] and p.y > w[3] - 0.05)
 	for it in all.kitchen.items:
-		if not is_instance_valid(it) or not near.call(it.global_position):
+		if not is_instance_valid(it):
+			continue
+		var p := it.global_position
+		var near := false
+		for w: Array in some:
+			var dx: float = p.x - w[1].x
+			var dz: float = p.z - w[1].z
+			if dx * dx + dz * dz < w[2] * w[2] and p.y > w[3] - 0.05:
+				near = true
+				break
+		if not near:
 			continue
 		if it.card.get("food", false) or it is Dough:
 			foods.append(it)

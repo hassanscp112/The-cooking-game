@@ -143,7 +143,7 @@ func _process(dt: float) -> void:
 			_arrivals(g, dt)
 			_save_in -= dt
 			if _save_in <= 0.0:
-				save()
+				save(true)
 		for n: int in g.who if on else {}:
 			if not slips.has(n):
 				_wishes(n, g.who[n].kind)
@@ -185,7 +185,7 @@ func _listen(t: Traveler, n: int) -> void:
 ## as many as keep the cooks busy, see travelers/crowd.gd
 func _arrivals(g: Guests, dt: float) -> void:
 	var market := kitchen.get_node_or_null("Market") as Market
-	if dark or not Journey.warm() or market and market.nobody_at_the_cart() or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
+	if dark or not Journey.warm() or market and market.nobody_at_the_cart() or _all_spots_taken() or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart, or to one without a cook
 		return
 	var fame := kitchen.get_node_or_null("Fame") as Fame
 	var far := fame.sends() if fame else ""                  # somebody who has walked very far to this cart, see fame/
@@ -355,21 +355,32 @@ func _free_spot() -> int:
 	return best
 
 
+## Asked in every picture, so without a look at what stands there
+func _all_spots_taken() -> bool:
+	var taken := {}
+	for n: int in slips:
+		if not _goes_home(n):
+			taken[slips[n].spot] = true
+	return taken.size() >= SPOTS.size()
+
+
 ## those nobody needs, and how little each is wanted. `mine`: whose own one counts as free
 func _spots(mine := -1) -> Dictionary:
 	var out := {}
-	for i in SPOTS.size():
+	var spots := SPOTS
+	var z := SLIP_Z
+	var near := kitchen.items.filter(func(it: Item) -> bool: return it.global_position.y > 0.9 and absf(it.global_position.z - z) < 0.07 + it.wide())
+	for i in spots.size():
 		var here := slips.keys().filter(func(n: int) -> bool: return slips[n].spot == i and n != mine)
 		if not here.all(_goes_home):
 			continue
 		var cost := i * 0.5 + 1000.0 * here.size()
-		for it in kitchen.items:
-			var p := it.global_position
-			if p.y > 0.9 and absf(p.x - SPOTS[i]) < 0.10 + it.wide() and absf(p.z - SLIP_Z) < 0.07 + it.wide():
+		for it: Item in near:
+			if absf(it.global_position.x - spots[i]) < 0.10 + it.wide():
 				cost += 10.0
 		for id: int in purse.heaps:                          # somebody has paid there and nobody has taken it yet: those would lie before the wrong slip
 			var p: Vector3 = purse.heaps[id][0]
-			if absf(p.x - SPOTS[i]) < 0.08 and p.z > SERVE_Z:
+			if absf(p.x - spots[i]) < 0.08 and p.z > SERVE_Z:
 				cost += 5.0
 		out[i] = cost
 	return out
@@ -1048,10 +1059,14 @@ func _all_pages() -> Array:
 
 
 ## only the real game, and only the cook whose cart it is
-func save() -> void:
+func save(by_the_way := false) -> void:
 	_save_in = OFTEN
 	if open and kitchen.host():
-		Saved.write({game = Saved.game(), cart = to_keep(), whole = kitchen.whole()})
+		var w := {game = Saved.game(), cart = to_keep(), whole = kitchen.whole()}
+		if by_the_way:
+			Saved.write_soon(w)
+		else:
+			Saved.write(w)
 
 
 func stop() -> void:

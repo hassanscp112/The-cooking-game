@@ -361,7 +361,11 @@ func _soaks() -> void:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	for a: Variant in all:
 		if soups and is_instance_valid(a) and a.shelved and not a.afloat and a.seat_on == null and a.holders.is_empty() and a.card.get("flat") == null:
+			if a.get_meta("no_pot", Vector3.INF) == a.global_position:      # nobody puts a pot round it while it lies there
+				continue
 			var v := kitchen.vessel_at(a.global_transform * (a.card.solid[0].box as Vector3), a)
+			if v == null:
+				a.set_meta("no_pot", a.global_position)
 			if v and v.holders.is_empty() and soups.wet(v) and AnimalPots.under(a) == v:
 				a.shelve(false)
 				_swim(a, v, soups)

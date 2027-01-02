@@ -125,6 +125,9 @@ func setup(skeleton: Skeleton3D) -> void:
 		hands[s].jump(hang.bind(s))
 
 
+var far_off := false             # so far away that nobody sees more of it than where it is: then it isn't worked out how it stands there
+
+
 func stand_at(p: Vector3, facing: float) -> void:
 	spot = Vector3(p.x, 0, p.z)
 	yaw = facing
@@ -132,6 +135,9 @@ func stand_at(p: Vector3, facing: float) -> void:
 	_way = null
 	speed = 0.0
 	_high = _ground(spot)
+	if far_off:
+		position = Vector3(spot.x, _high, spot.z)
+		return
 	for s in 2:
 		_sole[s] = _home(s, yaw)
 		_sole_yaw[s] = yaw - Puppet.SIGN[s] * OUT

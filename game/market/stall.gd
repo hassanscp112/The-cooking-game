@@ -848,8 +848,16 @@ func _process(dt: float) -> void:
 		market.lift(self, false)
 
 
+var _hung := 0.0
+
+
 ## The stations hang from the beams until they are bought. The keeper lets one down hand over hand, and from then on it stands on the carved camp instead
 func _hang(dt: float) -> void:
+	_hung += dt
+	if _coming.is_empty() and _hung < 0.25:                  # nobody waits for one
+		return
+	dt = _hung
+	_hung = 0.0
 	for id: String in wares:
 		if not Worth.ware(id).has("gift"):
 			continue
