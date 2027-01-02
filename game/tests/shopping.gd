@@ -200,7 +200,7 @@ func _every_crate() -> void:
 	var bad_ones := []
 	var one := []
 	for b in pantry.crates:
-		if Cards.all[b.kind].has("two"):                     # that takes both arms and goes by itself
+		if Cards.all.get(b.kind, {}).has("two"):                  # that takes both arms and goes by itself
 			continue
 		if b.by != Pantry.SPOT and b.kind not in ["cucumber", "sujuk", "bun_bottom"]:
 			continue

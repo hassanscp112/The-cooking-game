@@ -55,7 +55,6 @@ func setup(k: Kitchen, what: String, model: String, at: Transform3D, places: Arr
 		_in.append(p)
 		crate.ids.append(-1)
 		crate.gone.append(0.0)
-	_ends = crate.places.duplicate()
 	if _runs_out():
 		_counts(true)
 		return
@@ -68,7 +67,6 @@ var _model := ""
 var _whole := Vector3.ZERO
 var _look: MeshInstance3D
 var _solid: CollisionShape3D
-var _ends: Array[Transform3D] = []
 
 
 func _part(model: String) -> MeshInstance3D:

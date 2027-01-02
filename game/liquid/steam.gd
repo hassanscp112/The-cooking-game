@@ -102,6 +102,7 @@ func frame(hot: Array, dt: float) -> void:
 		high = high.max(_at[n])
 		if _now[n] <= 0.0:
 			_used[n] = 0
+			_at[n] = Vector3.ZERO
 			_going.remove_at(i)
 	_mm.visible_instance_count = _used.rfind(1) + 1
 	Around.box(self, low - Vector3(0.5, 0.1, 0.5), high + Vector3(0.5, 1.1, 0.5))
