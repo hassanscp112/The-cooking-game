@@ -30,7 +30,8 @@ def _sides(a, b, wa, wb, la, lb, bank, steep, R, x0, y0, dx, n, m):
         for i in range(max(i0, 0), min(i1, n)):
             for j in range(max(j0, 0), min(j1, m)):
                 x, y = x0 + j * dx - a[k, 0], y0 + i * dx - a[k, 1]; t = min(max((x * dxs + y * dys) / l2, 0.), 1.); d = np.hypot(x - t * dxs, y - t * dys) - .5 * (wa[k] + t * (wb[k] - wa[k]))
-                h = la[k] + t * (lb[k] - la[k]) + bank[k] * min(max(d, 0.) / r, 1.) + steep[k] * max(d - r, 0.) + .05
+                if d >= R[k]: continue
+                f = 1 / (1 - (max(d, 0.) / R[k]) ** 4); h = la[k] + t * (lb[k] - la[k]) + bank[k] * min(max(d, 0.) / r, 1.) + steep[k] * max(d - r, 0.) * f + 2 * (f - 1) + .05       # steeper and steeper, so that it always meets the slope it is cut into
                 if h < low[i, j]: low[i, j] = h
     return low
 
@@ -56,10 +57,12 @@ class Bed:
     """the rivers of a spot with all their brooks, ready to be laid into the ground"""
     def __init__(s, R, spot, g, seed, brook):
         """R: ground_rivers.Rivers, g: what ground.grow gives, brook: m3/s of the Earth from which on a stream has a bed of its own"""
-        s.R = R; P, Z, Q, A, to = (R.p, R.z, R.q, R.a, R.to) if len(R.p) else (np.zeros((0, 2)), np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0, int)); big = len(P)
-        q = g['flow'].ravel(); f = g['fixed'].ravel(); m = g['z'].shape[1]; use = (q >= brook) & ~f; use &= ~g['rim'].ravel(); use &= ~s.near_rivers(R, g).ravel(); use = s.long(use, g, 45. / g['dx']); idx = np.flatnonzero(use); new = np.full(len(q), -1); new[idx] = np.arange(len(idx)) + big; t = g['to'][idx]
+        s.R, s.settled = R, False; P, Z, Q, A, to = (R.p, R.z, R.q, R.a, R.to) if len(R.p) else (np.zeros((0, 2)), np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0, int)); big = len(P)
+        q = g['flow'].ravel(); f = g['fixed'].ravel(); m = g['z'].shape[1]; use = (q >= brook) & ~f; use &= ~g['rim'].ravel(); use &= ~s.near_rivers(R, g).ravel(); use = s.long(use, g, 80. / g['dx']); more = np.flatnonzero(use & (g['area'].ravel() > 3 * R.least)) if big else []
+        if len(more): use[more[cKDTree(P).query(np.stack([g['X'][more % m], g['Z'][more // m]], 1))[0] < 80]] = False       # so much water only comes out of a river that is there already
+        idx = np.flatnonzero(use); new = np.full(len(q), -1); new[idx] = np.arange(len(idx)) + big; t = g['to'][idx]
         pts = np.stack([g['X'][idx % m], g['Z'][idx // m]], 1) + g['jitter'][idx]; T = new[t]; end = T < 0
-        if end.any() and big: d, i = cKDTree(P).query(pts[end]); T[end] = np.where(d < 11 + .8 * R.w[i], i, -1)                # the others end in the sea or a lake
+        if end.any() and big: d, i = cKDTree(P).query(pts[end]); T[end] = np.where(d < np.where(use[t[end]] | (g['area'].ravel()[t[end]] < 3 * R.least), 11 + .8 * R.w[i], 90), i, -1)                # the others end in the sea or a lake
         s.big = big; s.p = np.concatenate([P, pts]).astype('f8'); s.z = np.concatenate([Z, g['z'].ravel()[idx]]); s.q = np.concatenate([np.maximum(Q, .05), q[idx]]); s.a = np.concatenate([A, g['area'].ravel()[idx]]); s.to = np.concatenate([to, T]).astype(np.int64); n = len(s.p)
         if not n: return
         s.up = np.full(n, -1, np.int64); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[s.to[o]] = o
@@ -88,26 +91,29 @@ class Bed:
         mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); w = .7 * b.w[i]; who, at, off, far = _bed(mix(b.past, t), mix(b.past, u), w, w, np.full(len(i), 6.), X[0], Z[0], dx, n, m); k = who >= 0; W = np.zeros((n, m)); W[k] = w[who[k]]; x = np.clip(np.abs(off) / np.maximum(W / 2 + 3, 1), 0, 1); N = gf.noise(X[0], Z[0], n, m, dx, 150., seed + 77, 2)
         D = np.where(k, (.12 * W ** .7 + .15) * (1 - x * x) ** 1.5 * soft_step(N * 2.2 + .45), 0) * soft_step(floor * 2 - .8) * ~still; return z - D, k & (N > .28) & (floor > .8), h - .22 * np.maximum(W, 1) ** .5 * .7 - .1
 
-    def beds(s, z, x0, y0, dx, still, seed):
-        """the bed itself. Gives ground, water level (nan: dry), flow, how far from the water's edge"""
+    def beds(s, z, x0, y0, dx, still, seed, only=False):
+        """the bed itself. Gives ground, water level (nan: dry), flow, how far from the water's edge. only: nothing but the levels of the brooks are set"""
         n, m = z.shape; water = np.full((n, m), np.nan, 'f4'); flow = np.zeros((n, m), 'f4')
         if not len(s.p): return z, water, flow, np.full((n, m), 1e9)
-        i, j, t, u = pieces(s, 1.5); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); R = np.minimum(2. + 6. * s.bank[i], 14.); we, be = ends(s, s.w), ends(s, s.bank); wa, wb = s.w[i] + (we[i] - s.w[i]) * t, s.w[i] + (we[i] - s.w[i]) * u; at_ = lambda v, p: v[np.clip(((p[:, 1] - y0) / dx + .5).astype(int), 0, n - 1), np.clip(((p[:, 0] - x0) / dx + .5).astype(int), 0, m - 1)]
+        i, j, t, u = pieces(s, 1.5); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); R = np.minimum(2. + 6. * s.bank[i], 14.); we, be = ends(s, s.w), ends(s, s.bank); wa, wb = s.w[i] + (we[i] - s.w[i]) * t, s.w[i] + (we[i] - s.w[i]) * u; at_ = lambda v, p: v[np.clip(((p[:, 1] - y0) / dx + .5).astype(int), 0, n - 1), np.clip(((p[:, 0] - x0) / dx + .5).astype(int), 0, m - 1)]; level = s.level.copy(); here = (s.p[:, 0] > x0) & (s.p[:, 1] > y0) & (s.p[:, 0] < x0 + (m - 1) * dx) & (s.p[:, 1] < y0 + (n - 1) * dx)
         for _ in range(2):                                     # a brook that comes to a deeper river comes down to it in time
-            la, lb = mix(s.level, t), mix(s.level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], .9 + s.S[i], np.clip(over / (.9 + s.S[i]) + 2, R, 32.), x0, y0, dx, n, m); s.level = np.minimum(s.level, at_(low, s.p))
-            for p in np.argsort(-s.level, kind='stable'):
-                if s.to[p] >= 0: s.level[s.to[p]] = min(s.level[s.to[p]], s.level[p])
+            la, lb = mix(level, t), mix(level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], .9 + s.S[i], np.clip(1.4 * over / (.9 + s.S[i]) + 3, R, 40.), x0, y0, dx, n, m)
+            if s.settled: break                             # found once for a whole land: the same for all its pieces
+            level[here] = np.minimum(level, at_(low, s.p))[here]
+            for p in np.argsort(-level, kind='stable'):
+                if s.to[p] >= 0: level[s.to[p]] = min(level[s.to[p]], level[p])
+        if only: s.level = level; s.settled = True; return
         who, at, off, far = _bed(mix(s.p, t), mix(s.p, u), wa, wb, R, x0, y0, dx, n, m)
-        on = who >= 0; k = who[on]; f = at[on]; f = t[k] + f * (u[k] - t[k]); a, b = i[k], j[k]; v = lambda q: q[a] + (q[b] - q[a]) * f; w, lev, turn, bank = s.w[a] + (we[a] - s.w[a]) * f, v(s.level), v(s.turn), s.bank[a] + (be[a] - s.bank[a]) * f; d = np.abs(off[on]); side = np.sign(off[on]) * turn
+        on = who >= 0; k = who[on]; f = at[on]; f = t[k] + f * (u[k] - t[k]); a, b = i[k], j[k]; v = lambda q: q[a] + (q[b] - q[a]) * f; w, lev, turn, bank = s.w[a] + (we[a] - s.w[a]) * f, v(level), v(s.turn), s.bank[a] + (be[a] - s.bank[a]) * f; d = np.abs(off[on]); side = np.sign(off[on]) * turn
         x = np.minimum(2 * d / w, 1.); pool = np.sin(6.2832 * v(np.stack([s.pools, s.pools]).T[:, 0])); r = v(s.steps) % 1.; stair = v(s.stair); deep = depth(w) * (1 + .45 * pool * (1 - stair)) * (1 - x ** np.clip(1.5 + w / 6, 2, 5)) * np.clip(1 + .8 * side * x, .15, 2.) * (1 + stair * (1.2 * np.exp(-((r - .55) / .2) ** 2) - .45)) + .04 * (1 - x)
-        edge = np.maximum(d - w / 2, 0); wide = np.maximum(bank * np.clip(1.6 - 1.1 * side, .5, 4.) + .3, 1.5); up = np.minimum(edge / wide, 1); q = lev + bank * (up * .35 + .65 * up * up * (3 - 2 * up)) + .9 * np.maximum(edge - wide, 0) + .05; lev = lev + v(s.lift); bed = np.where(d < w / 2, lev - deep, q)
+        edge = np.maximum(d - w / 2, 0); wide = np.maximum(bank * np.clip(1.6 - 1.1 * side, .5, 4.) + .3, 1.5); up = np.minimum(edge / wide, 1); q = lev + bank * (up * .35 + .65 * up * up * (3 - 2 * up)) + .9 * np.maximum(edge - wide, 0) * (g := 1 / (1 - np.minimum(edge / R[k], .999) ** 4)) + g - .95; lev = lev + v(s.lift); bed = np.where(d < w / 2, lev - deep, q)
         y = z.copy(); y[on] = np.where(d < w / 2, np.minimum(bed, z[on]), np.minimum(soft_min(z[on], q, .12), z[on])); wet = np.zeros((n, m), bool); y[on] = np.where(d < w / 2, y[on], np.minimum(y[on], low[on])); y[~on] = np.minimum(y[~on], low[~on]); wet[on] = (edge < wide * .6) & (y[on] < lev - .01); wet &= ~still
         y = np.where(still, z, y); L = np.zeros((n, m), 'f4'); L[on] = lev; water[wet] = L[wet]; Q = np.zeros((n, m), 'f4'); Q[on] = v(s.q); flow[wet] = Q[wet]; return y, water, flow, np.where(on, far, 1e9)
 
 
 def feet(z, h, w, e, steep, still):
     """the flat ground beside rivers, and the slopes that run out onto it in a hollow curve (soil washed down)"""
-    d = e * w; over = np.maximum(d - w, 0); R = np.maximum(1.5 * w, 14.); on = (over < R) & (e < 1e8) & ~still; f = h + .008 * np.minimum(d, w); top = f + .1 * over + over ** 2 / (18 + over) * .9 * steep; fade = 1 - soft_step((over / R - .3) / .7)
+    d = e * w; over = np.maximum(d - w, 0); R = np.maximum(1.5 * w, np.minimum(14., 3 + 4 * w)); on = (over < R) & (e < 1e8) & ~still; f = h + .008 * np.minimum(d, w); top = f + .1 * over + over ** 2 / (18 + over) * .9 * steep; fade = 1 - soft_step((over / R - .3) / .7)
     return np.where(on & (e < 1), f, np.where(on, z + (np.maximum(soft_min(z, top, .5), f) - z) * fade, z)), np.where(on, 1 - soft_step((e - .85) / .5), 0)
 
 

@@ -26,7 +26,12 @@ def _narrow(h, sea, lake):
     """arms of the sea and lakes one cell wide are too narrow to keep their shape when their corners are rounded: they become broad rivers that stand as high as the water they belong to. A small pond all by itself is only the river that runs through it. Gives h, sea, lake, and where the broad ones are"""
     n, k = ndimage.label(sea); size = np.bincount(n.ravel(), minlength=k + 1); edge = np.zeros(k + 1, bool); edge[np.concatenate([n[0], n[-1], n[:, 0], n[:, -1]])] = True; inside = (~edge & (size < 60))[n] & sea      # bits of sea that lie in the land
     sea = sea & ~inside; lake = lake | (inside & (size[n] >= 12)); river = inside & (size[n] < 12); h = np.where(river, .1, h)
-    wet = sea | lake; thin = wet & (ndimage.gaussian_filter(wet * 1., .7) < .6); n, k = ndimage.label(wet, np.ones((3, 3))); alone = ndimage.maximum(~thin & wet, n, np.arange(k + 1)) if k else np.zeros(1)
+    wet = sea | lake; thin = wet & (ndimage.gaussian_filter(wet * 1., .7) < .6)
+    for _ in range(8):                                          # what is left of an arm when its tip is gone, until only water stays that the finished shore will show as water
+        more = wet & ~thin & (ndimage.gaussian_filter((wet & ~thin) * 1., .7) < .52)
+        if not more.any(): break
+        thin |= more
+    n, k = ndimage.label(wet, np.ones((3, 3))); alone = ndimage.maximum(~thin & wet, n, np.arange(k + 1)) if k else np.zeros(1)
     return np.where(thin & sea, .1, h), sea & ~thin, lake & ~thin, thin & (np.asarray(alone)[n] > 0) | river
 
 
@@ -43,9 +48,9 @@ def _finish(h, own, sea, lake, x0, z0, **more):
     return Spot(h, F, x0, z0, down=down, water=q, area=area, run=own / F ** 2, sea=sea, lake=lake, level=level, **more).stand()
 
 
-def of_world(w, row, col, n=3):
-    """A spot of n x n squares around cell (row, col) of grid f. Gives the spot and its box"""
-    sx, sz = squares((col + .5) * CELL, (row + .5) * CELL, n); i0, j0 = int(sz * 512 // F) - PAD, int(sx * 512 // F) - PAD; k = int(np.ceil(n * 512 / F)) + 2 * PAD + 1
+def of_world(w, row, col, n=3, at=None):
+    """A spot of n x n squares around cell (row, col) of grid f. Gives the spot and its box. at: the number of its first square instead"""
+    sx, sz = at or squares((col + .5) * CELL, (row + .5) * CELL, n); i0, j0 = int(sz * 512 // F) - PAD, int(sx * 512 // F) - PAD; k = int(np.ceil(n * 512 / F)) + 2 * PAD + 1
     I, J = np.clip(np.arange(i0, i0 + k), 0, 4 * H - 1), np.arange(j0, j0 + k) % (4 * W); pick = lambda a: np.asarray(a)[I][:, J]; coarse = lambda a: np.asarray(a)[I // 4][:, J // 4]
     fine = w.fine(); more = w._where('fine_more', '.npz'); more = dict(np.load(more)) if more else {}
     if fine is None: fine = ndimage.zoom(w.get('height'), 4, order=1)
@@ -60,8 +65,9 @@ def of_world(w, row, col, n=3):
         for c in np.argsort(a.ravel()):
             if d[c] >= 0 and thin.ravel()[d[c]]: q[d[c]] = max(q[d[c]], q[c])
         q = q.reshape(h.shape)
-    from ground_flow import flood
-    f, _ = flood(np.where(sea, -1., h), sea.copy()); s = Spot(h, F, j0 * F, i0 * F, down=down, area=a, water=q, sea=sea, lake=lake, level=np.where(sea, 0., np.where(lake, f, -1e9)), rock=np.maximum(coarse(w.get('rock')), 1) if w.has('rock') else np.full(h.shape, 2), hard=soft('hard', .5), relief=np.maximum(soft('peaks', 0) - soft('valley', 0), 0) * UP if w.has('peaks') else 1. * _spread(h, 4)).stand()
+    from ground_flow import flood, noise_at
+    X, Z = (a.ravel() for a in np.meshgrid((np.arange(j0, j0 + k) + .5) * F, (np.arange(i0, i0 + k) + .5) * F)); x, z = (a + 120 * noise_at(X, Z, 800., 501 + o, 2) + 50 * noise_at(X, Z, 220., 511 + o, 3) for o, a in enumerate((X, Z))); there = lambda name: np.asarray(w.get(name))[np.clip((z / CELL).astype(int), 0, H - 1), np.floor(x / CELL).astype(int) % W].reshape(h.shape)      # no border between two rocks is a straight line
+    f, _ = flood(np.where(sea, -1., h), sea.copy()); s = Spot(h, F, j0 * F, i0 * F, down=down, area=a, water=q, sea=sea, lake=lake, level=np.where(sea, 0., np.where(lake, f, -1e9)), rock=np.maximum(there('rock'), 1) if w.has('rock') else np.full(h.shape, 2), hard=there('hard').astype('f8') if w.has('hard') else np.full(h.shape, .5), rain=coarse(np.asarray(w.get('rain')).sum(0)) if w.has('rain') else np.full(h.shape, 900.), relief=np.maximum(soft('peaks', 0) - soft('valley', 0), 0) * UP if w.has('peaks') else 1. * _spread(h, 4)).stand()
     return s, (sx * 512., sz * 512., (sx + n) * 512., (sz + n) * 512.)
 
 
