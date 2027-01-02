@@ -106,6 +106,7 @@ func _do(c: String) -> void:
 			st.gets(w[1], float(w[2]))
 		"there":                                             # what of all this is there
 			print("THERE ", st.piles.keys(), " ", _shawarma(), " ", _shawarma()._lies if _shawarma() else [], " ", Roast.at(k), " ", Animals.at(k), " ", _evening().gifts.owned, " ", _evening().gifts.everything)
+			print("THERE tables ", k.tables.map(func(o: Table) -> Array: return [o.spot, o.at, o.half, o.turn]))
 			if Animals.at(k):
 				for i in AnimalCart.SLOTS.size():
 					var q := Animals.at(k).cart.slot(i).origin

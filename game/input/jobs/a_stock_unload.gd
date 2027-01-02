@@ -68,11 +68,23 @@ func _here(n: Node3D, begun := false) -> bool:
 	return way.length() < (FAR + 0.6 if begun else FAR) and absf(n.global_position.y - c.head.y) < 2.2 and (begun or way.normalized().dot(Vector2(ahead.x, ahead.z).normalized()) > WIDE)
 
 
+## Where it goes. What fills several dishes at once goes over the one you look at
+func _home_of(kind: String) -> Node3D:
+	var n := _st.belongs_in(kind)
+	var best := -2.0
+	for p in _st.piles_of(kind.trim_prefix(Stock.BAG)) if n else []:
+		var way := (p.node.global_position - f.cook.head).normalized().dot(-f.cook.gaze().z)
+		if way > best and _here(p.node):
+			best = way
+			n = p.node
+	return n
+
+
 func fits_back(held: Item, _hit: Dictionary) -> bool:
 	if not _finds():
 		return false
 	if held:
-		return held.kind.begins_with(Stock.BAG) and not Stock.is_open(held) and _here(_st.belongs_in(held.kind))
+		return held.kind.begins_with(Stock.BAG) and not Stock.is_open(held) and _here(_home_of(held.kind))
 	var t := _trug()
 	if t == null or t.things.is_empty() or f.other().held:
 		return false
@@ -90,7 +102,7 @@ func _looks(t: Trug) -> void:
 	_ago = now
 	_can.clear()
 	for e in t.things:
-		if not e.kind in _can and _here(_st.belongs_in(e.kind)):
+		if not e.kind in _can and _here(_home_of(e.kind)):
 			_can.append(e.kind)
 
 
@@ -123,13 +135,13 @@ func begin(_o: Item, _at: Vector3) -> void:
 	_rows.clear()
 	if _bag:
 		_kind = _bag.kind
-		_to = _st.belongs_in(_kind)
+		_to = _home_of(_kind)
 		_turns()
 		_lines_up()
 		_next(BRING if _to else OVER)
 	else:
 		f._lead_with(0)
-		for e in _trug().things.filter(func(o: Dictionary) -> bool: return _here(_st.belongs_in(o.kind))) if _trug() else []:
+		for e in _trug().things.filter(func(o: Dictionary) -> bool: return _here(_home_of(o.kind))) if _trug() else []:
 			_tries[e.kind] = int(_tries.get(e.kind, 0)) + 1
 		for k: String in _tries:
 			_tries[k] = ceili(float(_tries[k]) / (1.0 if k.begins_with(Stock.BAG) else float(Stock.HANDFUL)))
@@ -151,7 +163,7 @@ func _chooses(t: Trug) -> bool:
 	for k: String in _tries:
 		if _tries[k] < 1 or not t.things.any(func(e: Dictionary) -> bool: return e.kind == k and not e.air):
 			continue
-		var n := _st.belongs_in(k)
+		var n := _home_of(k)
 		var d := (n.global_position.distance_to(from) if n else 0.0) + (10.0 if k.begins_with(Stock.BAG) else 0.0)
 		if _here(n, true) and d < near:
 			near = d

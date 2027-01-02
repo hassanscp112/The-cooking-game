@@ -100,6 +100,13 @@ func _dolma() -> void:
 	check("   and it gives nothing", not f.job in ["pack", "take"] or f._job == null or f._job.get("_dish") != ribs, f.job)
 	await _pours("dolma_basket", d.table, 0.3, -0.85)
 	check("   all four of them, as one sees", dish._pile.leaves.multimesh.visible_instance_count == 9 and ribs._pile.pieces.multimesh.visible_instance_count == 8 and (of.call("veg_basket") as DolmaThing)._pile.pieces.multimesh.visible_instance_count == 14)
+	has_("rib", 1.0)
+	_fill({bag_dolma_basket = 1})
+	await near(d.table, 0.8, -0.85, (of.call("veg_basket") as DolmaThing).global_position)
+	check("only the chops are low, and their dish is not where I look: R does it all the same", main.hud._backs == "Unload the basket", main.hud._backs)
+	await _presses()
+	await wait(1.2)
+	check("   and they are there", st.piled("rib") == 16 and in_b().is_empty(), st._piles_now())
 
 
 func _pizza() -> void:
