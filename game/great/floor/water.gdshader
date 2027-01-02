@@ -96,9 +96,13 @@ void fragment() {
 	// what it mirrors: the far bank and the crowns, and the sky only where the roof is open above it
 	vec3 way = reflect(-see, face);
 	way.y = abs(way.y) + 0.02;
-	vec3 crowns = wood_up * vec3(0.090, 0.110, 0.062) + wood_sun * vec3(0.016, 0.020, 0.004);
-	vec3 gap = wood_up * vec3(0.42, 0.50, 0.50);
-	float torn = smoothstep(0.35, 0.65, textureLod(gaps, (at.xz + way.xz / way.y * 9.0) / 15.0, 1.5).g + (open - 0.5) * 0.5);
+	vec3 crowns = wood_up * vec3(0.060, 0.076, 0.040) + wood_sun * vec3(0.020, 0.026, 0.005);
+	vec3 gap = wood_up * vec3(0.46, 0.54, 0.54);
+	// the sky stands in it in torn pieces between the crowns, each as the gap over it is, not as a pale film
+	vec2 over = (at.xz + way.xz / way.y * 16.0) / 19.0;
+	vec3 hole = textureLod(gaps, over, 1.0 + clamp(seen * 0.5, 0.0, 3.0)).rgb;
+	float torn = smoothstep(0.44, 0.60, hole.b * 0.6 + hole.g * 0.4 + (open - 0.55) * 0.55);
+	crowns *= 0.65 + 0.9 * textureLod(gaps, over * 3.1, 2.0).g;
 	vec3 mirrored = shown(mix(mix(crowns, wood_air, 0.45 * smoothstep(0.30, 0.02, way.y)), gap, torn * smoothstep(0.25, 0.8, way.y)));
 	vec3 v = (VIEW_MATRIX * vec4(way, 0.0)).xyz;
 	float step_ = 0.16;

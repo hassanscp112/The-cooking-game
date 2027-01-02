@@ -639,13 +639,17 @@ def brook_bits():
         if not inside(x, z, EDGE) or max(abs(x), abs(z)) < 32:
             continue
         d = float(sample(shore, x, z))
-        if not -.9 < d < .5:
+        if not -2.6 < d < .5:
             continue
         b = .5 + .5 * np.sin(z * 1.7 + 2.2 * np.sin(z * .61 + x)); q = float(sample(rush, x, z)); y0 = float(ground(x, z))
-        if rnd.random() < .45 * b + .35 * q + .30 * float(sample(bar, x, z)):
+        if d < -.9:                                          # out on quiet water leaves drift together in loose flocks
+            if rnd.random() > .55 * (1 - q) ** 3 * float(smooth(.25, .95, np.sin(x * 1.1 + 2.0 * np.sin(z * .53)) * np.sin(z * .93 + 1.7 * np.sin(x * .47)))):
+                continue
+        elif rnd.random() < .45 * b + .35 * q + .30 * float(sample(bar, x, z)):
             size = float(np.clip(rnd.lognormal(-2.45, .45), .035, .24)); n[0] += 1
             add(f"pebble_{rnd.integers(4)}", row(turned(rnd.uniform(0, 6.28), size), (x, y0 + size * .10, z), (rnd.uniform(.75, 1.2), 0, 0, 0)))
-        elif -.45 < d < .03 and rnd.random() < .42 * (1 - b) * (1 - q) + .02:
+            continue
+        if d < -.9 or -.45 < d < .03 and rnd.random() < .42 * (1 - b) * (1 - q) + .02:
             y = float(sample(W, x, z)) + .006
             if y > y0 - .01:
                 n[1] += 1
@@ -751,7 +755,7 @@ for k in range(4):                                           # grass and sedge f
 for k in range(3):
     f.told["shapes"][f"sedge_{k}~2"] = f.shape(F.grass(20 + k, 11, .48, .026, (1.5, 2.6), .06, parts=2))
 for k, l in enumerate((.25, .5, .95)):                       # a twig seen from some metres: a little roof of two strips
-    u = np.linspace(-.5, .5, 4) * l; w = .010 * np.array([-1, 0, 1.]); U, V = np.meshgrid(u, w, indexing="ij")
+    u = np.linspace(-.5, .5, 4) * l; w = .0075 * np.array([-1, 0, 1.]); U, V = np.meshgrid(u, w, indexing="ij")
     f.told["shapes"][f"twig_{k}~1"] = f.shape(F.facing(F.sheet(np.stack([U, .008 - abs(V) * .8 + 0 * U, V], -1), np.stack([V * 8, U], -1))))
 for name, m in SHAPES.items():
     if name[0] != "_":

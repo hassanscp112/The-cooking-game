@@ -564,15 +564,19 @@ def litter_leaf(seed, kind):
 
 
 def twig(seed, long):
+    """a dead twig as it broke off: it bends a little at every bud, gets thinner, and ends torn, not sawn"""
     r = rng(seed)
-    n = 7
+    n = max(6, int(long / .075))
     q = np.linspace(-.5, .5, n)
-    c = np.stack([q * long, .008 + .012 * np.abs(np.sin(q * 5 + seed)), .05 * long * np.sin(q * 4 + seed)], 1)
-    R = np.interp(q, [-.5, .5], [.011, .0045]) * (1 + long * .9)
-    out = [tube(c, R, 5, seed=seed, rough=.1)]
-    for k in range(r.integers(1, 4)):                        # side twigs all leave forwards, like a feather, never across
-        b = c[2 + k]
+    side = np.cumsum(r.normal(size=n) * .32) * long / n
+    side = side - np.interp(q, [-.5, .5], [side[0], side[-1]]) + .035 * long * np.sin(q * 4 + seed)
+    R = np.interp(q, [-.5, .5], [.0078, .0028]) * (1 + long * .7) * (1 + .16 * r.normal(size=n))
+    c = np.stack([q * long, R * .7 + .008 * np.abs(np.sin(q * 5 + seed)), side], 1)
+    torn = c[0] - [.022 + .02 * long, -.002, r.normal() * .008]
+    out = [tube(np.vstack([torn, c, c[-1] + [.03, 0, .004]]), np.r_[.0012, R, .0008], 6, seed=seed, rough=.16, cap=False)]
+    for k in range(r.integers(2, 5) if long > .3 else 1):    # side twigs all leave forwards, like a feather, never across
+        b = c[min(1 + k * max(1, (n - 2) // 4), n - 2)]
         e = r.choice([-1, 1])
-        l = long * r.uniform(.12, .28)
-        out.append(tube(b + np.linspace(0, 1, 4)[:, None] * l * np.array([.86, .10, e * .5]), [.004, .0035, .0025, .0015], 4, cap=False))
+        l = long * r.uniform(.10, .30)
+        out.append(tube(b + np.linspace(0, 1, 4)[:, None] * l * np.array([.86, .07, e * .5]) + np.array([0, 0, 1]) * (r.normal(size=4) * l * .05)[:, None], [.0036, .0028, .0020, .0008], 4, cap=False))
     return join(out)

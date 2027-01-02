@@ -9,6 +9,7 @@ const AT := "res://assets/great/floor/"
 ## up to how many metres each shape of a thing stands there: the full one, a plainer one, the plainest. They change dot by dot.
 const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0]}
 const SHADES := {fern = 5.5, sapling = 12.0, stone = 30.0}      # these throw the shade of their plainer shape, up to here
+const HEM := 0.2
 const CHANGE := 1.5                                          # over so many metres one shape turns into the next
 const NEAR_LOADS := 52.0                                     # a tile's own floor and plants are there before one is so near, and go at FORGET more
 const FAR_LOADS := 210.0                                     # and its trees and plain ground
@@ -153,7 +154,7 @@ func _ready() -> void:
 		sapling = {paint = leaf, through = 0.9},
 		spray = {paint = leaf, through = 0.9, gives = 0.0, sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0},
-		twig = {paint = picture("dead"), cut = -1.0, tint = Color(1.25, 1.14, 1.0), through = 0.0, sways = 0.0, gives = 0.0},
+		twig = {paint = picture("dead"), cut = -1.0, tint = Color(.80, .74, .70), through = 0.0, sways = 0.0, gives = 0.0},
 		toad = {paint = picture("fungi"), cut = -1.0, through = 0.25, sways = 0.0, gives = 0.0},
 		shelf = {paint = picture("fungi"), cut = -1.0, through = 0.0, sways = 0.0, gives = 0.0},
 		bough = {paint = picture("bough"), roof = 1.0, through = 1.1, gives = 0.0, sways = 0.0, cells = 2.0, cut = 0.4},
@@ -518,7 +519,7 @@ func _many(mm: MultiMesh, m: ShaderMaterial, into: Array) -> MultiMeshInstance3D
 	return n
 
 
-## a level sheet of squares. The paint lifts it to the ground
+## a level sheet of squares. The paint lifts it to the ground. Wide ones get a hem that hangs down all round: beside a finer neighbour there were cracks one saw the sky through
 static func _grid(wide: float, step: float) -> ArrayMesh:
 	var k := int(wide / step)
 	var v := PackedVector3Array()
@@ -533,6 +534,16 @@ static func _grid(wide: float, step: float) -> ArrayMesh:
 			if x < k and z < k:
 				var a := z * (k + 1) + x
 				i.append_array([a, a + 1, a + k + 2, a, a + k + 2, a + k + 1])
+	for e in (4 if wide > 8.0 else 0):
+		for q in k + 1:
+			v.append([Vector3(q * step, -HEM, 0), Vector3(q * step, -HEM, wide), Vector3(0, -HEM, q * step), Vector3(wide, -HEM, q * step)][e])
+			n.append(Vector3.UP)
+			c.append(Color.WHITE)
+			if q < k:
+				var a: int = [q, k * (k + 1) + q, q * (k + 1), q * (k + 1) + k][e]
+				var b: int = a + (1 if e < 2 else k + 1)
+				var d := v.size() - 1
+				i.append_array([a, b, d, b, d + 1, d, a, d, b, b, d, d + 1])      # seen from both sides
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -691,3 +702,17 @@ func _sheet(shader: String, when: int) -> ShaderMaterial:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	return m
+
+
+## everything that is drawn now, sorted by what paints it: to find out what costs how much
+func by_paint() -> Dictionary:
+	var kinds := {}
+	for n: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if n.layers == 2 or not n.visible:
+			continue
+		var m := n.material_override as ShaderMaterial
+		var k := str(n.name) if m == null else m.shader.resource_path.get_file().get_basename()
+		if k == "moss":
+			k += " of %d layers" % int(m.get_shader_parameter("layers"))
+		kinds.get_or_add("shade" if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else k, []).append(n)
+	return kinds

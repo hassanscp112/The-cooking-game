@@ -1,6 +1,6 @@
 #!/bin/bash
 # A small Windows file to walk through the first forest: only what it needs, in a project of its own.
-#   pack.sh WORK_DIR    needs Godot's export templates. The result: WORK_DIR/out/FirstForest.exe
+#   pack.sh WORK_DIR [NAME]    needs Godot's export templates. The result: WORK_DIR/out/NAME.exe. Every file that goes to a PC gets a name of its own
 set -e
 here=$(cd "$(dirname "$0")/../../../../game" && pwd); w=$1/p; rm -rf "$w"; mkdir -p "$w/look" "$w/great" "$w/assets/great" "$1/out"
 cp -r "$here/great/floor" "$here/great/trees" "$here/great/planet.gdshaderinc" "$w/great/"; rm -rf "$w/great/trees/tests"; cp -r "$here/assets/great/floor" "$here/assets/great/trees" "$w/assets/great/"
@@ -28,5 +28,5 @@ binary_format/architecture="x86_64"
 texture_format/s3tc_bptc=true
 P
 godot --headless --path "$w" --import 2>&1 | grep -i "error" || true
-godot --headless --path "$w" --export-debug Windows "$1/out/FirstForest.exe" 2>&1 | grep -i "error" || true
+godot --headless --path "$w" --export-debug Windows "$1/out/${2:-FirstForest}.exe" 2>&1 | grep -i "error" || true
 ls -la "$1/out"

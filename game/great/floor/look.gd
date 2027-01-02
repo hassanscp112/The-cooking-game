@@ -92,11 +92,7 @@ func _do(w: PackedStringArray, out: String) -> void:
 			for i in 3:
 				await get_tree().process_frame
 			RenderingServer.render_loop_enabled = false
-			var kinds := {}
-			for n: GeometryInstance3D in wood.find_children("*", "GeometryInstance3D", true, false):
-				if n.layers != 2 and n.visible:
-					var k := "shade" if n.cast_shadow == 3 else paint_of(n)
-					kinds.get_or_add(k, []).append(n)
+			var kinds := wood.by_paint()
 			var took := func() -> float:
 				var best := INF
 				for i in int(w[1]):
@@ -122,6 +118,21 @@ func _do(w: PackedStringArray, out: String) -> void:
 			got.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 			for g: Array in got.slice(0, 16):
 				print("  weigh: %6.0f ms  %4.1f %%  %s" % [g[0], g[0] / full * 100.0, g[1]])
+		"film":                                                  # film NAME PICTURES METRES_A_PICTURE: goes ahead and keeps every picture at 360 lines. Start it with --fixed-fps 60
+			wood.see(cam, true)
+			RenderingServer.render_loop_enabled = true
+			var ahead := -cam.global_basis.z
+			ahead = Vector3(ahead.x, 0, ahead.z).normalized() * float(w[3])
+			var over := cam.position.y - wood.high(Vector2(cam.position.x, cam.position.z))
+			for i in int(w[2]) + 3:
+				cam.position += ahead
+				cam.position.y = lerpf(cam.position.y, wood.high(Vector2(cam.position.x, cam.position.z)) + over, 0.2)
+				wood.see(cam, true)
+				await RenderingServer.frame_post_draw
+				if i > 2:
+					var img := get_viewport().get_texture().get_image()
+					img.resize(640, 360, Image.INTERPOLATE_BILINEAR)
+					img.save_png(out.path_join("%s_%02d.png" % [w[1], i - 3]))
 		"shot":
 			var from := Time.get_ticks_msec()
 			wood.see(cam, true)
@@ -136,10 +147,3 @@ func _do(w: PackedStringArray, out: String) -> void:
 			var of := func(kind: int, what: int) -> int: return RenderingServer.viewport_get_render_info(v, kind, what)
 			print("drawn in ", Time.get_ticks_msec() - from)
 			print(w[1], "  triangles ", of.call(0, 1), " in ", of.call(0, 2), " draws, for the shade ", of.call(1, 1), " in ", of.call(1, 2), "  trees ", wood.trees.counted)
-
-
-func paint_of(n: GeometryInstance3D) -> String:
-	var m := n.material_override as ShaderMaterial
-	if not m:
-		return str(n.name)
-	return m.shader.resource_path.get_file().get_basename() + (" %d layers" % int(m.get_shader_parameter("layers")) if m.shader.resource_path.ends_with("moss.gdshader") else "")

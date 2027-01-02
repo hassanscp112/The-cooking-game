@@ -69,6 +69,9 @@ void fragment() {
 	vec2 mu = (gb.y > max(gb.x, gb.z) * 0.9 ? at.xz : gb.x > gb.z ? at.zy : at.xy) / 1.5;
 	vec4 m = textureGrad(coat, mu, dFdx(at.xz + at.yy) / 1.5, dFdy(at.xz + at.yy) / 1.5);
 	vec2 bed = bed_at(at.xz);
+	if (follows > 0.5) {                                       // a root that just looks out of the ground is brown of earth, only its back gets the grey of the bark
+		col *= mix(vec3(0.34, 0.27, 0.20), vec3(0.72, 0.66, 0.58), smoothstep(0.015, 0.10, at.y - bed.r));
+	}
 	float grows = COLOR.g * smoothstep(0.05, 0.13, at.y - bed.r + bed.g);      // none under water
 	float k = grows + (m.a - 0.5) * 0.7 * step(0.02, grows) - h * 0.25;
 	float green = step(0.34, k);

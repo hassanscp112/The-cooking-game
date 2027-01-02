@@ -19,9 +19,9 @@ vec2 in_tile(vec2 xz) {
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef PLAIN
-	at.y = bed_at(at.xz).r;
+	at.y = bed_at(at.xz).r + min(at.y, 0.0);                     // under 0: the hem that hangs down at a sheet's edge
 #else
-	at.y = textureLod(high, in_tile(at.xz), 0.0).r + tile.z;
+	at.y = textureLod(high, in_tile(at.xz), 0.0).r + tile.z + min(at.y, 0.0);
 #endif
 	VERTEX = at - vec3(0.0, drop(at.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz), 0.0) - MODEL_MATRIX[3].xyz;
 }
