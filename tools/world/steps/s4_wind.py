@@ -40,7 +40,8 @@ COAST = dict(turn=1.45, cold=0.89, draw=0.46, stop=0.55, wide=(6.0, 4.0), belt=(
                             # share of what blows at it. Reach in cells of grid c, latitudes between which it works. So deserts get their cold coasts. Fitted on the Americas: likeness there .78 to .86, high coasts .39 to .79;
                             # on all other coasts .83 to .86 and .63 to .72
 WOODS = 0.4                 # share of the wind near the ground that full woods take away: trees are rougher than our model's ground. Measured on the Americas; the error on land falls from 1.85 to 1.75 m/s there, from 1.78 to 1.70 elsewhere
-EAST = (1.6, 30)            # m/s and latitude: in the warm belts the model's wind from the east is too weak 3000 m up by this, full on the equator, nothing beyond. Measured on the Americas: likeness .79 to .84 there, .83 to .85 elsewhere
+EAST = (1.8, 0.7, 30)       # m/s over sea, m/s over land, latitude: in the warm belts the model's wind from the east is too weak 3000 m up by this, full on the equator, nothing beyond. Measured on the Americas (the rest of the
+                            # Earth asks for 1.3 and 0.7): likeness .79 to .84 there, .83 to .85 elsewhere
 LAPSE = 0.006               # K a metre, how air is brought down to the height of the sea
 
 
@@ -101,7 +102,7 @@ def fine(M, still, landc, ice, height=None, sst=None):
     air = mix('tL', 'tI', 'tS') - 273.15
     if sst is not None and 'stir' in M: air += s * (sst + FRESH[0] + FRESH[1] * (up(M['stir']) - 273.15 - sst) - (up(M['tS']) - 273.15))
     if height is not None: air -= f * NIGHT * np.clip(1.5 - to_c(np.maximum(height, 0)) / 2000, 0, 1)
-    high = up(M['up']); high[:, 1, 0] -= EAST[0] * np.cos(np.radians(90 * np.minimum(abs(lats(CH)) / EAST[1], 1)))[:, None] ** 2
+    high = up(M['up']); high[:, 1, 0] -= (EAST[0] + (EAST[1] - EAST[0]) * landc) * np.cos(np.radians(90 * np.minimum(abs(lats(CH)) / EAST[2], 1)))[:, None] ** 2
     return dict(wind=wind, pressure=pressure, air=air, wind_top=up(np.stack([M['u3'][:, 2], M['v3'][:, 2]], 1)), rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']) / 2 - np.interp(G.n, *HUM) ** 2, .04)), wind_up=high)
 
 
