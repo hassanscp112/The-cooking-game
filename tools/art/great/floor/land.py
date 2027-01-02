@@ -174,6 +174,9 @@ def coat(m, y0=None, high=.5, base=0., seed=1, lie=False):
     return m
 
 
+LINES = {}                                                   # where the middle of a trunk is at a part of its height
+
+
 def tree_foot(x, z, t, kind, s, real=True):
     r = np.random.default_rng(s)
     n = {True: 7, False: 4}[t > .3]
@@ -181,7 +184,9 @@ def tree_foot(x, z, t, kind, s, real=True):
     arms = [(a0 + k * 2 * np.pi / n + r.normal() * .22, t * r.uniform(1.1, 2.1), r.uniform(.17, .27), t * r.uniform(1.3, 2.4)) for k in range(n)]
     y = float(ground(x, z))
     lean = (-.07, .02) if (x, z) == (-2.3, -2.2) else tuple(r.normal(size=2) * .015)
-    m = F.trunk(t / 2 * 1.02, 21. if t > .3 else 13., arms, s, lean=lean, ridges=.07 if kind == "oak" else .0, sides=96 if t > .3 else 48)
+    m = F.trunk(t / 2 * 1.02, 21. if t > .3 else 13., arms, s, lean=lean, tip=.9, ridges=.07 if kind == "oak" else .0, sides=96 if t > .3 else 48)
+    tall = 21. if t > .3 else 13.
+    LINES[(x, z)] = lambda k: F.bowed(k * tall, tall, lean, .10, s)
     m = F.moved(m, (x, y, z))
     # the foot follows the ground it stands on, or roots hang over a bank
     near = smooth(.5, .0, m["v"][:, 1] - y)
@@ -289,7 +294,7 @@ def stones():
             put.append((x, z, rnd.choice([.3, .5, .9]), len(put)))
     kinds = {f: [F.stone(50 + k, f) for k in range(7)] for f in (3, 4)}
     for (x, z, size, s) in put:
-        m = F.plainer(kinds[4 if size > .45 else 3][s % 7], 1100 if size > .55 else 560 if size > .3 else 260)
+        m = F.plainer(kinds[4 if size > .45 else 3][s % 7], 760 if size > .55 else 400 if size > .3 else 190)
         m = F.moved(dict(m, c=m["c"].copy()), (0, 0, 0), s * 2.1, size)
         low = m["v"][:, 1].min()
         y = float(ground(x, z)) - low - size * .17
@@ -566,13 +571,16 @@ def wood_round():
     return out
 
 
+BOWS = [.15, .7, .3, 1.1, .5, 1.5]
+
+
 def far_trees():
     shapes = {}
     for k in range(6):
         q_ = np.random.default_rng(k)
         arms = [(a * 2.1 + q_.normal() * .3, .5, .3, .7) for a in range(3)]
         for end, sides, rows in (("", 14, (5, 30, 12)), ("~1", 8, (2, 7, 5)), ("~2", 5, (2, 2, 3))):
-            m = F.trunk(.25, 24., arms, 100 + k, sides=sides, ridges=.0, rows=rows, bow=[.15, .7, .3, 1.1, .5, 1.5][k], tip=.9)
+            m = F.trunk(.25, 24., arms, 100 + k, sides=sides, ridges=.0, rows=rows, bow=BOWS[k], tip=.9)
             m["c"][:, 1] = np.clip(1.0 - m["v"][:, 1] / .7 - .5 * m["n"][:, 2], 0, 1) * .9
             m["c"][:, 0] = np.clip(.55 + .6 * m["v"][:, 1], 0, 1)
             shapes[f"trunk_{k}" + end] = m
@@ -583,14 +591,18 @@ def far_trees():
         a = rnd.uniform(0, 6.28); c, s = np.cos(a) * w, np.sin(a) * w
         M = np.array([[c, lx, s], [0, h, 0], [-s, lz, c]])
         crowds.setdefault(f"trunk_{k}", []).append(np.r_[M[0], x, M[1], float(ground(x, z)) - .04, M[2], z, rnd.uniform(.8, 1.1), float(k % 3 == 0), 0, 0])
-        crown(x, z, t, 24 * h, rnd, (lx * 24, lz * 24))
+        def line(q, k=k, c=c, s=s, lx=lx, lz=lz):
+            bx, bz = F.bowed(q * 24., 24., (0, 0), BOWS[k], 100 + k)
+            return c * bx + s * bz + lx * 24 * q, -s * bx + c * bz + lz * 24 * q
+        crown(x, z, t, 24 * h, rnd, line)
     for (x, z, t, _, _) in TREES[1:]:                        # the first one brings its own
-        crown(x, z, t, 21. if t > .3 else 13., rnd)
+        crown(x, z, t, 21. if t > .3 else 13., rnd, LINES[(x, z)])
     return shapes
 
 
-def crown(x, z, t, tall, r, lean=(0, 0)):
-    """boughs in flat steps, as beeches hold them. Light falls through by a picture of its own (see light.gdshaderinc), so these throw no shade"""
+def crown(x, z, t, tall, r, line):
+    """boughs in flat steps, as beeches hold them. Light falls through by a picture of its own (see light.gdshaderinc), so these throw no shade.
+    line: where the trunk is. Its top must sit in leaves: a bare one with a single bough through it draws a cross on the sky"""
     n = int(np.clip(8 + 130 * t, 12, 78) * (1 if np.hypot(x, z) < 55 else .55))
     wide = 1.3 + 4.6 * t ** .7
     low = .42 if t > .22 else .30
@@ -599,7 +611,14 @@ def crown(x, z, t, tall, r, lean=(0, 0)):
         a = k * 2.4 + r.normal() * .4
         d = wide * np.sqrt(1 - ((s - low) / (1.06 - low)) ** 2) * r.uniform(.25, 1.0)
         up = F.unit(np.array([np.cos(a) * .28, 1, np.sin(a) * .28]) + r.normal(size=3) * .14)
-        add("bough", x + lean[0] * s + np.cos(a) * d, z + lean[1] * s + np.sin(a) * d, -a + r.normal() * .5, r.uniform(1.7, 3.0), up, y=float(ground(x, z)) + s * tall, extra=(r.uniform(.8, 1.15), r.integers(4), 0, 0))
+        lx, lz = line(s)
+        add("bough", x + lx + np.cos(a) * d, z + lz + np.sin(a) * d, -a + r.normal() * .5, r.uniform(1.7, 3.0), up, y=float(ground(x, z)) + s * tall, extra=(r.uniform(.8, 1.15), r.integers(4), 0, 0))
+
+    for k in range(7):                                       # the top: boughs that start at the trunk and rise
+        s, a = .84 + .15 * k / 6, k * 2.4 + r.normal() * .3
+        lx, lz = line(s)
+        steep = r.uniform(.5, 1.3) + .15 * k
+        add("bough", x + lx, z + lz, -a, r.uniform(1.3, 1.9) * (.75 if t < .2 else 1.15), F.unit(np.array([-np.cos(a) * steep, 1, -np.sin(a) * steep])), y=float(ground(x, z)) + s * tall, extra=(r.uniform(.85, 1.15), r.integers(4), 0, 0))
 
 
 def low_boughs():
@@ -657,7 +676,10 @@ def shells(m, least=.12):
 
 def squares(m, wide):
     """a big shape cut into squares, so that what lies behind one's back costs nothing"""
-    q = np.floor(m["v"][m["i"]].mean(1)[:, [0, 2]] / wide).astype(int)
+    c = m["v"][m["i"]].mean(1)[:, [0, 2]]
+    q = np.floor(c / wide).astype(int)
+    far = np.abs(c).max(1) > 2 * wide if wide > 8 else np.zeros(len(c), bool)      # wide ground far out needs no small squares: each is one more draw
+    q[far] = np.floor(c[far] / (4 * wide)).astype(int) + 1000
     out = []
     for s in np.unique(q, axis=0):
         u, j = np.unique(m["i"][(q == s).all(1)], return_inverse=True)

@@ -116,6 +116,11 @@ def facing(m):
 
 # ---------------------------------------------------------------- trunks
 
+def bowed(u, tall, lean, bow, seed):
+    """how far a trunk's middle stands off its foot at the height u"""
+    return lean[0] * u + bow * np.sin(u * .33 + seed) * (u / tall), lean[1] * u + bow * np.sin(u * .27 + seed * 2) * (u / tall)
+
+
 def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0., rows=(5, 30, 12), bow=.10, tip=0.):
     """a trunk that widens into its roots. arms: [(direction in radians, how far it reaches, how wide, how high it climbs)]"""
     r = rng(seed)
@@ -137,8 +142,9 @@ def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0., rows=(5, 30, 1
     P = np.stack([R2 * np.cos(A), Y, R2 * np.sin(A)], -1)
     P[:, -1] = P[:, 0]
     u = np.clip(Y, 0, None)
-    P[..., 0] += lean[0] * u + bow * np.sin(u * .33 + seed) * (u / tall)
-    P[..., 2] += lean[1] * u + bow * np.sin(u * .27 + seed * 2) * (u / tall)
+    bx, bz = bowed(u, tall, lean, bow, seed)
+    P[..., 0] += bx
+    P[..., 2] += bz
     round_ = max(1, round(2 * np.pi * r0 / .8)) * .8
     dist = np.cumsum(np.r_[np.zeros((1, sides + 1)), np.linalg.norm(np.diff(P, axis=0), axis=-1)], 0)
     U = np.stack([A / (2 * np.pi) * round_, dist], -1)
@@ -404,7 +410,7 @@ def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False):
         b = np.array([np.interp(s, t, c[:, j]) for j in range(3)])
         w = k * 2.4 + r.normal() * .3
         L = tall * (.46 - .26 * s) * r.uniform(.7, 1.2) + .05
-        rise = r.uniform(.05, .40)
+        rise = r.uniform(.35, .95)
         m = r.integers(*leaves) if L > .12 else 3
         q = np.linspace(0, 1, 4)
         line = b + np.stack([np.cos(w) * L * q, rise * L * q - .22 * L * q ** 2, np.sin(w) * L * q], 1)
@@ -420,7 +426,7 @@ def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False):
             at = np.array([np.interp(u, q, line[:, z]) for z in range(3)])
             e = -1 if j % 2 else 1
             o = d if j == m - 1 else d * .55 + sd * e
-            o = o + np.array([0, r.normal() * .12 - .10, 0])
+            o = o + np.array([0, r.normal() * .22 - .22, 0])
             z = size * r.uniform(.75, 1.15)
             out.append(leaf_card(at, o, [0, 1, 0], z, z * .68, (r.integers(3), r.integers(3)), (3, 3), .12, .10, r.uniform(.75, 1.1), min(1, s ** 2 * .6 + .35), rows=3, flat=plain))
     return join(wood), join(out)

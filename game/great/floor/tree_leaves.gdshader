@@ -23,12 +23,13 @@ void fragment() {
 	if (c.a * (1.0 + max(log2(max(wide.x, wide.y)), 0.0) * 0.07) < 0.45) {
 		discard;
 	}
-	vec3 col = c.rgb * vec3(0.66, 0.69, 0.79) * (0.84 + 0.32 * fract(luck * 7.3));
+	vec3 col = c.rgb * vec3(0.72, 0.66, 0.70) * (0.84 + 0.32 * fract(luck * 7.3));
+	col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72);
 	vec3 n = normalize(face);
 	float see = clamp(dot(normalize(at - CAMERA_POSITION_WORLD), wood_sun_to), 0.0, 1.0);
 	ALBEDO = col;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
-	EMISSION = col * from_sky(n, 0.35 + 0.65 * COLOR.r) + col * vec3(0.86, 0.90, 0.46) * (wood_up * 0.45 + wood_sun * (0.08 + 0.35 * see * see) * (0.25 + 0.75 * COLOR.r));
+	EMISSION = col * from_sky(n, 0.35 + 0.65 * COLOR.r) + col * vec3(0.84, 0.86, 0.56) * (wood_up * 0.45 + wood_sun * (0.08 + 0.20 * see * see) * (0.25 + 0.75 * COLOR.r));
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }
 

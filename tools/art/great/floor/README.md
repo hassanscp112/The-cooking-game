@@ -31,16 +31,18 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - Unshaded materials write picture values in Compatibility: put light through `shown()`.
 
 - Load: REACH in floor.gd says up to where each shape of a thing stands (`name`, `name~1`, `name~2`); they change dot by dot, so no step shows. Crowds lie in squares of 8 m. Only the plain shape throws shade, and only up to 32 m.
+- visibility_range counts to the middle of the whole box: a crowd of trees has it 12 m up, so its height must be counted in, or trunks turn to a net of dots.
 - Water: `over` (ground minus water level) decides what is wet, never the height alone, because the water slopes.
 - The ink line on a crest is lifted by noise and gets paler with the haze, or it looks like cut paper.
 - Trees far out: old ones apart, some of middle age between, the young in groups of one age; one real gap (GAP in land.py). Boughs are laid out of the grown beech's own sprays; leaves in even rows left and right look like fir.
+- A tree's top must sit in leaves, and the crown must follow the bow of its trunk: a bare top with one bough through it draws a cross on the sky.
 
 ## Measured
-Triangles in the view plus shade at 640 x 360 (without a graphics card, so no frame rate): up to 1.23 + 0.30 million, most views 1.1 to 1.4 together, 300 to 800 draws. First version: about 3 + 4 million.
-In the walk, P stands at four places in two pictures sizes and writes `speed.txt` beside the program: pictures a second, the slowest in a hundred, the graphics card's own time, triangles.
+Triangles in the view plus shade (without a graphics card, so no frame rate): most views 0.9 to 1.5 million together, the heaviest found 1.28 + 0.42 (evening, place 3 of the measure), 490 to 780 draws. First version: about 3 + 4 million.
+In the walk, P stands at four places in two picture sizes and writes `speed.txt` beside the program: pictures a second, the slowest in a hundred, the graphics card's own time, triangles.
 
 ## Not good yet
-- Never run on a graphics card or on real Windows. 800 draws are many; squares of 12 m for the small things would be the next step.
+- Never run on a graphics card or on real Windows. 700 draws are many; squares of 12 m for the small things would be the next step.
 - Trees round about and the oak are stand-ins. Toadstools grow only on the log. The crown throws no shade of its own, the roof is a picture.
 - Rain has no sound, there is no CC0 recording of it in the project yet. Loose leaves give way, the painted ones under them don't, and nothing stays pressed.
-- floor.bin (38 MB) is made by land.py; commit it rarely. The bend of the round world is not in these shaders.
+- floor.bin (37 MB) is made by land.py; commit it rarely. The bend of the round world is not in these shaders.

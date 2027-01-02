@@ -155,7 +155,6 @@ func measure(seconds := 4.0, to := "") -> void:
 	var out := PackedStringArray(["First forest floor, speed", "%s, %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name()], "window %s, %s" % [get_window().size, OS.get_name()], ""])
 	for look: int in [0, 2]:
 		pix.choose(look, false)
-		out.append("%s, drawn at %s" % [PixelView.LOOKS[look].title, pix.view.size])
 		for k in PLACES.size():
 			var p: Array = PLACES[k]
 			at = Vector2(p[0], p[1]); yaw = p[2]; pitch = p[3]; pose = 0
@@ -164,6 +163,8 @@ func measure(seconds := 4.0, to := "") -> void:
 			wood.show_hour()
 			for i in (12 if seconds > 0.0 else 2):                                          # the first pictures of a new place don't count
 				await get_tree().process_frame
+			if k == 0:
+				out.append("%s, drawn at %s" % [PixelView.LOOKS[look].title, pix.view.size])
 			var all := PackedFloat32Array()
 			var card := 0.0
 			var last := Time.get_ticks_usec()

@@ -354,7 +354,8 @@ func _crowd(name: String, shape: String, kind: String, m: ShaderMaterial, from: 
 		var q := MultiMeshInstance3D.new()
 		q.multimesh = mm
 		q.material_override = m
-		q.visibility_range_end = to + half
+		var tall := (box.size.y + mm.mesh.get_aabb().size.y * 1.25) * 0.5      # counted to the middle of the box, which hangs high up for trees
+		q.visibility_range_end = sqrt((to + half) * (to + half) + tall * tall)
 		q.visibility_range_begin = maxf(from - CHANGE - half, 0.0)
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shade else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(q)
