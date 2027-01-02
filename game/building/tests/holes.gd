@@ -15,6 +15,7 @@ var poles: ShaderMaterial
 var value := 0
 var r := RandomNumberGenerator.new()
 var faults := 0
+var sparks := 0
 var out := ""
 
 
@@ -54,7 +55,7 @@ func _ready() -> void:
 	lid.material_override = dark
 	lid.mesh = QuadMesh.new()
 	(lid.mesh as QuadMesh).size = Vector2(60, 20)
-	lid.visible = false
+	lid.position = Vector3(0, -1000, 0)
 	sheet.mesh = QuadMesh.new()
 	cam.look_at_from_position(Vector3(0, 0, 0.3), Vector3.ZERO)
 	cam.current = true
@@ -65,6 +66,8 @@ func _ready() -> void:
 		print("FAULT the shining sheet can't be told from the rest: ", value)
 		get_tree().quit(1)
 		return
+	HouseThatcher.rows()
+	HouseThatcher.tuft()
 	house._own = {stone = dark, lime = dark, oak = poles, hazel = poles, clay = dark, straw = dark}
 	var bumps := FastNoiseLite.new()
 	var tilt := Vector2.ZERO
@@ -100,12 +103,53 @@ func _ready() -> void:
 		_reason(i)
 		if i % 12 == 0:
 			_same(i)
-	print("seed %s: %d houses, %d faults, %.1f s" % [a[0], n, faults, (Time.get_ticks_msec() - t0) / 1000.0])
+	print("seed %s: %d houses, %d faults, %d sparks that were nothing, %.1f s" % [a[0], n, faults, sparks, (Time.get_ticks_msec() - t0) / 1000.0])
 	get_tree().quit(1 if faults else 0)
 
 
-func _seen_at(x: int, y: int) -> int:
+## the engine hands on where a thing stands only once a picture, and here many are drawn in one
+func _draw() -> void:
+	RenderingServer.camera_set_transform(cam.get_camera_rid(), cam.global_transform)
+	for n: MeshInstance3D in [sheet, lid]:
+		RenderingServer.instance_set_transform(n.get_instance(), n.global_transform)
 	RenderingServer.force_draw(false)
+
+
+## The same spot through a glass, closer and closer. A true hole stays one: in the last look one dot is a hundredth of a millimetre. What is gone there was only
+## the machine's own error, a pole's side seen so exactly from its edge that its one dot comes out at any depth. Keeps a picture with every material in a colour of its own
+func _near(img: Image) -> bool:
+	var d := img.get_data()
+	var k := d.find(value)
+	while k % 4 != 0:
+		k = d.find(value, k + 1)
+	k /= 4
+	var at := Vector2(k % SIZE + 0.5, k / SIZE + 0.5) / SIZE * 2.0 - Vector2.ONE
+	var t := tan(deg_to_rad(cam.fov * 0.5))
+	var was := cam.global_transform
+	cam.look_at(was * Vector3(at.x * t, -at.y * t, -1), was.basis.y)
+	var there := false
+	for f: float in [20.0, 5.0, 1.0, 0.2, 0.02]:
+		RenderingServer.camera_set_perspective(cam.get_camera_rid(), f, cam.near, cam.far)
+		_draw()
+		there = there or view.get_texture().get_image().get_data().count(value) > 0
+	if there and out and faults < 12:
+		RenderingServer.camera_set_perspective(cam.get_camera_rid(), 2.5, cam.near, cam.far)
+		var tones := {stone = "0.5, 0.5, 0.6", lime = "0.9, 0.9, 0.8", oak = "0.4, 0.2, 0.1", hazel = "0.1, 0.7, 0.2", clay = "0.9, 0.6, 0.2", straw = "1.0, 0.9, 0.0", stalks = "0.0, 1.0, 1.0"}
+		for n: Node in house.get_children():
+			n.set_meta("paint_was", n.material_override)
+			n.material_override = flat("vec3(%s) * (0.75 + 0.25 * NORMAL.x)" % tones.get(n.get_meta("paint"), "0.0"))
+		_draw()
+		view.get_texture().get_image().save_png(out.path_join("near_%d_%d.png" % [r.seed, faults + 1]))
+		for n: Node in house.get_children():
+			n.material_override = n.get_meta("paint_was")
+	cam.global_transform = was
+	RenderingServer.camera_set_perspective(cam.get_camera_rid(), cam.fov, cam.near, cam.far)
+	sparks += int(not there)
+	return there
+
+
+func _seen_at(x: int, y: int) -> int:
+	_draw()
 	return view.get_texture().get_image().get_data()[(y * SIZE + x) * 4]
 
 
@@ -160,10 +204,10 @@ func _look(i: int) -> void:
 			from = place * Vector3(r.randf_range(-2.0, p.long[w] + 1.0), r.randf_range(-0.3, 3.5), r.randf_range(0.7, 4.0))
 			to = place * Vector3(r.randf_range(0.0, p.long[w]), r.randf_range(-0.3, p.tall + 1.5), -0.2)
 		cam.look_at_from_position(house.transform * from, house.transform * to, Vector3.UP)
-		RenderingServer.force_draw(false)
+		_draw()
 		var img := view.get_texture().get_image()
 		var c := img.get_data().count(value)
-		if c > 0:
+		if c > 0 and _near(img):
 			_fault(i, "%d shining dots, eye at %s, looks at %s" % [c, from, to], img)
 	# from above: no pole may look out of the straw. The rods on the ridge lie on it, they are left out
 	sheet.visible = false
@@ -176,14 +220,14 @@ func _look(i: int) -> void:
 		var place := HousePlan.wall(w)
 		var to := place * Vector3(p.long[w] * 0.5, p.tall + 1.2, -1.0)
 		cam.look_at_from_position(house.transform * (to + place * Vector3(r.randf_range(-1.0, 1.0), 6.0, 2.2)), house.transform * to, Vector3.BACK)
-		lid.visible = true                                       # past the ridge one looks into the open house: a lid lies on that
+		# past the ridge one looks into the open house: a lid lies on that
 		lid.transform = house.transform * place * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(5, p.straw_top(HousePlan.DEEP) - 0.35, -HousePlan.DEEP - 0.04 - 10.0))
-		RenderingServer.force_draw(false)
-		lid.visible = false
+		_draw()
 		var img := view.get_texture().get_image()
 		var c := img.get_data().count(value)
-		if c > 0:
-			_fault(i, "%d dots of wood look out of the straw" % c, img)
+		if c > 0 and _near(img):
+			_fault(i, "%d dots of wood look out of the straw over wall %d" % [c, w], img)
+	lid.transform = Transform3D(Basis(), Vector3(0, -1000, 0))
 	for n: Node in house.get_children():
 		n.visible = true
 

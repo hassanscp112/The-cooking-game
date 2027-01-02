@@ -1,6 +1,7 @@
 class_name House
 extends Node3D
-## A house corner that stands in the world and follows its drawing (HousePlan). `plan` may change at any time: `build()` remakes only the lumps that differ.
+## A house corner that stands in the world and follows its drawing (HousePlan). `plan` may change at any time: `build()` remakes only the lumps that differ,
+## `follow()` does the same beside the game while somebody pulls.
 ## `done` tells how far the work has come, in turns of the building order: with HousePlan.T.all everything is there.
 
 const AT := "res://assets/building/"
@@ -47,6 +48,8 @@ func dress(tell: Callable, moss: Texture2D) -> void:
 			m.set_shader_parameter("coat", moss)
 		tell.call(m)
 		_own[k] = m
+	HouseThatcher.rows()                                       # both are shared by all who work at the same time, so they must be there before
+	HouseThatcher.tuft()
 	_tell("clock", _clock)
 	_tell("done", done)
 
@@ -58,6 +61,10 @@ func _tell(what: String, v: Variant) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if _task >= 0 and WorkerThreadPool.is_group_task_completed(_task):
+		_finish()
+		if _again:
+			_start()
 	if _moving > 0.0:
 		_moving -= delta
 		_tell("clock", _clock if _moving > 0.0 else 1e6)
@@ -78,52 +85,181 @@ func stand(at: Vector2, yaw: float, ground: Callable) -> void:
 		return ground.call(Vector2(q.x, q.z)) - back.origin.y
 
 
-func _when(key: String) -> float:
-	if not _came.has(key):
-		_came[key] = -100.0 if quiet else _clock
-		if not quiet:
-			_moving = 0.6
-			var k: String = {s = "stone", q = "stone", p = "wood", r = "wood", b = "wood", i = "wood", l = ""}.get(key[0], "")
-			news["straw" if key.begins_with("straw") else "wood" if key.begins_with("stave") else "" if key.begins_with("sill") else k] = true
-	_keys[key] = true
-	return _came[key]
+## One lump that has to be made: what it is called, what it follows from, its paints, who makes it. Its maker only fills pens, so many can be made at the same time
+class Job:
+	var name_: String
+	var key: Array
+	var paints: Array
+	var make: Callable
+	var pens := []
+	var more: Variant
+	var keys := {}                                           # its parts: when each of them came
+	var ms := 0.0
 
 
-var _keys := {}                                              # the parts of the lump that is being made
+signal built(news: Dictionary)
+var _jobs: Array[Job] = []
+var _keep := {}                                              # every lump of the house as it is drawn now: is it `carried`, so it only moves up and down with the walls' height
+var _drawn: HousePlan                                        # the drawing that is being built. `plan` may go on changing meanwhile
+var _task := -1
+var _again := false
+var _from := 0.0                                             # the clock when the work began
 
 
+## the whole house as it is drawn, right now
 func build() -> void:
-	var p := plan
-	news = {}
-	var keep := {}
+	_finish()
+	_start()
+	_finish()
+
+
+## the same, but made beside the game: the picture never waits. Call it as often as the drawing changes, it always catches up with the newest
+func follow() -> void:
+	if _task >= 0:
+		_again = true
+	else:
+		_start()
+
+
+func _start() -> void:
+	_again = false
+	_drawn = plan.copy()
+	_from = _clock
+	_jobs.clear()
+	_keep = {}
+	_order()
+	_task = WorkerThreadPool.add_group_task(_make, maxi(_jobs.size(), 1), -1, true)
+
+
+func _finish() -> void:
+	if _task < 0:
+		return
+	WorkerThreadPool.wait_for_group_task_completion(_task)
+	_task = -1
+	_hang()
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_task)
+		_task = -1
+
+
+## which lumps the house has, and which of them are not there yet or not any more as they were
+func _order() -> void:
+	var p := _drawn
 	for w in 2:
 		for k in HouseMason.lumps(p.long[w]):
 			var near := p.long[w] - k * HouseMason.LUMP < HouseMason.LUMP * 1.5 + 0.8      # a stone at the end may begin in the lump before the last
-			_lump(keep, "foot%d_%d" % [w, k], [p.long[w] if near else 0.0], ["stone", "lime"], func(pens: Array) -> void:
-				HouseMason.lump(p, w, k, pens[0], pens[1], _when))
-		_lump(keep, "frame%d" % w, [p.long[w], p.tall], ["oak"], func(pens: Array) -> void: HouseCarpenter.wall(p, pens[0], w, _when))
-		_lump(keep, "clay%d" % w, [p.long[w], p.tall, p.open[w]], ["clay", "hazel"], func(pens: Array) -> void: HouseDauber.wall(p, pens[0], pens[1], w, _when))
-		_lump(keep, "roof%d" % w, [p.long[w]], ["oak", "hazel"], func(pens: Array) -> void: HouseCarpenter.roof(p, pens[0], pens[1], w, _when), true)
-		_lump(keep, "inner%d" % w, [p.long[w], p.tall], ["oak", "stone"], func(pens: Array) -> void: HouseCarpenter.inner(p, pens[0], pens[1], w, _when))
+			_lump("foot%d_%d" % [w, k], [p.long[w] if near else 0.0], ["stone", "lime"], func(pens: Array, came: Callable) -> void:
+				HouseMason.lump(p, w, k, pens[0], pens[1], came))
+		_lump("frame%d" % w, [p.long[w], p.tall], ["oak"], func(pens: Array, came: Callable) -> void: HouseCarpenter.wall(p, pens[0], w, came))
+		_lump("clay%d" % w, [p.long[w], p.tall, p.open[w]], ["clay", "hazel"], func(pens: Array, came: Callable) -> void: HouseDauber.wall(p, pens[0], pens[1], w, came))
+		_lump("roof%d" % w, [p.long[w]], ["oak", "hazel"], func(pens: Array, came: Callable) -> void: HouseCarpenter.roof(p, pens[0], pens[1], w, came), true)
+		_lump("inner%d" % w, [p.long[w], p.tall], ["oak", "stone"], func(pens: Array, came: Callable) -> void: HouseCarpenter.inner(p, pens[0], pens[1], w, came))
 		for k in range(1, HouseThatcher.lumps(p, w) + 1):
 			var last := k == HouseThatcher.lumps(p, w)
-			_lump(keep, "straw%d_%d" % [w, k], [p.long[w] if last else 0.0], ["straw", "hazel", "stalks"], func(pens: Array) -> Array: return HouseThatcher.lump(p, pens[0], pens[1], w, k, _when), true)
-	_lump(keep, "shade", [p.long[0], p.long[1]], ["shade"], func(pens: Array) -> void: _shade(pens[0]))
-	_lump(keep, "hip", [], ["oak"], func(pens: Array) -> void: HouseCarpenter.hip(p, pens[0], _when), true)
-	_lump(keep, "straw_corner", [], ["straw", "hazel", "stalks"], func(pens: Array) -> Array: return HouseThatcher.lump(p, pens[0], pens[1], 0, 0, _when), true)
+			_lump("straw%d_%d" % [w, k], [p.long[w] if last else 0.0], ["straw", "hazel", "stalks"], func(pens: Array, came: Callable) -> Array: return HouseThatcher.lump(p, pens[0], pens[1], w, k, came), true)
+	_lump("shade", [p.long[0], p.long[1]], ["shade"], func(pens: Array, _came_: Callable) -> void: _shade(p, pens[0]))
+	_lump("hip", [], ["oak"], func(pens: Array, came: Callable) -> void: HouseCarpenter.hip(p, pens[0], came), true)
+	_lump("straw_corner", [], ["straw", "hazel", "stalks"], func(pens: Array, came: Callable) -> Array: return HouseThatcher.lump(p, pens[0], pens[1], 0, 0, came), true)
+
+
+func _lump(name_: String, from: Array, paints: Array, make: Callable, carried := false) -> void:
+	_keep[name_] = carried
+	var key := [from, _drawn.seed]
+	if _lumps.has(name_) and _lumps[name_][0] == key:
+		return
+	var j := Job.new()
+	j.name_ = name_
+	j.key = key
+	j.paints = paints
+	j.make = make
+	_jobs.append(j)
+
+
+## runs beside the game, several at once: it may read, but only its own job is written to
+func _make(i: int) -> void:
+	if i >= _jobs.size():
+		return
+	var j := _jobs[i]
+	var t := Time.get_ticks_usec()
+	for k in j.paints:
+		j.pens.append(HousePen.new())
+	j.more = j.make.call(j.pens, func(key: String) -> float:
+		var when: float = _came[key] if _came.has(key) else -100.0 if quiet else _from
+		j.keys[key] = when
+		return when)
+	j.ms = (Time.get_ticks_usec() - t) / 1000.0
+
+
+## puts the new lumps in the old ones' places
+func _hang() -> void:
+	news = {}
+	for j in _jobs:
+		var nodes := []
+		for i in j.paints.size():
+			if j.paints[i] == "stalks":
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_custom_data = true
+				mm.mesh = HouseThatcher.tuft()
+				mm.instance_count = (j.more[0] as PackedFloat32Array).size() / 16
+				mm.buffer = j.more[0]
+				var s := MultiMeshInstance3D.new()
+				s.multimesh = mm
+				s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				nodes.append(s)
+			elif not (j.pens[i] as HousePen).faces.is_empty():
+				var mesh := ArrayMesh.new()
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j.pens[i].arrays())
+				var n := MeshInstance3D.new()
+				n.mesh = mesh
+				nodes.append(n)
+			else:
+				continue
+			nodes[-1].material_override = _own.get(j.paints[i])
+			if j.paints[i] == "shade":
+				nodes[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodes[-1].name = j.name_ + "_" + j.paints[i]
+			nodes[-1].set_meta("paint", j.paints[i])
+		if _lumps.has(j.name_):
+			_away(j.name_, j.keys)
+		for n: Node in nodes:
+			add_child(n)
+		for key: String in j.keys:
+			if not _came.has(key):
+				_came[key] = j.keys[key]
+				if not quiet:
+					_moving = 0.6
+					var k: String = {s = "stone", q = "stone", p = "wood", r = "wood", b = "wood", i = "wood", l = ""}.get(key[0], "")
+					news["straw" if key.begins_with("straw") else "wood" if key.begins_with("stave") else "" if key.begins_with("sill") else k] = true
+		_lumps[j.name_] = [j.key, nodes, _drawn.tall, j.keys]
+		took[j.name_] = j.ms
 	for name_: String in _lumps.keys():
-		if not keep.has(name_):
-			for n: Node in _lumps[name_][1]:
-				remove_child(n)
-				n.queue_free()
-			for k: String in _lumps[name_][3]:
-				_came.erase(k)
+		if not _keep.has(name_):
+			_away(name_, {})
 			_lumps.erase(name_)
+		elif _keep[name_]:
+			for n: Node3D in _lumps[name_][1]:
+				n.position.y = _drawn.tall - _lumps[name_][2]
+	_jobs.clear()
+	built.emit(news)
+
+
+func _away(name_: String, stays: Dictionary) -> void:
+	for n: Node in _lumps[name_][1]:
+		remove_child(n)
+		n.queue_free()
+	for k: String in _lumps[name_][3]:                           # what went may come new again
+		if not stays.has(k):
+			_came.erase(k)
+
 
 ## the sky sees less of the ground under a roof and along a wall
-func _shade(pen: HousePen) -> void:
-	var a := plan.long[0] + 0.9
-	var b := plan.long[1] + 0.9
+static func _shade(p: HousePlan, pen: HousePen) -> void:
+	var a := p.long[0] + 0.9
+	var b := p.long[1] + 0.9
 	var nx := int(a / 0.24) + 5
 	var nz := int(b / 0.24) + 5
 	for j in nz:
@@ -137,60 +273,6 @@ func _shade(pen: HousePen) -> void:
 				left = lerpf(0.55, 1.0, smoothstep(0.0, 0.95, Vector2(minf(x, 0.0), minf(z, 0.0)).length()))
 			else:
 				left = lerpf(0.34, 0.80, smoothstep(0.3, HousePlan.DEEP, deep)) if deep < HousePlan.DEEP else lerpf(0.80, 1.0, smoothstep(HousePlan.DEEP, HousePlan.DEEP + 0.9, deep))
-			left = lerpf(left, 1.0, maxf(smoothstep(plan.long[0] - 0.5, a, x), smoothstep(plan.long[1] - 0.5, b, z)))
-			pen.dot(Vector3(x, plan.ground.call(x, z) + 0.035, z), Vector3.UP, Vector2.ZERO, Color(left, left, left))
+			left = lerpf(left, 1.0, maxf(smoothstep(p.long[0] - 0.5, a, x), smoothstep(p.long[1] - 0.5, b, z)))
+			pen.dot(Vector3(x, p.ground.call(x, z) + 0.035, z), Vector3.UP, Vector2.ZERO, Color(left, left, left))
 	pen.net(0, nx, nz)
-
-
-## one lump: made anew when what it follows from has changed. What is `carried` only moves up and down with the walls' height
-func _lump(keep: Dictionary, name_: String, from: Array, paints: Array, make: Callable, carried := false) -> void:
-	keep[name_] = true
-	var key := [from, plan.seed]
-	if _lumps.has(name_) and _lumps[name_][0] == key:
-		if carried:
-			for n: Node3D in _lumps[name_][1]:
-				n.position.y = plan.tall - _lumps[name_][2]
-		return
-	var t := Time.get_ticks_usec()
-	var pens := []
-	_keys = {}
-	for k in paints:
-		pens.append(HousePen.new())
-	var more: Variant = make.call(pens)
-	var nodes := []
-	for i in paints.size():
-		if paints[i] == "stalks":
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_custom_data = true
-			mm.mesh = HouseThatcher.tuft()
-			mm.instance_count = (more[0] as PackedFloat32Array).size() / 16
-			mm.buffer = more[0]
-			var s := MultiMeshInstance3D.new()
-			s.multimesh = mm
-			s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			nodes.append(s)
-		elif not (pens[i] as HousePen).faces.is_empty():
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pens[i].arrays())
-			var n := MeshInstance3D.new()
-			n.mesh = mesh
-			nodes.append(n)
-		else:
-			continue
-		nodes[-1].material_override = _own.get(paints[i])
-		if paints[i] == "shade":
-			nodes[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		nodes[-1].name = name_ + "_" + paints[i]
-		nodes[-1].set_meta("paint", paints[i])
-	if _lumps.has(name_):
-		for n: Node in _lumps[name_][1]:
-			remove_child(n)
-			n.queue_free()
-		for k: String in _lumps[name_][3]:                       # what went may come new again
-			if not _keys.has(k):
-				_came.erase(k)
-	for n: Node in nodes:
-		add_child(n)
-	_lumps[name_] = [key, nodes, plan.tall, _keys]
-	took[name_] = (Time.get_ticks_usec() - t) / 1000.0

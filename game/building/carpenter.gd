@@ -167,7 +167,7 @@ static func wall(p: HousePlan, pen: HousePen, w: int, came: Callable) -> void:
 			peg(p, pen, place, a - 0.05, brace_foot(p) + 0.05, o, id + 310)
 			peg(p, pen, place, a - 0.075, brace_foot(p) - 0.03, o, id + 311)
 		for y in p.rails(w, i):
-			beam(p, pen, way(place, Vector3(a - IN, y, o - 0.075), Vector3(b + IN, y + 0.014 * (p.luck(79, id, i) - 0.5), o - 0.075)), face, lerpf(0.115, 0.14, p.luck(80, id, i)), 0.13, id + 320 + i * 3 + int(y > p.tall * 0.5))
+			beam(p, pen, way(place, Vector3(a - IN, y, o - 0.095), Vector3(b + IN, y + 0.014 * (p.luck(79, id, i) - 0.5), o - 0.095)), face, lerpf(0.115, 0.14, p.luck(80, id, i)), 0.17, id + 320 + i * 3 + int(y > p.tall * 0.5))
 			peg(p, pen, place, a - 0.04, y + 0.012, o, id + 340 + i)
 			peg(p, pen, place, b + 0.045, y - 0.01, o, id + 360 + i)
 
@@ -231,7 +231,7 @@ static func roof(p: HousePlan, pen: HousePen, laths: HousePen, w: int, came: Cal
 		laths.now = Vector2(came.call("lath%d_%d" % [w, q]), HousePlan.T.batten + q)
 		var y := p.rafter_top(m) + 0.012
 		var from := m + 0.0
-		var to := l + HousePlan.VERGE - 0.1
+		var to := l + HousePlan.VERGE - 0.15
 		var pts := PackedVector3Array()
 		var many := maxi(int((to - from) / 0.45), 2)
 		for j in many + 1:

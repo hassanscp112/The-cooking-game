@@ -36,6 +36,7 @@ static func rows() -> Array:
 		_rows.append([lerpf(mt + 0.11, d - 0.02, float(i) / n), t, 2, 0.33])
 	for r: Array in [[d + 0.05, t - 0.04], [d + 0.12, t - 0.14], [d + 0.17, t - 0.27], [d + 0.18, t - 0.42], [d + 0.13, t - 0.56], [d + 0.03, -0.01]]:
 		_rows.append([r[0], r[1], 3, 0.2])
+	_rows.append(_rows[0].duplicate())                          # and there the ring is closed, corner on corner
 	return _rows
 
 
@@ -60,11 +61,13 @@ static func lump(p: HousePlan, pen: HousePen, rods: HousePen, w: int, k: int, ca
 			cols.append([1, (i + 1.0) / n, 0.0, 1.0])
 	else:
 		var from := FIRST + (k - 1) * LUMP
-		var to := l if end else from + LUMP
+		var to := l if end else FIRST + k * LUMP
 		var xs := PackedFloat32Array()
 		var n := int(ceil((minf(to, l - 0.13) - from) / STEP - 0.001))
 		for i in n + 1:
 			xs.append(minf(from + i * STEP, l - 0.13 if end else to))
+		if not end:
+			xs[-1] = to                                            # to the very number the next lump begins with
 		if end:
 			xs.append_array([l - 0.06, l - 0.022, l])
 		if w == 0:
@@ -104,6 +107,20 @@ static func lump(p: HousePlan, pen: HousePen, rods: HousePen, w: int, k: int, ca
 			var up := _place(p, [c[0], 2.0, x, c[3]], prof[jj], (float(prof[jj][0]) + HousePlan.OVER) / HousePlan.LEAN, l) - _place(p, [c[0], 2.0, x, c[3]], prof[ii], (float(prof[ii][0]) + HousePlan.OVER) / HousePlan.LEAN, l)
 			var n := (b - a).cross(up).normalized()
 			pen.side[first + j * wide + i] = n if c[0] == 1 else -n
+	# and a lip reaches under the next lump: two bodies that only touch let a hair of light through
+	for s in 2:
+		if end or k > 0 and s != w:
+			continue
+		var i := 0 if s == 0 else wide - 1
+		var lip := pen.at.size()
+		for j in prof.size():
+			var a := first + j * wide + i
+			var q := (float(prof[j][0]) + HousePlan.OVER) / HousePlan.LEAN
+			var under := _place(p, [cols[i][0], 2.0, FIRST + k * LUMP + 0.03, cols[i][3]], prof[j], q, 99.0) - pen.side[a] * 0.007
+			pen.now = pen.when[a]
+			for b in 2:
+				pen.dot(under if (b == 0) == (s == 0) else pen.at[a], pen.side[a], pen.uv[a], pen.tint[a])
+		pen.net(lip, 2, prof.size())
 	for j in prof.size():
 		for i in wide:
 			var d := first + j * wide + i
@@ -137,7 +154,7 @@ static func _place(p: HousePlan, c: Array, r: Array, q: float, l: float) -> Vect
 	if c[1] < 0.0:
 		at = Vector3(m + round_, 0, m + round_) + out * round_
 	else:
-		x = c[2] if c[1] > 1.5 else lerpf(m + round_, FIRST, c[1])
+		x = c[2] if c[1] > 1.5 else FIRST if c[1] == 1.0 else lerpf(m + round_, FIRST, c[1])
 		at = Vector3(x, 0, m) if w == 0 else Vector3(m, 0, x)
 	at.y = p.straw_under(m) + r[1]
 	var up := Vector3(out.x * 0.766, HousePlan.LEAN, out.z * 0.766)       # away from the slope
@@ -185,15 +202,26 @@ static func _verge(p: HousePlan, pen: HousePen, w: int, edge: PackedInt32Array, 
 		var under := clampf((flat[i].y - p.straw_under(flat[i].x)) / (HousePlan.STRAW / HousePlan.LEAN), 0.0, 1.0)
 		pen.now = Vector2(when, HousePlan.T.straw + 2.0 + 58.0 * clampf(q / long_, 0.0, 1.0))
 		pen.dot(pen.at[edge[i]], n, Vector2(under * 0.55 - flat[i].y * 0.2, q - under * 0.2), Color(lerpf(0.55, 0.9, under), float(w), lerpf(0.3, 0.6, under), 1))
-	var all := Geometry2D.triangulate_polygon(flat)
-	for i in range(0, all.size(), 3):
-		var a := first + all[i]
-		var b := first + all[i + 1]
-		var c := first + all[i + 2]
-		if (pen.at[c] - pen.at[a]).cross(pen.at[b] - pen.at[a]).dot(n) > 0.0:
-			pen.faces.append_array([a, b, c])
+	# closed like a zip: one side of teeth is the underside from the eave up, the other goes round the cut and up the back. Whatever shape it has, no tooth is left out
+	var low := 0
+	while int(rows()[low + 1][2]) == 0:
+		low += 1
+	var high := low
+	while low > 0 or high < edge.size() - 2:
+		var a := low
+		if low == 0 or high < edge.size() - 2 and flat[high + 1].x < flat[low - 1].x:
+			high += 1
+			_tooth(pen, first + low, first + high - 1, first + high, n)
 		else:
-			pen.faces.append_array([a, c, b])
+			low -= 1
+			_tooth(pen, first + a, first + high, first + low, n)
+
+
+static func _tooth(pen: HousePen, a: int, b: int, c: int, n: Vector3) -> void:
+	if (pen.at[c] - pen.at[a]).cross(pen.at[b] - pen.at[a]).dot(n) > 0.0:
+		pen.faces.append_array([a, b, c])
+	else:
+		pen.faces.append_array([a, c, b])
 
 
 ## long hazel rods that hold the ridge's coat, all of them along it. Never crossed ones

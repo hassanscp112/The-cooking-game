@@ -36,6 +36,7 @@ var still := 0.0
 var works := false                                           # B: it is being built
 var done := 1e6
 var looked := 0.0
+var talks := false                                           # "-- talk": says every picture where everything is, for hands.py
 
 
 func _ready() -> void:
@@ -65,6 +66,7 @@ func _ready() -> void:
 	house.stand(PLACE, YAW, wood.high)
 	house.build()
 	house.quiet = false
+	house.built.connect(_clack)
 	clearing = HouseClearing.new(wood, house)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -84,9 +86,8 @@ func _ready() -> void:
 		l.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(l)
 	help.position = Vector2(20, 16)
-	hint.set_anchors_preset(PRESET_CENTER)
+	hint.set_anchors_and_offsets_preset(PRESET_HCENTER_WIDE)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.grow_horizontal = GROW_DIRECTION_BOTH
 	hint.offset_top = 46
 	point.color = Color(1, 1, 1, 0.75)
 	point.size = Vector2(4, 4)
@@ -94,6 +95,7 @@ func _ready() -> void:
 	point.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
 	add_child(point)
 	_sounds()
+	talks = "talk" in OS.get_cmdline_user_args()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -166,6 +168,8 @@ func _input(e: InputEvent) -> void:
 			KEY_F11:
 				var full := get_window().mode == Window.MODE_FULLSCREEN
 				get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
+			KEY_F9:                                              # hands.py: small pictures go quicker, big ones are for looking at
+				pix.veiled = talks and not pix.veiled
 			KEY_SPACE:
 				if up_ <= 0.0:
 					fall = 3.4
@@ -238,8 +242,7 @@ func _pull(dt: float) -> void:
 		p.tall = now
 	else:
 		p.long[int(held)] = now
-	house.build()
-	_clack(house.news)
+	house.follow()
 
 
 func _clack(news: Dictionary) -> void:
@@ -366,6 +369,8 @@ func _process(dt: float) -> void:
 		hint.text = "%.1f m %s%s" % [much, "high" if held == "up" else "long", "" if still < 0.05 else "   that is as far as it goes" if wish > lim.y else "   shorter it can't be"]
 	else:
 		hint.text = "" if over == "" else "hold the left mouse button and pull it higher or lower" if over == "up" else "hold the left mouse button and pull it longer or shorter"
+	if talks:
+		print("AT %.3f %.3f %.3f EYE %.4f %.4f OVER %s HELD %s LONG %.3f %.3f TALL %.3f DONE %.0f MS %.1f" % [cam.position.x, cam.position.y, cam.position.z, yaw, pitch, over if over else "-", held if held else "-", p.long[0], p.long[1], p.tall, minf(done, 9999.0), dt * 1000.0])
 	help.text = "WASD walk   Shift fast   look at a wall's end or the straw's edge, hold the left mouse button and pull\nB builds it from the ground up   mouse wheel: the work by hand, back and on   F last panels finished or not   G other stones and beams\n1 morning   2 midday   3 evening   4 dusk   N night   F11 full screen   H hide this   Esc mouse, again: quit\n%d pictures a second" % Engine.get_frames_per_second()
 
 

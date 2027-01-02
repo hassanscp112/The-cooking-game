@@ -292,6 +292,8 @@ static func _end(p: HousePlan, pen: HousePen, place: Transform3D, inner: bool, a
 ## the lime: a body of its own from face to face and from under the ground to the sill
 static func _lime(p: HousePlan, pen: HousePen, place: Transform3D, w: int, from: float, to: float, low: float, first_: bool, last: bool, came: float) -> void:
 	var deep := low - 0.22
+	if not last:
+		to += 0.025                                              # lumps overlap a little, or a hair of light falls through their seam
 	var wide := int(ceil((to - from) / 0.09)) + 1
 	var rows := int(ceil(-deep / 0.08)) + 1
 	var was := pen.flip
@@ -320,13 +322,13 @@ static func _lime(p: HousePlan, pen: HousePen, place: Transform3D, w: int, from:
 	pen.now = Vector2(came, HousePlan.T.foot + 91.0)
 	var first := pen.at.size()
 	var up := Vector3.UP
-	for j in 4:                                                # its top, smoothed down outwards so that the rain runs off
+	for j in 6:                                                # its top, smoothed down outwards so that the rain runs off
 		for i in wide:
 			var s := lerpf(from, to, float(i) / (wide - 1))
-			var z: float = [0.0, -0.035, -HousePlan.THICK + 0.03, -HousePlan.THICK][j]
-			var q := place * Vector3(s, [0.0, 0.012, 0.012, 0.0][j], z)
+			var z: float = [0.004, 0.003, -0.035, -HousePlan.THICK + 0.03, -HousePlan.THICK - 0.003, -HousePlan.THICK - 0.004][j]      # it grips over both edges
+			var q := place * Vector3(s, [-0.035, 0.0, 0.012, 0.012, 0.0, -0.035][j], z)
 			pen.dot(q, up, Vector2(s, z) * 0.8, Color(p.sky(q, up), 0, 0.5, 0.5))
-	pen.net(first, wide, 4)
+	pen.net(first, wide, 6)
 	if last:
 		var n := place.basis * Vector3(1, 0, 0)
 		first = pen.at.size()
