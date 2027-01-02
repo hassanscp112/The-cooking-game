@@ -148,5 +148,15 @@ class Air:
         up = _uplift(fl[1], fl[2], fl[3], u, v, c(gust), fl[0], s.dxf, s.dx, s.area, s.dy)
         over = s.walls(layers[:, :, 0], layers[:, :, 1])
         X = c(X); S, count = _carry(X, cap, fl[0], *over, K, c(e0), c(e1), steep, r0, c(wrung), k['storm_dry'], k['storm_damp'], c(k['lift_storm'] * st), k['lift'] * up, k['lift_damp'], s.dxf, s.dx, s.area, s.dy, sweeps, good)
-        x = X * s.phi; r = x / cap; d = s.days[:, None, None]
-        rise = S * 86400 * d; return X, x * (np.exp(np.minimum(steep * (r - r0), 30)) + wrung * 86400 * np.clip((r - k['storm_dry']) / (k['storm_damp'] - k['storm_dry']), 0, 1)) * d + rise, rise, r, count
+        x = X * s.phi; r = x / cap; d = s.days[:, None, None]; rise = S * 86400 * d
+        rain = x * (np.exp(np.minimum(steep * (r - r0), 30)) + wrung * 86400 * np.clip((r - k['storm_dry']) / (k['storm_damp'] - k['storm_dry']), 0, 1)) * d + rise
+        return X, s.spill(rain), rise, r, count
+
+    def spill(s, rain, most=1600.):
+        """No month on the Earth brings more than about 1600 mm to 80 km of land or sea: where so much falls, the air piles up and it pours far in front of the mountain too. What is over three quarters of that goes more and more to the country around."""
+        c = np.cos(s.lat)[:, None]; rest = most / 4
+        for _ in range(8):
+            over = np.maximum(rain - most + rest, 0); over = over - rest * (1 - np.exp(-over / rest))
+            if over.max() < 1: break
+            far = s.smooth(over, 200); rain = rain - over + far * ((over * c).sum((1, 2)) / np.maximum((far * c).sum((1, 2)), 1e-9))[:, None, None]     # no drop gets lost
+        return rain
