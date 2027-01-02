@@ -447,8 +447,8 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 			_chop_at = _mid_now
 		var on := chopping or not cook.local or _chop > 0.0 and _mid_now.origin.distance_to(_chop_at.origin) < 0.12 and _mid_now.basis.z.angle_to(_chop_at.basis.z) < 0.5      # who only stops for a moment doesn't change the hold
 		_chop = move_toward(_chop, float(on), dt / 0.25)
-		low = smoothstep(0.30, 0.17, deep) * _chop
-		_low = smoothstep(0.30, 0.17, high - maxf(_floor(shown.origin), _floor(shown.origin + t * 0.15))) * _chop      # at the near end of the board the fist is off the table already, and the blade still over it
+		low = smoothstep(0.50, 0.36, deep) * _chop
+		_low = smoothstep(0.50, 0.36, high - maxf(_floor(shown.origin), _floor(shown.origin + t * 0.15))) * _chop      # at the near end of the board the fist is off the table already, and the blade still over it
 	var flat := d - t * d.dot(t)
 	if _bar.has("loop"):                                       # an arm in line with the loop says nothing about how the hand lies round it: from outside
 		var out := (all * Grips.stands_out(_bar)).normalized()

@@ -161,7 +161,7 @@ func _look_at_arms(dt: float) -> void:
 		if (bend <= 70.0 or w[3] > 0.3) and bend > w[0]:
 			w[0] = bend
 			w[5] = board.to_local(h.shown.origin)
-		if over <= 110.0 or w[4] > 0.12:
+		if over <= 110.0 or w[4] > 0.2:
 			w[1] = maxf(w[1], over)
 		w[2] = maxf(w[2], HandShots.sunk(h, k) * 100.0)
 

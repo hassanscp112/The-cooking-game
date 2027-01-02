@@ -1210,7 +1210,7 @@ func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true
 			_past = maxf(0.0, _past + go.dot(n) * out - absf(go.dot(_blade)) * 0.7)
 		else:                                                  # away from you counts more than on to the side: that may only be a hand that went too far
 			_past += maxf(0.0, go.dot(n) * out) + 1.5 * maxf(0.0, go.dot(f.cook.facing() * Vector3.FORWARD))
-		past = _past > PAST and not _rubbing() and (_cuts().heap.stub(_food) or _cuts().heap.bit(_food)) and _nothing_there(n * out) and not _more_that_way(n * out) and not _more_that_way(-n * out)
+		past = _past > PAST and not _rubbing() and (_cuts().heap.stub(_food) or _cuts().heap.bit(_food)) and _nothing_there(n * out) and not _more_that_way(n * out) and not _more_that_way(-n * out) and not _slices_there(n * out)
 		var away := signf(along.dot(f.cook.facing() * Vector3.FORWARD)) * _push
 		if not past and _past > FAR_PAST and away > 0.5 * absf(_slide) and not _rubbing() and _nothing_there(n * out) and not _more_that_way(n * out):
 			past = _sweeper().pot_that_way(_at, along * _push + n * _slide, 0.45) != null      # half of it is still whole, but you are plainly on your way to a pot
@@ -1250,6 +1250,17 @@ func _nothing_there(way: Vector3) -> bool:
 	return true
 
 
+## do its own slices lie in this direction, more than one that has fallen over? Then you are on your way over them, and not past the end
+func _slices_there(way: Vector3) -> bool:
+	var n := 0
+	for it in f.cook.kitchen.items:
+		if it is Food and it != _food and it.root == _root and _cuts().heap.loose(it) and absf(it.global_position.y - _floor) < 0.06:
+			var d := _flat(it.global_position - _at)
+			if d.dot(way) > 0.02 and absf(d.dot(_blade)) < 0.12 and d.length() < 0.25:
+				n += 1
+	return n > 1
+
+
 func _sweeper() -> HandJob:
 	return f.jobs.filter(func(j: HandJob) -> bool: return j.has_method("pot_that_way"))[0] as HandJob
 
@@ -1274,9 +1285,13 @@ func _over_slices(go: Vector3) -> Food:
 	var n := _blade.cross(Vector3.UP)
 	var near: Food = null
 	var least := INF
-	for it in f.cook.kitchen.items:                           # the nearest slice of it tells where they are
+	var most := 0.0                                            # where most of them lie. Not the nearest one: a single slice may have fallen over to the other side
+	var c := _food.global_transform * _food.heart()
+	for it in f.cook.kitchen.items:
 		if it is Food and it != _food and it.root == _root and _cuts().heap.loose(it) and absf(it.global_position.y - _floor) < 0.05:
 			var d: float = _flat(it.global_position - _at).length()
+			if d < 0.30:
+				most += (it.global_position - c).dot(n) * it.volume()
 			if d < least:
 				least = d
 				near = it
@@ -1285,11 +1300,10 @@ func _over_slices(go: Vector3) -> Food:
 	if near == null or least > 0.12 or go.dot(n) != 0.0 and _more_that_way(n * signf(go.dot(n))):
 		_back = 0.0
 		return null
-	var c := _food.global_transform * _food.heart()
-	_back = maxf(0.0, _back + go.dot(n) * signf((near.global_position - c).dot(n)))
+	_back = maxf(0.0, _back + go.dot(n) * signf(most))
 	var span := _food.span(n)
 	var far := BACK if span.y - span.x < 0.035 else BACK * 2.0
-	if _more_that_way(n * signf((_food.global_position - near.global_position).dot(n))):      # not all of it is cut yet
+	if _more_that_way(-n * signf(most)):      # not all of it is cut yet
 		far = BACK * 2.5
 	return near if _state != FALL and _back > far else null
 
