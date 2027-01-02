@@ -17,16 +17,16 @@ from world import *
 import s3_sea, s3_air
 from s3_sky import orbit, sunlight, sun, sky, MONTHS, MID, LEAN
 
-YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. Measured on the real Earth with its real wind: from nothing the error is 1.9, 1.7, 1.56, 1.53, 1.53, 1.52 C after 1 to 6 years
+YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. On the real Earth with its real wind the error is 2.1 C after the first round, then 1.6, 1.55, 1.50 after 1, 2, 3 years more
 KEEP = 1                       # years    the last ones, of which the mean is taken
 ROWS = 128                     # cells    from pole to pole in the sea (1.4 degrees)
 FREEZE = -1.8                  # C        sea water freezes
-NEW_ICE = .5                   # m        thickness of new ice
-OPENS = .5                     # -        melting ice gets thinner, but also smaller: so much of its area goes for each share of its thickness that goes (Hibler 1979: .5, for young thin ice)
-QUIET = .7                     # -        gusts and waves stir the sea so much less where it is covered by ice (NEMO's sea model offers the same: the stirring fades with the open share)
+NEW_ICE = .7                   # m        thickness of new ice
+OPENS = .15                    # -        melting ice gets thinner, but also smaller: so much of its area goes for each share of its thickness that goes (Hibler 1979: .5 for ice of every thickness; thick ice melts mostly from above and below, a tenth to a quarter from the sides)
+QUIET = .95                    # -        gusts and waves stir the sea so much less where it is covered by ice (the sea model NEMO offers the same: the stirring fades with the open share). With .7 warm water from below ate the ice of a polar sea without land
 TOUCH = 250.                   # W/m2K    heat that water gives to the ice above it
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
-CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
+CAP = .7                       # -        the sea's top starts this much fresher in the cold belts. With 1.1 the ice reaches too far, with .4 half of the southern ice is lost: the sea turns over there
 ABYSS, UNDER = 1., 8.          # C        the deep water at the start; the water right under the top outside the cold belts (it fades into the other within 1100 m)
 POLAR = (-2.7, 74., 3.)        # C, degrees, degrees   the deep sea at the poles is that much colder than ABYSS, from which latitude on, over how many degrees: it is filled by the water that sinks there. With a warm deep sea a pole without land thaws for decades
 CALM = 5.5                     # m/s      the plain wind on the equator, from the east

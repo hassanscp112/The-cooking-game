@@ -48,7 +48,7 @@ def names(im, w, r, c, km, least=1.3, most=13):
 def card(w, out, at=None, km=40, big=None):
     s = [(*at, 1)] if at else first.spots(w, 1); r, c, g = s[0]; full = big or paint.paint(w); Z = 2400; gap = 24; half = (Z - gap) // 2
     top = full.resize((Z, Z // 2), Image.LANCZOS); ring(top, (c + .5) / W * Z, (r + .5) / H * Z / 2, km / 300 * Z / 2)
-    near = paint.near(w, r, c, km).resize((half, half), Image.LANCZOS); ride = first.TROT / km * half; ring(near, half / 2, half / 2, ride, 2); ring(near, half / 2, half / 2, first.MUST / km * half, 4); names(near, w, r, c, km); write(near, (half / 2, half / 2 - ride + 6), 'one hour of riding', half // 52, (255, 236, 190))
+    near = paint.near(w, r, c, km).resize((half, half), Image.LANCZOS); ride = first.TROT / km * half; ring(near, half / 2, half / 2, ride, 2); ring(near, half / 2, half / 2, first.MUST / km * half, 4); names(near, w, r, c, km); write(near, (half / 2, half / 2 - ride - half // 44), 'one hour of riding', half // 52, (255, 236, 190))
     R = ready(full, max(-35, min(35, lats(H)[r] * .55))); ball = Image.fromarray(globe.frame(R, lons(W)[c])); ball = ball.crop(((ball.width - ball.height) // 2, 0, (ball.width + ball.height) // 2, ball.height)).resize((half, half), Image.LANCZOS)
     im = Image.new('RGB', (Z, Z // 2 + gap + half), (10, 13, 18)); im.paste(top, (0, 0)); im.paste(near, (0, Z // 2 + gap)); im.paste(ball, (half + gap, Z // 2 + gap)); im.save(out, quality=90); return r, c, g
 
