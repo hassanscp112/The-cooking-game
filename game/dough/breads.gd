@@ -3,10 +3,25 @@ extends Node
 ## Everything about flat breads that is more than one bread: the pile on the counter, what friends are told, and what is in one when it is eaten.
 ## A child of the Bakery, which owns the numbers and what a late friend is sent.
 
+## somebody empties a basket of breads over it
+class BreadPile:
+	extends Pantry.Crate
+	var _pours := 0.0
+
+	func gets_pieces(lip: Vector3, dt: float) -> void:
+		_pours += dt
+		if _pours > 0.13:
+			_pours = 0.0
+			Toss.at(kitchen).go(load("res://market/filled.gd").alone("bread"), Transform3D(Basis(Vector3.UP, randf() * TAU), lip), func() -> Variant: return places[0], 0.0, Sfx.play.bind("soft", global_position, 0.3, randf_range(0.9, 1.1)))
+
+
 static var PILE := Places.on_counter("breads")      # long side along the counter, beside the bread basket and near everything that goes into a bread
 const LIES := 5                  # breads in the pile that nobody can take, only the one on top
-const TOP := Transform3D(Basis(Vector3(0.995004, 0, -0.099833), Vector3.UP, Vector3(0.099833, 0, 0.995004)), Vector3(0.004, LIES * 0.0098 + 0.012, 0.003))      # there lies the one that can be taken
+const THICK := 0.0098            # one of them, as they lie on each other
+const FULL := 12                 # on a journey they run out, see Stock.pile(): so many lie there at most, and one sees every one of them
+const AT_FIRST := 6
 const AGAIN := 1.2               # seconds until the next one lies on top
+const NEXT := 0.15               # and on a journey, where it is the one beneath
 const BEAT := 0.2                # seconds between two sums about baking
 const FLAT := 0.018              # no thicker than this, and a dough on hot iron becomes a bread
 const HOT := 0.22                # colder iron than this does nothing to it
@@ -15,6 +30,11 @@ const GRID := 5                  # so many places across it are asked how hot it
 var bakery: Bakery
 var kitchen: Kitchen
 var pile: Pantry.Crate
+var under := LIES                # so many lie beneath the top one
+var _heap: MeshInstance3D
+var _box := BoxShape3D.new()
+var _stock: Stock
+var _top := -1                   # the one on top, as long as nobody has taken it
 var _beat := 0.0
 var _tell := {}                  # number of a bread -> seconds until friends are told how it is baked
 var _hot := {}                   # number of a bread that lies on something hot -> {heat, wet, burnt}
@@ -26,22 +46,20 @@ func set_up(in_bakery: Bakery, first: int) -> void:
 	bakery = in_bakery
 	kitchen = bakery.kitchen
 	name = "Breads"
-	pile = Pantry.Crate.new()
+	pile = BreadPile.new()
 	pile.kitchen = kitchen
 	pile.kind = "flatbread"
 	pile.half = Vector3(Flatbread.HALF.x, 0.03, Flatbread.HALF.y)
 	pile.collision_layer = 1
 	pile.collision_mask = 0
 	pile.transform = PILE
-	pile.places.append(PILE * TOP)
+	pile.places.append(PILE * top())
 	pile.ids.append(first)
 	pile.gone.append(0.0)
-	pile.add_child(_below())
 	var c := CollisionShape3D.new()
-	c.shape = BoxShape3D.new()
-	c.shape.size = Vector3(Flatbread.HALF.x * 1.9, LIES * 0.0098, Flatbread.HALF.y * 1.9)
-	c.position.y = LIES * 0.0098 * 0.5
+	c.shape = _box
 	pile.add_child(c)
+	_lie(LIES)
 	add_child(pile)
 	kitchen.make("flatbread", first, pile.places[0])
 	kitchen.thing(first).shelve(true)
@@ -55,23 +73,73 @@ func set_up(in_bakery: Bakery, first: int) -> void:
 ## the pile lies there from now on
 func lies_at(to: Transform3D) -> void:
 	pile.global_transform = to
-	pile.places[0] = to * TOP
+	pile.places[0] = to * top()
+
+
+## there lies the one that can be taken
+func top() -> Transform3D:
+	return Transform3D(Basis(Vector3(0.995004, 0, -0.099833), Vector3.UP, Vector3(0.099833, 0, 0.995004)), Vector3(0.004, under * THICK + 0.012, 0.003))
+
+
+func high() -> float:
+	return maxf(under * THICK, 0.002)
+
+
+## so many lie beneath the top one from now on
+func _lie(n: int) -> void:
+	under = n
+	if _heap:
+		_heap.queue_free()
+	_heap = _below(n) if n > 0 else null
+	if _heap:
+		pile.add_child(_heap)
+	_box.size = Vector3(Flatbread.HALF.x * 1.9, high(), Flatbread.HALF.y * 1.9)
+	pile.get_child(0).position.y = high() * 0.5
+	pile.half.y = maxf(high() * 0.5, 0.012)
+	if pile.is_inside_tree():
+		pile.places[0] = pile.global_transform * top()
+		var it := kitchen.thing(pile.ids[0])
+		if it and it.shelved:
+			it.global_transform = pile.places[0]
+			it.home = pile.places[0]
+			it.reset_physics_interpolation()
+
+
+## only as many as there are
+func _counts() -> void:
+	if _stock == null:
+		_stock = kitchen.get_node_or_null("Stock")
+		if _stock == null:
+			return
+		_stock.pile("flatbread", "flatbread", pile, FULL, AT_FIRST)
+	var it := kitchen.thing(pile.ids[0])
+	var lies: bool = it != null and it.shelved and it is Flatbread
+	if kitchen.host() and _top == pile.ids[0] and not lies:
+		_stock.gives_out("flatbread")
+	_top = pile.ids[0] if lies else -1
+	var n := _stock.piled("flatbread")
+	if kitchen.host() and lies and n == 0:                   # somebody has said so: a save
+		_top = -1
+		kitchen.vanish(it)
+	var beneath := LIES if n == Stock.PLENTY else clampi(n - int(lies), 0, FULL - 1)
+	if beneath != under:
+		_lie(beneath)
 
 
 ## the ones beneath: one still net, so that the whole pile costs one draw
-func _below() -> MeshInstance3D:
+func _below(many: int) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var one := Flatbread.make_net(Flatbread.ready_rim(), 13, 12)
-	for i in LIES:
+	for i in many:
 		st.append_from(one, 0, Transform3D(Basis(Vector3.UP, [0.0, 0.13, -0.09, 0.05, PI + 0.10][i % 5]), Vector3(0.004 * sin(i * 2.3), 0, 0.005 * cos(i * 1.7))))
 	var m := MeshInstance3D.new()
 	var arr := st.commit().surface_get_arrays(0)
-	var n: int = arr[Mesh.ARRAY_VERTEX].size() / LIES
-	var high := PackedFloat32Array()
-	for i in LIES * n:
-		high.append(0.0085 + 0.0098 * (i / n))
-	arr[Mesh.ARRAY_CUSTOM0] = high
+	var n: int = arr[Mesh.ARRAY_VERTEX].size() / many
+	var high_ := PackedFloat32Array()
+	for i in many * n:
+		high_.append(0.0085 + THICK * (i / n))
+	arr[Mesh.ARRAY_CUSTOM0] = high_
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	m.mesh = mesh
@@ -79,7 +147,7 @@ func _below() -> MeshInstance3D:
 	mat.shader = preload("res://dough/flatbread.gdshader")
 	Flatbread.look_ready(mat, 1)
 	m.material_override = mat
-	m.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.1, 0.4))
+	m.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.2, 0.4))
 	return m
 
 
@@ -89,12 +157,13 @@ func _process(dt: float) -> void:
 		_bake(_beat)
 		_beat = 0.0
 	_vapour(dt)
+	_counts()
 	var it := kitchen.thing(pile.ids[0])
 	if it and it.shelved:
 		pile.gone[0] = 0.0
 		return
 	pile.gone[0] += dt
-	if kitchen.host() and pile.gone[0] > AGAIN:
+	if kitchen.host() and pile.gone[0] > (NEXT if Stock.counts else AGAIN) and (_stock == null or _stock.piled("flatbread") > 0):
 		pile.gone[0] = 0.0
 		var id := kitchen.new_id()
 		if bakery._friends():

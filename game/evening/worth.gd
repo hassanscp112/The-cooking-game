@@ -115,6 +115,7 @@ static func gift(id: String) -> Dictionary:
 ##   lot     how much that is: pieces of what lies in a crate at the cart (a kilo, a bunch), or the grams and millilitres in a bag, a flask or a bowl
 ##   says    the word under the dot: "A kilo of tomatoes". It says honestly how much it is, look at `mass` on the food's card
 ##   gift    a station or bowls from the list above, sold once; it waits at the cart, tied up and paid. `called`: the word on its tag
+##   tag     what no basket holds: one buys its tag, again and again, and it lies at its station then
 ## On a journey one gets exactly what one carries home, and comes again when it is used up (Stock.counts). In the endless game the first one paid fills its
 ## crate for good. Once bought, a food is kept as "food_garlic" beside the gifts: then the cart has a crate for it.
 ## The order of places: the beginnings here, the rest in a larger village, a town and the capital
@@ -162,6 +163,14 @@ const WARES := {
 	saffron_cup = {shop = "trader", price = 3, lot = 70.0, thing = "saffron_cup", says = "A cup of saffron water"}, sauce_crock = {shop = "trader", price = 3, lot = 2300.0, thing = "sauce_crock", says = "A crock of tomato sauce"},
 	scallions = {shop = "trader", price = 1, lot = 500.0, thing = "scallions", says = "A bowl of spring onions"}, bun_bottom = {shop = "trader", price = 1, lot = 4, thing = "bun_basket", says = "A basket with four buns"},
 	marinated_beef = {shop = "trader", price = 6, lot = 1, meat = true, says = "Marinated beef for the spit"}, marinated_chicken = {shop = "trader", price = 5, lot = 1, meat = true, says = "Marinated chicken for the spit"},
+	# and what they hand out piece by piece, see Stock.pile()
+	dolma_basket = {shop = "trader", price = 4, lot = 1.0, station = "DolmaStation", thing = "dolma_basket", brings = [], says = "Leaves and more for dolma"}, pizza_basket = {shop = "trader", price = 4, lot = 1.0, station = "Pizzas", thing = "pizza_basket", brings = [], says = "Cheese and toppings"},
+	flatbread = {shop = "trader", price = 1, lot = 6, station = "Bakery", thing = "bread_basket", says = "Six flatbreads"},
+	lamb_leg = {shop = "trader", price = 6, lot = 1, meat = true, station = "Roast", says = "A leg of lamb for the cord"},
+	# too big for a basket: its tag is, and the animal lies on the meat cart afterwards
+	sheep = {shop = "trader", price = 15, lot = 1, meat = true, station = "Animals", tag = "Sheep", says = "A whole sheep"}, goat = {shop = "trader", price = 14, lot = 1, meat = true, station = "Animals", tag = "Goat", says = "A whole goat"},
+	calf = {shop = "trader", price = 20, lot = 1, meat = true, station = "Animals", tag = "Calf", says = "A whole calf"}, hen = {shop = "trader", price = 6, lot = 2, meat = true, station = "Animals", tag = "Two hens", says = "Two hens"},
+	duck = {shop = "trader", price = 4, lot = 1, meat = true, station = "Animals", tag = "Duck", says = "A duck"}, turkey = {shop = "trader", price = 7, lot = 1, meat = true, station = "Animals", tag = "Turkey", says = "A turkey"},
 	tomahawk = {shop = "trader", price = 4, lot = 1, meat = true, says = "A tomahawk steak"}, short_ribs = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of short ribs"},
 	brisket = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of brisket"}, lamb_rack = {shop = "trader", price = 5, lot = 1, meat = true, says = "A rack of lamb"},
 	turkey_drum = {shop = "trader", price = 3, lot = 1, meat = true, says = "A turkey leg"}, quail = {shop = "trader", price = 3, lot = 1, meat = true, says = "A quail"},
@@ -173,7 +182,12 @@ const WARES := {
 
 ## the bag, the flask or the bowl it is sold in, "" for what one takes as it is
 static func vessel(id: String) -> String:
-	return ware(id).get("thing", Pantry.lines().get(id, {}).get("thing", "")) if not ware(id).has("gift") else ""
+	return ware(id).get("thing", Pantry.lines().get(id, {}).get("thing", "")) if not tagged(id) else ""
+
+
+## is it a tag that one lays on the plate for it?
+static func tagged(id: String) -> bool:
+	return ware(id).has("gift") or ware(id).has("tag")
 
 
 static func meat(id: String) -> bool:
@@ -197,7 +211,7 @@ static var _again := {}
 
 ## so many things a press takes off the shelf
 static func pieces(id: String) -> int:
-	return 1 if ware(id).has("gift") or ware(id).has("cut") or vessel(id) else maxi(1, int(ware(id).get("lot", 1)))
+	return 1 if tagged(id) or ware(id).has("cut") or vessel(id) else maxi(1, int(ware(id).get("lot", 1)))
 
 
 ## and what so many of them cost. A part of a kilo costs as much as the kilo
@@ -247,7 +261,7 @@ static func ware(id: String) -> Dictionary:
 ## Where food runs out: what each way of cooking can't do without, one of every list. Names of foods, of groups (Judge.GROUPS), and of sacks and tins as they are
 ## in WARES. What isn't here can be made of whatever the forest and the pond give for nothing: soup always, and fish over the fire
 const NEEDS := {
-	tea = [["tea_tin"]], bread = [["flour", "dough"]], noodles = [["flour", "dough", "noodles"]], pizza = [["flour", "dough"]], rice = [["rice"]], dolma = [["rice"]],
+	tea = [["tea_tin"]], bread = [["flour", "dough"]], noodles = [["flour", "dough", "noodles"]], pizza = [["flour", "dough"]], rice = [["rice"]], dolma = [["rice"], ["dolma_basket"]],
 	burger = [["meat"], ["bread", "flour"]], shawarma = [["marinated_beef", "marinated_chicken"]], kebab = [["meat"]], roast = [["meat"]],
 	fried = [["egg", "meat", "fish", "root", "mushroom", "aubergine", "tomato", "pepper", "chickpeas"]], cold = [["cucumber", "tomato", "chickpeas", "yogurt", "tahini", "aubergine", "root", "green"]],
 	grilled = [["meat", "fish", "aubergine", "pepper", "mushroom"]], ribs = [["lamb_ribs", "short_ribs", "lamb_rack"]], steak = [["beef", "venison", "camel"]], barbecue = [["meat"]],
@@ -260,7 +274,7 @@ static func can_make(what: String, foods: Array) -> bool:
 
 ## what one can buy there. "" for all shops
 static func for_sale(shop := "") -> Array:
-	return WARES.keys().map(func(id: StringName) -> String: return String(id)).filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id) or Cards.all.has(WARES[id].get("thing", ""))))
+	return WARES.keys().map(func(id: StringName) -> String: return String(id)).filter(func(id: String) -> bool: return shop in ["", WARES[id].shop] and (WARES[id].has("gift") or Pantry.lines().has(id) or Cards.all.has(WARES[id].get("thing", id if WARES[id].has("station") else ""))))
 
 
 static func price(what: String) -> int:

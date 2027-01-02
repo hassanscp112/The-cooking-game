@@ -11,6 +11,7 @@ extends Acts
 ##   sends_home(basket, "tomato")   a handful of them goes there.  opens(bag)   a bag, a flask or a bowl is poured in: input/jobs/a_stock_unload.gd
 ##   place("tomato")         where that is kept: a crate of the pantry (pieces), or a thing (grams, millilitres). null: nowhere
 ##   has("tomato") room("tomato") gets("tomato", 4)      the same by its name, for both
+##   pile() piled() gives_out()  what a station hands out piece by piece: leaves, cheese, breads, hens. See there
 ##
 ## Crates count for themselves, see pantry/pantry.gd. What is strewn is counted here: a bowl has no soup in it that somebody else keeps
 
@@ -151,6 +152,102 @@ func _less(what: Dictionary) -> void:
 			level[it.id] = maxf(left(it) - what[id], 0.0)
 
 
+# ------------------------------------------------------------ what a station hands out piece by piece
+
+## Leaves out of a dish, cheese out of a tub, hens on their cart: neither a thing that is weighed nor a crate of the pantry. The station draws how much
+## there is, and doesn't put down another one when nothing is left:
+##   st.pile("leaf", "dolma_basket", dish, 60)     its name, the ware that fills it, where it stands, so many when it is full. Say it again if it stands on something else
+##   st.piled("leaf")     so many are left. Where nothing runs out there is always plenty
+##   st.gives_out("leaf")     one less. Who takes it says so, once, on one device. With -1 it is put back
+## Where real things lie there, a sheep on its cart or a leg on its peg, nobody says anything: the host counts them again and again and asks what is missing,
+##   var n := st.missing("sheep", lie_there)     so many have to come, below 0: to go. And when they have:  st.brought("sheep", n)
+class Pile:
+	extends RefCounted
+	var ware := ""
+	var node: Node3D
+	var full := 1.0
+	var left := 1.0
+	var first := 1.0                                         # with so many a new cart begins
+	var lay := -1                                            # so many real ones lay there when they were counted last
+	var told := false                                        # somebody else has just said how many: a save, or the host. What lies there has to follow
+
+const PLENTY := 1000
+
+var piles := {}
+var _later := {}                                             # the same as `left`, of stations that aren't there yet
+
+
+func pile(what: String, ware: String, node: Node3D, full_: float, at_first := -1.0) -> Pile:
+	var p: Pile = piles.get(what)
+	if p == null:
+		p = Pile.new()
+		p.first = at_first if at_first >= 0.0 else full_
+		p.left = clampf(_later.get(what, p.first), 0.0, full_)
+		p.told = _later.has(what)
+		_later.erase(what)
+		piles[what] = p
+	p.ware = ware
+	p.node = node
+	p.full = full_
+	return p
+
+
+func piled(what: String) -> int:
+	return PLENTY if not counts or not piles.has(what) else floori(piles[what].left + 0.01)
+
+
+## how full it looks
+func share(what: String) -> float:
+	return 1.0 if not counts or not piles.has(what) else piles[what].left / piles[what].full
+
+
+func gives_out(what: String, n := 1.0) -> void:
+	if counts and piles.has(what) and n != 0.0:
+		act("took", [what, float(n)])
+
+
+func _may_took(_who: int, what: String, n: float) -> bool:
+	return piles.has(what) and is_finite(n) and absf(n) < 100.0
+
+
+func _do_took(_who: int, what: String, n: float) -> void:
+	if piles.has(what):
+		piles[what].left = clampf(piles[what].left - n, 0.0, piles[what].full)
+
+
+func missing(what: String, lie: int) -> int:
+	var p: Pile = piles.get(what)
+	if p == null or not counts:
+		return 0
+	if not p.told and p.lay >= 0 and lie != p.lay:
+		gives_out(what, p.lay - lie)
+	p.told = false
+	p.lay = lie
+	return floori(p.left + 0.01) - lie
+
+
+func brought(what: String, n: int) -> void:
+	piles[what].lay += n
+
+
+## everything that this ware fills
+func piles_of(id: String) -> Array[Pile]:
+	var out: Array[Pile] = []
+	for p: Pile in piles.values():
+		if p.ware == id and is_instance_valid(p.node) and p.node.is_inside_tree():
+			out.append(p)
+	return out
+
+
+## the one of them that has the least, and that nobody carries about
+static func _emptiest(all: Array[Pile]) -> Pile:
+	var best: Pile = null
+	for p in all:
+		if (best == null or p.left / p.full < best.left / best.full) and (not p.node is Item or (p.node as Item).holders.is_empty() and (p.node as Item).carrier == null):
+			best = p
+	return best
+
+
 # ------------------------------------------------------------ by its name
 
 func pantry() -> Pantry:
@@ -159,6 +256,9 @@ func pantry() -> Pantry:
 
 ## a food of the pantry by its name there, or a sack, a jar or a bowl by its card's
 func place(id: String) -> Node3D:
+	var mine := piles_of(id)
+	if mine:
+		return mine[0].node
 	if is_set(id):
 		return vessels(id)[0] if vessels(id) else null
 	var p := pantry()
@@ -194,6 +294,11 @@ func vessels(id: String) -> Array[Item]:
 
 
 func has(id: String) -> float:
+	var mine := piles_of(id)
+	if mine and is_set(id):
+		return mine.reduce(func(a: float, p: Pile) -> float: return minf(a, p.left / p.full), 1.0)
+	if mine:
+		return mine.reduce(func(a: float, p: Pile) -> float: return a + p.left, 0.0)
 	if is_set(id):
 		return vessels(id).reduce(func(a: float, it: Item) -> float: return minf(a, left(it) / full(it)), 1.0)
 	var at_ := place(id)
@@ -205,6 +310,9 @@ func has(id: String) -> float:
 func most(id: String) -> float:
 	if is_set(id):
 		return 1.0
+	var mine := piles_of(id)
+	if mine:
+		return mine.reduce(func(a: float, p: Pile) -> float: return a + p.full, 0.0)
 	var at_ := place(id)
 	if at_ is Pantry.Crate:
 		return at_.left + at_.room()
@@ -217,6 +325,14 @@ func room(id: String) -> float:
 
 ## So many more of it. Only the host is asked. First into what has the least, for its size; what is too much stays in the last one
 func gets(id: String, n: float) -> void:
+	var mine := piles_of(id)
+	for p in mine:
+		var more := p.full * n if is_set(id) else minf(n, p.full - p.left)
+		if more > 0.0:
+			gives_out(piles.find_key(p), -more)
+		n -= 0.0 if is_set(id) else more
+	if mine:
+		return
 	if is_set(id):
 		for it in vessels(id):
 			adds(it, minf(n * full(it), full(it) - left(it)))
@@ -237,6 +353,11 @@ func gets(id: String, n: float) -> void:
 ## What it still `has` is what the emptiest of them has: 0.0 to 1.0
 static func is_set(id: String) -> bool:
 	return Worth.ware(id).has("brings")
+
+
+## and is it led along over a row of bowls? Else it is emptied like any bag
+func sweeps(id: String) -> bool:
+	return is_set(id) and piles_of(id).is_empty()
 
 
 ## is there enough of it that somebody may wish for a dish with it?
@@ -260,6 +381,10 @@ static func much(kind: String) -> float:
 func belongs_in(kind: String) -> Node3D:
 	if not counts or kind.begins_with("ware_"):
 		return null
+	var mine := piles_of(kind.trim_prefix(BAG))
+	if mine:
+		var p := _emptiest(mine) if kind.begins_with(BAG) or not Worth.vessel(kind) else null
+		return p.node if p and room(kind.trim_prefix(BAG)) - _way.get(kind, 0) >= (much(kind) * HALF if kind.begins_with(BAG) else 1.0) else null
 	if not kind.begins_with(BAG):
 		var c := pantry().crate(kind) if pantry() else null
 		return c if c and c.room() > int(_way.get(kind, 0)) else null
@@ -289,10 +414,9 @@ func _ask_sends(id: int, kind: String) -> void:
 
 func _sends(who: int, id: int, kind: String) -> void:
 	var t := kitchen.thing(id) as Trug
-	var c := belongs_in(kind) as Pantry.Crate
-	if t == null or t.worn != who or c == null:
+	if t == null or t.worn != who or belongs_in(kind) == null:
 		return
-	var n := mini(mini(HANDFUL, c.room() - int(_way.get(kind, 0))), t.things.filter(func(e: Dictionary) -> bool: return e.kind == kind).size())
+	var n := mini(mini(HANDFUL, int(room(kind)) - int(_way.get(kind, 0))), t.things.filter(func(e: Dictionary) -> bool: return e.kind == kind).size())
 	if n > 0:
 		act("homewards", [id, kind, n])
 
@@ -304,11 +428,11 @@ func _may_homewards(_who: int, _id: int, _kind: String, _n: int) -> bool:
 func _do_homewards(_who: int, id: int, kind: String, n: int) -> void:
 	var t := kitchen.thing(id) as Trug
 	var c := pantry().crate(kind)
-	for i in n if t and c else 0:
+	for i in n if t and place(kind) else 0:
 		var e := t.pop(kind)
 		if e.is_empty():
 			return
-		var k: int = c.left + int(_way.get(kind, 0)) if c.counted else i
+		var k: int = c.left + int(_way.get(kind, 0)) if c and c.counted else i
 		_way[kind] = int(_way.get(kind, 0)) + 1
 		Toss.at(kitchen).go(kind, t.global_transform * t.place(e), _lies_at.bind(kind, k), i * 0.045, _is_home.bind(kind))
 
@@ -317,7 +441,7 @@ func _do_homewards(_who: int, id: int, kind: String, n: int) -> void:
 func _lies_at(kind: String, k: int) -> Variant:
 	var c := pantry().crate(kind) if pantry() else null
 	if c == null:
-		return null
+		return place(kind).global_transform if place(kind) else null
 	return c.global_transform * c.heap.at[clampi(k, 0, c.heap.size() - 1)] if c.heap else c.places[posmod(k, c.places.size())]
 
 
@@ -325,11 +449,10 @@ func _is_home(kind: String) -> void:
 	_way[kind] = int(_way[kind]) - 1
 	if _way[kind] <= 0:
 		_way.erase(kind)
-	var c := pantry().crate(kind) if pantry() else null
-	if c:
-		Sfx.play(Cards.all[kind].get("sound", "soft"), c.global_position, 0.3, randf_range(0.9, 1.1))
+	if place(kind):
+		Sfx.play(Cards.all[kind].get("sound", "soft"), place(kind).global_position, 0.3, randf_range(0.9, 1.1))
 		if kitchen.host():
-			pantry().gets(kind, 1)
+			gets(kind, 1)
 
 
 ## paid, and between a basket and its crate just now: kind -> how many. For the save, see Market.keep()
@@ -361,7 +484,7 @@ func _do_opens(_who: int, id: int) -> void:
 	it.set_meta("open", true)
 	if it.has_method("runs_empty"):
 		it.call("runs_empty")
-	_open[id] = [SWEEP if is_set(it.kind.trim_prefix(BAG)) else POURS, it.kind.trim_prefix(BAG), belongs_in(it.kind), 0]
+	_open[id] = [SWEEP if sweeps(it.kind.trim_prefix(BAG)) else POURS, it.kind.trim_prefix(BAG), belongs_in(it.kind), 0]
 	_over[id] = {}
 
 
@@ -393,7 +516,7 @@ func _pours(dt: float) -> void:
 		var o: Array = _open[id]
 		var it := kitchen.thing(id)
 		o[0] -= dt
-		if is_set(o[1]):
+		if sweeps(o[1]):
 			_sweeps(it, id, o, dt)
 		elif kitchen.host():                                   # a part of it at a time: one sees it rise
 			while o[3] < STEPS and (o[0] <= POURS * (1.0 - (o[3] + 1.0) / STEPS) or it == null):
@@ -406,8 +529,10 @@ func _pours(dt: float) -> void:
 			if it == null or o[0] < -4.0:
 				_open.erase(id)
 				_over.erase(id)
-		elif is_set(o[1]):
+		elif sweeps(o[1]):
 			pass
+		elif o[0] > 0.0 and is_instance_valid(o[2]) and piles_of(o[1]):       # the station knows best how that looks
+			o[2].call("gets_pieces", it.global_transform * mouth(it), dt)
 		elif o[0] > 0.0 and is_instance_valid(o[2]) and o[2] is Item:
 			_trickles(it, o[2], o[1], dt)
 		elif o[0] > 0.0 and is_instance_valid(o[2]) and floori(o[0] / POURS * STEPS) != floori((o[0] + dt) / POURS * STEPS):
@@ -504,12 +629,29 @@ func keep() -> Dictionary:
 	for it in kitchen.items:
 		if runs_out(it) and not it.kind.begins_with("ware_"):
 			out["%s %d" % [it.kind, it.id]] = snappedf(left(it), 0.1)
-	return {left = out}
+	return {left = out, piles = _piles_now()}
+
+
+func _piles_now() -> Dictionary:
+	var out := _later.duplicate()
+	for what: String in piles:
+		out[what] = snappedf(piles[what].left, 0.01)
+	return out
+
+
+func _piles_are(w: Dictionary) -> void:
+	for what: String in w:
+		if piles.has(what):
+			piles[what].left = clampf(float(w[what]), 0.0, piles[what].full)
+			piles[what].told = true
+		else:
+			_later[what] = float(w[what])
 
 
 func kept(w: Dictionary) -> void:
 	if not counts:
 		return
+	_piles_are(w.get("piles", {}))
 	for k: String in w.get("left", {}):
 		var it := kitchen.thing(int(k.get_slice(" ", 1)))
 		if it and it.kind == k.get_slice(" ", 0) and runs_out(it):
@@ -537,9 +679,14 @@ func _sets(it: Item, much: float) -> void:
 
 
 func pack() -> Dictionary:
-	return {level = level.duplicate(), empty = empty.duplicate()}
+	return {level = level.duplicate(), empty = empty.duplicate(), piles = _piles_now()}
 
 
 func unpack(w: Dictionary) -> void:
 	level = w.get("level", {}).duplicate()
 	empty = w.get("empty", {}).duplicate()
+	_later.clear()
+	for what: String in piles:                               # a new cart, and nobody has said anything about this one
+		piles[what].left = piles[what].first
+		piles[what].told = true
+	_piles_are(w.get("piles", {}))

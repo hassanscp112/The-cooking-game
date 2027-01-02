@@ -2,7 +2,7 @@
 
 Sheep, goat, calf, two chickens, a duck and a turkey lie raw on a straw cart (`cart.gd`, place `animal_cart`). One carries one to the spit, where it turns with
 the bar and roasts from the skin inwards, or to the bench with the cleaver (`bench.gd`, place `animal_bench`). As many hang side by side as the bar has room
-for, up to four birds. Raw or roasted, the cleaver takes them apart, and every part is a food like any other then. After 25 seconds another one lies on the cart.
+for, up to four birds. Raw or roasted, the cleaver takes them apart, and every part is a food like any other then. After 25 seconds another one lies on the cart; on a journey only when somebody has bought one (`stock/README.md`).
 
 | File | What |
 |---|---|

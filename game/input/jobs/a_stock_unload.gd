@@ -288,7 +288,7 @@ func _turns() -> void:
 ## A box for many bowls: where they stand in a row, and from which end to begin
 func _lines_up() -> void:
 	_rows.clear()
-	if not is_instance_valid(_to) or not Stock.is_set(_kind.trim_prefix(Stock.BAG)):
+	if not is_instance_valid(_to) or not _st.sweeps(_kind.trim_prefix(Stock.BAG)):
 		return
 	for v in _st.vessels(_kind.trim_prefix(Stock.BAG)):
 		if v.holders.is_empty() and v.global_position.distance_to(_to.global_position) < 1.5:

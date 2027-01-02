@@ -36,7 +36,7 @@ static func make(place_: String, id_: String, root: Node3D, spot: Transform3D, t
 		s.room = root
 	if s.pile.is_empty():
 		s.pile.append(top if top != Transform3D() else spot)
-	var all := s.pile.size() if list else 1 if Worth.ware(id_).has("gift") or Worth.ware(id_).has("cut") else s.lot * TALL
+	var all := s.pile.size() if list else 1 if Worth.tagged(id_) or Worth.ware(id_).has("cut") else s.lot * TALL
 	s.most = maxi(all - all % s.lot, mini(all, s.lot))      # only whole lots: nobody pays for a kilo and gets one tomato
 	s.left = s.most
 	return s
@@ -52,6 +52,8 @@ static func in_box(place_: String, id_: String, spot: Transform3D, half := BOX) 
 	s.lot = Worth.pieces(id_)
 	for l: Array in GoodsCart.lies([s.kind], half):
 		s.pile.append(spot * (l[1] as Transform3D))
+	if Worth.tagged(id_):                                    # one tag, and it leans against the back of the box
+		s.pile.assign([spot * Transform3D(Basis(Vector3.RIGHT, -0.50), Vector3(0.0, 0.072, -0.060))])
 	var all := s.pile.size()
 	s.most = maxi(all - all % s.lot, s.lot)
 	s.left = s.most

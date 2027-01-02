@@ -18,6 +18,7 @@ var _i := 1                      # the place on it
 var _what := "leaf"
 var _dish: Item
 var _bowl: Item
+var _back_to := ""               # out of which dish the one in the hand is, as long as it isn't on the board
 var _own: Item                   # a boiled onion in the other hand
 var _peeled := {}                # onion -> shells it has given
 var _w: Wrap                     # what it is about
@@ -73,7 +74,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	_ahead = _next_for(b, _i)
 	_what = "onion" if _own else from if from else _last
-	_dish = _own if _own else hit.collider if from else _d.leaves_for(b, "leaf_dish" if _what == "leaf" else "veg_basket")
+	_dish = _own if _own else hit.collider if from else _d.leaves_for(b, _what)
+	if _dish == null and _ahead == "lay":                    # the leaves are gone, but there are still onions
+		for other: String in ["leaf", "cup", "onion"]:
+			if _dish == null:
+				_what = other
+				_dish = _d.leaves_for(b, other)
 	_bowl = _d.filling_for(b)
 	if _ahead == "lay" and _dish == null or _ahead == "fill" and _bowl == null:
 		return null
@@ -114,7 +120,7 @@ func _then() -> String:
 		_what = _last
 		if _what == "onion" and f.other().held is Food:
 			_own = f.other().held
-		_dish = _own if is_instance_valid(_own) else _d.leaves_for(_on, "leaf_dish" if _what == "leaf" else "veg_basket")
+		_dish = _own if is_instance_valid(_own) else _d.leaves_for(_on, _what)
 		if _dish == null or _what == "onion" and _own == null and _dish.kind != "veg_basket":
 			return ""
 	if next == "pack":
@@ -285,11 +291,15 @@ func _lay(_dt: float) -> void:
 			if _p >= 0.31:
 				_did = 1
 				_d.tell_hand([h.number, "wrap" if cup else "leaf", _w.pack(), from])
+				_back_to = "" if _own else _what
+				if _back_to:
+					_d.took(_what)
 				Sfx.buzz(6)
 		1:
 			_squeeze(h, 0.40)
 			if _p >= (0.79 if cup else 0.74):
 				_did = 2
+				_back_to = ""
 				_d.tell(_on, "lay", [_i, _w.seed, _w.kind, _side, h.number])
 				if _own and is_instance_valid(_own):
 					_peel()
@@ -610,6 +620,9 @@ func undo() -> void:
 					_d.tell(_on, "back", [_i, h.number, _side])
 				else:
 					_d.tell_hand([h.number])
+	if _back_to:                                             # it lies in its dish again
+		_d.took(_back_to, -1)
+	_back_to = ""
 	_step = ""
 	_leave()
 

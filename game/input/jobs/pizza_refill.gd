@@ -37,12 +37,17 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_t += dt / SECS
 	var h := f.hand().held as Handful
 	if h and was < 0.5 and _t >= 0.5:
-		h.become(_tub.kind, INF)
-		(f.cook.kitchen.get_node("Pizzas") as Pizzas).say_handful(h)
+		var p := f.cook.kitchen.get_node("Pizzas") as Pizzas
+		if h.fresh():
+			p._gives(h.kind, -h.left / h.full())                 # its rest goes back, also where nothing else is in that tub any more
+		var there := p._of(_tub) + (h.left / h.full() if h.kind == _tub.kind else 0.0)
+		h.become(_tub.kind, minf(there, 1.0) * float(Strewn.KINDS[_tub.kind].full))
+		p._gives(_tub.kind, minf(there, 1.0))
+		p.say_handful(h)
 		Sfx.play("soft", h.global_position, 0.4, 0.9)
 		Sfx.buzz(8)
-	var p := _tub.global_position + Vector3.UP * (0.085 + 0.11 * absf(cos(PI * clampf(_t, 0.0, 1.0))))
-	return Transform3D(f._turned(p, false), p)
+	var at := _tub.global_position + Vector3.UP * (0.085 + 0.11 * absf(cos(PI * clampf(_t, 0.0, 1.0))))
+	return Transform3D(f._turned(at, false), at)
 
 
 func busy() -> bool:
