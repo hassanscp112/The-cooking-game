@@ -484,9 +484,9 @@ func _process(dt: float) -> void:
 			mounting = minf(1.0, mounting + dt / 0.95)
 			keys = Vector2.ZERO
 		keys = _turns_back(keys)
-		var y := mount.yaw
+		var y := mount.means
 		mount.step(keys, fast, _whoa, dt)
-		yaw = wrapf(yaw + angle_difference(y, mount.yaw), -PI, PI)
+		yaw = wrapf(yaw + angle_difference(y, mount.means), -PI, PI)               # the eyes stay on the way, while the horse goes round a trunk
 		me = mount.at
 		feet = land.floor_at(me.x, me.y)
 		if _whoa and absf(mount.v) < 2.4:

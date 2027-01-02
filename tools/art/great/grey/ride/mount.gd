@@ -12,7 +12,8 @@ const BRAKE := 7.5
 const EAGER := 4.5
 const NIMBLE := 7.0
 const SHOULDERS := 0.65
-const BENDS := [0.04, 0.09, 0.16, 0.25, 0.36, 0.50]
+const LOOKS := 8.5                                            # so far ahead it sees what stands in its way, metres,
+const ROUND := [0.14, 0.28, 0.45, 0.65, 0.90, 1.2, 1.6, 2.2]      # and so far it turns aside for it, radians
 const WADES := 0.9                                            # deeper than that it doesn't go
 const STEEP := 0.95                                           # and no steeper than that
 
@@ -25,6 +26,8 @@ var _push := 0.0
 var _trunks := PackedVector3Array()
 var _asked := Vector2.INF
 var stuck := 0.0
+var _steps_back := 0.0                                        # its nose is against something: so long it still steps back
+var means := 0.0                                              # where the rider wants to go. Round a tree it leaves that way, and comes back to it
 var _stand := 0.0                                            # how high it stands now
 
 
@@ -34,11 +37,11 @@ func ahead(a := yaw) -> Vector2:
 
 ## so much room is there, less than 0: something stands here
 func room(p: Vector2) -> float:
-	if _asked.distance_squared_to(p) > 36.0:
+	if _asked.distance_squared_to(p) > 320.0:
 		_asked = at
 		_stand = land.floor_at(at.x, at.y)
 		_trunks = land.trunks(at.x, at.y, 20.0)
-	var r: float = land.walls(p.x, p.y)
+	var r: float = minf(land.walls(p.x, p.y), 50.0)             # never endless: one takes the difference of two
 	for t in _trunks:
 		r = minf(r, Vector2(t.x - p.x, t.y - p.y).length() - t.z)
 	var d: Array = land.deck(p.x, p.y)
@@ -51,13 +54,15 @@ func room(p: Vector2) -> float:
 	return r
 
 
-func _free(k: float, far: float) -> float:
+## how far it comes if it turns aside by `off` from where it looks, as sharply as it can, and then goes straight
+func _free(off: float, far: float, rate: float) -> float:
 	var p := at + ahead() * 0.8
 	var a := yaw
+	var to := yaw + off
 	var d := 0.0
 	while d < far:
-		var s := minf(0.5, far - d + 0.01)
-		a += k * s
+		var s := 0.5
+		a = move_toward(a, to, rate * s)
 		p += ahead(a) * s
 		d += s
 		if room(p) < SHOULDERS + 0.08:
@@ -77,40 +82,56 @@ func step(keys: Vector2, fast: bool, whoa: bool, dt: float) -> void:
 	elif whoa:
 		brake = BRAKE
 	_asked = at
-	_trunks = land.trunks(at.x, at.y, 20.0)
+	_trunks = land.trunks(at.x, at.y, 18.0)
 	_stand = land.floor_at(at.x, at.y)
 	var most := minf(TURN, ASIDE / maxf(absf(v), 0.1))
 	var turn := -keys.x * most
 	var up := _rise(at, ahead())
 	if want > 0.0 and up > 0.25:                                # uphill it gets slower
 		want *= clampf(1.0 - (up - 0.25) * 1.2, 0.3, 1.0)
-	if want > 0.0 or v > 0.3:
-		var q := maxf(absf(v), 1.2)
-		var far := clampf(v * v / (2.0 * BRAKE) + 1.6, 1.8, 11.0)
-		var k := turn / q
-		var got := _free(k, far)
+	if keys.x != 0.0 or want <= 0.0:
+		means = yaw
+	elif absf(angle_difference(yaw, means)) > 1.3:              # so far aside that it is a new way
+		means = yaw + 1.3 * signf(angle_difference(yaw, means))
+	if want > 0.0:
+		var q := maxf(absf(v), 1.6)
+		var rate := minf(TURN, ASIDE / q) / q                    # radians a metre
+		var aim := angle_difference(yaw, means) if keys.x == 0.0 else clampf(-keys.x * most * 0.45, -0.9, 0.9)
+		var far := maxf(LOOKS, v * v / (1.2 * BRAKE) + 2.5)
+		var got := _free(aim, far, rate)
+		var to := aim
 		if got < far:
-			var best := got
-			var to := k
 			var cost := far - got
-			var hold := lerpf(3.0, 9.0, clampf((q - 1.2) / 4.0, 0.0, 1.0))
-			for e: float in BENDS:
+			for e: float in ROUND:
 				for side: float in [1.0, -1.0]:
-					var t := clampf(k + e * side, -1.4 * most / q, 1.4 * most / q)
-					var r := _free(t, far)
-					var c := far - r + absf(t - k) * hold
+					var r := _free(aim + e * side, far, rate)
+					var c := far - r + e * 2.2 + (0.5 if side * turning < -0.1 else 0.0)      # and it doesn't dither between left and right
 					if c < cost - 0.01:
 						cost = c
-						best = r
-						to = t
-				if best >= far:
+						got = r
+						to = aim + e * side
+				if cost < e * 2.2 + 1.0:                          # all that is wider costs more
 					break
-			turn = to * q
-			if best < far:
-				var may := sqrt(2.0 * BRAKE * maxf(0.0, best - 0.2))
-				if may < want:
-					want = may
-					brake = clampf(v * v / maxf(0.15, 2.0 * best), BRAKE, 16.0)
+		if got < far or keys.x == 0.0:
+			turn = clampf(to * 4.0, -most, most)
+		if got < far:
+			var may := maxf(1.3 if got > 0.4 else 0.0, sqrt(2.0 * BRAKE * 0.6 * maxf(0.0, got - 0.4)))
+			if may < want:
+				want = may
+				brake = BRAKE
+			if got < 0.5:                                         # right before it: turn on the spot
+				turn = most * (signf(to) if to != 0.0 else 1.0)
+	if keys.y < -0.3 and absf(v) < 0.3:
+		stuck += dt
+		if stuck > 0.35:
+			stuck = 0.0
+			_steps_back = 0.9
+	elif _steps_back <= 0.0:
+		stuck = 0.0
+	if _steps_back > 0.0:
+		_steps_back = 0.0 if keys.y >= -0.3 else _steps_back - dt
+		want = -BACKS
+		brake = BRAKE
 	turning += (turn - turning) * (1.0 - exp(-NIMBLE * dt))
 	if absf(turning) < 0.01 and turn == 0.0:
 		turning = 0.0
@@ -142,7 +163,6 @@ func _goes(dt: float) -> void:
 	var d := ahead()
 	at += d * v * dt
 	if v == 0.0 and turning == 0.0:
-		stuck = 0.0
 		return
 	var before := _tight(p, a)
 	var now := _tight(at, yaw)
@@ -164,14 +184,12 @@ func _goes(dt: float) -> void:
 		yaw = a if now < -0.05 else yaw
 		v = 0.0
 		_push = 0.0
-		stuck += dt
-	else:
-		stuck = 0.0
 
 
 func stands(p: Vector2, a: float) -> void:
 	at = p
 	yaw = a
+	means = a
 	v = 0.0
 	turning = 0.0
 	_push = 0.0

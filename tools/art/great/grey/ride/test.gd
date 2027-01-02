@@ -3,6 +3,7 @@ extends Node
 ##   road fast|slow [back]   rides the whole road by the same keys a player has
 ##   spots              200 places on foot, 80 on the horse: does anybody fall through, hang, stand in a tree or in a wall?
 ##   pops DIR X Z YAW    what changes in a still picture while the land is drawn for somebody galloping by, two pictures 1/60 s apart each time: see tools/world_test/pops.py
+##   keys               every key once, and riding over each edge of the land
 ##   film DIR FROM TO    the film of one minute, pictures FROM to TO of it (30 a second), so that several can be taken at once
 ##   shot FILE.json     pictures: [{file, at: [x, z], yaw, pitch, high (over the ground), hour, trees, foot (walk, no horse), size}]
 var main: Node
@@ -276,4 +277,104 @@ func film() -> void:
 			else:
 				await get_tree().process_frame
 			n += 1
+	get_tree().quit()
+
+
+func _key(k: int, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k as Key
+	e.keycode = k as Key
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _hits(k: int) -> void:
+	_key(k, true)
+	await _frames(2)
+	_key(k, false)
+	await _frames(2)
+
+
+## every key a player has, in the order of a short visit
+func keys() -> void:
+	await _frames(5)
+	for n in 6:
+		await _hits(KEY_1 + n)
+		print("KEY ", n + 1, " -> ", main.last, " ", main.me, " off it %.1f m" % main.me.distance_to(main.places[n][0]))
+	await _hits(KEY_1)
+	_key(KEY_W, true)
+	await _frames(90)
+	print("KEY W 3 s: %.1f m, %.1f m/s" % [main.ridden, main.mount.v])
+	_key(KEY_SHIFT, true)
+	await _frames(60)
+	print("KEY Shift 2 s: %.1f m, %.1f m/s" % [main.ridden, main.mount.v])
+	_key(KEY_SHIFT, false)
+	_key(KEY_W, false)
+	await _hits(KEY_E)
+	await _frames(90)
+	print("KEY E: riding ", main.riding, ", from the horse %.1f m" % main.me.distance_to(main.mount.at))
+	_key(KEY_S, true)
+	await _frames(60)
+	_key(KEY_S, false)
+	print("KEY S on foot 2 s: from the horse %.1f m" % main.me.distance_to(main.mount.at))
+	await _hits(KEY_E)
+	print("KEY E far away: riding ", main.riding, ", horse now %.1f m off: " % main.me.distance_to(main.mount.at), main._say.text)
+	await _hits(KEY_E)
+	await _frames(45)
+	print("KEY E: riding ", main.riding, ", up ", main.mounting)
+	for k in 3:
+		await _hits(KEY_L)
+		print("KEY L -> ", main._say.text)
+	await _hits(KEY_T)
+	await _frames(40)
+	print("KEY T -> trees ", main._cull)
+	await _hits(KEY_T)
+	for k in 3:
+		await _hits(KEY_P)
+		print("KEY P -> ", main._say.text)
+	# over the edge: west from the village
+	for d: Array in [[Vector2(40, 2000), PI / 2], [Vector2(40, 3328), PI / 2], [Vector2(6610, 2804), -PI / 2], [Vector2(860, 40), 0.0], [Vector2(2160, 6610), PI]]:
+		d[0] = main._free_spot(d[0])
+		main.mount.stands(d[0], d[1])
+		main.me = d[0]
+		_key(KEY_W, true)
+		_key(KEY_SHIFT, true)
+		var most := 0.0
+		var said := ""
+		for f in 2400:
+			if main._said > 0.0 and "ends" in main._say.text:
+				said = main._say.text
+			await get_tree().process_frame
+			most = maxf(most, maxf(maxf(-main.me.x, main.me.x - 6656.0), maxf(-main.me.y, main.me.y - 6656.0)))
+		print("EDGE from ", d[0], ": at most %.0f m over it, after 80 s at " % most, main.me, " ", said)
+	_key(KEY_W, false)
+	print("FILE ", main.land != null)
+	get_tree().quit()
+
+
+## straight through the wood with W alone, 40 s each time: how often does the horse come to a stop?
+func wood() -> void:
+	var l := RandomNumberGenerator.new()
+	l.seed = 9
+	main.auto = func() -> Array: return [Vector2(0, -1), args.size() > 1]
+	var stops := []
+	var far := 0.0
+	for k in 40:
+		var p := Vector2.ZERO
+		while p == Vector2.ZERO or main.land.deep(p.x, p.y) > 0.0 or not main._wooded(p):
+			p = Vector2(l.randf_range(400, 6200), l.randf_range(400, 6200))
+		p = main._free_spot(p)
+		main.mount.stands(p, l.randf_range(-PI, PI))
+		main.me = p
+		var still := 0.0
+		for f in 1200:
+			await get_tree().process_frame
+			if f > 60 and main.mount.v < 0.3:
+				still += 1.0 / 30.0
+		far += p.distance_to(main.me)
+		if still > 1.0:
+			var m: RefCounted = main.mount
+			var d: Vector2 = m.at + m.ahead() * 1.4
+			stops.append("%s %.0fs water %.1f rise %.2f room %.2f" % [main.me.round(), still, main.land.deep(d.x, d.y), m._rise(m.at, m.ahead()), m.room(d)])
+	print("WOOD 40 rides of 40 s, came %.0f m on average, stopped %d: " % [far / 40.0, stops.size()], "\n  ".join(stops))
 	get_tree().quit()
