@@ -80,7 +80,7 @@ void fragment() {
 	NORMAL = v;
 	vec3 f = mat3(INV_VIEW_MATRIX) * v;
 	float free = COLOR.r;
-	gate = sun_through(at) * mix(1.0, free, 0.4);
+	gate = under_crowns(at, CAMERA_POSITION_WORLD) * mix(1.0, free, 0.4);
 	ALBEDO = col;
 	float open = sky_at(at);
 	EMISSION = col * free * from_sky(f, open * (0.5 + 0.5 * free));
@@ -88,5 +88,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * gate * wood_sun;
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * leaked(ATTENUATION, gate) * wood_sun;
 }

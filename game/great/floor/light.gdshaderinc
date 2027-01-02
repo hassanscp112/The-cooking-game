@@ -48,6 +48,21 @@ float sun_through(vec3 at) {
 	return min(l, 1.0);
 }
 
+/// near the eye the crowns throw their own shade. The roof's picture is then only the small leaves between them, and takes over where that shade ends
+float under_crowns(vec3 at, vec3 eye) {
+	return mix(0.25, 0.0, smoothstep(30.0, 42.0, length(at - eye))) + mix(0.75, 1.0, smoothstep(30.0, 42.0, length(at - eye))) * sun_through(at);
+}
+
+/// a real crown has more small holes than its plain shape that throws the shade
+float leaked(float lit, float gate) {
+	return mix(max(gate - 0.25, 0.0) * 0.75, gate, lit);
+}
+
+/// trunks: none of that picture from near, in low sun it lies as stripes on them
+float under_crowns_up(vec3 at, vec3 eye) {
+	return mix(0.9, sun_through(at) * 0.6, smoothstep(30.0, 42.0, length(at - eye)));
+}
+
 float sky_at(vec3 at) {
 	float s = textureLod(spot, in_spot(at.xz), 0.0).r;
 	return mix(s, 1.0, smoothstep(6.0, 22.0, at.y - bed_at(at.xz).r));

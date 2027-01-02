@@ -1,7 +1,7 @@
 // The leaves of the moss: the same cushion drawn LAYERS times, each a little further out with fewer and fewer tips left. So its edge against the
 // light is soft and deep and one can look into it, as into fur. What is farther than some metres has fewer of them and ends dot by dot.
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled, cull_back, shadows_disabled;
+render_mode diffuse_lambert, specular_disabled, cull_back;
 #include "light.gdshaderinc"
 uniform sampler2D coat : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform float layers = 9.0;
@@ -84,7 +84,7 @@ void fragment() {
 	col *= mix(vec3(1.0), vec3(0.98, 1.20, 0.80), bright);
 	float free = mix(0.35, 1.0, free_);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + vec3(0.0, 0.3, 0.0)));
-	gate = sun_through(at) * mix(0.35, 1.0, up);
+	gate = under_crowns(at, CAMERA_POSITION_WORLD) * mix(0.35, 1.0, up);
 	ALBEDO = col;
 	EMISSION = col * free * from_sky(face, sky_at(at));
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
@@ -92,5 +92,5 @@ void fragment() {
 
 void light() {
 	float l = dot(NORMAL, LIGHT);
-	DIFFUSE_LIGHT += clamp(l * 0.75 + 0.25, 0.0, 1.0) * ATTENUATION * gate * wood_sun;
+	DIFFUSE_LIGHT += clamp(l * 0.75 + 0.25, 0.0, 1.0) * leaked(ATTENUATION, gate) * wood_sun;
 }

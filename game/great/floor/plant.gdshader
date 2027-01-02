@@ -114,6 +114,9 @@ void fragment() {
 	if (roof > 0.5) {
 		col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.66) * vec3(1.0, 0.92, 0.97);
 	}
+	if (through > 0.85 && roof < 0.5) {
+		col *= mix(0.55, 1.0, smoothstep(0.6, 1.3, wood_up.g));                           // the eye sees little green when the light goes
+	}
 	col = wetted(col, gives > 1.5 ? 0.9 : 0.25);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
 	float free = COLOR.r;
@@ -121,13 +124,13 @@ void fragment() {
 	if (gives > 1.5) {
 		free *= low_;
 	}
-	gate = (roof > 0.5 ? 0.55 * smoothstep(0.35, 0.62, textureLod(gaps, at.xz / 5.0 + at.y * 0.07, 0.0).g) : sun_through(at)) * mix(0.55, 1.0, min(free, 1.0));
+	gate = (roof > 0.5 ? 0.55 * smoothstep(0.35, 0.62, textureLod(gaps, at.xz / 5.0 + at.y * 0.07, 0.0).g) : under_crowns(at, CAMERA_POSITION_WORLD)) * mix(0.55, 1.0, min(free, 1.0));
 	ALBEDO = col;
 	EMISSION = col * (0.35 + 0.65 * free) * from_sky(normalize(face + vec3(0.0, 0.8, 0.0)), min(open + 0.12, 1.0));
 	if (roof > 0.5) {
 		EMISSION += col * vec3(0.84, 0.86, 0.56) * wood_up * 0.30 * max(-face.y * 0.5 + 0.5, 0.0);      // the sky behind shines through
 	} else if (through > 0.85 && COLOR.a > 0.5) {
-		EMISSION += col * vec3(0.84, 0.92, 0.50) * wood_up * (0.12 + 0.30 * open) * smoothstep(0.25, -0.45, face.y);      // and through a young tree's leaves seen from below
+		EMISSION += col * vec3(0.84, 0.92, 0.50) * wood_up * min(wood_up.g, 1.0) * (0.12 + 0.30 * open) * smoothstep(0.25, -0.45, face.y);      // and through a young tree's leaves seen from below
 	}
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }
@@ -136,5 +139,5 @@ void light() {
 	float l = dot(NORMAL, LIGHT);
 	vec3 front = vec3(clamp(l, 0.0, 1.0));
 	vec3 back = clamp(-l, 0.0, 1.0) * through * vec3(1.25, 1.35, 0.55);
-	DIFFUSE_LIGHT += (front + back) * ATTENUATION * gate * wood_sun;
+	DIFFUSE_LIGHT += (front + back) * leaked(ATTENUATION, gate) * wood_sun;
 }

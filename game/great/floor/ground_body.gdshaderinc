@@ -125,7 +125,7 @@ void fragment() {
 	vec3 face = normalize(side + vec3(bump.x, 0.0, bump.y) * 1.1 * exp(-d * 0.05));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
 	float open = free_.y * (0.35 + 0.65 * free_.x);
-	gate = sun_through(at);
+	gate = under_crowns(at, CAMERA_POSITION_WORLD);
 	ALBEDO = col;
 	vec3 shine = vec3(0.0);
 	if (soaked > 0.1) {
@@ -137,5 +137,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * gate * wood_sun;
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * leaked(ATTENUATION, gate) * wood_sun;
 }

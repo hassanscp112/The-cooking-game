@@ -46,12 +46,17 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - Trees far out: old ones apart, some of middle age between, the young in groups of one age; one real gap (GAP in land.py). Boughs are laid out of the grown beech's own sprays; leaves in even rows left and right look like fir.
 - A tree's top must sit in leaves, and the crown must follow the bow of its trunk: a bare top with one bough through it draws a cross on the sky.
 
+## Light
+- The day is 21 August (LEANS 12): sun up at 5.1, down at 18.9, as weather-at-the-camp.json says. Then a warm west until 20.3, then a moon three days before full, highest at 22.5. Nights are never black: Hassan wants them "a little less dark / its not horror after all".
+- To 30 m crowns throw their own shade (the far shape's leaves), from 42 m on the roof's picture does; `leaked()` lets a little through, as real crowns do. Trunks near by take nothing of the picture, in low sun it lay on them as stripes.
+- trees.gd lets sprays down that float over a crown (`_settled`), and draws the shade's trunk in by 17 cm (SLIM).
+
 ## Measured (no graphics card here)
-- Triangles plus those for the shade, draws, at 11:00: dark part 1.17 + .19 M, 560; camp 1.30 + .17, 510; brook 1.42 + .26, 620; fallen tree 1.43 + .20, 600; ford 1.54 + .21, 720; hollow 1.61 + .34, 650; light part 1.78 + .46 (.58 in the evening), 620. The goal (1.5 M together, under 500 draws) is met only in the dark part and at the camp, and there not in draws.
+- Triangles plus those for the shade of crowns and all, draws, at 12 random spots: 1.14 to 1.63 M + .38 to .55 M (none at dusk), 380 to 680. Light part about 1.8 M before its shade. The goal (1.5 M together, under 500 draws) is not met by day.
 - A gallop of 12.5 m/s, three rides of 12 s, drawing left out: middle picture 2 to 4 ms, slowest in a hundred 7.5 ms, slowest 12 ms; the fine floor was always there in time. A leap takes about a second.
 
 ## Not good yet
 - Never run on a graphics card or on real Windows. The dots of changing shapes were looked at in stills only, not while moving.
-- The crown throws no shade of its own on the floor, sun spots come from a picture; in low sun they make stripes on pale trunks. Deep water is dull.
+- Deep water is dull. Water and the beams in the mist still ask the roof's picture, not the crowns' own shade.
 - Only one grown oak and three grown beeches, so they come again. Toadstools are few. No horse to see. Sounds never heard by ear.
 - Nothing stays pressed where one walked.

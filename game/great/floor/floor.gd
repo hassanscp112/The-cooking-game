@@ -14,17 +14,23 @@ const NEAR_LOADS := 52.0                                     # a tile's own floo
 const FAR_LOADS := 210.0                                     # and its trees and plain ground
 const FORGET := 14.0
 const NORTH := 46.7                                          # degrees: where the land lies in world 8
-const LEANS := 5.0                                           # how high the sun stands over the equator on 10 September
+const LEANS := 12.0                                          # how high the sun stands over the equator on 21 August: up at 5.1, down at 18.9 (weather-at-the-camp.json)
 ## one row an hour: the sky's light from above and from below, the sun, the air and its glow, how far one sees, mist near the ground and its height, beams
 const HOURS := [
-	{at = 5.4, up = [0.47, 0.57, 0.67], down = [0.25, 0.25, 0.25], sun = [0., 0., 0.], air = [.20, .25, .28], glow = [.05, .03, .01], far = 42., mist = .70, top = 2.6, beams = 0.},
-	{at = 6.9, up = [0.98, 1.06, 1.05], down = [0.49, 0.44, 0.37], sun = [3.6, 2.2, 1.1], air = [.36, .40, .37], glow = [.40, .23, .10], far = 48., mist = .50, top = 2.8, beams = .34},
+	{at = 0.0, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.62, 0.84, 1.20], air = [0.055, 0.100, 0.170], glow = [.02, .03, .05], far = 62., mist = .16, top = 1.1, beams = .10},
+	{at = 3.0, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.45, 0.60, 0.85], air = [0.055, 0.100, 0.170], glow = [.01, .02, .03], far = 58., mist = .25, top = 1.3, beams = .08},
+	{at = 3.9, up = [0.806, 0.941, 1.142], down = [0.470, 0.482, 0.526], sun = [0., 0., 0.], air = [0.110, 0.150, 0.210], glow = [0., 0., 0.], far = 54., mist = .36, top = 1.6, beams = 0.},
+	{at = 4.9, up = [1.064, 1.142, 1.176], down = [0.582, 0.538, 0.493], sun = [0., 0., 0.], air = [.22, .25, .28], glow = [.22, .12, .06], far = 50., mist = .45, top = 2.0, beams = 0.},
+	{at = 6.4, up = [0.98, 1.06, 1.05], down = [0.49, 0.44, 0.37], sun = [3.6, 2.2, 1.1], air = [.36, .40, .37], glow = [.40, .23, .10], far = 48., mist = .50, top = 2.8, beams = .34},
 	{at = 9.0, up = [1.36, 1.47, 1.36], down = [0.68, 0.62, 0.47], sun = [3.9, 3.1, 2.0], air = [.31, .38, .30], glow = [.17, .14, .07], far = 74., mist = .10, top = 2.0, beams = .13},
 	{at = 12.0, up = [1.52, 1.66, 1.46], down = [0.77, 0.71, 0.50], sun = [3.8, 3.35, 2.45], air = [.31, .39, .28], glow = [.06, .06, .03], far = 88., mist = .0, top = 2., beams = .05},
 	{at = 15.5, up = [1.38, 1.46, 1.24], down = [0.74, 0.64, 0.43], sun = [4.0, 3.1, 1.85], air = [.32, .36, .24], glow = [.14, .11, .04], far = 80., mist = .0, top = 2., beams = .08},
-	{at = 17.6, up = [1.03, 0.98, 0.84], down = [0.58, 0.46, 0.32], sun = [4.6, 2.4, .90], air = [.33, .27, .17], glow = [.42, .20, .05], far = 66., mist = .04, top = 2., beams = .24},
-	{at = 18.5, up = [0.64, 0.67, 0.73], down = [0.34, 0.29, 0.23], sun = [1.3, .52, .2], air = [.23, .22, .22], glow = [.26, .10, .03], far = 55., mist = .10, top = 2., beams = .1},
-	{at = 19.6, up = [0.33, 0.44, 0.54], down = [0.19, 0.18, 0.18], sun = [0., 0., 0.], air = [.09, .13, .16], glow = [0., 0., 0.], far = 44., mist = .22, top = 2.2, beams = 0.},
+	{at = 18.0, up = [1.03, 0.98, 0.84], down = [0.58, 0.46, 0.32], sun = [4.6, 2.4, .90], air = [.33, .27, .17], glow = [.42, .20, .05], far = 66., mist = .04, top = 2., beams = .24},
+	{at = 18.8, up = [1.29, 1.20, 1.13], down = [0.80, 0.63, 0.46], sun = [1.5, .62, .24], air = [0.320, 0.270, 0.210], glow = [0.520, 0.230, 0.060], far = 64., mist = .06, top = 1.6, beams = .12},
+	{at = 19.5, up = [1.34, 1.30, 1.37], down = [0.86, 0.70, 0.59], sun = [0., 0., 0.], air = [.26, .225, .215], glow = [0.500, 0.200, 0.060], far = 62., mist = .10, top = 1.4, beams = 0.},
+	{at = 20.3, up = [1.03, 1.16, 1.43], down = [0.62, 0.61, 0.66], sun = [0., 0., 0.], air = [0.100, 0.130, 0.190], glow = [0.060, 0.030, 0.020], far = 62., mist = .13, top = 1.2, beams = 0.},
+	{at = 21.3, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.58, 0.79, 1.13], air = [0.055, 0.100, 0.170], glow = [.02, .03, .05], far = 62., mist = .15, top = 1.1, beams = .10},
+	{at = 24.0, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.62, 0.84, 1.20], air = [0.055, 0.100, 0.170], glow = [.02, .03, .05], far = 62., mist = .16, top = 1.1, beams = .10},
 ]
 var hour := 9.5
 var wet := 0.0
@@ -171,7 +177,7 @@ func _ready() -> void:
 	_beams = _sheet("beams", 120)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 32.0
+	sun.directional_shadow_max_distance = 46.0
 	sun.directional_shadow_split_1 = 0.08
 	sun.directional_shadow_split_2 = 0.22
 	sun.directional_shadow_split_3 = 0.5
@@ -552,11 +558,11 @@ func _look_up(p: Vector2) -> Color:
 	return _over.get_pixel(clampi(int(q.x), 0, n - 1), clampi(int(q.y), 0, n - 1))
 
 
-## towards the sun at an hour of 10 September, sun time: at 12 it stands highest, in the south (+z)
-static func to_sun(h: float) -> Vector3:
+## towards the sun at an hour of 21 August, sun time: at 12 it stands highest, in the south (+z). leans: the moon has its own
+static func to_sun(h: float, leans := LEANS) -> Vector3:
 	var a := (h - 12.0) * PI / 12.0
 	var n := deg_to_rad(NORTH)
-	var s := deg_to_rad(LEANS)
+	var s := deg_to_rad(leans)
 	return Vector3(-cos(s) * sin(a), sin(n) * sin(s) + cos(n) * cos(s) * cos(a), sin(n) * cos(s) * cos(a) - cos(n) * sin(s)).normalized()
 
 
@@ -569,7 +575,8 @@ func show_hour() -> void:
 	var t := clampf(inverse_lerp(a.at, b.at, hour), 0.0, 1.0)
 	var v := func(k: String) -> Vector3: return Vector3(a[k][0], a[k][1], a[k][2]).lerp(Vector3(b[k][0], b[k][1], b[k][2]), t)
 	var f := func(k: String) -> float: return lerpf(a[k], b[k], t)
-	var to := to_sun(hour)
+	var night := hour > 20.3 or hour < 3.9                     # then the moon throws the shade: three days before it is full, highest at half past ten
+	var to := to_sun(hour - 10.5, 2.0) if night else to_sun(hour)
 	var dull := 1.0 - 0.94 * smoothstep(0.0, 0.25, rain)      # no sun while it rains
 	var g := RenderingServer
 	g.global_shader_parameter_set("wood_sun_to", to)

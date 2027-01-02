@@ -45,5 +45,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += vec3(max(dot(NORMAL, LIGHT), 0.0)) * ATTENUATION * wood_sun * 0.42 * glow_;
+	DIFFUSE_LIGHT += vec3(max(dot(NORMAL, LIGHT), 0.0)) * mix(0.65, 1.0, ATTENUATION) * wood_sun * 0.42 * glow_;
 }

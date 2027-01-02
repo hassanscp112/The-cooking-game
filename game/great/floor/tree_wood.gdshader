@@ -65,7 +65,7 @@ void fragment() {
 	ALBEDO = col;
 	n = normalize(stands * n);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
-	gate = sun_through(at) * mix(0.7, 1.0, free);
+	gate = under_crowns_up(at, CAMERA_POSITION_WORLD) * mix(0.7, 1.0, free);
 	EMISSION = col * from_sky(n, sky_at(at)) * free;
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

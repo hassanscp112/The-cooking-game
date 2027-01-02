@@ -1,9 +1,9 @@
 extends Control
 ## To walk and ride through the first forest, 200 x 200 m round its camp. WASD and mouse, Shift fast, Q on the horse's back and off it, C crouch, X sit, Space hop,
-## 1 to 4 the hour, T lets the hour run, R rain, 5 to 0 places, P measures the speed.
+## 1 to 4 and N the hour, T lets the hour run, R rain, 5 to 0 places, P measures the speed.
 ##   walk.tscn -- OUT_DIR : walks by itself and takes pictures (the check)
 const EYE := [1.65, 0.95, 0.72]                              # standing, crouching, sitting
-const TIMES := [7.1, 11.0, 17.6, 19.1]
+const TIMES := [6.6, 11.0, 18.0, 19.3]
 const RIDES := 2.35                                         # the eye on horseback
 const STOPS := [["the brook", 1.5, -5.5, PI], ["the camp's place", 32.0, -40.0, 0.55], ["the dark part", 79.0, -148.0, 2.3], ["the light part", 75.0, 4.0, -0.75], ["the wet hollow", 48.0, -88.0, 0.2], ["the ford", -25.0, -36.0, 1.95]]      # keys 5 to 0: where, which way
 var pix := PixelView.new()
@@ -145,6 +145,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
 				var k: Array = STOPS[(e.physical_keycode - KEY_5) if e.physical_keycode != KEY_0 else 5]
 				leap(k[1], k[2], k[3])
+			KEY_N:
+				wood.hour = 22.5
+				wood.show_hour()
 			KEY_Q:
 				rides = not rides
 				pose = 0
@@ -169,7 +172,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					fall = 3.4
 
 
-const PLACES := [[1.5, -6.0, PI, -0.12, 11.0], [79.0, -148.0, 2.3, -0.05, 11.0], [75.0, 4.0, -0.75, -0.05, 17.6], [48.0, -88.0, 0.2, -0.10, 7.1], [32.0, -40.0, 0.55, -0.05, 11.0]]      # where, which way, hour
+const PLACES := [[1.5, -6.0, PI, -0.12, 11.0], [79.0, -148.0, 2.3, -0.05, 11.0], [75.0, 4.0, -0.75, -0.05, 18.0], [48.0, -88.0, 0.2, -0.10, 6.6], [32.0, -40.0, 0.55, -0.05, 11.0]]      # where, which way, hour
 var measuring := false
 
 
@@ -275,13 +278,12 @@ func _process(dt: float) -> void:
 	wood.see(cam)
 	if runs:
 		wood.hour += dt * 0.12
-		if wood.hour > 19.6:
-			wood.hour = 5.4
+		wood.hour = fmod(wood.hour, 24.0)
 	wood.rain = move_toward(wood.rain, float(raining), dt * 0.25)
 	wood.wet = move_toward(wood.wet, float(raining), dt * (0.14 if raining else 0.008))      # wet fast, dry slowly
 	if runs or (wood.rain > 0.0 and wood.rain < 1.0) or not raining:
 		wood.show_hour()
-	var day := smoothstep(5.2, 6.6, wood.hour) * (1.0 - smoothstep(18.2, 19.4, wood.hour))
+	var day := smoothstep(4.4, 6.0, wood.hour) * (1.0 - smoothstep(18.7, 19.9, wood.hour))
 	heard -= dt
 	if heard <= 0.0:                                           # how near the water is: looked for now and then
 		heard = 0.4
@@ -296,7 +298,7 @@ func _process(dt: float) -> void:
 	_loud("wind", 0.16 + 0.1 * wood.rain, dt)
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain), dt)
 	_loud("rain", wood.rain * 0.5, dt)
-	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   T time runs   R rain\nP measures the speed, about 50 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%02d:%02d   %d pictures a second" % [int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), Engine.get_frames_per_second()]
+	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R rain\nP measures the speed, about 50 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%02d:%02d   %d pictures a second" % [int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), Engine.get_frames_per_second()]
 
 
 ## a foot comes down: the loose leaves give way there, and it is heard

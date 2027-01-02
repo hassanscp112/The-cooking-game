@@ -8,11 +8,11 @@ const KINDS := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "be
 const PICTURED := 7                                          # so many of them have a picture
 const SOONER := [1.0, 1.0, 1.0, 1.0, 0.75, 0.9, 1.0, 0.55, 0.4]      # small ones get plain nearer to the eye
 const STEPS := [[8.5, 11.5], [25.0, 32.0], [62.0, 78.0]]      # metres: fine to plain, plain to far, far to picture
-const SLIM := [0.07, 0.07, 0.07, 0.07, 0.015, 0.07, 0.07, 0.0, 0.0]
+const SLIM := [0.17, 0.17, 0.17, 0.17, 0.03, 0.17, 0.17, 0.0, 0.0]      # what throws the shade is drawn in, or its flat sides lie as dark planks on the fine trunk
 const ENDS := 260.0
 const ROW := 20                                              # numbers a tree
 const HALF := 11.4                                           # from a square's middle to its corner
-var shade := 36.0                                            # so far away a trunk still throws its shade
+var shade := 50.0                                            # so far away a tree still throws its shade
 var counted := {}
 var _crowds := []                                            # [kind][way]: the nodes that draw it. Ways: fine, plain, far, near shade, farther shade
 var _pictures: MultiMeshInstance3D
@@ -28,12 +28,13 @@ func make(paint: Callable, coat: Texture2D) -> void:
 		var tree: String = KINDS[k].get_slice("_", 0)
 		var s: float = SOONER[k]
 		var ways := []
+		var settled := {}
 		for way in 5:
 			var got := []
-			for part: String in ["wood", "leaves"]:
-				var l: int = [0, 1, 2, 1, 2][way]
+			for part: String in ["wood", "leaves"]:                  # the crowns throw their own shade too
+				var l: int = [0, 1, 2, 1 if part == "wood" else 2, 2][way]      # a crown's shade needs no finer one
 				var found: MeshInstance3D = all.find_child("%s_%d" % [part, l], true, false)
-				if found == null or (way > 2 and part == "leaves"):
+				if found == null:
 					continue
 				var m: ShaderMaterial
 				if part == "wood":
@@ -46,6 +47,10 @@ func make(paint: Callable, coat: Texture2D) -> void:
 					var from: Array = STEPS[way - 1] if way else [-2.0, -1.0]
 					var f := s if way else 1.0
 					m.set_shader_parameter("reach", Vector4(from[0] * f, from[1] * f, STEPS[way][0] * s, STEPS[way][1] * s))
+				if part == "leaves" and l:
+					if not settled.has(l):
+						settled[l] = _settled(found.mesh)
+					found.mesh = settled[l]
 				var n := _crowd(found.mesh, m)
 				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if way > 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				got.append(n)
@@ -58,6 +63,50 @@ func make(paint: Callable, coat: Texture2D) -> void:
 	forms.resize(12)
 	_pictures = _crowd(QuadMesh.new(), paint.call("tree_picture", {sheet = load(DIR + "pictures.png"), sheet_way = load(DIR + "pictures_way.png"), forms = forms, reach = Vector4(STEPS[2][0], STEPS[2][1], 1e6, 2e6)}))
 	_pictures.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## In the plainer shapes some of the highest sprays have lost the twig they sat on and float over the crown: lets each down onto what lies under it
+func _settled(mesh: Mesh) -> ArrayMesh:
+	var a := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var spray := {}                                            # corner: its spray, which is a list of corners
+	for i in range(0, index.size(), 3):
+		var own: Array = spray.get(index[i], spray.get(index[i + 1], spray.get(index[i + 2], [])))
+		for k in 3:
+			if not spray.has(index[i + k]):
+				spray[index[i + k]] = own
+				own.append(index[i + k])
+	var all := []
+	var seen := {}
+	for c: int in spray:
+		var first: int = spray[c][0]
+		if not seen.has(first):
+			seen[first] = true
+			var mid := Vector3.ZERO
+			for o: int in spray[c]:
+				mid += v[o]
+			all.append([mid / spray[c].size(), spray[c]])
+	all.sort_custom(func(x: Array, y: Array) -> bool: return x[0].y < y[0].y)
+	for i in range(all.size() * 3 / 5, all.size()):
+		var near := Vector3.INF
+		var best := INF
+		for k in i:
+			var to: Vector3 = all[k][0] - all[i][0]
+			var d := Vector3(to.x, to.y * 2.5, to.z).length_squared()      # what floats is mostly too high, so height counts more
+			if d < best:
+				best = d
+				near = to
+		var d := sqrt(best)
+		if d > 1.3:
+			var go := near * (1.0 - 1.3 / d)
+			all[i][0] += go
+			for o: int in all[i][1]:
+				v[o] += go
+	a[Mesh.ARRAY_VERTEX] = v
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
 
 
 func _crowd(mesh: Mesh, m: ShaderMaterial) -> MultiMeshInstance3D:
@@ -135,7 +184,7 @@ func look(eye: Vector3, to: Vector3, half: float) -> void:
 					if e > (STEPS[1][0] - 1.6) * s and e < (STEPS[2][1] + 1.6) * s:
 						lists[k][2].append_array(row)
 				if e < shade * s:
-					lists[k][3 if e < 14.0 * s else 4].append_array(row)
+					lists[k][3 if e < 20.0 * s else 4].append_array(row)
 	counted = {fine = 0, plain = 0, far = 0, picture = far.size() / ROW, squares = _squares.size()}
 	for k in KINDS.size():
 		counted.fine += lists[k][0].size() / ROW
