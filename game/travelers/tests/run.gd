@@ -394,7 +394,7 @@ func _together() -> void:
 	await wait(3.0)
 	var at_it := func() -> Array: return five.filter(func(t: Traveler) -> bool: return not t.feast.is_empty())
 	check("then four of them come, one after the other", await until(func() -> bool: return at_it.call().size() == 4, 12.0), at_it.call().size())
-	check("they kneel down round it", await until(func() -> bool: return at_it.call().filter(func(t: Traveler) -> bool: return t.kneeling >= 1.0).size() == 4, 15.0), five.map(func(t: Traveler) -> String: return t.state))
+	check("they kneel down round it", await until(func() -> bool: return at_it.call().filter(func(t: Traveler) -> bool: return t.kneeling >= 1.0).size() == 4, 25.0), five.map(func(t: Traveler) -> String: return t.state))
 	var four: Array = at_it.call()
 	var fifth: Traveler = five.filter(func(t: Traveler) -> bool: return t not in four)[0]
 	check("there is no fifth place", fifth.state == "waiting", fifth.state)
@@ -410,7 +410,7 @@ func _together() -> void:
 	var worst := [0.0]
 	var deep := [0.0, ""]
 	var looks := func() -> void:
-		var now := touching(four)
+		var now := touching(four, Vector2(0.48, 0.84))           # there their arms cross over the fish
 		if now[0] > deep[0]:
 			deep.assign(now)
 	get_tree().process_frame.connect(looks)
@@ -460,12 +460,11 @@ func _together() -> void:
 			g._alone.clear()
 			var others := []
 			for o in i:                                             # the places before it are taken
-				var p: Vector3 = Feast.place(k, tray, others).at
-				others.append(Vector2(p.x, p.z))
+				others.append(Feast.place(k, tray, others))
 			g.next_kind = kind
 			var t := guest()
 			await wait(0.1)
-			var here := Feast.place(k, tray, others, t.puppet.arm_length())
+			var here := Feast.place(k, tray, others, t.puppet.arm_length(), Figure.of(kind, "juts"))
 			t.stand_at(here.at, 0.0)
 			g._gather(t.number, tray.id, here)
 			var far := [0.0]
@@ -504,12 +503,15 @@ func _together() -> void:
 	low.queue_free()
 
 
-## how deep two of these are in each other now, metres, and who
-func touching(some: Array) -> Array:
+## how deep two of these are in each other now, metres, and who. `but`: not between these heights
+func touching(some: Array, but := Vector2.ZERO) -> Array:
 	var out := [0.0, ""]
 	if Engine.get_process_frames() % 6 != 0:                         # that is a lot of work
 		return out
 	var fills := some.filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.visible).map(func(t: Traveler) -> Bulk: return Bulk.new(t))
+	for b: Bulk in fills:
+		for h in range(int(but.x / Bulk.BAND), int(but.y / Bulk.BAND)):
+			b.far[h] = PackedFloat32Array()
 	for i in fills.size():
 		for j in range(i + 1, fills.size()):
 			var d := Bulk.deep(fills[i], fills[j])

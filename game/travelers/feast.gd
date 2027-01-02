@@ -12,7 +12,8 @@ class_name Feast
 const MOST := 4
 const HANDFULS := 6                        # after the first one
 const FROM_EDGE := 0.33                    # the middle of whoever kneels there, from the edge of the table
-const APART := 0.74                         # elbow to elbow: nobody reaches through anybody
+const APART := 0.76                         # elbow to elbow: nobody reaches through anybody
+const JUTS := 0.50                         # so far from everybody's middle is a light on a long tip
 const CLOSER := 0.12                       # a child stands so much nearer, on its own two feet
 const SHORT := 0.44                        # arms, metres
 const LOW := 0.80                          # a table lower than that is knelt at
@@ -56,9 +57,9 @@ static func hands_at(kitchen: Kitchen, tray: Item) -> bool:
 	return false
 
 
-## The best free place round it: {at, yaw, edge: how far the table is before it, low: it kneels}. {}: there is none. `taken`: where others are,
-## `arm`: how long its arms are
-static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0) -> Dictionary:
+## The best free place round it: {at, yaw, edge: how far the table is before it, low: it kneels, juts}. {}: there is none. `taken`: the places
+## of the others, `arm`: how long its arms are, `juts`: see figure.gd
+static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0, juts := 0.0) -> Dictionary:
 	var c := Vector2(tray.global_position.x, tray.global_position.z)
 	var t := kitchen.table_at(c)
 	var q := t.mine(c)
@@ -69,21 +70,34 @@ static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0) -> Dic
 		var across := Vector2(n.y, n.x).abs()
 		var out := t.half.dot(n.abs()) + FROM_EDGE
 		var wide := t.half.dot(across) - 0.08
-		for i in range(-4, 5):
-			var p := t.out(n * out + across * clampf(q.dot(across) + i * 0.17, -wide, wide))
+		var two := wide >= APART * 0.5 and wide < APART                                    # two fit there, if the first one isn't in the middle
+		for i in range(-4, 7 if two else 5):
+			var along := clampf(q.dot(across) + i * 0.17, -wide, wide) if i < 5 else (i - 5.5) * (APART + 0.01)
+			var p := t.out(n * out + across * along)
 			var far := p.distance_to(c)
+			if two and absf(along) < APART * 0.5 and arm > SHORT:
+				far += 0.35
 			if p.distance_to(fire) < t.at.distance_to(fire) and arm > SHORT:             # there the cook looks after the next fish. But it
 				far += 0.30                                                               # is near the food, and some have short arms
 			if far >= least or p.distance_to(c) > 1.0 or not Paths.open(p, FROM_EDGE - 0.06):
 				continue
-			if taken.any(func(o: Vector2) -> bool: return o.distance_to(p) < APART):
+			var ahead := (t.out(t.mine(p) - n) - p).normalized() + (c - p).normalized()        # half to the table, half to the food
+			var here := {at = Vector3(p.x, 0, p.y), yaw = Body.yaw_to(Vector3(ahead.x, 0, ahead.y)), edge = FROM_EDGE, low = t.top < LOW, juts = juts}
+			if not taken.all(_beside_it.bind(here)):
 				continue
 			if kitchen.cooks.values().any(func(k: Cook) -> bool: return Vector2(k.head.x, k.head.z).distance_to(p) < APART):
 				continue
 			least = far
-			var ahead := (t.out(t.mine(p) - n) - p).normalized() + (c - p).normalized()        # half to the table, half to the food
-			best = {at = Vector3(p.x, 0, p.y), yaw = Body.yaw_to(Vector3(ahead.x, 0, ahead.y)), edge = FROM_EDGE, low = t.top < LOW}
+			best = here
 	return best
+
+
+## both have room, also for a light that hangs out over the table on a long tip
+static func _beside_it(a: Dictionary, b: Dictionary) -> bool:
+	if a.at.distance_to(b.at) < APART:
+		return false
+	var tips := [a, b].map(func(o: Dictionary) -> Vector3: return o.at + Body.dir(o.yaw) * float(o.get("juts", 0.0)))
+	return Geometry3D.get_closest_point_to_segment(b.at, a.at, tips[0]).distance_to(b.at) > JUTS and Geometry3D.get_closest_point_to_segment(a.at, b.at, tips[1]).distance_to(a.at) > JUTS
 
 
 # ------------------------------------------------------------ what a traveler does there
@@ -91,7 +105,7 @@ static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0) -> Dic
 static func come(t: Traveler, tray: Item, at: Dictionary, what: Callable) -> void:
 	var run := t.new_run()
 	t.state = "gathering"
-	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low}
+	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low, at = at.at}
 	t.breath = 1.0
 	t.lean = Vector3.ZERO
 	t.tilt = Vector3.ZERO
@@ -123,7 +137,7 @@ static func _down(t: Traveler, run: int) -> bool:
 ## at once, for a friend who comes later
 static func there(t: Traveler, tray: Item, at: Dictionary, what: Callable) -> void:
 	t.new_run()
-	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low}
+	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low, at = at.at}
 	t.how = "share"
 	t.ware = Ware.of(tray)
 	t.stand_at(at.at, at.yaw)

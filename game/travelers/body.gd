@@ -60,6 +60,7 @@ var _sway := Soft.new(Vector3.ZERO, 2.2, 0.6)
 var _head := Soft.new(Vector3.ZERO, 1.8, 0.56)       # pitch, yaw, roll in its own space
 var _shrug := Soft.new(Vector2.ZERO, 2.2, 0.45)
 var _swing := Soft.new(Vector2.ZERO, 1.6, 0.42)       # hanging arms
+var looks_round := 1.25                    # so far its head turns after something, radians
 var lean := Vector3.ZERO                   # what the acting adds: x forward, y turn, z to its right
 var shift := Vector3.ZERO                  # hips
 var stoop := 0.0                           # a very tall one bends its knees so much under the cart's roof, metres
@@ -614,6 +615,7 @@ func frame(dt: float) -> void:
 		var p: Variant = look.call()
 		if p is Vector3:
 			gaze = _towards(p, "head")
+			gaze.y = clampf(gaze.y, -looks_round, looks_round)
 	gaze += tilt + Vector3(0.012 * air, 0.05 * cos(ph) * firm, 0)
 	var g: Vector3 = _head.follow(gaze, dt) if dt > 0.0 else gaze
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)

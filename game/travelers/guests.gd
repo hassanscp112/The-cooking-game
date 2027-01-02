@@ -432,7 +432,7 @@ func _gathers(n: int, trays: Array[Item]) -> bool:
 		var there := _meals.values().filter(func(m: Dictionary) -> bool: return m.get("tray", -1) == it.id)
 		if there.size() >= Feast.MOST or there.is_empty() and _clock - float(_alone.get(it.id, _clock)) < Feast.ALONE:
 			continue
-		var at := Feast.place(kitchen, it, there.map(func(m: Dictionary) -> Vector2: return Vector2(m.place.at.x, m.place.at.z)), who[n].puppet.arm_length())
+		var at := Feast.place(kitchen, it, there.map(func(m: Dictionary) -> Dictionary: return m.place), who[n].puppet.arm_length(), Figure.of(who[n].kind, "juts"))
 		if at and who[n] is Little:                              # stands close to a low table, and can't have anything from a high one
 			at = {at = at.at + Body.dir(at.yaw) * Feast.CLOSER, yaw = at.yaw, edge = at.edge - Feast.CLOSER, low = false} if at.low else {}
 		if at:

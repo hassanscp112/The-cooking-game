@@ -189,9 +189,9 @@ var _seen := -1.0
 var _all_size := 0
 
 
-## beside others who look the same way: on its seat, or at the counter
+## beside others who look the same way: on its seat, round a tray with them, or at the counter
 func _seated(t: Traveler, p: Vector2) -> bool:
-	return p.y < Traveler.BEFORE + UP_TO and absf(p.x) < ENDS + 0.2 or t.seat_spot and p.distance_to(Vector2(t.seat_spot.at.x, t.seat_spot.at.z)) < BY_SEAT
+	return p.y < Traveler.BEFORE + UP_TO and absf(p.x) < ENDS + 0.2 or t.feast and p.distance_to(Vector2(t.feast.at.x, t.feast.at.z)) < BY_SEAT or t.seat_spot and p.distance_to(Vector2(t.seat_spot.at.x, t.seat_spot.at.z)) < BY_SEAT
 
 
 ## how far the middles of these two have to be apart when they are there
@@ -228,6 +228,7 @@ func walk(t: Traveler, points: Array, facing: float, x := INF, live := Callable(
 
 ## it stands at the counter already: can it reach that from there without another one's arms in its way?
 func reaches(t: Traveler, x: float) -> bool:
+	_drop()
 	if absf(t.spot.z - Traveler.BEFORE) > 0.06 or absf(t.spot.x - x) > REACH or t.walking():
 		return false
 	if _before(t, {x = x, since = -INF}, clock) != t.spot:
@@ -294,15 +295,7 @@ func _bumps(t: Traveler) -> bool:
 
 func tick(dt: float) -> void:
 	clock += dt
-	for t: Variant in trips.keys():
-		if not is_instance_valid(t) or t._way == null:
-			trips.erase(t)
-	for t: Variant in wishes.keys():
-		if not is_instance_valid(t) or not t.visible and t.state == "away":
-			wishes.erase(t)
-	for t: Variant in arms.keys():
-		if not is_instance_valid(t):
-			arms.erase(t)
+	_drop()
 	_mind_stuck(dt)
 	var work := 2                                             # ways in one picture of the game, no more
 	for t: Traveler in trips.keys():
@@ -331,6 +324,19 @@ func tick(dt: float) -> void:
 		if clock - maxf(w.tried, w.aside) > PATIENCE and not trips.has(t) and not t.is_down() and not _in_peace(middle(t)):
 			w.aside = clock + PATIENCE                        # there it goes on looking
 			_steps_aside(t, w)
+
+
+## those who have gone, or have arrived
+func _drop() -> void:
+	for t: Variant in trips.keys():
+		if not is_instance_valid(t) or t._way == null:
+			trips.erase(t)
+	for t: Variant in wishes.keys():
+		if not is_instance_valid(t) or not t.visible and t.state == "away":
+			wishes.erase(t)
+	for t: Variant in arms.keys():
+		if not is_instance_valid(t):
+			arms.erase(t)
 
 
 ## Nobody may stand there for ever, whatever has happened: who has found no way for STUCK seconds makes itself thinner and thinner, until it fits through.
@@ -459,6 +465,7 @@ func _try(t: Traveler, w: Dictionary) -> bool:
 
 
 func _tries(t: Traveler, w: Dictionary) -> bool:
+	_drop()
 	plans += 1
 	w.next = clock + AGAIN
 	if _has_moved(w):
@@ -1092,6 +1099,7 @@ func _rank(t: Traveler, w: Dictionary) -> float:
 
 ## somebody waits for a place at the counter and could have this one's
 func is_wanted(t: Traveler) -> bool:
+	_drop()
 	for o: Traveler in wishes:
 		if o != t and wishes[o].x != INF and absf(wishes[o].x - t.spot.x) < 1.0 and not kin(t, o):
 			return true
@@ -1104,6 +1112,7 @@ func is_free(t: Traveler, x: float) -> bool:
 
 ## Whoever sits stays there as long as too many stand about already and wait for the counter
 func its_turn() -> bool:
+	_drop()
 	var n := 0
 	for o: Traveler in wishes:
 		n += int(wishes[o].x != INF and not o.is_down() and o.spot.z < 6.0)

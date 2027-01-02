@@ -83,7 +83,10 @@ var cup: Cup                               # its own, with some of the pot over 
 var pot_said := {}                         # and what it thinks of that: {face, good, kids}. From the host
 var _bowl_way := Way.new()
 var _turn := Basis()                       # how the bowl itself was turned when it got it: that stays, only its hands don't care
-var feast := {}                            # it eats from one big tray with others: {tray, food, edge, low}, see feast.gd
+var feast := {}:                           # it eats from one big tray with others: {tray, food, edge, low}, see feast.gd
+	set(v):
+		feast = v
+		looks_round = 0.30 if v and Figure.of(kind, "juts") > 0.0 else 1.25      # a light on a long tip stays over the table, not in its neighbour's face
 var given := false                         # out of a cook's hand, not from the counter
 var _plate := Way.new()                    # the saucer in its left hand, if there is one
 var _spoon_way := Way.new()
