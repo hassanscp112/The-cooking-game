@@ -23,6 +23,8 @@ var kitchen: Kitchen
 var all := {}                    # number -> Morsel
 var now := 0.0                   # seconds since the kitchen opened; not the clock, so that tests can run fast
 var dusting := Dusting.new()     # what was strewn on it, to be seen
+var crusts := Crusts.new()       # and what sticks to it all round: flour, batter, crumbs
+var _crusted := {}               # number -> what of it one has seen last
 var _new := {}                   # what the friends have not heard of
 var _tell := 0.0
 var _step := 0.0
@@ -43,6 +45,10 @@ func _ready() -> void:
 	dusting.name = "Dusting"
 	dusting.kitchen = kitchen
 	add_child(dusting)
+	crusts.name = "Crusts"
+	crusts.kitchen = kitchen
+	crusts.all = self
+	add_child(crusts)
 	kitchen.child_entered_tree.connect(_new_piece)
 	kitchen.stirred.connect(func(v: Item, _by: Item, turn: float) -> void:
 		if absf(turn) > 0.4:
@@ -168,7 +174,7 @@ func strew(on: Food, what: String, much: float, place: Vector3) -> void:
 ## how many millilitres it would drink now, lying in something, in so many seconds
 func thirst(it: Item, dt: float) -> float:
 	var l := Larder.line(it.kind)
-	if l.soaks <= 0.0:
+	if l.soaks <= 0.0 or not of(it).crust.is_empty():        # fat doesn't get through a crust
 		return 0.0
 	var most := grams(it) / 100.0 * float(l.soaks)
 	var left := most - Brew.amount_of(of(it).soaked)
@@ -186,7 +192,7 @@ func soak(it: Item, what: Dictionary) -> void:
 
 ## its own weight, without what it drank
 func grams(it: Item) -> float:
-	return it.mass * 1000.0
+	return it.mass * 1000.0 - (it.more if it is Egg or it is Curd else 0.0)      # the milk in a batter weighs something, too, but it counts as what it drank
 
 
 ## how hot the bottom of a pot without soup is, 0 to 1
@@ -208,7 +214,11 @@ func size(it: Item) -> float:
 
 
 func bite(it: Item) -> Dictionary:
-	return of(it).bite(it.kind, grams(it), size(it), now)
+	var b := of(it).bite(it.kind, grams(it), size(it), now)
+	if it.has_method("idea"):                                # what one would call it, see Spoken: a dumpling, a pancake
+		b.form = it.idea()
+	b.id = it.id                                             # so that nobody counts it twice, see cooking/one_dish.gd
+	return b
 
 
 # ---------------------------------------------------------------- by itself
@@ -237,6 +247,7 @@ func _in_pots(dt: float) -> void:
 	if soups == null:
 		return
 	var dry := _dry_pots(soups, dt)
+	Steaming.step(self, soups, dt)
 	for it in kitchen.items:
 		var body := _body(it)
 		if not body.afloat or it is Animal or body.inside == null or not soups.brews.has(body.inside.id) or dry.has(body.inside.id) or body.inside.card.has("pool"):      # a frying pan tells by itself
@@ -249,7 +260,8 @@ func _in_pots(dt: float) -> void:
 			continue
 		var m := _own(it)
 		m.done = Larder.cook(it.kind, m.done, thickness(it), hot, dt)
-		m.how = "pot"
+		if m.how in ["", "none", "pot"] or m.how == "steam" and m.done < 0.3 or b.amount() > 300.0:      # fried meat that lies in the sauce of a bowl stays fried
+			m.how = "pot"
 		m.gave = maxf(m.gave, float(Larder.line(it.kind).gives) * clampf(m.done, 0.0, 1.0))
 		_ages(it, m, hot, dt)
 		if it is Handful:
@@ -270,10 +282,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 	for v in soups._vessels:
 		if not is_instance_valid(v) or not soups.brews.has(v.id) or v.kind == "ladle" or v.card.has("pool"):
 			continue
-		var fire := soups.embers.under(v)
-		for p in kitchen.parts:
-			if p.has_method("heat_under"):
-				fire = maxf(fire, p.heat_under(v))
+		var fire := soups.fire_under(v)
 		var was: float = _iron.get(v.id, 0.0)
 		if fire <= 0.0 and was <= 0.0:
 			continue
@@ -283,7 +292,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 			continue
 		out[v.id] = true
 		_iron[v.id] = move_toward(was, fire * HOTTEST, dt * (WARMS if fire * HOTTEST > was else COOLS))
-		if not kitchen.host() or _iron[v.id] < 0.2:
+		if not kitchen.host() or _iron[v.id] < 0.2 or kitchen.ask("bakes", v):
 			continue
 		var oil := smoothstep(2.0, 12.0, b.amount())
 		var calm := smoothstep(4.0, 9.0, now - float(_stirred.get(v.id, -99.0)))
@@ -345,6 +354,11 @@ func _pay(v: Item, soups: Liquids, least := 2.5) -> void:
 
 func _show(it: Item) -> void:
 	var m := of(it)
+	if m.crust or _crusted.has(it.id):
+		var now_ := m.crust_look.a * 3.0 + m.crust_set + m.crust_rough + m.crust_wet + (0.0 if it is Food else m.brown * 2.0) + (10.0 if m.crust else 0.0)
+		if absf(now_ - float(_crusted.get(it.id, 0.0))) > 0.02:
+			_crusted[it.id] = now_
+			Crusts.show(it, m)
 	if m.brown > 0.0 and m.how in ["pan", "pot", "oven"] and not (it is Limb and m.how == "oven") and it.has_method("set_brown") and absf(m.brown - float(_tanned.get(it.id, 0.0))) > 0.01:
 		if not kitchen.parts.any(func(k: Node) -> bool: return k.has_method("in_pan") and k.in_pan(it.id) >= 0):      # the pan paints each side by itself
 			_tanned[it.id] = m.brown
@@ -362,7 +376,7 @@ func _show(it: Item) -> void:
 			all_round.fill(m.brown)
 			it.call("look", d, all_round)
 		else:
-			Nature.tan(it, m.brown, d if m.how == "pot" else 0.0)
+			Nature.tan(it, m.brown, d if m.how in ["pot", "steam"] else 0.0)
 	if absf(seen - float(_shown.get(it.id, 0.0))) < 0.01:
 		return
 	_shown[it.id] = seen
@@ -401,6 +415,8 @@ func _new_piece(n: Node) -> void:
 	all[n.id] = (all[from] as Morsel).cut(clampf(n.lump.volume / maxf(food.lump.volume, 1e-9), 0.0, 1.0))
 	_new[n.id] = true
 	_new[from] = true
+	if all[from].crust:
+		crusts._has[n.id] = true
 	_show(n)
 
 
@@ -414,6 +430,7 @@ func _say() -> void:
 			_tanned.erase(id)
 			_fitted.erase(id)
 			_dulled.erase(id)
+			_crusted.erase(id)
 	var out := {}
 	for id: int in _new:
 		if all.has(id):
@@ -452,7 +469,14 @@ func unpack(what: Dictionary) -> void:
 	dusting.unpack(what.get("dust", {}))
 	what.erase("dust")
 	_hear(what)
+	crusts._has.clear()
+	for id: int in all:
+		if all[id].crust:
+			crusts._has[id] = true
 	for it in kitchen.items:
+		if _crusted.has(it.id) and of(it).crust.is_empty():
+			_crusted.erase(it.id)
+			Crusts.show(it, of(it))
 		if it.has_method("set_cooked") and not all.has(it.id):
 			it.call("set_cooked", 0.0)
 			if it is Food:

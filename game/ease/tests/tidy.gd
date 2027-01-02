@@ -97,10 +97,25 @@ func _mess() -> void:
 	check("nothing is gone and nothing is new", before.keys().all(func(i: int) -> bool: return k.thing(i) != null) and before.size() == k.items.size(), [before.size(), k.items.size()])
 
 
+## wood on the counter with nothing on it: a bowl that leans on another one spills
+func _free_place() -> Vector3:
+	var all := PhysicsShapeQueryParameters3D.new()
+	all.shape = CylinderShape3D.new()
+	all.shape.radius = 0.12
+	all.shape.height = 0.10
+	for z in range(-50, 50, 5):
+		for x in range(-120, 120, 5):
+			var p := Vector3(x * 0.01, Kitchen.TOP, z * 0.01)
+			all.transform = Transform3D(Basis(), p + Vector3.UP * 0.062)
+			if k.get_world_3d().direct_space_state.intersect_shape(all, 1).is_empty():
+				return p + Vector3.UP * 0.005
+	return Vector3.INF
+
+
 ## what has something in it, or lies in something, stays where the cook put it
 func _in_use() -> void:
 	var bowl := thing("bowl", 2)
-	var at := Places.on_counter("bowl_1").origin + Vector3(0.14, 0, -0.10)
+	var at := _free_place()
 	var soups := k.get_node("Liquids") as Liquids
 	var lid := thing("lid")
 	var board := thing("board")

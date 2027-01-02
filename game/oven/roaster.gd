@@ -149,9 +149,14 @@ func _process(dt: float) -> void:
 			pieces.append_array((it as Animal).here())
 		elif takes(it):
 			pieces.append(it as Food)
+	for f: Variant in _in_bowls:
+		if is_instance_valid(f) and f.holders.is_empty():
+			pieces.append(f)
 	_count += dt
 	if _count > 0.4:
 		_count = 0.0
+		_in_bowls = in_bowls()
+		_gratins(0.4 * haste)
 		_sum(pieces)
 	_sizzle(dt)
 	for id: int in _last.keys():
@@ -175,6 +180,44 @@ func _process(dt: float) -> void:
 		var l := pieces[_told] as Limb
 		if l and l.crust.touched:
 			_say_crust.rpc(l.id, l.crust.pack(), l.seared)
+
+
+## what lies in a bowl or on a plate that somebody has put in here bakes as well
+func in_bowls() -> Array:
+	var out := []
+	for v in oven.standing():
+		if not v.card.has("pool"):                           # a pan looks after its own
+			for o in oven.kitchen.riders(v):
+				if o is Food and not o is Animal:
+					out.append(o)
+	return out
+
+
+## cheese, olives, corn that were strewn over it
+func _gratins(secs: float) -> void:
+	var all := Morsels.at(oven.kitchen)
+	if all == null or not oven.kitchen.host():
+		return
+	for v in oven.standing():
+		if v.card.has("pool"):
+			continue
+		for o in oven.kitchen.riders(v):
+			if o is Handful:
+				bake_loose(o, secs)
+			elif o is Dough and oven.hot > 0.3 and o.holders.is_empty() and not (o as Dough).taken() and o.linear_velocity.length() < 0.05:      # a sheet in a dish, a lid on a stew: food like all the rest in it
+				(oven.kitchen.get_node("Bakery/Turnovers") as Turnovers).let_in.call_deferred(o)
+
+
+func bake_loose(o: Handful, secs: float) -> void:
+	var all := Morsels.at(oven.kitchen)
+	var h := oven.heat_at(o.global_position + Vector3.UP * 0.01)
+	var was := all.of(o)
+	all.cook(o, h * COOKS, secs, "oven")
+	all.tell(o, {brown = Browning.brown(was.brown, h, 0.0 if was.melted > 0.9 else 0.5, secs * TANS * 2.4), heat = lerpf(was.heat(all.now), 95.0, 1.0 - exp(-secs / 25.0))})
+	all.tell(o, {black = smoothstep(Browning.DARK, Browning.COAL, all.of(o).brown)})
+
+
+var _in_bowls := []
 
 
 ## so many seconds in the heat, wherever it lies

@@ -144,15 +144,49 @@ func takes(v: Item) -> bool:
 
 
 ## every PC works this out for itself, see liquids.gd
-func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void:
+func pour_in(v: Item, what: Dictionary, degrees: float, place: Vector3) -> void:
 	var m := bed(v)
+	m.heats(Brew.amount_of(what), degrees)
 	var p := v.global_transform.affine_inverse() * place
 	for k: String in what:
 		if k[0] == "~":                                      # what was dissolved in it: salt stays salt
 			m.season({k.substr(1): float(what[k])})
+		elif k[0] == "%":                                    # what swam in it: flour nobody stirred in, lentils, flakes of egg
+			var kind := Brew.name_of(k)
+			if k == "%" + kind:
+				_falls_in(m, kind, float(what[k]), float(what.get(k + ".d", 0.0)) / maxf(float(what[k]), 0.01), p)
 		elif not k[0] in "@#":
 			m.pour_on(p.x, p.z, k, float(what[k]))
 	_worked[v.id] = [0.0, _since(v)]
+
+
+## Grains says: this heap of rice, flour or lentils fell in there. `h` as Lot.take gives it. Everybody works it out alike
+func grains_in(v: Item, h: Dictionary, place: Vector3) -> void:
+	var m := bed(v)
+	m.heats(Mash._sum(h.parts), h.get("heat", 20.0))
+	var p := v.global_transform.affine_inverse() * place
+	for k: String in h.parts:
+		if k[0] == "~":
+			m.season({k.substr(1): float(h.parts[k])})
+		else:
+			_falls_in(m, k, float(h.parts[k]), float(h.get("done", 0.0)), p)
+	for k: String in h.get("with", {}):
+		if Brew.KINDS.has(k):
+			m.pour_on(p.x, p.z, k, float(h.with[k]))
+	_worked[v.id] = [0.0, _since(v)]
+
+
+func _falls_in(m: Mash, food: String, grams: float, done: float, p: Vector3) -> void:
+	var kind: String = {chickpeas = "chickpea" if done > 0.5 else "chickpea_raw", beef = "meat", lump = "flour"}.get(food, food)
+	if grams < 0.01:
+		return
+	if Brew.KINDS.has(kind) and (kind in ["egg_white", "egg_yolk", "cream"] or not Crush.has(kind)):
+		m.pour_on(p.x, p.z, kind, grams)
+	elif Crush.has(kind):
+		if Crush.powder(kind):
+			m.powder(p.x, p.z, kind, grams)
+		else:
+			m.scatter(kind, grams, p, done, ceili(grams / float(Crush.line(kind).one)), int(grams * 7.0) + m.changes)
 
 
 # ---------------------------------------------------------------- bowls of whole spices
@@ -505,6 +539,8 @@ func _hear_burst(v: int, id: int, kind: String, grams: float, at: Vector3, done:
 
 func _burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: float, tastes: Dictionary, soaked: Dictionary, loose: int, seed_: int) -> void:
 	var shell := kitchen.thing(id).kind == "walnut"
+	if Morsels.at(kitchen):
+		beds[v].heats(grams, Morsels.at(kitchen).of(kitchen.thing(id)).heat(Morsels.at(kitchen).now))
 	kitchen.remove_item(id)
 	if shell:
 		_crack(v, grams, at, seed_)
@@ -635,7 +671,13 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 	var way := (to - from).normalized()
 	var far := from.distance_to(to)
 	var some := 0
-	for o: Variant in _loose(v):
+	var heap := _loose(v).filter(func(o: Variant) -> bool: return is_instance_valid(o) and not o.is_queued_for_deletion() and kitchen.thing(o.id) == o)
+	var grams := 0.0
+	var wet := m.volume() + Mash._sum(m.over)
+	for o: Item in heap:
+		grams += o.mass * 1000.0
+		wet += float(_coat.get(o.id, 0.0))
+	for o: Variant in heap:
 		if not is_instance_valid(o) or o.is_queued_for_deletion() or kitchen.thing(o.id) != o:
 			continue
 		var p: Vector3 = inv * o.global_position
@@ -656,7 +698,7 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 			o._clack = _rng.randf_range(0.3, 1.2)            # most of them land without a sound: a dozen at once are a din
 			o.linear_velocity = v.global_basis * Vector3(go.x, up, go.y)
 			o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 7.0
-		_dress(o, m, far)
+		_dress(o, m, far, wet / maxf(grams, 1.0))
 	if some:
 		m.among(to, Mash.SPOON * 1.8, _pile.bind(v))
 	if some:
@@ -676,9 +718,10 @@ func _pile(q: Vector2, v: Item) -> float:
 
 
 ## A little of what lies in the bowl sticks to it from now on. Everybody sees that, and the host keeps the numbers
-func _dress(o: Item, m: Mash, far: float) -> void:
+## `each`: millilitres there are for every gram of food in the bowl. What gets wet first leaves something for the rest
+func _dress(o: Item, m: Mash, far: float, each: float) -> void:
 	var g := o.mass * 1000.0
-	var room := g * 0.16 - float(_coat.get(o.id, 0.0))
+	var room := g * minf(0.16, each * 1.5) - float(_coat.get(o.id, 0.0))
 	if room <= 0.02:
 		return
 	var there := m.volume() + Mash._sum(m.over)
@@ -876,10 +919,11 @@ func _mark(v: Item, m: Mash) -> void:
 	elif ml > f[1] + 4.0:
 		f[0] = 0.0
 	f[1] = ml
-	var loose := Grains.at(kitchen)
-	if ml < 1.0 and loose and loose.ml(v) > 1.0:              # rice: that is for the grains to say
+	if ml < 1.0 and not Dish.of(kitchen, v).is_empty():       # rice, noodles, a fried egg: that is for their own parts to say
+		if Ware.eaten(v) == 1.0 and v.boss != 0:
+			v.remove_meta("eaten")
 		return
-	v.set_meta("eaten", f[0] if ml >= 1.0 else 0.0 if kitchen.riders(v).any(func(o: Item) -> bool: return o.card.get("food", false)) else 1.0)
+	v.set_meta("eaten", f[0] if ml >= 1.0 else 1.0)
 	if v.card.eaten == Cards.all[v.kind].eaten:               # what the fingers bring up has the colour of this plate's food
 		v.card = v.card.duplicate(true)
 	v.card.eaten.lump = m.colour().darkened(0.12)
@@ -893,6 +937,11 @@ func eats(thing: Item) -> Dictionary:
 	if m == null or m.empty():
 		return {}
 	var out := m.bites()
+	var thin := m.soft() - float(m.fine.get("salt", 0.0)) < 0.5 and Mash._sum(m.over) + Mash._sum(m.wets) > 1.0      # a sauce under something else, or alone
+	if thin:
+		out = out.filter(func(b: Dictionary) -> bool: return b.kind != "salt")
+		for b: Dictionary in out:
+			b.soaked = {}
 	var all := Morsels.at(kitchen)
 	var lies := 0.0
 	var soft_ := 0.0
@@ -901,9 +950,20 @@ func eats(thing: Item) -> Dictionary:
 			out.append(all.bite(o))
 			lies += limp(o) * o.mass
 			soft_ += o.mass
-	if out.is_empty():
+	var pours_ := Brew.new()
+	if thin:
+		pours_.add(m.over.merged({}), m.heat())
+		pours_.add(m.wets.merged({}), m.heat())
+		for k: String in m.tastes:
+			pours_.add({"~" + k: m.tastes[k]}, m.heat())
+		if m.fine.has("salt"):
+			pours_.add({"~salt": m.fine.salt}, m.heat())
+	if out.is_empty() and pours_.empty():
 		return {}
-	return {what = "cold", how = "none", cool = true, bites = out, colour = m.colour(), smooth = m.fineness(), runny = smoothstep(0.55, 0.85, m.runs()) if m.soft() > 0.0 else 0.0,
+	if not pours_.empty():
+		return {what = "cold" if m.heat() < 45.0 else "", how = "none", cool = m.heat() < 45.0, bites = out, brew = pours_}
+	var cold := m.heat() < 45.0
+	return {what = "cold" if cold else "", how = "none", cool = cold, bites = out, colour = m.colour(), smooth = m.fineness(), runny = smoothstep(0.55, 0.85, m.runs()) if m.soft() > 0.0 else 0.0,
 		split = m.split, stiff = m.seized(), bruised = m.bruised(), limp = lies / soft_ if soft_ > 0.0 else 0.0}
 
 
@@ -946,8 +1006,10 @@ func _mixed(w: Dictionary, m: Mash) -> Dictionary:
 	var soft_ := m.soft()
 	var fine: float = lerpf(0.4, 1.0, w.mill) * Mash._sum(w.mix) / maxf(all, 0.01) * (1.0 - whole / maxf(whole + soft_ + all, 0.01))
 	var bind := 0.0                                          # raw soaked chickpeas hold by themselves, cooked ones hardly
-	for k: String in ["chickpea_raw", "flour", "bulgur", "bread", "meat", "egg"]:
-		bind += float(w.mix.get(k, 0.0))
+	for k: String in w.mix:
+		bind += float(w.mix[k]) if k in ["chickpea_raw", "flour", "bulgur", "bread", "meat", "egg"] else float(w.mix[k]) * Clumps.sticks(Crush.larder(k), float(m.cooked.get(k, 0.0)), 0.0, fine) if k != "chickpea" else 0.0
+	for k: String in w.wets:
+		bind += float(w.wets[k]) * (1.5 if k in ["egg_white", "egg_yolk"] else 0.0)
 	var wet: float = w.wet
 	return {mix = mix, grams = Mash._sum(mix), salt = float(mix.get("salt", 0.0)), done = done, tastes = {}, fine = fine, wet = wet, colour = w.colour,
 		holds = smoothstep(0.30, 0.55, fine) * smoothstep(0.10, 0.22, wet) * (1.0 - smoothstep(0.46, 0.62, wet)) * lerpf(0.25, 1.0, smoothstep(0.25, 0.7, bind / maxf(all, 0.01)))}

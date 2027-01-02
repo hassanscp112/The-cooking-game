@@ -11,7 +11,7 @@ func _ready() -> void:
 	g.coming = false
 	await wait(0.5)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_twice, _bread]:
+	for c: Callable in [_twice, _bread, _anything]:
 		if only and c.get_method() not in only:
 			continue
 		await c.call()
@@ -69,3 +69,71 @@ func _bread() -> void:
 	var id2 := b.id
 	check("and eats it", await until(func() -> bool: return k.thing(id) == null, 90.0), [Ware.eaten(p)])
 	check("the bread, too", await until(func() -> bool: return k.thing(id2) == null, 30.0), k.thing(id2))
+
+
+## whatever can lie on a plate is a meal, and a traveler leaves nothing of it
+func _anything() -> void:
+	var p := k.thing(Plates.FIRST + Plates.MANY - 3)
+	var at := Vector3(0.05, Kitchen.TOP + 0.004, -0.20)       # not on the travelers' side yet
+	var grains := Grains.at(k)
+	var soups: Liquids = k.get_node("Liquids")
+	var mortars: Mortars = k.get_node("Mortars")
+	var clumps := Clumps.at(k)
+	var rice := func() -> void: grains.give(p, Lot.handful({rice = 90.0}, {done = 1.0, drunk = 130.0, heat = 70.0}), Vector2.ZERO, 0.05)
+	var sauce := func() -> void: mortars.pour_in(p, {tomato_sauce = 60.0, water = 20.0}, 70.0, p.global_position)
+	var balls := func() -> void:
+		for i in 3:
+			var o := clumps.put_down(k.new_id(), p.global_transform * Transform3D(Basis(), Vector3(0.045 * cos(i * 2.1), 0.05, 0.045 * sin(i * 2.1))), clumps.of_mix({lamb = 30.0, onion = 5.0, salt = 0.4}, 35.0, 0.6), k.me())
+			Morsels.at(k).tell(o, {done = 1.0, how = "pan", heat = 70.0})
+	var noodles := func() -> void:
+		var n := Noodles.make(k, p.global_transform * Transform3D(Basis(), Vector3(0, 0.05, 0)), {grams = 140.0})
+		Morsels.at(k).tell(n, {done = 1.0, how = "pot", heat = 70.0})
+	var one := func(kind: String) -> void:
+		var o := k.make(kind, k.new_id(), p.global_transform * Transform3D(Basis(), Vector3(0, 0.05, 0)))
+		o.set_boss(k.me())
+		if o is Shavings:
+			var strips: Array[PackedFloat32Array] = []
+			for i in 40:
+				var lo := fmod(i * 0.618, 1.0)
+				strips.append(PackedFloat32Array([Shawarma._breaks_at(lo), 0.028, 0.6, 0.7, 0.0, 0.1, 0.05, lo]))
+			o.heap(strips)
+		else:
+			Morsels.at(k).tell(o, {done = 1.0, how = "pan", heat = 70.0})
+	Crush.has("potato")
+	var mash := func() -> void: mortars.bed(p)._pulp("potato", 120.0, Vector3(0.0, 0.01, 0.0))
+	for way: Array in [["rice", rice], ["sauce alone", sauce], ["meatballs", balls], ["noodles", noodles], ["fried dough or an egg", one.bind("curd")], ["mash", mash], ["shavings", one.bind("shavings")],
+			["a handful of cheese", one.bind("melting_cheese")]]:
+		put(p, at)
+		await wait(0.2)
+		way[1].call()
+		await wait(1.0)
+		check("%s on a plate is a meal" % way[0], g._good(p), [g.food_in(p), k.riders(p), Spoken.on(k, p), Ware.eaten(p), g._taken(p), p.cargo, k.get_node("Liquids").taste(p), Dish.of(k, p).get("kinds")])
+		_wiped(p)
+		await wait(0.3)
+		check("   and a clean plate none", not g._good(p), [g.food_in(p), k.riders(p)])
+	put(p, Vector3(0.0, Kitchen.TOP + 0.004, 0.24))
+	await wait(0.2)
+	rice.call()
+	await wait(0.3)
+	sauce.call()
+	balls.call()
+	await wait(0.8)
+	print("   it is ", Spoken.on(k, p))
+	var t := guest()
+	check("somebody takes rice with meatballs and sauce", await until(func() -> bool: return t._holding, 45.0), t.state)
+	check("and brings back the plate", await until(func() -> bool: return not t._holding and p.holders.is_empty() and p.boss != Guests.NOBODY and p.global_position.y > 0.9, 120.0), [t.state, Ware.eaten(p)])
+	await wait(0.5)
+	check("there is nothing left on it", k.riders(p).is_empty() and p.cargo.is_empty() and grains.ml(p) < 2.0 and (not soups.brews.has(p.id) or soups.brews[p.id].amount() < 6.0), [k.riders(p), p.cargo, grains.ml(p), soups.brews[p.id].parts if soups.brews.has(p.id) else {}])
+
+
+func _wiped(p: Item) -> void:
+	for o in k.riders(p):
+		k.vanish(o, false)
+	var n := (k.get_node("Noodles") as Noodles).in_it(p)
+	if n:
+		k.vanish(n, false)
+	if Grains.at(k).lot(p):
+		Grains.at(k).lot(p).clear()
+	(k.get_node("Mortars") as Mortars).bed(p).wipe()
+	if (k.get_node("Liquids") as Liquids).brews.has(p.id):
+		(k.get_node("Liquids") as Liquids).brews[p.id] = Brew.new()

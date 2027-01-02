@@ -15,6 +15,7 @@ const TURN := 0.46                       # seconds for one sheet
 const LONG := 24                         # letters in a name
 const FLAT := 0.34                       # a sheet that stands up doesn't come so near that it hides everything
 const COLUMNS := 22
+const FOODS := 142.0                    # where the first of them stands
 const STEP := 9.0                        # dots from one carrot to the next, when there was more of it
 const HOODS := ["wanderer", "lantern", "sleeper", "door", "nest", "other", "kid_egg", "kid_bee", "kid_pot", "kid_pillow", "kid_spoon", "kid_light"]      # as they stand in evening/art/hoods.png
 const SAID := ["delighted", "pleased", "disgusted"]      # the faces for Meal.ate()
@@ -369,7 +370,7 @@ func _page(n: int) -> Dictionary:
 
 ## how the list of what went in is laid out: [height of a line, size of a dot, how many, where the words begin]
 static func _list(foods: Array) -> Array:
-	var out := [33.0, 2.0, mini(foods.size(), 10)] if foods.size() > 7 else [minf(48.0, 336.0 / maxi(foods.size(), 1)), 3.0, foods.size()]
+	var out := [33.0, 2.0, mini(foods.size(), 10)] if foods.size() > 7 else [minf(48.0, 324.0 / maxi(foods.size(), 1)), 3.0, foods.size()]
 	var most := 1
 	for f: Array in foods:
 		most = maxi(most, f[1])
@@ -397,7 +398,7 @@ func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
 		var l := _list(foods)
 		for i: int in l[2]:
 			for k: int in foods[i][1]:
-				on.draw_texture_rect(Sketch.food(foods[i][0]), Rect2(Vector2(30 + k * STEP * l[1], 128 + i * l[0] - 7.5 * l[1]).round(), Vector2(15, 15) * l[1]), false)
+				on.draw_texture_rect(Sketch.food(foods[i][0]), Rect2(Vector2(30 + k * STEP * l[1], FOODS + i * l[0] - 7.5 * l[1]).round(), Vector2(15, 15) * l[1]), false)
 	if open:
 		_draw_corner(on, side)
 
@@ -446,6 +447,11 @@ func _write_page(on: Control, side: int, n: int, open: bool) -> void:
 			var big := _big_enough(p.name)
 			on.draw_string(Chalk.FONT, Vector2(30, 34 + 28 + big * 0.32), p.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
 			Marks.line(on, Vector2(30, 84), Vector2(PAGE.x - 20, 84), Color(ink, 0.45), 3.0, 4)
+		var plain := Meal.plain(p.dish)                      # and what it is, for whoever has forgotten why it got that name
+		var small := 22
+		while small > 15 and Chalk.FONT.get_string_size(plain, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x > PAGE.x - 46.0:
+			small -= 1
+		on.draw_string(Chalk.FONT, Vector2(30, 107), plain, HORIZONTAL_ALIGNMENT_LEFT, PAGE.x - 44.0, small, Color(ink, 0.72))
 		var foods := Meal.rough(p.dish)
 		var l := _list(foods)
 		for i: int in l[2]:
@@ -453,7 +459,7 @@ func _write_page(on: Control, side: int, n: int, open: bool) -> void:
 			var big := 28 if l[1] < 3.0 else 30
 			while big > 18 and Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > PAGE.x - l[3] - 16.0:
 				big -= 1
-			on.draw_string(Chalk.FONT, Vector2(l[3], 128 + big * 0.32 + i * l[0]), word, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
+			on.draw_string(Chalk.FONT, Vector2(l[3], FOODS + big * 0.32 + i * l[0]), word, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
 	elif pages().is_empty():
 		on.draw_multiline_string(Chalk.FONT, Vector2(40, 200), "Cook something\nthey love", HORIZONTAL_ALIGNMENT_CENTER, PAGE.x - 80, 32, -1, Color(ink, 0.9))
 

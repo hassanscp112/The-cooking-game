@@ -20,6 +20,8 @@ var breads: Breads
 var slices: NoodleCuts
 var sticks: Sticks
 var loaves: Loaves
+var turnovers: Turnovers             # dough closed over whatever lies on it
+var clumps: Clumps                   # a handful of any mix, shaped by hand
 var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
@@ -57,6 +59,12 @@ func _ready() -> void:
 	loaves = Loaves.new()
 	add_child(loaves)
 	loaves.set_up(self)
+	turnovers = Turnovers.new()
+	turnovers.set_up(self)
+	add_child(turnovers)
+	clumps = Clumps.new()
+	clumps.set_up(self)
+	add_child(clumps)
 
 
 ## what is in a bread, for whoever judges it, see cooking/dish.gd

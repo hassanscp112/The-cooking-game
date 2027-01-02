@@ -18,6 +18,9 @@ const CRUSTS := 8
 const QUICK_TO_BURN := {garlic = 1.9, chili = 1.5}
 const STAYS_BROWN := {patty = 0.4}      # once it has its crust it goes on so much slower: fat and water keep coming up under it. Time enough to lay the press away and find the turner
 const BINDS := 2.4               # a millilitre of what fell apart holds so much water: with that it is sauce, with less a paste, and more runs off
+const STAYS := ["mush", "old_green", "flour", "roux", "bread", "glaze", "thick_cream", "sugar_grains", "caramel"]      # and so does everything that flows and has no water in it, like honey
+const SMOOTH := ["flour", "roux", "glaze", "thick_cream", "sugar_grains", "caramel"]      # and everything else that flows
+const FAT_IN := 1.5              # so much fat a millilitre of flour takes up: then it is a roux, and it goes where the sauce goes
 const FULL := 1.5                # and so much room it takes by itself. In a Brew it stands for four grams of food
 
 var pan: Item
@@ -27,6 +30,7 @@ var brew: Brew                   # what was poured into it, belongs to Liquids. 
 var juice := 0.0                 # millilitres of water that came out of the food and have not boiled away
 var juice_is := Color(0.66, 0.50, 0.30)      # and what colour that is
 var sauce := 0.0                 # millilitres of what has fallen apart, with the water it holds: tomatoes, mashed potatoes. It stays, and sticks to the rest
+var smooth := 0.0                # 0 tomatoes and onions that fell apart .. 1 cream, caramel, a flour sauce: no lumps and no seeds in it
 var sauce_is := Color(0.62, 0.14, 0.04)
 var runny := 1.0                 # that sauce: 1 like soup, 0 like a paste
 var scorch := 0.0                # and how much of it has caught on the iron because nobody stirred, 0 to 1
@@ -62,6 +66,7 @@ class Sear:
 	var melted := 0.0                      # what part of it has become sauce. Of cheese: how far it has run
 	var ran := 0.0                         # millilitres of fat that have run out of it
 	var coat := 0.0
+	var crust := 0.0                       # flour, batter or crumbs all round it, 1: nothing of it looks out. See Crusts
 
 	func average() -> float:
 		var s := 0.0
@@ -113,7 +118,7 @@ enum {WATERY, FATTY, PULPY, STAIN}
 static func sort(k: String) -> int:
 	if not _pulpy.has(k):
 		var l := Larder.line(k)
-		_pulpy[k] = FATTY if k in FAT else PULPY if k in ["mush", "old_green", "flour", "bread"] else \
+		_pulpy[k] = FATTY if k in FAT else PULPY if k in STAYS or l.flows and l.wet < 20.0 else \
 				WATERY if l.flows or not Larder.has(k) or k.begins_with("egg_") else PULPY if Nature.of(k).runs > 0.0 else STAIN if l.risky or l.fat > 15.0 or k == "bone" else PULPY
 	return _pulpy[k]
 
@@ -133,9 +138,13 @@ func pulp() -> float:
 
 ## how much sauce that makes, how runny it is and what colour. A potato makes much more of it than a carrot
 func _stand_sauce() -> void:
+	if brew and brew.amount() > 1.0 and Batter.of(brew.parts):      # that is no sauce, in a moment it lies there as a pancake
+		sauce = 0.0
+		return
 	var body := 0.0
 	var c := Vector3.ZERO
 	var w := 0.0
+	var even := 0.0
 	var charred := 0.0
 	for what: Dictionary in [brew.parts if brew else {}, due]:
 		for k: String in what:
@@ -144,7 +153,10 @@ func _stand_sauce() -> void:
 			if sort(k) == PULPY and Brew.KINDS.has(k):
 				var n: Dictionary = Brew.KINDS[k]
 				var some := float(what[k])
-				body += some * clampf(float(n.thick) / 0.9, 0.1, 4.0)
+				var much := some * clampf(float(n.thick) / 0.9, 0.1, 4.0)
+				body += much
+				if k in SMOOTH or Larder.line(k).flows:
+					even += much
 				var x := some * maxf(float(n.tint), 0.5)
 				var col: Color = n.colour
 				c += Vector3(col.r, col.g, col.b) * x
@@ -153,11 +165,19 @@ func _stand_sauce() -> void:
 		sauce = 0.0
 		scorch = 0.0
 		return
+	smooth = even / body
+	if brew:                                                 # milk and cream whiten it long before they have boiled down
+		for k: String in brew.parts:
+			if sort(k) == WATERY and float(Brew.KINDS[k].cloud) > 0.9:
+				var x := float(brew.parts[k]) * 0.5
+				var col: Color = Brew.KINDS[k].colour
+				c += Vector3(col.r, col.g, col.b) * x
+				w += x
 	c /= maxf(w, 0.001)
 	sauce_is = Color(c.x, c.y, c.z).lerp(Color(0.05, 0.03, 0.02), clampf(charred * 3.0 / body, 0.0, 0.85))
 	var holds := minf(water(), body * BINDS)
 	runny = smoothstep(0.0, 1.0, holds / (body * BINDS))
-	sauce = body * FULL + holds
+	sauce = body * FULL + holds + bound(brew)
 
 
 ## water that stands there by itself, next to what the sauce holds
@@ -166,7 +186,17 @@ func free_water() -> float:
 
 
 func _body_of() -> float:
-	return sauce / (1.0 + BINDS * runny / FULL) if sauce > 0.0 else 0.0
+	return (sauce - bound(brew)) / (1.0 + BINDS * runny / FULL) if sauce > 0.0 else 0.0
+
+
+## millilitres of fat that are in the sauce and no longer swim in the pan
+static func bound(b: Brew) -> float:
+	if b == null:
+		return 0.0
+	var fat_ := 0.0
+	for k: String in FAT:
+		fat_ += float(b.parts.get(k, 0.0))
+	return minf(fat_, FAT_IN * (float(b.parts.get("flour", 0.0)) + float(b.parts.get("roux", 0.0))))
 
 
 var _stood := {}
@@ -281,11 +311,13 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 		var strong := hot * QUICK * (0.0 if not on and under <= 0.0 else lerpf(lerpf(0.35, 0.65, b.loose) if b.under else 0.80, 1.35, under))
 		strong = maxf(strong, hot * QUICK * 0.55 * steam) * smoothstep(0.12, 0.30, hot)      # under a lid also what lies on top gets done
 		strong = maxf(strong, above * QUICK * 0.60)
+		strong *= 1.0 - 0.30 * s.crust                       # that is what a crust is for: golden outside and juicy inside
 		if line.secs > 0.0:
 			s.done = Larder.cook(kind, s.done, pow(o.lump.volume / chips.chips.size(), 1.0 / 3.0) if chips else _thick(b), strong, dt)
 		# its water comes out, and boils away at once if the pan is hot enough
 		var all := o.mass * 1000.0 * float(line.wet) / 100.0 * 0.28
 		var gives := minf(all - s.gave, all * (s.done - was) / 1.15 + (lerpf(0.012, 0.035, loose) * all * hot * dt if on else 0.0))
+		gives *= 1.0 - 0.45 * s.crust
 		if gives > 0.0:
 			s.gave += gives
 			juice_is = juice_is.lerp(_juice_of(kind), gives / (juice + gives + 2.0))
@@ -295,14 +327,14 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 		if o is Food and not o is Falafel:
 			var damp := Nature.damp(kind, 1.0 - left)
 			for i in 6:
-				s.wet[i] = maxf(s.wet[i], damp)
+				s.wet[i] = maxf(s.wet[i], damp * (1.0 - 0.6 * s.crust))
 			_melt(b, o, s, kind, hot if on or under > 0.0 else 0.0, l, dt)
 			_give_way(b, o, s)
 		elif o is Handful and on and hot > 0.2 and Nature.of(kind).runs > 0.0:
 			_run_away(o, s, hot, l, dt)
 		if float(line.fat) > 5.0 and on and hot > 0.4:
 			greased = minf(1.0, greased + dt * 0.25)
-		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose) * (lerpf(1.0, STAYS_BROWN[kind], smoothstep(0.22, 0.42, s.brown[b.side])) if STAYS_BROWN.has(kind) else 1.0))
+		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose) * (lerpf(1.0, STAYS_BROWN[kind], smoothstep(0.22, 0.42, s.brown[b.side])) if STAYS_BROWN.has(kind) else 1.0) * (1.0 + 0.2 * s.crust))
 		_stick(b, s, line, on, hot, under, dt)
 		if oily > 1.0 and s.brown[b.side] > 0.9 and (on or under > 0.0):      # what is black crumbles
 			specks = minf(1.0, specks + dt * 0.010)

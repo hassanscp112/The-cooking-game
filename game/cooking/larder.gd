@@ -114,6 +114,8 @@ const ALL := {
 	bread = {tastes = {salt = 1.0, sweet = 0.8}, fat = 1.0, fills = 2.5, soaks = 220.0, gives = 0.6},
 	flatbread = {tastes = {salt = 1.0, sweet = 0.6}, fat = 1.0, fills = 2.5, soaks = 120.0},
 	dough = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 45.0, lasts = 3.0, wet = 35.0, fills = 2.5, soaks = 20.0, stews = ""},
+	turnover = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 40.0, lasts = 2.6, wet = 40.0, fills = 2.4, soaks = 10.0, gives = 0.15, stews = ""},      # dough round something: what is in it counts, see Turnover.made
+	clump = {tastes = {savoury = 1.0}, secs = 55.0, lasts = 2.6, fat = 6.0, wet = 50.0, fills = 2.2, soaks = 12.0, gives = 0.25, stews = ""},      # a handful of some mix, shaped by hand: what is in it counts, see Clump
 	dumpling = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 30.0, lasts = 2.4, wet = 40.0, fills = 2.6, soaks = 25.0, gives = 0.3, stews = ""},      # what its dough was made of counts, see Dumpling.mix
 	noodles = {tastes = {sweet = 0.4}, raw = {bitter = 0.6}, secs = 35.0, lasts = 1.6, fills = 2.8, soaks = 80.0, stews = ""},
 	# ---- nuts, seeds
@@ -145,6 +147,10 @@ const ALL := {
 	# ---- sprinkled. So little of it is used that it needs no cooking
 	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},
+	sugar_grains = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},
+	caramel = {tastes = {sweet = 40.0, bitter = 3.0, fragrant = 5.0}, fills = 0.5, gives = 1.0},
+	roux = {tastes = {sweet = 0.3, savoury = 0.4}, fills = 2.5, gives = 1.0},
+	thick_cream = {tastes = {sweet = 1.8, savoury = 0.5}, fat = 45.0, fills = 2.4, gives = 1.0, flows = true},
 	black_pepper = {tastes = {spicy = 90.0, fragrant = 40.0}, fills = 0.0, gives = 1.0},
 	turmeric = {tastes = {bitter = 20.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
 	onion_sumac = {tastes = {sour = 6.0, spicy = 2.5, savoury = 2.0, fragrant = 5.0}, wet = 80.0, fills = 0.6, gives = 0.6, fresh = true},      # raw rings rubbed with sumac
@@ -170,7 +176,9 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game. Parts add theirs: `var same := {veal_leg = "beef"}` in their part.gd
-static var SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", loaf = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", duck = "chicken", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp", shabbout = "carp"}
+static var SAME := {meat = "beef", curd = "egg_white", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", loaf = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", duck = "chicken", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp", shabbout = "carp"}
+
+const CALLED := {roux = "flour", thick_cream = "cream", sugar_grains = "sugar"}      # what has only changed while it cooked: a line of its own, but one still says flour
 
 static var _lines := {}
 

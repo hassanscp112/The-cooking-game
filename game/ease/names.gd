@@ -42,8 +42,23 @@ static func of(it: Item) -> String:
 		return it.holds_what
 	if it.kind == "jug":                                     # two that look alike, and one can pour anything into them
 		return _jug(it)
+	if it is Dough and Pizzas.word(it):
+		return Pizzas.word(it)
+	if it.has_method("idea"):                                # made by hand out of anything, see Spoken
+		var made := Spoken.piece(it)
+		if made:
+			return made
 	var own: Variant = it.card.get("called")
 	return own if own is String else said(it.kind)
+
+
+## The same when nothing is done to it, one only looks: a plate is called after the food on it, a pot after the soup in it. See Spoken
+static func served(it: Item) -> String:
+	if it and it.holds_what == "" and it.kitchen and not it.card.get("food", false) and OneDish.holds(it) and not (it.kind == "jug" and of(it) != "Jug"):
+		var says := Spoken.on(it.kitchen, it)
+		if says:
+			return says
+	return of(it)
 
 
 ## how far meat and fish are inside, as soon as a fire has seen them: "raw inside", "pink inside", "done" ... Else nobody can know before the first cut.

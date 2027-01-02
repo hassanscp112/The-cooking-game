@@ -169,7 +169,7 @@ func bites() -> Array:
 	base.grams = whole.grams * part
 	for t: String in base.tastes:
 		base.tastes[t] *= part
-	base.soaked = {tomato_sauce = piece.sauce} if piece.sauce > 0.1 else {}
+	base.soaked = Pizza.share_of(piece.poured, piece.sauce)
 	for th: Array in piece.things:
 		var b: Dictionary = th[4]
 		var g := float(b.grams) * float(th[5])

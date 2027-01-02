@@ -72,7 +72,7 @@ static func name_it(out: Dictionary, bites: Array) -> void:
 		core += g * float(b.done)
 		if is_ribs(b.kind):
 			ribs += g
-		elif is_beef(b.kind) and b.mix.is_empty():
+		elif is_beef(b.kind) and b.mix.is_empty() and float(b.get("fine", 0.0)) < 0.3:      # chopped small it is minced meat
 			steak += g
 			large = large or g >= LARGE * 1000.0 or out.how == "grill" and b.size >= 0.05      # cut up on the board by somebody who means well
 		var sort := "ribs" if is_ribs(b.kind) else "steak" if is_beef(b.kind) else str(Larder.SAME.get(b.kind, b.kind))
@@ -88,7 +88,7 @@ static func name_it(out: Dictionary, bites: Array) -> void:
 		out.what = "barbecue"
 	elif ribs >= all * MOST:
 		out.what = "ribs"
-	elif steak >= all * MOST and large and out.how not in ["spit", "oven"]:
+	elif steak >= all * MOST and large and out.get("crisp", 0.0) < 0.35 and out.how not in ["spit", "oven"]:
 		out.what = "steak"
 	if out.what != was:
 		out.also = [was]

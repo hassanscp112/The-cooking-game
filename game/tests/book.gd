@@ -53,6 +53,13 @@ func _click(part: String) -> void:
 func _drawings() -> void:
 	for k: String in Sketch.FOODS:
 		check("no cross in the drawing of " + k, not _crossed(Sketch.draw_food(k)))
+	for form: String in Sketch.SHAPED:                       # dumplings, buns, balls: whatever somebody shapes, in whatever they cook it
+		for w: String in ["fried", "boiled", "steamed", "soup", "rice", "noodles", "roast", "warm"]:
+			var d := {what = w, how = "pan" if w == "fried" else "oven" if w == "roast" else "pot", form = form, heat = 60.0, colour = Color(0.7, 0.5, 0.3), kinds = {"flour": 0.3, "lamb": 0.4, "onion": 0.2, "parsley": 0.1, "honey": 0.06, w if w in ["rice", "noodles"] else "carrot": 0.5}}
+			var bare := d.duplicate()
+			bare.erase("form")
+			check("no cross in the drawing of a %s, %s" % [form, w], not _crossed(Sketch.draw(d)))
+			check("   and one sees what it is", Sketch.draw(d).get_data() != Sketch.draw(bare).get_data())
 	for w: String in WHAT:
 		for i in 6:                                          # a few of each, every time with something else in it
 			var kinds := {}

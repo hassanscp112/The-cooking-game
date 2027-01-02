@@ -233,6 +233,17 @@ func _friends() -> bool:
 
 # ---------------------------------------------------------------- which dough
 
+## a sheet of dough in a bowl or a pot lies between the other food there, or over it. That is no pizza, whatever falls on it
+func _in_dish(d: Item) -> bool:
+	for v in kitchen.items:
+		if v != d and v.card.solid[0].has("wall") and v.global_position.distance_squared_to(d.global_position) < 0.16:
+			var h := Hollow.of(v)
+			var q := v.global_transform.affine_inverse() * d.global_position
+			if h and h.brim.y > 0.055 and v.global_basis.y.y > 0.5 and Vector2(q.x, q.z).length() < h.brim.x and q.y > 0.0 and q.y < h.brim.y + 0.12:      # also while it falls into it
+				return true
+	return false
+
+
 ## the flat dough under (or over) this place, if it lies there for everybody to top it
 func under(p: Vector3, more := 0.0) -> Dough:
 	for d in _flat:
@@ -265,6 +276,15 @@ static func glide(at_: Vector2, most: float, v: float, out: Array, lane := 0.045
 	return way.orthogonal() * turns * r + way * out[0] * lane / TAU * turns
 
 
+## once it has baked it is no dough any more: a pizza with things on it, a bread without
+static func word(d: Dough) -> String:
+	var here := d.kitchen.get_node_or_null("Pizzas") as Pizzas if d.kitchen else null
+	var p: Pizza = here.all.get(d.id) if here else null
+	if p == null or not p.baked():
+		return ""
+	return "Pizza" if p.laid or p.sauce_ml() > 1.0 or p.strewn.values().any(func(s: Variant) -> bool: return s.ml > 0.0) else "Bread"
+
+
 func at(d: Dough) -> Pizza:
 	if not all.has(d.id):
 		var p := Pizza.new(d)
@@ -291,7 +311,7 @@ func _physics_process(dt: float) -> void:
 		for it in kitchen.items:
 			if it is PizzaSlice:
 				_sliced.append(it)
-			elif it is Dough and (all.has(it.id) or Pizza.fits(it)) and it.inside == null:
+			elif it is Dough and (all.has(it.id) or Pizza.fits(it) and not _in_dish(it)) and it.inside == null:
 				_flat.append(it)
 	if kitchen.host():
 		_keep_stocked(dt)
@@ -343,6 +363,8 @@ func _touch_down(o: Item) -> void:
 		var top := (all[d.id] as Pizza).top(p2) if all.has(d.id) else d.tall
 		if low > top + 0.005 + maxf(0.0, -o.linear_velocity.y) * 0.017 or o.linear_velocity.y > 0.4:
 			continue
+		if not all.has(d.id) and _in_dish(d):
+			continue
 		if o is Handful:
 			_crumble(o, d, p2)
 		else:
@@ -374,6 +396,13 @@ func _say_lay(id: int, piece: int, seat: Transform3D) -> void:
 	if d == null or o == null or o.holders or not seat.is_finite() or seat.origin.length() > 0.3 or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
 		return
 	at(d).lay(o, seat.orthonormalized())
+
+
+## an egg was opened over it. Every PC does this by itself
+func opened_on(d: Dough, e: Egg) -> void:
+	var q := d.global_transform.affine_inverse() * e.global_position
+	var spot := Vector2(q.x, q.z)
+	at(d).lay(e, Transform3D(Basis(Vector3.UP, e.global_rotation.y), Vector3(spot.x, at(d).top(spot), spot.y)), false)
 
 
 # ---------------------------------------------------------------- strewing
@@ -522,11 +551,25 @@ func takes_pour(from: Item, place: Vector3, ml: float, colour: Color) -> bool:
 		var over := Vector2.from_angle(a) * (p.far(a) + 0.02)
 		(kitchen.get_node("Liquids") as Liquids)._land(from, d.global_transform * Vector3(over.x, 0.0, over.y), Vector3.DOWN * 0.3, ml)
 		return true
-	p.pour(spot, ml, colour)
+	p.pour(spot, ml, colour, _what(from))
 	_poured[d.id] = true
 	return true
 
 
+## in a millilitre of what runs out of this. Its last drops are still on their way when it is empty
+func _what(from: Item) -> Dictionary:
+	var b: Brew = (kitchen.get_node("Liquids") as Liquids).brews.get(from.id)
+	if b and b.liquid() > 0.5:
+		var out := {}
+		for some: Dictionary in [b.parts, b.melted]:
+			for k: String in some:
+				if float(some[k]) > 0.0:
+					out[k] = float(some[k]) / b.liquid()
+		_ran[from.id] = out
+	return _ran.get(from.id, {})
+
+
+var _ran := {}
 var _poured := {}                        # numbers of the pizzas that got sauce just now
 
 
@@ -764,7 +807,7 @@ func pack() -> Dictionary:
 			var w: PizzaSlice.Whole = o.whole
 			seen.append(w)
 			var start := w.start.duplicate()
-			start.laid = w.start.laid.map(func(th: Array) -> Array: return th.slice(0, 10) + [null])
+			start.laid = w.start.laid.map(func(th: Array) -> Array: return th.slice(0, 10) + [null] + th.slice(11))
 			out.wholes.append(small({id = w.id, start = start, cuts = w.cuts, warm = w.warm()}))
 	return out
 

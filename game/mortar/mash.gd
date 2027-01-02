@@ -30,6 +30,8 @@ var cooked := {}                                             # kind -> how done 
 var crisp := 0.0                                             # the bread in here: 0 soft .. 1 it cracks
 var tastes := {}                                             # what came in dissolved in a liquid or lay on a piece of food, see Flavour
 var changes := 0
+var warm := Morsel.AIR                                       # degrees when it was last looked at
+var warm_at := 0.0                                           # and when that was, as Morsels counts
 var tilt := 0.0
 
 var reach := 0.1
@@ -147,6 +149,21 @@ func parts() -> Dictionary:
 	return out
 
 
+func heat() -> float:
+	var all := Morsels.at(vessel.kitchen)
+	return Morsel.AIR + (warm - Morsel.AIR) * exp(-maxf(0.0, (all.now if all else warm_at) - warm_at) / Morsel.COOLS)
+
+
+## so many grams as hot as this came in
+func heats(grams: float, degrees: float) -> void:
+	var has := soft() + _sum(wets) + _sum(over)
+	for g in grains:
+		has += g.grams
+	warm = lerpf(heat(), degrees, clampf(grams / maxf(has + grams, 0.01), 0.0, 1.0))
+	var all := Morsels.at(vessel.kitchen)
+	warm_at = all.now if all else 0.0
+
+
 static func _more(d: Dictionary, what: Dictionary, times := 1.0) -> void:
 	for k: String in what:
 		d[k] = float(d.get(k, 0.0)) + float(what[k]) * times
@@ -233,7 +250,7 @@ func bites() -> Array:
 	for k: String in all:
 		if all[k][0] > 0.01:
 			out.append({kind = Crush.larder(k), grams = all[k][0], size = all[k][2], done = float(cooked.get(k, Crush.DONE.get(k, 0.0))), brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0,
-				fine = clampf(all[k][1] / all[k][0], 0.0, 1.0), how = "", tastes = {}, soaked = {}, mix = {}, heat = 15.0})
+				fine = clampf(all[k][1] / all[k][0], 0.0, 1.0), how = "", tastes = {}, soaked = {}, mix = {}, heat = heat()})
 	if out:
 		out[0].tastes = tastes.duplicate()
 		var b := bruised()
@@ -1105,6 +1122,17 @@ func pour_on(x: float, z: float, what: String, ml: float) -> void:
 	_wet_more(x, z, ml, 0.012)
 
 
+## Flour and other powders fall in: it lies there pale and dry, and is part of the soft mass
+func powder(x: float, z: float, kind: String, grams: float) -> void:
+	if grams <= 0.0:
+		return
+	changes += 1
+	var was := _sum(fine)
+	_more(fine, {kind: grams})
+	mill = lerpf(mill, 1.0, clampf(grams / maxf(was + grams, 0.001), 0.0, 1.0))
+	lay(x, z, grams * Crush.room(kind), Crush.KINDS[kind].colour, 0.030)
+
+
 ## what was dissolved in a liquid or lay on a piece of food: {salt = 0.3, sour = 1 ...}. Salt is salt again
 func season(what: Dictionary) -> void:
 	for k: String in what:
@@ -1548,6 +1576,13 @@ func _show() -> void:
 			img.convert(Image.FORMAT_RGBH)
 			_tall.update(img)
 			var w := wetness()
+			if _brim > 0.05:                                 # in a deep bowl a sauce is as wet as it looks, whatever little lies under it
+				var share := smoothstep(0.4, 0.7, _sum(over) / maxf(_sum(over) + soft() + _sum(wets), 0.001))
+				w = lerpf(w, 1.0, share)
+				var level := 0.0
+				for i in _spots:
+					level = maxf(level, ground[i] + h[i] + pool[i]) if pool[i] > 0.002 else level
+				_mat.set_shader_parameter("top_of_it", level + 0.003 if share > 0.9 else 9.0)
 			var stiff := seized()
 			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
 			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, runs()))
@@ -1620,7 +1655,7 @@ func pack() -> Dictionary:
 		var q := o.b.get_rotation_quaternion()
 		for f in [q.x, q.y, q.z, q.w]:
 			g.put_half(f)
-	return {fine = fine.duplicate(), raw = raw.duplicate(), wets = wets.duplicate(), over = over.duplicate(), split = split, mill = mill, worked = worked, cooked = cooked.duplicate(), crisp = crisp, tastes = tastes.duplicate(), h = b.compress(FileAccess.COMPRESSION_ZSTD), pool = o_.compress(FileAccess.COMPRESSION_ZSTD) if over else o_,
+	return {fine = fine.duplicate(), raw = raw.duplicate(), wets = wets.duplicate(), over = over.duplicate(), split = split, mill = mill, worked = worked, cooked = cooked.duplicate(), crisp = crisp, tastes = tastes.duplicate(), warm = heat(), h = b.compress(FileAccess.COMPRESSION_ZSTD), pool = o_.compress(FileAccess.COMPRESSION_ZSTD) if over else o_,
 		dye = img.get_data().compress(FileAccess.COMPRESSION_ZSTD), kinds = kinds, grains = g.data_array}
 
 
@@ -1639,6 +1674,8 @@ func unpack(w: Dictionary) -> void:
 	cooked = w.cooked
 	crisp = w.get("crisp", 0.0)
 	tastes = w.tastes
+	warm = w.get("warm", Morsel.AIR)
+	warm_at = Morsels.at(vessel.kitchen).now if Morsels.at(vessel.kitchen) else 0.0
 	var b := (w.h as PackedByteArray).decompress(_spots.size() * 2, FileAccess.COMPRESSION_ZSTD)
 	if b.size() == _spots.size() * 2:
 		for q in _spots.size():

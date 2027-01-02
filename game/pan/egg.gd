@@ -2,7 +2,8 @@ class_name Egg
 extends Item
 ## An egg out of its shell. As long as it is raw it is a puddle that runs to the low side of the pan; its thin edge sets first, then the
 ## white closes in on the yolk, its rim gets brown lace, and at last the yolk goes firm. Set, it is one flat thing that slides and flies.
-## The same thing is an omelette: then white and yolk are one and there may be more of it.
+## The same thing is an omelette: then white and yolk are one and there may be more of it. And with flour and milk in it, it is a pancake, or whatever
+## else somebody mixed: see batter.gd. It lies thicker then, takes longer and has its own colour.
 ##
 ## Everybody works it out alone from what they see of the pan. Only a yolk that breaks is told, and how it all is to a friend who comes later.
 
@@ -19,6 +20,10 @@ static var _dome: ArrayMesh
 
 var white := WHITE               # millilitres
 var yolk := YOLK
+var flour := 0.0                 # grams
+var more := 0.0                  # millilitres of everything else in it, see Batter.told()
+var tone := Color(0.93, 0.82, 0.60)      # what colour that gives it
+var plain := 0.0                 # and how much that counts. 0: it is nothing but egg
 var rays := PackedVector4Array() # how far it reaches, how set, how far it hangs down, how brown, for each direction
 var mid := 0.0                   # how set its middle is
 var firm := 0.0                  # and its yolk
@@ -47,6 +52,11 @@ var _squash := Vector2.ZERO      # how flat the yolk is pressed, and how fast th
 var _film: MeshInstance3D
 var _ball: MeshInstance3D
 var _dirty := true
+
+
+## a fried egg is simply that. With flour in it or beaten it is called something else
+func idea() -> String:
+	return "pancake" if Batter.floury(self) > 0.5 else "omelette" if beaten > 0.6 or white + yolk > (WHITE + YOLK) * 2.4 else ""
 
 
 func _dress() -> void:
@@ -198,21 +208,47 @@ func doneness() -> float:
 
 func in_pan_box() -> Array:
 	var r := broad()
-	return [Vector3(r, 0.0042, r), Transform3D(Basis(), Vector3(0, 0.0042, 0))]
+	var h := maxf(0.0042, tall() * 0.5) if flour > 1.0 else 0.0042
+	return [Vector3(r, h, r), Transform3D(Basis(), Vector3(0, h, 0))]
 
 
-## what is in it, grams
+## how thick it is now: what has flour in it rises while it sets
+func tall() -> float:
+	return high * (1.0 + Batter.LEAVENS * Batter.floury(self) * smoothstep(0.3, 1.0, mid))
+
+
+## what is in it, grams. What else was stirred in the Morsel knows, as what it has drunk
 func mix() -> Dictionary:
-	return {egg_white = white, egg_yolk = yolk}
+	var out := {}
+	for x: Array in [["egg_white", white], ["egg_yolk", yolk], ["flour", flour]]:
+		if x[1] > 0.01:
+			out[x[0]] = x[1]
+	return out
+
+
+## more of it runs in: what Batter.told() says
+func pour_in(got: Dictionary) -> void:
+	var was := Batter.room(self)
+	var new := Batter.room(got)
+	var t := new / maxf(was + new, 0.001)
+	tone = tone.lerp(got.tone, t)
+	plain = lerpf(plain, got.plain, t)
+	white += got.white
+	yolk += got.yolk
+	flour += got.flour
+	more += got.more
+	mass = (white + yolk + flour + more) * 0.001
+	_dirty = true
 
 
 # ---------------------------------------------------------------- in the pan
 
 ## It runs. `down`: which way is down and how steep, seen from the egg. `room`: how far it may reach in each direction
 func run(dt: float, down: Vector2, room: PackedFloat32Array) -> void:
-	var all := white + (yolk if beaten > 0.5 else 0.0)
-	var goal := all * 1e-6 / (FLAT * 0.86) / (1.0 + 0.85 * bound)
+	var all := Batter.room(self) if beaten > 0.5 else white
+	var goal := all * 1e-6 / (Batter.lies(self) * 0.86) / (1.0 + 0.85 * bound)
 	var r0 := sqrt(goal / PI)
+	var cake := Batter.floury(self)                           # thick things run round
 	var a := area()
 	_full = clampf(_full * (1.0 + (goal / maxf(a, 0.0001) - 1.0) * minf(1.0, dt * 3.0)), 0.7, 2.6) if a > goal * 0.55 else _full
 	var quick := lerpf(3.2, 10.0, smoothstep(goal * 0.9, goal * 0.3, a))
@@ -220,12 +256,15 @@ func run(dt: float, down: Vector2, room: PackedFloat32Array) -> void:
 		var r := rays[i]
 		var way := Vector2.from_angle(TAU * i / RAYS)
 		var free := 1.0 - smoothstep(0.12, 0.50, r.y)
-		var to := r0 * _wild[i] * _full * (1.0 + clampf(down.dot(way) * 1.9, -0.6, 1.5))
+		var to := r0 * lerpf(_wild[i], 1.0, cake * 0.72) * _full * (1.0 + clampf(down.dot(way) * 1.9, -0.6, 1.5))
 		to = clampf(to, 0.014, room[i] * minf(1.0, 0.80 + 0.17 * _wild[i]) if beaten > 0.5 else room[i])
 		r.x += (to - r.x) * (1.0 - exp(-dt * quick * free))
 		r.x = minf(r.x, maxf(room[i], 0.012)) if free > 0.0 else r.x
 		rays[i] = r
-	high = clampf(all * 1e-6 / maxf(area() * 0.86, 0.0001), 0.0012, 0.02 if a < goal * 0.3 else 0.0058 + 0.0016 * bound)
+	if cake > 0.5 and area() > goal * 0.5:
+		high = lerpf(high, clampf(all * 1e-6 / maxf(area() * 0.86, 0.0001), 0.0012, 0.034), minf(1.0, dt * 8.0))
+	else:
+		high = clampf(all * 1e-6 / maxf(area() * 0.86, 0.0001), 0.0012, maxf(0.02 if a < goal * 0.3 else 0.0058 + 0.0016 * bound, 0.034 * Batter.floury(self)))
 	var loose := 1.0 - smoothstep(0.35, 0.8, mid)
 	var most := broad() * 0.34
 	yolk_at = (yolk_at + down * dt * 0.10 * loose).limit_length(most)
@@ -238,18 +277,19 @@ func cook(dt: float, h: float, fat: float, warm: float, on: bool) -> void:
 	if not on:
 		return
 	var k := smoothstep(0.20, 0.58, h) * (1.0 + 0.5 * smoothstep(0.6, 0.9, h))
-	var slow := clampf(high / FLAT, 1.0, 1.4)
+	var cake := Batter.floury(self)
+	var slow := clampf(high / FLAT, 1.0, lerpf(1.4, 5.0, cake))
 	if k > 0.0:
 		var lace := smoothstep(0.42, 0.78, h) * (0.35 + 0.65 * fat) * dt / 26.0
 		for i in RAYS:
 			var r := rays[i]
-			r.y = minf(1.0, r.y + dt * k / SETS.x * (0.6 + 0.4 * _wild[i]) / slow)
+			r.y = minf(1.0, r.y + dt * k / SETS.x * (0.6 + 0.4 * _wild[i]) / slow / lerpf(1.0, 2.2, cake))
 			if r.y > 0.75 and not turned:
 				r.w = minf(1.0, r.w + lace * _wild[i] * _wild[i] * (1.0 - 0.72 * smoothstep(0.38, 0.62, r.w)))       # golden for a long while, then it burns
 			rays[i] = r
 		mid = minf(1.0, mid + dt * k / SETS.y / slow * (1.0 + 0.7 * warm) * (1.6 if turned else 1.0))
-		firm = minf(2.0, firm + dt * k * smoothstep(0.2, 0.7, mid) / lerpf(FIRMS.x, FIRMS.y, maxf(warm, 1.0 if turned or broken or beaten > 0.5 else 0.0)))
-		var tan_ := smoothstep(0.45, 0.85, h) * smoothstep(0.5, 0.9, edge()) * dt / 26.0
+		firm = minf(2.0, firm + dt * k * (1.0 - 0.6 * cake) * smoothstep(0.2, 0.7, mid) / lerpf(FIRMS.x, FIRMS.y, maxf(warm, 1.0 if turned or broken or beaten > 0.5 else 0.0)))
+		var tan_ := smoothstep(0.45, 0.85, h) * smoothstep(0.5, 0.9, edge()) * dt / lerpf(26.0, 11.0, cake)
 		if turned:
 			top = minf(1.0, top + tan_ * 0.8)
 		else:
@@ -264,6 +304,96 @@ func lies_in(c: Color, soft_: float, dt: float) -> void:
 	calm = move_toward(calm, soft_, dt * 2.0)
 	below = below.lerp(c, minf(1.0, dt * 5.0))
 	_dirty = true
+
+
+## opened over a dough: it is as wide there as it gets
+func pours_out() -> void:
+	var room := PackedFloat32Array()
+	room.resize(RAYS)
+	room.fill(0.062)
+	for i in 60:
+		run(0.05, Vector2.ZERO, room)
+	wet = false
+	landed = true
+
+
+## In the oven it gets done from all sides at once: how set and how brown it is there. The yolk takes longest
+func bakes(set_: float, tan_: float) -> void:
+	for i in RAYS:
+		var r := rays[i]
+		r.y = maxf(r.y, minf(1.0, set_ * (0.9 + 0.2 * _wild[i])))
+		r.w = maxf(r.w, tan_ * 0.8 * _wild[i])
+		rays[i] = r
+	mid = maxf(mid, set_)
+	firm = maxf(firm, 0.75 * smoothstep(0.6, 1.0, set_) + maxf(0.0, tan_ - 0.4) * 1.5)
+	top = maxf(top, tan_ * 0.35)
+	_dirty = true
+
+
+## in hot water, in a dry pot, in a dish in the oven: wherever no pan looks after it, see Morsels
+func set_cooked(done: float) -> void:
+	if inside == null or not inside.card.has("pool"):
+		bakes(minf(done, 1.0), 0.0)
+
+
+func set_brown(sides: PackedFloat32Array) -> void:
+	if inside == null or not inside.card.has("pool"):
+		bakes(0.0, sides[0])
+
+
+## Its shape in plain corners, for a knife that goes through the pizza it lies on: [places, normals, uv, numbers]. uv.x: 0 white, 1 yolk; uv.y: how brown
+func solid() -> Array:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var h := tall()
+	var yellow := beaten if beaten > 0.4 else 0.0
+	var rings := [[0.0, 1.05], [0.45, 1.05], [0.76, 1.0], [0.90, 0.5], [0.99, 0.28], [1.0, 0.0]]
+	for q: Array in rings:
+		for i in RAYS:
+			var way := Vector2.from_angle(TAU * i / RAYS)
+			v.append(Vector3(way.x * rays[i].x * q[0], h * q[1], way.y * rays[i].x * q[0]))
+			uv.append(Vector2(yellow, maxf(top * 0.5, rays[i].w * smoothstep(0.6, 1.0, q[0]))))
+	v.append(Vector3.ZERO)
+	uv.append(Vector2(yellow, under))
+	for k in rings.size() - 1:
+		for i in RAYS:
+			var a := k * RAYS + i
+			var b := k * RAYS + (i + 1) % RAYS
+			if k > 0:
+				idx.append_array([a, a + RAYS, b])
+			idx.append_array([b, a + RAYS, b + RAYS])
+	var foot := (rings.size() - 1) * RAYS
+	for i in RAYS:
+		idx.append_array([v.size() - 1, foot + (i + 1) % RAYS, foot + i])
+	if beaten < 0.45:
+		var out := 1.0 - (1.0 - ran) * (1.0 - ran)
+		var r := lerpf(0.0185, 0.031, out) * (yolk / YOLK)
+		var tall_ := lerpf(0.0155, 0.0052, out)
+		var from := v.size()
+		for k in 5:
+			for i in 16:
+				var w := Vector2.from_angle(TAU * i / 16.0) * cos(PI * 0.5 * k / 5.0) * r + yolk_at
+				v.append(Vector3(w.x, h * 0.55 + tall_ * sin(PI * 0.5 * k / 5.0), w.y))
+				uv.append(Vector2(1.0, firm * 0.1))
+		v.append(Vector3(yolk_at.x, h * 0.55 + tall_, yolk_at.y))
+		uv.append(Vector2(1.0, firm * 0.1))
+		v.append(Vector3(yolk_at.x, h * 0.55, yolk_at.y))
+		uv.append(Vector2(1.0, 0.0))
+		for i in 16:
+			var j := (i + 1) % 16
+			for k in 4:
+				idx.append_array([from + k * 16 + i, from + k * 16 + 16 + i, from + k * 16 + j, from + k * 16 + j, from + k * 16 + 16 + i, from + k * 16 + 16 + j])
+			idx.append_array([from + 64 + i, v.size() - 2, from + 64 + j, from + i, from + j, v.size() - 1])
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	for t in range(0, idx.size(), 3):
+		var f := (v[idx[t + 2]] - v[idx[t]]).cross(v[idx[t + 1]] - v[idx[t]])
+		for c in 3:
+			n[idx[t + c]] += f
+	for i in n.size():
+		n[i] = n[i].normalized() if n[i].length_squared() > 1e-16 else Vector3.UP
+	return [v, n, uv, idx]
 
 
 ## it has set enough to be lifted
@@ -411,7 +541,7 @@ func _paint() -> void:
 	var veil := smoothstep(0.1, 0.8, firm) * (1.0 if turned else 0.0)
 	for m: ShaderMaterial in [skin.material_override, _film.material_override, _ball.material_override]:
 		m.set_shader_parameter("ray", rays)
-		m.set_shader_parameter("high", high)
+		m.set_shader_parameter("high", tall())
 		m.set_shader_parameter("mid", mid)
 		m.set_shader_parameter("yolk_at", yolk_at)
 		m.set_shader_parameter("yolk", y)
@@ -425,6 +555,9 @@ func _paint() -> void:
 	w.set_shader_parameter("hot", hot)
 	w.set_shader_parameter("gone", _share)
 	w.set_shader_parameter("below", below)
+	for m: ShaderMaterial in [w, _film.material_override]:
+		m.set_shader_parameter("tone", tone)
+		m.set_shader_parameter("plain", plain)
 	_film.material_override.set_shader_parameter("below", below)
 	var b: ShaderMaterial = _ball.material_override
 	b.set_shader_parameter("sway", _sway)
@@ -438,12 +571,12 @@ func _paint() -> void:
 # ---------------------------------------------------------------- friends
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([white, yolk, rays, mid, firm, under, top, beaten, broken, turned, wet, landed, yolk_at, high])
+	return var_to_bytes([white, yolk, rays, mid, firm, under, top, beaten, broken, turned, wet, landed, yolk_at, high, flour, more, tone, plain])
 
 
 func unpack(data: PackedByteArray) -> void:
 	var w: Variant = bytes_to_var(data)
-	if not w is Array or w.size() != 14 or not w[2] is PackedVector4Array or w[2].size() != RAYS:
+	if not w is Array or not w.size() in [14, 18] or not w[2] is PackedVector4Array or w[2].size() != RAYS:
 		return
 	white = w[0]
 	yolk = w[1]
@@ -460,5 +593,10 @@ func unpack(data: PackedByteArray) -> void:
 	landed = w[11]
 	yolk_at = w[12]
 	high = w[13]
+	if w.size() == 18:
+		flour = w[14]
+		more = w[15]
+		tone = w[16]
+		plain = w[17]
 	_over = float(turned)
 	_dirty = true

@@ -95,7 +95,7 @@ static func drained(kind: String, done: float, how: String) -> float:
 	var n := of(kind)
 	if n.wet <= 0.0:
 		return 0.0
-	if how == "pot":
+	if how in ["pot", "steam"]:
 		return (0.55 if n.leaf else 0.45 if n.meat else 0.15) * smoothstep(0.0, 1.0, done)
 	return clampf(done * (0.62 if n.leaf or how == "pan" else 0.34), 0.0, 1.0)
 
@@ -166,7 +166,10 @@ static func wear(it: Item, m: Morsel = null) -> void:
 		if all == null or not all.all.has(it.id):
 			return
 		m = all.of(it)
-	it.call("wear", soaked(it.kind, m, it.mass) if of(it.kind).sponge else m.done, m.gone, m.melted, m.how == "pot")
+	if m.how == "oven" and it.has_method("slump") and of(it.kind).runs > 0.0:
+		it.call("slump", m.melted)
+		return
+	it.call("wear", soaked(it.kind, m, it.mass) if of(it.kind).sponge else m.done, m.gone, m.melted, m.how in ["pot", "steam"])
 
 
 ## how full of soup it is, 0 to 1. Oil doesn't make bread soggy, it fries it

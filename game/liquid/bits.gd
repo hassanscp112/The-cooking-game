@@ -313,6 +313,8 @@ func _gone(b: Bit) -> void:
 ## which kinds a ladle takes along that comes up here: those next to it
 func near(vessel: Item, at: Vector3, n: int, brew: Brew) -> Dictionary:
 	var out := {}
+	if not liquids.tops.has(vessel.id):                      # a pan
+		return out
 	var top: Surface = liquids.tops[vessel.id]
 	var p := top.spot(at)
 	var close: Array = _in.get(vessel.id, []).filter(func(b: Bit) -> bool: return not b.falls and b.thing == null)

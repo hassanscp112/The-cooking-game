@@ -470,12 +470,15 @@ static func _cluster() -> ArrayMesh:
 	var uv := PackedVector2Array()
 	var u2 := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for w: Array in [[Vector3(-0.55, -0.35, -0.50), 0.4], [Vector3(0.60, -0.25, -0.30), 1.9], [Vector3(-0.05, 0.35, 0.02), 2.9], [Vector3(-0.50, -0.15, 0.52), 0.9], [Vector3(0.45, -0.05, 0.62), 2.3]]:
-		var one := _round_body(2, 5, func(q: Vector3) -> Vector3: return q * Vector3(0.44, 0.40, 0.40))
-		var b := Basis(Vector3.UP, w[1])
+	for k in 14:                                             # a pinch of single grains that lie on each other, flat below
+		var up := k / 13.0
+		var a := k * 2.39996
+		var one := _round_body(2, 4, func(q: Vector3) -> Vector3: return q * Vector3(0.21, 0.30, 0.34) * (1.0 + 0.18 * sin(k * 2.7)))
+		var b := Basis(Vector3.UP, k * 1.9) * Basis(Vector3.RIGHT, 0.6 * sin(k * 1.3))
+		var at := Vector3(cos(a), 0, sin(a)) * lerpf(0.92, 0.10, up * up) + Vector3.UP * lerpf(-0.62, 0.50, up)
 		var o := p.size()
 		for q: Vector3 in one[Mesh.ARRAY_VERTEX]:
-			p.append(b * q + (w[0] as Vector3))
+			p.append(b * q + at)
 		uv.append_array(one[Mesh.ARRAY_TEX_UV])
 		u2.append_array(one[Mesh.ARRAY_TEX_UV2])
 		for i: int in one[Mesh.ARRAY_INDEX]:
