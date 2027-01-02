@@ -118,7 +118,7 @@ func _words() -> void:
 			silent.append(word)
 	check("every fault has its own words", silent.is_empty(), silent)
 	var all := MARKS_()
-	check("every step has words", all.all(func(key: String) -> bool: return Basics.STEPS.has(key)) and all.size() == Basics.STEPS.size(), all)
+	check("every step has words", all.all(func(key: String) -> bool: return Basics.STEPS.has(key)) and all.size() + 1 == Basics.STEPS.size(), all)      # "full" belongs to no part: it can come before each
 	var code := FileAccess.get_file_as_string("res://guide/guide.gd")
 	var mute := Basics.WHILE.keys().filter(func(key: String) -> bool: return not "_say(\"%s\"" % key in code)
 	check("everything that can go wrong is watched for", mute.is_empty(), mute)

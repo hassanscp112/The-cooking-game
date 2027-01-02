@@ -46,8 +46,8 @@ var shapes := {
 }
 ## Beside the iron, within arm's reach of it: whole buns, and slices of cheese. In the pantry the block of cheese, for whoever cuts slices or cubes of his own
 var crates := {
-	bun_bottom = {by = "stoves", at = Vector3(0.910, 0.262, 0), half = Vector3(0.136, 0.044, 0.084), stays = true, places = [[-0.061, 0.050, -0.002, 0, 24, 3], [0.061, 0.051, 0.003, 0, 150, -3]],
+	bun_bottom = {by = "stoves", at = Vector3(0.910, 0.241, 0), half = Vector3(0.136, 0.044, 0.084), stays = true, places = [[-0.061, 0.050, -0.002, 0, 24, 3], [0.061, 0.051, 0.003, 0, 150, -3]],
 		heap = {like = "bun_top", many = [[2, 1, 0.010, 0.122, 0.0]], turn = 180.0, tip = 5.0, high = 0.048}},
 	cheese_block = {rack = Vector2(4.38, 2), bare = [[0.094, -0.089, 0.0]], also = ["cheese_slices"]},
-	cheese_slices = {card = "cheese_block", own = "res://burger/slices.gd", by = "stoves", at = Vector3(0.694, 0.284, 4), stays = true},
+	cheese_slices = {card = "cheese_block", own = "res://burger/slices.gd", by = "stoves", at = Vector3(0.694, 0.263, 4), stays = true},
 }
