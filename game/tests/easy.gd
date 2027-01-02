@@ -420,6 +420,8 @@ func _press() -> void:
 		if v == ladle:
 			OnTable.ladle(k, 0.08)
 			await wait(0.2)
+		if (l.brews[hung.id] as Brew).amount() < 2000.0:                        # the cooks' own big one starts empty: one bucket of water
+			l.fill(hung, {water = 5900.0, carrot = 100.0}, 90.0)
 		loose(v)
 		for o: Item in k.items.duplicate():                                     # the first bowl begins full of them
 			if o.kind == "walnut":

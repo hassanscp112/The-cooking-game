@@ -109,7 +109,7 @@ func _add(k: String, m: Dictionary, more: Dictionary) -> void:
 		same[k] = more.same
 	shapes[k] = {from = m.ends[0], to = m.ends[1], volume = m.volume, spine = m.spine.map(_v), wide = Vector2(m.wide[0], m.wide[1])}
 	var on: Vector2i = more.stall
-	crates[k] = {by = STALL, at = Vector3((2 - on.x) * APART, FRONT + STEP.x * (on.y + 0.5), 0), floor = LOW + STEP.y * on.y}
+	crates[k] = {by = STALL, at = Vector3((2 - on.x) * APART, FRONT + STEP.x * (on.y + 0.5), 0), floor = LOW + STEP.y * on.y, late = true}
 	crates[k].merge(LIE.get(k, {}))
 
 

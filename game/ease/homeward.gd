@@ -29,6 +29,12 @@ static func place(it: Item, from: Vector3, outline: Array) -> Variant:
 		return null
 	var born := it.id >= 7000 and it.id < 35000 or it.one_of_many()      # made while you play: its home is only where it came to be. See "Numbers" in the README
 	var to := it.home
+	if it is Handful:                                        # the rest of it goes back into its own bowl
+		var z := k.get_node_or_null("Pizzas") as Pizzas
+		for t: Pizzas.Tub in z.tubs if z else []:
+			if t.kind == it.kind and (it as Handful).fresh() and t.global_position.distance_to(from) < FAR:
+				return t.global_transform * Transform3D(Basis(), Vector3(0, t.up, 0))
+		return null
 	if ToolRest.belongs(it):
 		to = ToolRest.home_of(it)
 	elif it is Food:
@@ -135,6 +141,21 @@ func _on_it(v: Item) -> Array[Item]:
 	return out
 
 
+## so near to a round thing that stays that it would stand on its foot
+func _leans(it: Item, to: Transform3D, homes: Dictionary) -> bool:
+	return kitchen.items.any(func(o: Item) -> bool: return o != it and not homes.has(o) and not o.holders and o.is_vessel() and absf(o.global_position.y - to.origin.y) < 0.05 and o.global_position.distance_to(to.origin) < o.wide() + it.wide())
+
+
+## what never moves, like the knife block
+func _in_the_way(it: Item, to: Transform3D) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 1
+	return FlatHands._outline(it).any(func(f: Array) -> bool:
+		q.shape = f[0]
+		q.transform = Transform3D(to.basis, to.origin + Vector3.UP * 0.02) * (f[1] as Transform3D)
+		return not it.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty())
+
+
 ## is that its usual place, in there? The loaves live in their basket, the walnuts in their bowl
 func _lives_in(o: Item, v: Item) -> bool:
 	var p := v.home.affine_inverse() * o.home.origin
@@ -167,7 +188,7 @@ func _beside(it: Item, homes: Dictionary) -> Variant:
 		for i in 12:
 			var at := to.translated(Vector3(0.12 * ring, 0, 0).rotated(Vector3.UP, TAU * i / 12.0))
 			var under := space.intersect_ray(PhysicsRayQueryParameters3D.create(at.origin + Vector3.UP * 0.05, at.origin + Vector3.DOWN * 0.06, 1))
-			if under and not homes.keys().any(func(o: Item) -> bool: return o != it and homes[o].origin.distance_to(at.origin) < o.wide() + it.wide()) and not _taken(it, at, homes, true):
+			if under and not homes.keys().any(func(o: Item) -> bool: return o != it and homes[o].origin.distance_to(at.origin) < o.wide() + it.wide()) and not _taken(it, at, homes, true) and not _leans(it, at, homes) and not _in_the_way(it, at):
 				return at
 	return null
 

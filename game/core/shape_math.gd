@@ -12,7 +12,7 @@ class_name ShapeMath
 ##                                            (base: where its underside is, squash: how much shorter it is front to back)
 
 const WEDGES := 12
-
+const LEVEL := 0.02               # the engine takes a capsule for lying level when its ends differ in height by less than this, see _leans()
 
 static func distance(shapes: Array, p: Vector3) -> float:
 	var d := INF
@@ -87,8 +87,13 @@ static func add_bodies(shapes: Array, body: CollisionObject3D) -> void:
 			b.radius = s.r
 			_put(body, b, Transform3D(Basis(), s.ball))
 		elif s.has("bar"):
-			var c := CapsuleShape3D.new()
 			var ab: Vector3 = s.to - s.bar
+			if _leans(ab.length(), s.r) > 0.002:
+				for end: Vector3 in [s.bar, s.to]:
+					var b := SphereShape3D.new()
+					b.radius = s.r
+					_put(body, b, Transform3D(Basis(), end))
+			var c := CapsuleShape3D.new()
 			c.radius = s.r
 			c.height = ab.length() + 2.0 * float(s.r)
 			_put(body, c, Transform3D(Basis(Quaternion(Vector3.UP, ab.normalized())), (s.bar + s.to) * 0.5))
@@ -112,6 +117,13 @@ static func add_bodies(shapes: Array, body: CollisionObject3D) -> void:
 			_put(body, h, Transform3D())
 		elif s.has("wall"):
 			_vessel(s, body)
+
+
+## How deep a capsule sinks into the table while it leans or stands. Half level, the engine holds it by its side instead of by its round end.
+## A long one hardly notices, a boiled egg that stands goes down to its middle. So a short one gets a ball at each end, which is always held right
+static func _leans(long: float, r: float) -> float:
+	var tilt := minf(LEVEL / maxf(long, 0.0001), 1.0)
+	return r * (1.0 - sqrt(1.0 - tilt * tilt))
 
 
 ## walls made of wedges, so things can really lie inside and be tipped out

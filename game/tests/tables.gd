@@ -69,17 +69,17 @@ func _putting() -> void:
 			await wait(0.4)
 
 
-## the far corner: all of it has to be on the table, also when the table stands across
+## a corner: all of it has to be on the table, also when the table stands across
 func _turned_table() -> void:
 	var t := k.bring_table("end_left")
 	var it := thing("bowl", 1)
 	await take(it)
-	await at_table(t, Vector2(0.71, 0.33))
+	await at_table(t, Vector2(t.half.x - 0.01, 0.03 - t.half.y))      # the near corner: behind this one lies its step
 	await wait(0.4)
 	await click()
 	await wait(1.2)
 	var q := t.mine(Vector2(it.global_position.x, it.global_position.z))
-	check("a bowl stands wholly on the corner of a turned table", it.holders.is_empty() and q.x + it.round_part() < t.half.x + 0.002 and q.y + it.round_part() < t.half.y + 0.002 and q.x > 0.5 and q.y > 0.15, q)
+	check("a bowl stands wholly on the corner of a turned table", it.holders.is_empty() and q.x + it.round_part() < t.half.x + 0.002 and q.y - it.round_part() > -t.half.y - 0.002 and q.x > 0.5 and q.y < -0.10, q)
 
 
 func _walking_round() -> void:
@@ -93,7 +93,7 @@ func _walking_round() -> void:
 			var p := from
 			for s in 60:
 				p = k.room_for(p, p + (t.at - p).limit_length(0.05))
-			ok = ok and t.gap(p) > 0.29
+			ok = ok and t.gap(p) > (0.26 if t.spot == "stoves" else 0.29)      # the barbecue stands back to back with them: whoever squeezes through there is pushed a little closer
 		check("nobody walks through it", ok, t.spot)
 	# from the counter to the stream, and all the way round the back tables
 	c.stride = Stride.new()

@@ -75,6 +75,7 @@ var _stamp := ""
 var _stamp_t := 0.0
 var _toast_t := 0.0
 var _toast_light := false
+var _toast_off := Vector2.ZERO   # how far its two ends are from the edges of the picture
 var _note_t := 0.0
 var _jump_t := 0.0
 var _throw_t := 0.0
@@ -147,7 +148,6 @@ func _ready() -> void:
 		edge(l[0], l[1])
 		add_child(l[0])
 	_toast.set_anchors_and_offsets_preset(PRESET_TOP_WIDE, PRESET_MODE_MINSIZE, 26)
-	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART                                 # a long one goes on in a second line, not over the edge
 	_note.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE, PRESET_MODE_MINSIZE, 20)
 	_note.grow_vertical = GROW_DIRECTION_BEGIN
 	_speed.position = Vector2(20, 14)
@@ -606,7 +606,10 @@ func _draw_backs() -> void:
 		_aim.draw_string(FONT, Vector2(x, b.y + 9.0), _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
 		return
 	var p := Vector2(roundf(size.x * 0.5 - w * 0.5) + 16.0, roundf(size.y * 0.5) + 108.0)
-	_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
+	if PadInput.on:
+		PadMarks.draw(_aim, "away", Vector2(p.x - 26.0, p.y - 8.0))
+	else:
+		_keycap(_aim, Rect2(p.x - 38.0, p.y - 20.0, 28.0, 28.0), "R")
 	_aim.draw_string_outline(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
 	_aim.draw_string(FONT, p, _backs, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CHALK)
 
@@ -1098,6 +1101,11 @@ func _draw_drive(at: Vector2, t: float, key: String) -> void:
 	var down := smoothstep(0.12, 0.22, t) * (1.0 - smoothstep(0.70, 0.82, t))
 	if PadInput.on:
 		PadMarks.stick(_aim, at, 1, Vector2(0, (-1.0 if key == "W" else 1.0) * down), true)
+		if key == "W":
+			PadMarks.draw(_aim, "run", at + Vector2(-236, 0))
+			_say_at("Gallop", at + Vector2(-192, 9))
+			PadMarks.draw(_aim, "jump", at + Vector2(116, 0))
+			_say_at("Get off", at + Vector2(146, 9))
 		return
 	if touch:
 		_ring(at, 44.0, 0.9)
@@ -1112,6 +1120,11 @@ func _draw_drive(at: Vector2, t: float, key: String) -> void:
 		_aim.draw_rect(r, CHALK.lerp(CARROT, on))
 		_aim.draw_rect(r.grow(-3.0), Color(INK, 1.0).lerp(CARROT, on * 0.55))
 		_aim.draw_string(FONT, r.position + Vector2(0, 28), k[0], HORIZONTAL_ALIGNMENT_CENTER, k[2], 26, CHALK)
+
+
+func _say_at(word: String, at: Vector2) -> void:
+	_aim.draw_string_outline(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, EDGE, INK)
+	_aim.draw_string(FONT, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, WORD, CHALK)
 
 
 ## a chalk picture with a dark line round it, to stand on anything
@@ -1322,6 +1335,19 @@ func toast(t: String, seconds := 3.5, light := false) -> void:
 	_toast_t = seconds
 
 
+## In the corner hangs the guide's paper: a line too long to stand beside it in the middle makes room, and is broken before the buttons on the other side
+func _toast_aside(dt: float) -> void:
+	var paper := guide.ends()
+	var wide := _toast.get_theme_font("font").get_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _toast.get_theme_font_size("font_size")).x
+	var to := Vector2.ZERO
+	if paper > 0.0 and (size.x - wide) * 0.5 < paper + 24.0:
+		to = Vector2(paper + 24.0, -(size.x - (show_at() if can_show() else orders_at()).x + MENU * _size() + 24.0) if touch else -24.0)
+	_toast_off = _toast_off.lerp(to, 1.0 - exp(-dt * 12.0)) if _toast_off.distance_to(to) > 0.5 else to
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_off != Vector2.ZERO or wide > size.x - 48.0 else TextServer.AUTOWRAP_OFF
+	_toast.offset_left = _toast_off.x
+	_toast.offset_right = _toast_off.y
+
+
 var _burnt := false              # a sign was there in the last frame
 
 
@@ -1371,6 +1397,7 @@ func _process(dt: float) -> void:
 		if not orders.on:                                                # all orders hang where it is written: it waits
 			_toast_t -= dt
 		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1) if not (_toast_light and board.open() or orders.on) else 0.0
+		_toast_aside(dt)
 	if _note_t > 0.0:
 		_note_t -= dt
 		_note.modulate.a = clampf(_note_t, 0, 1)

@@ -8,7 +8,7 @@ uniform sampler2D heights : filter_linear, repeat_disable;
 uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_enable;
 uniform float field = 0.33;
 uniform float aimed = 0.0;
-uniform vec2 half = vec2(0.15, 0.283);
+uniform vec2 half = vec2(0.15, 0.240);
 const float PIT = 0.112;                 // so wide the live flour is
 const float LEVEL = 0.150;               // and so high the rest lies
 

@@ -8,15 +8,15 @@ const ONE := "; on roll_board .3; click; wait 0.95; click; wait 0.95; click; wai
 const RING := "pack 2" + ONE + "pack 4" + ONE + "pack 6" + ONE + "pack 8" + ONE + "pack 11" + ONE + "pack 22" + ONE + "pack 34" + ONE       # all the way round the pot
 ## what the look goes to, where one stands before it on the table, and the moves
 const MAKE := {
-	leaf = ["roll_board .3", "0.055 -0.72", "click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.4; *; wait 0.6; click; wait 0.45; *; wait 1.2"],
-	held = ["roll_board .3", "0.055 -0.72", PULL],
-	from_the_left = ["roll_board .3", "0.40 -0.70", "click; wait 0.95; click; wait 0.95; click; wait 1.4; click; wait 0.45; *; wait 1.2"],
-	from_the_right = ["roll_board .3", "-0.35 -0.72", "click; wait 0.95; click; wait 0.95; click; wait 1.4; click; wait 0.45; *; wait 1.2"],
-	cup = ["veg_basket .06 0.06 0.09 0", "0.055 -0.72", "click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.6; click; wait 0.45; *; wait 0.6; click; wait 0.45; *; wait 0.6; click; wait 0.45; *; wait 1.2"],
-	onion = ["veg_basket .06", "0.055 -0.72", "click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 1.0; click; wait 0.45; *; wait 1.2"],
-	chop = ["rib_dish .06 0 0.06 0", "-0.45 -0.72", "click; wait 0.45; *; wait 0.8; click; wait 0.45; *; wait 0.8; click; wait 1.2"],
-	ring = ["roll_board .3", "0.055 -0.72", RING],
-	palm = ["roll_board .3", "0.055 -0.72", "gone wide_pot; " + "click; wait 0.95; click; wait 0.95; click; wait 1.4; click; wait 0.45; *; wait 1.0; click; wait 0.95; click; wait 0.5; *; wait 0.45; click; wait 1.4; click; wait 0.45; *; wait 1.0"],
+	leaf = ["roll_board .3", "0.055 -0.81", "click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.4; *; wait 0.6; click; wait 0.45; *; wait 1.2"],
+	held = ["roll_board .3", "0.055 -0.81", PULL],
+	from_the_left = ["roll_board .3", "0.40 -0.79", "click; wait 0.95; click; wait 0.95; click; wait 1.4; click; wait 0.45; *; wait 1.2"],
+	from_the_right = ["roll_board .3", "-0.35 -0.81", "click; wait 0.95; click; wait 0.95; click; wait 1.4; click; wait 0.45; *; wait 1.2"],
+	cup = ["veg_basket .06 0.06 0.09 0", "0.055 -0.81", "click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.6; click; wait 0.45; *; wait 0.6; click; wait 0.45; *; wait 0.6; click; wait 0.45; *; wait 1.2"],
+	onion = ["veg_basket .06", "0.055 -0.81", "click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 0.5; click; wait 0.45; *; wait 1.0; click; wait 0.45; *; wait 1.2"],
+	chop = ["rib_dish .06 0 0.06 0", "-0.55 -0.81", "click; wait 0.45; *; wait 0.8; click; wait 0.45; *; wait 0.8; click; wait 1.2"],
+	ring = ["roll_board .3", "0.055 -0.81", RING],
+	palm = ["roll_board .3", "0.055 -0.81", "gone wide_pot; " + "click; wait 0.95; click; wait 0.95; click; wait 1.4; click; wait 0.45; *; wait 1.0; click; wait 0.95; click; wait 0.5; *; wait 0.45; click; wait 1.4; click; wait 0.45; *; wait 1.0"],
 }
 
 

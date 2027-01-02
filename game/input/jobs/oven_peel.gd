@@ -51,6 +51,11 @@ func motion() -> String:
 	return "side" if title() == "turn" else ""
 
 
+## who keeps pressing while the blade is at the rim lets it turn round, calmly, so that every side gets to see the fire
+func alone(_t: float) -> Vector2:
+	return Vector2(0.17, 0) if _busy and _in_oven and (_does == TURN or _does == UNDER and _part == IN and _t > 0.85) else Vector2.ZERO
+
+
 ## a loaf in the oven has an end to take it by, but whoever comes with the peel means the peel, also while only one hand is on it
 func before(it: Item) -> bool:
 	return Peel.carries(it)
