@@ -43,7 +43,7 @@ Where the laws come from:
 import heapq, math, os, sys
 import numpy as np, numba as nb
 from scipy.special import ndtr
-from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, distance_transform_edt, label, maximum, minimum_position
+from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, distance_transform_edt, label, map_coordinates, maximum, minimum_position
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from world import *
 
@@ -70,10 +70,29 @@ MID = np.array([15.5, 45., 74.5, 105., 135.5, 166., 196.5, 227.5, 258., 288.5, 3
 
 
 def climate_at(w, row, col):
-    """What the big map knows about one cell of grid f, for Ground and spot."""
+    """What the big map knows about one cell of grid f, for Ground and spot.
+    row, col may also be tables as big as z (with parts of cells, 400.5 lies between rows 400 and 401): then every spot gets the climate of its own place and nothing jumps where two pieces of ground meet."""
+    if np.ndim(row):
+        take = lambda a, r, c: np.stack([_between(b, r, c) for b in a.reshape(-1, *a.shape[-2:])]).reshape(a.shape[:-2] + r.shape); k, l = H // CH, W // CW; r_, c_ = (row + .5) / k - .5, (col + .5) / l - .5
+        wind = take(np.asarray(w.get('wind'), 'f4'), r_, c_) if w.has('wind') else np.zeros((12, 2), 'f4'); storms = take(np.asarray(w.get('storms'), 'f4'), r_, c_) if w.has('storms') else np.full(12, 3., 'f4')
+        return dict(lat=float(np.interp(np.mean(row), np.arange(H), lats(H))), up=_between(np.maximum(np.asarray(w.get('height'), 'f4'), 0), row, col), temp=take(np.asarray(w.get('temp')), row, col), rain=np.maximum(take(np.asarray(w.get('rain')), row, col), 0), wind=wind, storms=storms, sand=None)
     get = lambda n, other=None: np.asarray(w.get(n)[..., row, col], 'f4') if w.has(n) else other; r, c = row // (H // CH), col // (W // CW)
     wind = np.asarray(w.get('wind')[:, :, r, c], 'f4') if w.has('wind') else np.zeros((12, 2), 'f4'); storms = np.asarray(w.get('storms')[:, r, c], 'f4') if w.has('storms') else np.full(12, 3., 'f4')
     return dict(lat=float(lats(H)[row]), up=float(max(w.get('height')[row, col], 0)), temp=get('temp'), rain=get('rain'), wind=wind, storms=storms, sand=None)
+
+
+def _between(a, r, c):
+    """A table of the world (round, so columns go on at the other side) at places between its cells, without a step or a kink."""
+    i, j = int(np.floor(r.min())) - 3, int(np.floor(c.min())) - 3; n, m = int(np.ceil(r.max())) + 4 - i, int(np.ceil(c.max())) + 4 - j; b = np.asarray(a[np.clip(np.arange(i, i + n), 0, a.shape[0] - 1)][:, np.arange(j, j + m) % a.shape[1]], 'f4')
+    return map_coordinates(b, [r - i, c - j], order=3, prefilter=False, mode='nearest').astype('f4')
+
+
+def _blur(a, width):
+    """gaussian_filter, on fewer points where it is wide"""
+    k = int(width / 8)
+    if k < 2: return gaussian_filter(a, width, mode='nearest')
+    n, m = (-(-v // k) for v in a.shape); b = np.pad(a, ((0, n * k - a.shape[0]), (0, m * k - a.shape[1])), mode='edge').reshape(n, k, m, k).mean((1, 3)); b = gaussian_filter(b, width / k, mode='nearest'); y, x = ((np.arange(v) + .5) / k - .5 for v in a.shape)
+    return map_coordinates(b, np.meshgrid(y, x, indexing='ij'), order=1, mode='nearest')
 
 
 @nb.njit(parallel=True, cache=True)
@@ -190,10 +209,10 @@ class Ground:
         """water: True where a river, lake or sea lies (without it brooks and ponds are found from the flow). years: since ice or a flood last scoured the ground bare."""
         s.z = np.asarray(z, 'f4'); s.cell, s.c, s.lat, s.years = float(cell), climate, climate['lat'], years; gy, gx = np.gradient(s.z.astype('f8'), s.cell); s.east, s.north = (-gx).astype('f4'), gy.astype('f4')
         s.slope = np.hypot(gx, gy).astype('f4'); s.angle = np.degrees(np.arctan(s.slope)); s.side = (np.degrees(np.arctan2(s.east, s.north)) % 360).astype('f4')            # which way the slope looks: 0 north, 90 east, 180 south
-        s.T, s.P = np.asarray(climate['temp'], 'f8'), np.asarray(climate['rain'], 'f8'); s.lift = ((climate['up'] - s.z) * 6e-3).astype('f4'); s.line = _skyline(s.z, s.cell, SIDES, far)
+        kind = 'f8' if np.ndim(climate['temp']) < 2 else 'f4'; s.T, s.P = np.asarray(climate['temp'], kind), np.asarray(climate['rain'], kind); s.days = DAYS.reshape((12,) + (1,) * (s.P.ndim - 1)).astype(kind); s.lift = ((climate['up'] - s.z) * 6e-3).astype('f4'); s.line = _skyline(s.z, s.cell, SIDES, far)
         s.sky = np.clip((1 / (1 + s.line ** 2)).mean(0) * .5 * (1 + 1 / np.sqrt(1 + s.slope ** 2)) ** .5 * 2 ** .5, .05, 1).astype('f4')                                   # share of the sky this ground sees
-        s.clear = .85 - .5 * (1 - np.exp(-s.P / DAYS / 3)); s.swing = ((.25 + .5 * s.clear) / .17) ** 2                                                                  # share of sunny hours; warmest minus coldest hour
-        v = np.asarray(climate['wind'], 'f8'); s.blow = np.hypot(v[:, 0], v[:, 1]); s.come = np.degrees(np.arctan2(-v[:, 0], -v[:, 1])) % 360; s.gusts = np.sqrt(s.blow ** 2 + 1.5 ** 2 + .6 * np.asarray(climate.get('storms', np.full(12, 3.)), 'f8') ** 2)
+        s.clear = .85 - .5 * (1 - np.exp(-s.P / s.days / 3)); s.swing = ((.25 + .5 * s.clear) / .17) ** 2                                                                  # share of sunny hours; warmest minus coldest hour
+        v = np.asarray(climate['wind'], kind); s.blow = np.hypot(v[:, 0], v[:, 1]); s.come = np.degrees(np.arctan2(-v[:, 0], -v[:, 1])) % 360; s.gusts = np.sqrt(s.blow ** 2 + 1.5 ** 2 + .6 * np.asarray(climate.get('storms', np.full(12, 3.)), kind) ** 2)
         s._kept = {}; s._water(water, stream)
 
     def _once(s, key, make):
@@ -205,7 +224,7 @@ class Ground:
         """Sun on the ground as it lies and on flat open ground, W/m2."""
         up, way, near = sun_at(s.lat, month, hour); top = 1361 * near * up
         if up <= .01: return np.zeros_like(s.z), 0.
-        beam = 1361 * near * AIR ** ((1 / (up + .05)) ** .678) * s.clear[month]; total = (.25 + .5 * s.clear[month]) * top; soft = max(total - beam * up, .12 * top); total = soft + beam * up
+        beam = 1361 * near * AIR ** ((1 / (up + .05)) ** .678) * s.clear[month]; total = (.25 + .5 * s.clear[month]) * top; soft = np.maximum(total - beam * up, .12 * top); total = soft + beam * up
         a = way / (2 * math.pi) * SIDES; i, f = int(a) % SIDES, a % 1; line = s.line[i] * (1 - f) + s.line[(i + 1) % SIDES] * f; flat = math.sqrt(1 - up * up)
         lit = np.clip((up / max(flat, 1e-3) - line) / .03 + .5, 0, 1); face = np.maximum(up + flat * (s.east * math.sin(way) + s.north * math.cos(way)), 0) / np.sqrt(1 + s.slope ** 2)
         return (beam * lit * face + soft * s.sky + BRIGHT * total * (1 - s.sky)).astype('f4'), total
@@ -218,16 +237,22 @@ class Ground:
         return s._once(('day', month), make)
 
     def sunny(s, month, hour=None): return s._light(month, hour)[0] if hour is not None else s._day(month)[0]
-    def share(s, month): a, b = s._day(month); return a / b if b > .05 else s.sky
+    def share(s, month): a, b = s._day(month); return a / b if np.min(b) > .05 else np.where(np.broadcast_to(b, a.shape) > .05, a / np.maximum(b, .05), s.sky)
 
     # ---- wind ----
     def _wind(s, from_):
         """Wind against open flat ground, out of one direction (degrees)."""
-        def make():
-            a = (from_ % 360) / 360 * SIDES; i, f = int(a) % SIDES, a % 1; t = s.line[i] * (1 - f) + s.line[(i + 1) % SIDES] * f; lee = 1 - np.exp(-1 / (8 * np.maximum(t, 1e-3))); fast = np.zeros_like(s.z)
+        def crests():                                                                             # how much faster over every crest, the same out of every direction
+            fast = np.zeros_like(s.z)
             for L in (30., 100., 300., 1000.):                                                    # half lengths of hills, m
-                if 1.5 * s.cell < L < .25 * s.cell * max(s.z.shape): fast = np.maximum(fast, CREST * (s.z - gaussian_filter(s.z, L / s.cell, mode='nearest')) / L)
-            return (lee * np.clip(1 + fast, 1, 2)).astype('f4')
+                if 1.5 * s.cell < L < .25 * s.cell * max(s.z.shape): fast = np.maximum(fast, CREST * (s.z - _blur(s.z, L / s.cell)) / L)
+            return np.clip(1 + fast, 1, 2)
+        def make():
+            a = (from_ % 360) / 360 * SIDES; i, f = int(a) % SIDES, a % 1; t = s.line[i] * (1 - f) + s.line[(i + 1) % SIDES] * f; lee = 1 - np.exp(-1 / (8 * np.maximum(t, 1e-3))); return (lee * s._once('crests', crests)).astype('f4')
+        if np.ndim(from_):                                                                        # every spot has its own: between the two nearest of 32 directions
+            u = np.asarray(from_) % 360 / 11.25; i = np.floor(u).astype(int) % 32; f = (u % 1).astype('f4'); out = np.zeros_like(s.z)
+            for k in np.unique(np.concatenate([np.unique(i), (np.unique(i) + 1) % 32])): out += np.where(i == k, 1 - f, np.where((i + 1) % 32 == k, f, 0)) * s._wind(k * 11.25)
+            return out
         return s._once(('wind', round(from_ / 11.25) % 32), make)
 
     def windy(s, month=None, from_=None):
@@ -235,14 +260,14 @@ class Ground:
         if month is None: return np.mean([s.windy(m, from_) for m in range(12)], 0)
         speed = .75 * s.gusts[month]
         if from_ is not None: return speed * s._wind(from_)
-        main = s.blow[month] / s.gusts[month]; any_ = s._once('any wind', lambda: np.mean([s._wind(d) for d in range(0, 360, 45)], 0)); return speed * (main * s._wind(s.come[month]) + (1 - main) * any_)
+        main = s.blow[month] / s.gusts[month]; any_ = s._once('any wind', lambda: np.mean([s._wind(d) for d in range(0, 360, 45)], 0)); return s._once(('windy', month), lambda: speed * (main * s._wind(s.come[month]) + (1 - main) * any_))
 
     # ---- water ----
     def _water(s, water, stream):
-        P, T = s.P, s.T; pet = s._thirst(1.); run = max(np.maximum(P - pet, 0).sum() - 50, .02 * P.sum()); q, one, s.order, s.down, pits = _drain(s.z, s.cell); s.flow = (q / s.cell).astype('f4'); s.stream = (one * run / 1000 / 3.156e7).astype('f4')      # m3/s
+        P, T = s.P, s.T; pet = s._thirst(1.); run = np.maximum(np.maximum(P - pet, 0).sum(0) - 50, .02 * P.sum(0)); q, one, s.order, s.down, pits = _drain(s.z, s.cell); s.flow = (q / s.cell).astype('f4'); s.stream = (one * run / 1000 / 3.156e7).astype('f4')      # m3/s
         wet = (s.stream > stream) if water is None else np.asarray(water, bool) | (s.stream > stream); s.is_water = wet
-        loss = (max((pet - P).sum(), 0) + SEEP) / 1000                                                 # m a year that a pond loses to the air and the ground
-        for i in pits if water is None else (): _pond(s.z, i, int(one.ravel()[i] * run / 1000 / loss / s.cell ** 2), wet)
+        loss = (np.maximum((pet - P).sum(0), 0) + SEEP) / 1000; lasts = np.broadcast_to(run / 1000 / loss, s.z.shape).ravel()                                                 # m a year that a pond loses to the air and the ground
+        for i in pits if water is None else (): _pond(s.z, i, int(one.ravel()[i] * lasts[i] / s.cell ** 2), wet)
         s.water = (distance_transform_edt(~wet) * s.cell).astype('f4') if wet.any() else np.full_like(s.z, 1e5); s.above = np.maximum(_above(s.z, s.order, s.down, wet), 0)
 
     def _thirst(s, sun):
@@ -250,7 +275,7 @@ class Ground:
         out = []
         for m in range(12):
             t = s.T[m]; top = sum(max(float(sun_at(s.lat, m, h)[0]), 0) for h in np.arange(.5, 24)) * 1361 * .0036; k = sun(m) if callable(sun) else sun; net = (1 - BRIGHT) * (.25 + .5 * s.clear[m]) * top * k - (.2 + .8 * s.clear[m]) * (107 - t) * .0864
-            e = 4098 * .6108 * math.exp(17.27 * t / (t + 237.3)) / (t + 237.3) ** 2; out.append(np.maximum(1.26 * e / (e + .0665 * math.exp(-s.c['up'] / 8434)) * net / 2.45, 0) * DAYS[m] * (t > -10))
+            e = 4098 * .6108 * np.exp(17.27 * t / (t + 237.3)) / (t + 237.3) ** 2; out.append(np.maximum(1.26 * e / (e + .0665 * np.exp(-s.c['up'] / 8434)) * net / 2.45, 0) * DAYS[m] * (t > -10))
         return np.array(out) if not callable(sun) else out
 
     def _buckets(s):
@@ -258,7 +283,7 @@ class Ground:
         def make():
             sun = [s.share(m) for m in range(12)]; flat = s._thirst(1.); pet = [(1 - DRY_AIR) * a + DRY_AIR * b for a, b in zip(s._thirst(lambda m: sun[m]), flat)]; hold = (CRACKS + (1 - CRACKS) * np.clip(s.deep, 0, 1.5)) * 150
             run_in = np.log(np.maximum(s.flow, s.cell) / np.maximum(s.slope, .01)); run_in = np.clip((run_in - np.median(run_in)) / 6, -.5, 1.2); near = np.exp(-s.above / .6) * np.exp(-s.water / 300); D, S = np.zeros((12,) + s.z.shape, 'f4'), np.zeros((12,) + s.z.shape, 'f4'); lack = np.zeros_like(s.z)
-            air = [s.T[m] + s.lift for m in range(12)]; cold = [np.clip((2.5 - t) / 5, 0, 1) for t in air]; can = [(1.8 + .22 * s.sunny(m)) * _above_zero(air[m], math.sqrt(SWAY ** 2 + s.swing[m] ** 2 / 8)) * DAYS[m] for m in range(12)]      # mm of snow the warmth of the month could melt
+            air = [s.T[m] + s.lift for m in range(12)]; cold = [np.clip((2.5 - t) / 5, 0, 1) for t in air]; can = [(1.8 + .22 * s.sunny(m)) * _above_zero(air[m], np.sqrt(SWAY ** 2 + s.swing[m] ** 2 / 8)) * DAYS[m] for m in range(12)]      # mm of snow the warmth of the month could melt
             for rich in (1 - YEARS_DIFFER, 1., 1 + YEARS_DIFFER):
                 wet, snow = .5 * hold, np.zeros_like(s.z)
                 for year in range(3):
@@ -280,7 +305,7 @@ class Ground:
         """m of loose ground: what rock makes against what creeps away, over the years since ice or flood; crests are thin, feet of slopes thick."""
         def make():
             n = max(6. / s.cell, .6); z = gaussian_filter(s.z.astype('f8'), n, mode='nearest'); gy, gx = np.gradient(z, s.cell); k = CREEP / np.clip(1 - (np.hypot(gx, gy) / math.tan(math.radians(STEEP + 4))) ** 2, .08, 1)
-            gain = np.gradient(k * gy, s.cell, axis=0) + np.gradient(k * gx, s.cell, axis=1); warm = np.clip(.3 + .05 * s.T.mean() + .0004 * s.P.sum(), .2, 2.5); h = np.full(s.z.shape, .05); dt = s.years / 60             # m a year that stays (+) or goes (-)
+            gain = np.gradient(k * gy, s.cell, axis=0) + np.gradient(k * gx, s.cell, axis=1); warm = np.clip(.3 + .05 * s.T.mean(0) + .0004 * s.P.sum(0), .2, 2.5); h = np.full(s.z.shape, .05); dt = s.years / 60             # m a year that stays (+) or goes (-)
             for i in range(60): h = np.clip(h + dt * (1.3 * MAKES * warm * 2 ** (-h / HALF) + gain), .02, 12)
             return (h * np.clip((STEEP - np.degrees(np.arctan(s.slope))) / 8, 0, 1)).astype('f4')
         return s._once('deep', make)
