@@ -256,6 +256,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://ease/tests/more.tscn    # waiting alone, taking an order, showing, missing tools, tipping the big pot. `-- _waits _claims _shows _misses _tips _tips_round _tips_some`: only these
     ease/tests/waits_two.sh; ease/tests/show_two.sh; ease/tests/tip_two.sh; evening/tests/claim_two.sh      # the same with a friend, one after the other
     ease/tests/two.sh                                        # a friend sees things fly home, and smells what burns
+    godot --headless --fixed-fps 60 res://tests/sinks.tscn   # nothing sinks into what it lies on: every thing laid down, every food raw, fried, boiled and burnt thrown onto a table and a board, and heaps come to rest. `-- pan boards` for some, SEED=2 for other throws
     godot --headless --fixed-fps 60 res://tests/hills.tscn   # dropping, putting down and pouring out on the hills of the forest
     godot --headless --fixed-fps 60 res://tests/laying.tscn           # the outline of what you hold and turning it; names after -- run only those. Pictures: tests/laying_shots.tscn, film: tests/film_laying.tscn -- board (jug, tray, fire, stove, oven)
     godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table
@@ -294,6 +295,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/kebab.tscn   # chopping, kneading, squeezing on, coals, turning, pieces, bread, a traveler who eats it. `-- _kneading _squashing` only some
     tests/kebab_two.sh                                       # three players at one manqal, two side by side, one comes late: all have the same meat, coals and bread at the end
     godot --headless --fixed-fps 60 res://tests/kebab_hands.tscn -- check   # the hands that roll a bread, and all that hands do at the manqal, from every side of it
+    godot --headless --fixed-fps 60 res://tests/wraps_held.tscn -- check    # a wrap in the hand, however it came there: a fist round its lower end every time (a word behind it: only that way)
+    tests/wraps_two.sh        # and as friends see it
     godot --headless --fixed-fps 60 res://tests/pot_journey.tscn   # the pot over the fire on a journey, hung any way round: ladle, buckets, bowls, water from the stream. ONLY="_stirs _stream" before it: just these. tests/pot_sides.tscn takes pictures of it from any side
     WHAT=knife godot --headless --fixed-fps 60 res://tests/pot_all_round.tscn   # the pot on its tripod the way people really point: past a pole, at its handle, over its rim, beside it, a step too far, still walking. WHAT: ladle knife hand onion, a minute each, side by side. MODE=endless or MODE=full before it
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
