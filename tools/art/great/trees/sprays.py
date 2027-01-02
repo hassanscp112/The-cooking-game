@@ -37,10 +37,10 @@ def _sheet(path, cut, tones, rib, wide, grow):
         todo.sort(key=lambda x: x[0])
         for z, what, p, q, w in todo:
             p = np.asarray(p) * n
-            if what == 'line':
+            if what in ('line', 'cone'):
                 from PIL import ImageDraw
                 q = np.asarray(q) * n
-                ImageDraw.Draw(im).line([tuple(p), tuple(q)], fill=(92, 74, 54, 255), width=max(4, int(w * n)))
+                ImageDraw.Draw(im).line([tuple(p), tuple(q)], fill=(92, 74, 54, 255) if what == 'line' else (52, 42, 34, 255), width=max(4, int(w * n)))
                 continue
             a = cut[g.integers(len(cut))].copy()
             l = a[..., :3] @ [.3, .59, .11]
@@ -85,6 +85,37 @@ def hazel(path):
     """no scan of a hazel's leaf is free, but these of a broad beech are as round and have its teeth. They only get its green"""
     from functools import partial
     _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet015'), .3), ([.300, .385, .135], [.43, .41, .14]), 1.2, (.86, 1.06), partial(_flat, one=(.158, .225)))
+
+
+def alder(path):
+    """the alder's leaf is as round as a coin and has a notch where others have their point: no scan of it is free, so a round one (ambientCG LeafSet015, CC0) is bent into that shape"""
+    from functools import partial
+    from scipy.ndimage import map_coordinates
+    cut = []
+    for a in _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet015'), .3):
+        h, w = a.shape[:2]
+        blade = .86 * h                                        # the rest is its stalk
+        y, x = np.mgrid[:h, :w].astype(float)
+        u, t = (x - w / 2) / (w / 2), 1 - y / blade            # t: 0 where the stalk begins, 1 at the point
+        broad = 1.10 * np.interp(t, [0, .25, .6, .85, 1], [.96, .97, 1.03, 1.14, 1.30])
+        sink = (.15 * np.exp(-(u / .26) ** 2) - .05 * np.clip(np.abs(u) - .2, 0, .6)) * np.clip((t - .35) / .65, 0, 1) ** 1.6
+        ys, xs = y - (sink * blade) * 1., w / 2 + (x - w / 2) / broad
+        b = np.dstack([map_coordinates(a[..., i], [ys, xs], order=1, mode='constant') for i in range(4)])
+        cut.append(b)
+
+    def twigs(g, todo, small):
+        _flat(g, todo, small, one=(.112, .190))
+        ends = [(q, w) for _, what, p, q, w in todo if what == 'line']
+        for i in g.choice(len(ends), 5 if small else 9):       # last year's cones, like little dark eggs in threes
+            p = np.asarray(ends[i][0]) * 1.
+            a = g.random() * 6.28
+            for j in range(3):
+                b = a + (j - 1) * .7
+                e = np.array([np.cos(b), np.sin(b)])
+                k = 1.9 if small else 1.
+                todo.append((.75, 'line', p, p + e * .018 * k, .003 * k))
+                todo.append((.95, 'cone', p + e * .018 * k, p + e * .032 * k, .012 * k))
+    _sheet(path, cut, ([.200, .285, .115], [.285, .345, .130]), 1.5, (.82, 1.05), twigs)
 
 
 def _flat(g, todo, small, one=None):
