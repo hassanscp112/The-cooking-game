@@ -56,7 +56,8 @@ In the Alps ridges and valleys lie where the real ones do, but ours are cut by t
 - **High mountains can't keep their height.** Lengths shrink 1 : 134 and heights 1 : 8, so every slope of the Earth is 17 times as steep here. The tool lowers what no rock could hold (`STAND`). On gentle land the ground is 1 to 2 m off the world's means, in high mountains 5 to 16 m.
 - **Small streams of the world are a guess** on cells of 36 m. Where one lies on a slope or a ridge the ground gives it up and finds its own valley; big rivers stay where the world put them.
 - **Same spot, same seed: same ground.** Two spots side by side: make the second with `beside=` the first.
-- Not in it: waterfalls higher than the steps of steep brooks, caves, overhangs, dunes, glaciers' own forms, lava fields.
+- A side stream that reaches a much deeper valley comes down a steep gully (2 m down for 1 m along at most). That is where waterfalls belong; water in free fall is the lands' work.
+- Not in it: caves, overhangs, dunes, glaciers' own forms, lava fields.
 
 ## Knobs
 
