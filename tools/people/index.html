@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One village, one king</title>
+<meta name="claude:search" content="A living village on a small pixel map: about fifty hooded people, their fields, houses and a king who decides by himself. Let days, weeks or years pass, read the diary of what happened and why, click anybody to read a whole life, change something such as a bad harvest, and compare with the world where you did not. A test of a village simulation, like a tiny Dwarf Fortress or RimWorld chronicle.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="when"><h1 id="date">One village, one king</h1><p id="now">The village is waking up.</p></div>
+  <div class="time">
+    <div class="speeds" role="group" aria-label="How fast time runs">
+      <button id="s0" data-s="0">Stop</button><button id="s1" data-s="1">Days</button><button id="s2" data-s="2">Weeks</button><button id="s3" data-s="3">Years</button>
+    </div>
+    <div class="jumps"><button id="j10" data-jump="10">10 years on</button><button id="j50" data-jump="50">50 years on</button></div>
+  </div>
+</header>
+<main>
+  <section id="world" aria-label="The village">
+    <div id="stage">
+      <canvas id="map" tabindex="0" aria-label="Map of the village. Click a person or a house."></canvas>
+      <div id="tip" hidden></div><div id="bubble" hidden></div><div id="cap" aria-live="off"></div>
+      <div id="zoom"><button id="zin" aria-label="Closer">Closer</button><button id="zout" aria-label="Farther">Farther</button></div>
+      <div id="busy" hidden><p id="busyt"></p><div class="bar"><i id="busyb"></i></div></div>
+    </div>
+    <div id="signs"></div>
+    <div id="past"><canvas id="strip" aria-label="How many people lived here in each year"></canvas></div>
+  </section>
+  <aside id="book">
+    <nav id="tabs">
+      <button id="t-diary" data-tab="diary">Diary</button><button id="t-people" data-tab="people">People</button><button id="t-king" data-tab="king">The king</button><button id="t-change" data-tab="change">Change</button>
+    </nav>
+    <div id="left" class="page"></div>
+    <div id="right" class="page"></div>
+  </aside>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="land.js"></script><script src="sim.js"></script><script src="words.js"></script><script src="map.js"></script><script src="page.js"></script>
+</body>
+</html>

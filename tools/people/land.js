@@ -17,12 +17,14 @@ const Land = (() => {
   // Fields: x, y, w, h, how good the ground is, how wet it gets when the river rises, from the start or cleared later
   const fields = [
     [22,282,62,44,1.02,0], [90,280,60,46,1.0,0], [156,276,60,48,.96,0], [222,284,62,44,1.05,0],
-    [30,334,64,50,.92,0], [100,334,60,50,.98,0], [166,332,60,52,1.08,0], [232,336,64,50,.95,0],
-    [362,296,54,44,1.12,.5], [424,292,54,46,1.18,1], [366,346,56,46,1.05,.5], [430,346,56,46,1.15,1],
+    [44,334,62,50,.92,0], [112,334,60,50,.98,0], [178,332,60,52,1.08,0], [244,336,62,50,.95,0],
+    [362,296,54,44,1.12,.5], [424,292,54,46,1.18,1], [352,347,50,45,1.05,.5], [409,349,62,44,1.15,1],
     [24,176,60,48,.84,0], [92,170,58,48,.86,0], [520,210,38,48,1.1,.8], [596,150,40,60,.8,0],
     [530,270,52,44,1.02,.6], [590,276,44,50,.88,0], [586,334,48,46,.84,0], [158,158,48,44,.82,0],
   ].map((f, i) => ({ i, x: f[0], y: f[1], w: f[2], h: f[3], soil: f[4], wet: f[5] }));
+  // (the rows are shifted against each other like bricks, so the paths between them never meet as a plus)
   const FIRST_FIELDS = 13;
+  const oak = { x: 188, y: 212 };                            // where the village buries its dead
   const hill = { x: 352, y: 74, rx: 74, ry: 46 };            // the sheep's pasture
   const wells = [[272,246]];
 
@@ -44,10 +46,10 @@ const Land = (() => {
       if (x < 22 || x > W-22 || y < 30 || y > H-16) continue;
       if (toRoad(x, y) < 11 || inField(x, y, 11) || toRiver(x, y) < 17) continue;
       if (Math.hypot(x-green.x, y-green.y) < green.r+15) continue;
-      if (Math.hypot(x-wells[0][0], y-wells[0][1]) < 16) continue;
+      if (Math.hypot((x-wells[0][0])*.8, y-wells[0][1]) < 24 || Math.hypot(x-oak.x, y-oak.y+6) < 30) continue;
       spots.push({ x, y, road: r.name, river: Math.round(toRiver(x, y)), dry: toRiver(x, y) > 46, mid: Math.round(Math.hypot(x-green.x, y-green.y)), wood: y < 70 || x < 40 || x > 600 });
     }
   }
-  return { W, H, river, roads, bridge, green, fields, FIRST_FIELDS, hill, wells, spots, toRiver, toRoad, toLine, inField };
+  return { W, H, river, roads, bridge, green, fields, FIRST_FIELDS, oak, hill, wells, spots, toRiver, toRoad, toLine, inField };
 })();
 if (typeof module !== 'undefined') module.exports = Land;
