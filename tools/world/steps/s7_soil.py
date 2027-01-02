@@ -55,7 +55,7 @@ def luck(w, row, col, n):
     """What nobody can know from the climate: every kind of soil gets its own patches of good and bad luck (Gumbel's law, so the chances stay true). Patches follow the ground: they stay on one rock, in one plain, along one range.
     Same name of the world, same patches."""
     r = np.random.default_rng(zlib.crc32(w.name.encode()) + 7); up = np.maximum(np.asarray(w.get('height'), 'f4'), 0); land = w.get('land') > 0; rock = np.asarray(w.get('rock')).astype(int) if w.has('rock') else np.zeros((H, W), int)
-    rough = np.log(20 + (w.get('peaks') - w.get('valley') if w.has('valley') and w.has('peaks') else gaussian_filter(np.abs(up - gaussian_filter(up, 2, mode=md)), 1, mode=md) * 3)); far = (PATCH / w.cell()[0]) ** 2; out = np.empty((len(row), n), 'f4')
+    rough = np.log(20 + (np.maximum(np.maximum(w.get('peaks'), 0) - np.maximum(w.get('valley'), 0), 0) if w.has('valley') and w.has('peaks') else gaussian_filter(np.abs(up - gaussian_filter(up, 2, mode=md)), 1, mode=md) * 3)); far = (PATCH / w.cell()[0]) ** 2; out = np.empty((len(row), n), 'f4')
     def easy(axis): d = lambda a: np.abs(np.roll(a, -1, axis) - a); return (.22 * np.maximum(np.exp(-d(up) / (30 + .1 * up) - 1.2 * d(rough)) * np.where(d(rock) > 0, .12, 1), .05) * (land & np.roll(land, -1, axis))).astype('f4')
     east, south = easy(1), easy(0); rounds = int(far / .44 * 2.2)
     for g in range(n): out[:, g] = _spread(r.standard_normal((H, W)).astype('f4'), east, south, rounds)[row, col]
