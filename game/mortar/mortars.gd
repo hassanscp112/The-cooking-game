@@ -912,10 +912,11 @@ func _mark(v: Item, m: Mash) -> void:
 	elif ml > f[1] + 4.0:
 		f[0] = 0.0
 	f[1] = ml
-	var loose := Grains.at(kitchen)
-	if ml < 1.0 and loose and loose.ml(v) > 1.0:              # rice: that is for the grains to say
+	if ml < 1.0 and not Dish.of(kitchen, v).is_empty():       # rice, noodles, a fried egg: that is for their own parts to say
+		if Ware.eaten(v) == 1.0 and v.boss != 0:
+			v.remove_meta("eaten")
 		return
-	v.set_meta("eaten", f[0] if ml >= 1.0 else 0.0 if kitchen.riders(v).any(func(o: Item) -> bool: return o.card.get("food", false)) else 1.0)
+	v.set_meta("eaten", f[0] if ml >= 1.0 else 1.0)
 	if v.card.eaten == Cards.all[v.kind].eaten:               # what the fingers bring up has the colour of this plate's food
 		v.card = v.card.duplicate(true)
 	v.card.eaten.lump = m.colour().darkened(0.12)

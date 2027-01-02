@@ -91,6 +91,9 @@ static func _said(d: Dictionary, most: int) -> String:
 	var form: String = d.get("form", "")
 	var head := ""
 	var main: String = foods[0] if foods else ""
+	if main in LIGHT and _floury(d) > 0.3 and form == "":      # dough with honey over it, not honey
+		foods.push_front("dough")
+		main = "dough"
 	var gone := [main]                                       # what the first word has said already
 	var fried: bool = d.get("tossed", false)
 	var crisp: bool = d.get("crisp", 0.0) > CRISP
@@ -152,6 +155,9 @@ static func _said(d: Dictionary, most: int) -> String:
 	if d.get("burnt", 0.0) > 0.4:
 		head = "burnt " + head.left(1).to_lower() + head.substr(1)
 	var rest := foods.filter(func(f: String) -> bool: return f not in gone)
+	if form in ["meatball", "patty", "dumpling"] and what in ["rice", "noodles"]:      # with meatballs, not with lamb
+		rest = rest.filter(func(f: String) -> bool: return f not in ["lamb", "beef", "meat", "egg", "bread"])
+		rest.push_front({meatball = "meatballs", patty = "patties", dumpling = "dumplings"}[form])
 	if most < rest.size():
 		rest = rest.slice(0, most)
 	return _up(head) + (" with " + _and(rest) if rest and most > 0 else "")

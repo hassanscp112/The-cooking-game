@@ -1,7 +1,7 @@
 class_name Meal
 ## What makes a dish the same dish: how it was made and which foods are in it. More salt isn't a new one, another food is.
 
-const NOT_FOOD := ["water", "broth", "salt", "oil", "burnt", "food"]
+const NOT_FOOD := ["water", "broth", "salt", "oil", "burnt", "food", "mush"]
 const ENOUGH := 0.03                                         # less of it nobody would name
 
 

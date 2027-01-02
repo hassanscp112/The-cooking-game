@@ -349,12 +349,33 @@ func _slices_to_eat() -> void:
 	await wait(0.6)
 	check("a bite of the slice is gone, the crust still in the hand", is_instance_valid(near) and f.hand().held == near and near.grams() < full * 0.93 and near.grams() > full * 0.5, [full, near.grams() if is_instance_valid(near) else 0.0])
 	near.eaten_to(0.0)
+	var dish := k.thing(Plates.FIRST + Plates.MANY - 3)
+	var on_ := t.out(Vector2(0.30, -0.05))
+	_lay(dish, Vector3(on_.x, t.top + 0.004, on_.y))
+	for s: PizzaSlice in slices():
+		if s != near:
+			_lay(s, dish.global_position + Vector3.UP * 0.05)
+			break
+	await wait(0.6)
+	check("a slice on a plate is a meal", k.get_node("Guests")._good(dish), [k.riders(dish), dish.global_position, Dish.of(k, dish).get("what")])
+	for s in k.riders(dish):
+		k.vanish(s, false)
+	_lay(dish, Vector3(6, 0.5, 6))
 	var q := t.out(Vector2(-0.30, -0.05))
 	f.look_to(Vector3(q.x, t.top, q.y))
 	await wait(0.4)
 	await click()
 	await wait(1.4)
 	check("and lies down flat again", near.holders.is_empty() and near.global_basis.y.y > 0.99 and absf(near.global_position.y - t.top) < 0.01, near.global_position)
+
+
+func _lay(it: Item, at: Vector3) -> void:
+	it.set_boss(k.me())
+	it.freeze = false
+	it.global_transform = Transform3D(Basis(), at)
+	it.linear_velocity = Vector3.ZERO
+	it.angular_velocity = Vector3.ZERO
+	it.reset_physics_interpolation()
 
 
 func _no_square_cuts() -> void:

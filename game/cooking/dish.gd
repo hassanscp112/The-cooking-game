@@ -282,6 +282,9 @@ static func sum(said: Dictionary) -> Dictionary:
 
 ## several foods on one plate: each is judged by itself, and the whole by weight
 static func plate(parts: Array) -> Dictionary:
+	parts = parts.filter(func(p: Dictionary) -> bool: return p.get("grams", 0.0) > 0.0)
+	if parts.size() < 2:
+		return parts[0] if parts else {}
 	var out: Dictionary = parts[0].duplicate(true)
 	var grams := 0.0
 	var most := 0.0
