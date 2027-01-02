@@ -15,7 +15,7 @@ It needs `fine.npy` and `fine_more.npz` of step 6 (`rivers.py`). `valley`, `peak
     python3 ground_land.py WORLD ROW COL n=13              # 13 x 13 squares, 6.6 x 6.6 km, in 16 pieces
     python3 ground_land.py WORLD ROW COL n=13 only=4,7     # once more, only the piece that holds square 4, 7 of the land
 
-Valleys and rivers are found once for the whole land and kept in `land.pkl` (about 5 minutes for 6.6 km, 1 for 3 km, and a third more for the far land round it); after that every piece of 3 x 3 or 4 x 4 squares takes half a minute by itself. Each lies in a folder of its own and is read with `Made` like a single spot. Pieces are the same to the last digit where they meet. `far.npz` is the ground out to 4096 m, the same for all pieces; `Made` finds it by itself. `land.png` shows the whole land from above, `land_1..4.png` from the air and from three hills with a wide view, `land.json` tells how well the pieces meet. A second land beside a finished one: `beside=` with the folders of the pieces it touches, `at=X,Z` for the number of its first square in the world.
+Valleys and rivers are found once for the whole land and kept in `land.pkl` (about 5 minutes for 6.6 km, 1 for 3 km, and a third more for the far land round it); after that every piece of 3 x 3 or 4 x 4 squares takes half a minute by itself. Each lies in a folder of its own and is read with `Made` like a single spot. Pieces are the same to the last digit where they meet. `far.npz` is the ground out to 4096 m, the same for all pieces; `Made` finds it by itself. `land.png` shows the whole land from above, `land_1.png ...` from the air and from up to three hills with a wide view, `land.json` tells how well the pieces meet. A second land beside a finished one: `beside=` with the folders of the pieces it touches, `at=X,Z` for the number of its first square in the world.
 
 ## Into the game's squares
 
@@ -43,10 +43,10 @@ Against real ground, measured by laser from the air at 1 m. The tool was told on
 |---|---|---|---|
 | Oregon, coast range | 3.3 m of a spread of 55.9 m | .16 .54 .89 1.19 | .18 .46 .84 1.31 |
 | Pennsylvania | 0.9 of 55.0 | .04 .20 .53 .72 | .04 .19 .50 .70 |
-| Vermont | 1.1 of 55.3 | .15 .32 .54 .82 | .17 .32 .51 .70 |
-| New Zealand, soft clay hills | 5.3 of 54.6 | .13 .34 .66 .99 | .16 .34 .63 .87 |
-| New Zealand, sharp sandstone hills | 3.8 of 47.2 | .22 .60 1.09 1.70 | .22 .48 .73 1.03 |
-| New Zealand, the Alps | 64 of 180 | .52 .86 1.30 1.93 | .58 1.18 1.53 1.88 |
+| Vermont | 1.2 of 55.3 | .15 .32 .54 .82 | .17 .32 .51 .70 |
+| New Zealand, soft clay hills | 5.5 of 54.6 | .13 .34 .66 .99 | .16 .33 .64 .87 |
+| New Zealand, sharp sandstone hills | 3.8 of 47.2 | .22 .60 1.09 1.70 | .22 .48 .72 1.03 |
+| New Zealand, the Alps | 64 of 180 | .52 .86 1.30 1.93 | .58 1.19 1.53 1.83 |
 
 Forms of 2 to 16 m are 0.6 to 1.2 times as strong as the real ones (Oregon and Pennsylvania). Under 2 m they are 0.5 to 0.9 times as strong: fallen trees and stones are the lands' job.
 In the Alps ridges and valleys lie where the real ones do, but ours are cut by too many valleys and stay too low. So high mountains are the weakest part.
