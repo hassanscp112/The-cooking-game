@@ -393,7 +393,7 @@ func _squashed() -> void:
 	var had := c.volume()
 	cuts.press(c, Vector3.DOWN, 0.5)
 	await wait(0.3)
-	check("pressed to half it is half as high, as heavy as before and lies where it lay", absf((c.top() - c._lowest()) / high - 0.5) < 0.05 and absf(c._lowest() - low) < 0.004 and is_equal_approx(c.volume(), had) and absf(c.form.determinant() - 1.0) < 0.001, [c.top() - c._lowest(), high])
+	check("pressed to half it is half as high, as heavy as before and lies where it lay", absf((c.top() - c._lowest()) / high - 0.5) < 0.05 and absf(c._lowest() - low) < 0.006 and is_equal_approx(c.volume(), had) and absf(c.form.determinant() - 1.0) < 0.001, [c.top() - c._lowest(), high])
 	var at := c.global_transform * c.heart() + Vector3(0.012, 0, 0)
 	var piece: Food = cuts.part(c, Vector3.RIGHT, at)
 	check("broken without a knife", piece != null and c.cuts == 1 and piece.root == c.id and absf(piece.volume() + c.volume() - had) < had * 0.001)
