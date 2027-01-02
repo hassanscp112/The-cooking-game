@@ -120,6 +120,7 @@ func turn_into(k: String) -> void:
 
 const CREEPS := 0.15              # m/s: slower than this nothing round rolls on over wood
 const HELD := 25.0
+const DRAGS := 12.0               # held only against turning it still rolls down a board that leans by two degrees, 4 cm a second, and never falls asleep
 var _creeping := 0.0              # so many seconds already
 var _rolls := -1.0                # how hard it was to roll before it was held, -1: it isn't
 
@@ -129,14 +130,22 @@ func _ready() -> void:
 
 ## A carrot on a board that leans a little would roll off it, slowly and without an end. So what only creeps any more is held
 func _stop_creeping(dt: float) -> void:
-	_creeping = _creeping + dt if linear_velocity.length_squared() < CREEPS * CREEPS else 0.0
+	_creeping = _creeping + dt if not freeze and mine() and linear_velocity.length_squared() < CREEPS * CREEPS else 0.0
 	if (_creeping > 0.2) != (_rolls >= 0.0):
 		if _rolls < 0.0:
 			_rolls = angular_damp
 			angular_damp = maxf(HELD, _rolls)
+			linear_damp = DRAGS
 		else:
 			angular_damp = _rolls
 			_rolls = -1.0
+			_let_go()
+
+
+## in a hand or thrown it is not held by the wood any more. Something else may have set its own by now: see homeward.gd
+func _let_go() -> void:
+	if linear_damp == DRAGS:
+		linear_damp = 0.15
 
 
 ## a long thing or a piece rolls a little and then lies still. A round slice never gets as far as the edge of the table
@@ -344,7 +353,7 @@ func _physics_process(dt: float) -> void:
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		settle()
 	super._physics_process(dt)
-	if not sleeping and not freeze and mine():
+	if not sleeping or freeze:
 		_stop_creeping(dt)
 	if lies and carrier == null:
 		_lain += dt
@@ -505,6 +514,7 @@ func _body_worn() -> void:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = heart()
 	angular_damp = 6.0
+	_let_go()
 	_rolls = -1.0
 	if mine_:                                                # its underside stays where it was
 		global_position.y += low - _lowest()
@@ -775,6 +785,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 		center_of_mass = heart()
 	angular_damp = _calm()
+	_let_go()
 	_rolls = -1.0
 	quiet = 0.0
 	if worn.x != 1.0 or worn.y != 1.0 or limp > 0.0:          # it was cooked before it was cut

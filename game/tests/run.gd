@@ -432,13 +432,13 @@ func _putting_down() -> void:
 				await click()
 			if held() != it:
 				k.tidy()                                          # something stands in front of it: that is not a fault
-				await wait(0.3)
+				await wait(1.5)                                   # until the ladle has fallen over and the carrot lies
 				if held():
 					await put(0.0, -0.6)
 				continue
 			var before := {}
 			for o in k.items:
-				if o != it and o not in it.cargo:
+				if o != it and o not in it.cargo and o.sleeping:      # what still rolls or falls over moves by itself
 					before[o] = o.global_position
 			await put(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.1))
 			if k.flat.state == FlatHands.POUR:                # there was a bowl under it: then all that is in it goes in there
@@ -458,7 +458,7 @@ func _putting_down() -> void:
 			await put(0.0, -0.6)
 			await put(-0.9, -0.5)
 		k.tidy()
-		await wait(0.5)
+		await wait(1.5)
 
 
 func _kneading() -> void:
