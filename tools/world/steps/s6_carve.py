@@ -161,25 +161,28 @@ def bands(z, cell, seed, wide=12e3, long=160e3, over=90e3):
 
 class Ground:
     """A piece of land under work. z, lift, K, run, thirst: arrays h x w (m, m/a, 1/a, m/a, m/a), ns m, ew m (one number or by row), rim: cells that never change (the rim of a cut-out piece).
-    tough: m a year of runoff under which floods are too rare to cut much (dry lands keep their shape for long)."""
-    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, wet=None, keep=.3, uneven=.35, shelf=(-25., 1.5e-3), tough=.05):
+    tough: m a year of runoff under which floods are too rare to cut much (dry lands keep their shape for long).
+    top: how high ground can stand (m). Ridges that the crust lifts over it fall apart as fast as they rise: that is why all summits of a range are about equally high."""
+    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, wet=None, keep=.3, uneven=.35, shelf=(-25., 1.5e-3), tough=.05, top=None):
         from s6_flow import steps_of
         s.h, s.w = z.shape; s.z = z.astype('f4').ravel().copy(); s.lift, s.K, s.run, s.thirst = (np.broadcast_to(np.asarray(x, 'f4'), z.shape).ravel() for x in (lift, K, run, thirst))
         s.ns, s.ew = float(ns), np.broadcast_to(np.asarray(ew, 'f8'), (s.h,)).copy(); s.far = steps_of(s.ns, s.ew); s.area = np.repeat(s.ns * s.ew, s.w)
         s.G, s.steep, s.cutk, s.zero, s.keep, s.uneven, s.shelf, s.tough = G, steep, cutk, zero, keep, uneven, shelf, tough; s.rim = None if rim is None else rim.ravel(); r = np.random.default_rng(seed); s.rough = r.random(s.h * s.w).astype('f4') ** 2 * 3 + .5
-        s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
+        s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
         s.room = np.zeros(len(s.z)); s.laid = np.zeros(len(s.z), 'f4'); s.years = 0.; s.gone = np.zeros(len(s.z), 'f4')
 
     def sea(s):
         from scipy.ndimage import label
         s.wet = shores(s.z, s.wet, s.zero, s.h); n, k = label(s.wet.reshape(s.h, s.w), np.ones((3, 3))); n = n.ravel()                     # pieces of the sea that deltas have cut off are lakes from now on
-        if k > 1: size = np.bincount(n, s.area) / 1e6; low = np.full(k + 1, 1e9, 'f4'); np.minimum.at(low, n, s.z); s.wet = s.wet * ((size > 2e4) | (low < s.zero - 400))[n].astype('u1')
+        if k > 1: size = np.bincount(n, s.area) / 1e6; low = np.full(k + 1, 1e9, 'f4'); np.minimum.at(low, n, s.z); e = n.reshape(s.h, s.w); edge = np.zeros(k + 1, bool); edge[np.concatenate([e[0], e[-1], e[:, 0], e[:, -1]])] = True; s.wet = s.wet * ((size > 2e4) | (low < s.zero - 400) | edge)[n].astype('u1')
+        if not s.wet.any() and s.rim is None:                        # a shelf that lies dry from edge to edge: its rivers leave over the edge
+            e = np.zeros((s.h, s.w), 'u1'); e[0] = e[-1] = e[:, 0] = e[:, -1] = 1; return e.ravel()
         return s.wet if s.rim is None else (s.wet | s.rim).astype('u1')
 
     def water(s, rounds=3, quick=False):
-        from s6_flow import settle
+        from s6_flow import settle, LEAST
         k = 1 / 3.1557e7; own = s.run * s.area * k; dry = np.maximum(s.thirst + s.run, 0) * s.area * k; known = np.where(s.z > s.zero, s.room, 0)
-        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven, quick)
+        s.ends = s.sea(); s.down, s.level, s.order, s.q, s.sink, s.room = settle(s.z, s.ends, np.where(s.ends > 0, 0, own), dry, s.area, s.far, s.cutk, rounds, known, s.uneven, quick, LEAST * 1e6)
 
     def step(s, years, rounds=5, float_up=True, look=True):
         if look: s.water(quick=True)
@@ -191,4 +194,7 @@ class Ground:
         delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0]); s.load = load
         change = (h - h0).astype('f4'); s.laid = np.maximum(s.laid + change, 0); s.gone -= change; s.z = h
         if float_up: up = rebound(-change.reshape(s.h, s.w), s.ns, s.ew.mean()).ravel(); s.z = s.z + (up if s.rim is None else np.where(s.rim, 0, up)); s.z = np.where(sea & (s.z > s.zero) & (h <= s.zero), s.zero - .5, s.z).astype('f4')
-        s.years += years
+        s.fall_apart(); s.years += years
+
+    def fall_apart(s, left=.2):
+        if s.top is not None: over = s.z - s.top; k = over > 0; s.z[k] = (s.top + left * over)[k]

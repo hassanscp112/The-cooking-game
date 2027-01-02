@@ -22,8 +22,8 @@ from .s5_storms import storms
 from .s5_words import tell
 from .s5_days import days, hours
 
-FOG = dict(sea=.64, times=.635, open=.86, top=500., reach=45., night=.6, start=-.85, cool=.40, cloud=1.16, flow=-.33, hot=-.61, snow=-.33, cold=-.24)     # top: m, above it no sea fog; reach: km, how far it drifts inland; night: most nights that can end in fog
-THUNDER = dict(start=-4.73, lift=.09, rain=.59, sun=1.67, sea=.48, lake=.40, storm=.31, warm=.50, high=.28, flow=-.56, damp=-.15)   # lake: sea warmer than the wide land around, as the Mediterranean in autumn; high: warm land high up
+FOG = dict(sea=.62, times=.635, open=.86, top=500., reach=45., night=.6, start=-.85, cool=.21, cloud=1.44, flow=-.34, hot=-.49, snow=-.38, cold=-.27, swing=.14, stands=.15)     # top: m, above it no sea fog; reach: km, how far it drifts inland; night: most nights that can end in fog; stands: what stands above its surroundings stands in the clouds
+THUNDER = dict(start=-4.73, lift=.10, rain=.58, sun=1.66, sea=.49, lake=.37, storm=.41, warm=.52, high=.28, flow=-.55, damp=-.15)   # lake: sea warmer than the wide land around, as the Mediterranean in autumn; high: warm land high up
 DUST = dict(plants=.35, wet=.40, g0=2.4, g1=.71, from_=5.26, low=1., sand=.33, hard=.27, far=3.1)                         # from_: m/s, the wind that lifts dust; plants: rain over thirst of the year at which they hold the ground. Book number (UNEP: under .2 desert, over .5 grass), not fitted: most dust of the Americas comes from ploughed fields, and a new world has none; sand, hard: dust from sandstone and from hard rock against loose ground
 SNOW = dict(freeze=-1.86, wind=3.18, storm=1.07, hills=.153, wood=.218, from_=14.1, steep=1.92, fall=1.62, lying=.72, cold=.233)   # freeze: C of the day under which snow flies; from_: m/s, the wind that drives it; lying: mm of water, so little snow is enough
 MONSOON = dict(turn=80., wind=1.2, more=2., share=.55, warm=12., wide=700., inland=9)                                                    # inland: cells of 78 km
@@ -58,7 +58,7 @@ def inland(a, land):
 def fog(s, drift, k=FOG):
     """(at sea and from the sea, by night on land)"""
     sea = k['sea'] * (1 - (1 - np.clip(inland(drift, s.land), 0, .995)) ** k['times']) * np.maximum(np.clip(s.open, 0, 1) ** k['open'], .7 * np.exp(-s.coast / k['reach'])) * np.exp(-s.h / k['top']); dark = (24 - s.light) / 12
-    z = k['start'] + k['cool'] * (.5 * s.range * np.sqrt(dark) - (s.t - s.dew)) / 3 + k['cloud'] * (s.cloud - .6) + k['flow'] * s.flow / 2 + k['hot'] * np.maximum(s.t - 18, 0) / 10 + k['snow'] * np.minimum(s.w.get('snow'), 40) / 40 + k['cold'] * np.maximum(-s.t, 0) / 10
+    z = k['start'] + k['cool'] * (.5 * s.range * np.sqrt(dark) - (s.t - s.dew)) / 3 + k['cloud'] * (s.cloud - .6) + k['flow'] * s.flow / 2 + k['hot'] * np.maximum(s.t - 18, 0) / 10 + k['snow'] * np.minimum(s.w.get('snow'), 40) / 40 + k['cold'] * np.maximum(-s.t, 0) / 10 + k['swing'] * (s.swing - 3.5) / 2 - k['stands'] * np.clip(s.low, -1, 1)
     return sea, np.where(s.land, k['night'] * ndtr(z), 0)
 
 
