@@ -35,6 +35,9 @@ Rows go south, columns go east. In the land tools the sun stands in the north (m
 
 Looks for the way a horse with a loaded cart would take (easy up to 6 in 100, never more than 18, fords up to half a metre deep, round wet meadows) and tells what one meets on it: slopes, fords, water that needs a bridge. `way.png` shows it from above, `way_1.png ...` what a walker sees. Without from and to it takes the longest good way across. It is there to judge the ground, and a first line for whoever builds the road.
 
+## A place for the camp
+`python3 ground_camp.py LAND` finds the best places where a traveller with a cart would stop: a round of 32 m that is flat (falls less than about 1.5 m) and dry, water 25 to 100 m away and one to five metres below over a bank one can walk down with a bucket, a cart comes there, and there is something to look at (it counts the land and the water one sees from 1.7 m height, without trees). It writes `camp.json` (x, z in metres from the land's north-west corner; `look` is the best direction to look, in degrees from north over east), `camp.png` (where they lie) and `camp_1.png` ... (the view from the camp, and the camp from 75 m high).
+
 ## The way it is made
 
 At the head of `ground.py`. Short: the world says where rivers run and how high every cell is. Between that nature's own laws shape the land until its means are the world's: brooks cut (stream power with a threshold, so that slopes carry no stream before enough water has gathered), soil creeps and keeps hilltops round, slopes slide when they are steeper than their rock can hold, hollows fill up. Then the small forms at 1 m.
