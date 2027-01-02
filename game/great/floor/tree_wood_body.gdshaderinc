@@ -14,6 +14,15 @@ uniform float slim = 0.0;                                     // metres: what th
 varying float gate;
 varying flat mat3 stands;
 varying flat float foot_;
+uniform vec2 stem = vec2(1e3);                                // how far from the middle of its foot the trunk reaches, up to 2.5 m and above that (trees.gd, STEMS)
+
+bool is_bough() {
+#ifdef AFTER_INK
+	return here.y > 0.3;                                       // nothing in it is thicker than an arm
+#else
+	return here.y > 0.6 && length(here.xz) > (here.y < 2.5 ? stem.x : stem.y);
+#endif
+}
 
 void vertex() {
 	here = VERTEX;
@@ -34,7 +43,7 @@ void vertex() {
 
 void fragment() {
 #ifndef SHADOW_PASS
-	if (elsewhere(FRAGCOORD.xy, level_) || (lies < 0.5 && here.y > 0.7 && length(here.xz) > 0.7 && brushes(FRAGCOORD.xy, at, CAMERA_POSITION_WORLD))) {
+	if (elsewhere(FRAGCOORD.xy, level_) || (is_bough() && brushes(FRAGCOORD.xy, at, CAMERA_POSITION_WORLD))) {
 		discard;
 	}
 #endif
