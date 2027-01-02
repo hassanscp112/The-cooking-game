@@ -4,7 +4,8 @@ WAY. No rules of thumb: a real weather model (JAX-GCM with SPEEDY physics, see s
 Trade winds, westerlies, monsoons, storms and dry belts are not written anywhere, they come out. Plants, snow, wet soil and reflection of the land grow out of its own weather; every world begins bare.
 What the model's physics gets wrong we mended by law, never by place: numbers here and at the head of s4_air.py, each with its reason, all measured on the Americas and proven on the rest of the Earth.
 Weather is chance and nobody knows the one right law for tall clouds. So four runs stand side by side, one on every core, each from its own seed and with its own pair of cloud laws, and we keep the mean.
-Two rounds, because the sea needs a wind first:  `first` (4 minutes) lets the ground settle on a coarse globe and gives a wind good enough for the sea;  `run` (9 minutes) goes on from that ground on a finer globe.
+Two rounds, because the sea needs a wind first:  `first` (4 minutes) lets the ground settle on a coarse globe and gives a wind good enough for the sea;  `run` (8 minutes) goes on from that ground on a finer globe.
+Wind makes the sea and the sea makes the wind, so they take turns: heat first, then three times `first` and heat going on (the later `first` take 2.3 minutes), then `run`. On the Earth it settles there.
 `run` without `first` does both. More years (COUNT) make it a little better: one year of the four is as good as thirteen years of two kinds were.
 At the end coasts are made sharp: the model knows the air over land, ice and open water of every cell apart, and the fine map says which of them a place is.
 `quick` is the light way of our own: heat of the air from sun and sea, pressure from heat, wind from pressure and turning. 3 seconds, for quick looks and as a check.
@@ -24,7 +25,8 @@ KINDS = (dict(free=dict(KNEAD, stir=0.0), ground=dict(stirred=0.0)), dict(free=d
                             # every run has its own of these changes of s4_air. Nobody knows how to sum up clouds smaller than a cell: the package's own tall clouds are better where the sea feeds them evenly, ours
                             # over hot land and the monsoons. So all four pairs of the two over sea and land, and their mean beats each, in the Americas as in the rest, like the mean of many models in the climate reports
 BLUR = 0.9                  # cells of the model's grid, takes the ripples of its waves away
-DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs
+DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0, most=25.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs;
+                            # m/s that no mean of a month goes beyond
 FRESH = (-1.32, 0.34)       # K and share: air 2 m above water is as warm as the water, plus the first, plus this share of how much warmer the stirred air 400 m up is. Our model has that air too warm by
                             # a steady amount, because rain that dries up as it falls doesn't cool it. Measured on the seas round the Americas; on all other seas the error falls from 1.4 to 0.6 K
 NIGHT = 2.0                 # K, air over land is cooler by this than our model says: its sun shines evenly all day, so it has no still cold nights, and those pull the mean of the day down. Less on high ground, where the wind blows through the
@@ -64,10 +66,10 @@ def member(job):
 def drain(height, chill):
     """Wind that cold heavy air makes as it runs down a slope, turned by the globe: what blows off Greenland and Antarctica all winter. chill: K, how much colder the ground is than the air above"""
     from scipy.ndimage import gaussian_filter
-    y = np.radians(lats(CH))[:, None]; z = gaussian_filter(to_c(np.maximum(height, 0)), DRAIN['wide'], mode=('nearest', 'wrap')); dy = 6.371e6 * np.pi / CH; px = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * dy * np.maximum(np.cos(y), .05)); py = -np.gradient(z, axis=0) / dy
+    y = np.radians(lats(CH))[:, None]; z = gaussian_filter(to_c(np.maximum(height, 0)), DRAIN['wide'], mode=('nearest', 'wrap')); dy = 6.371e6 * np.pi / CH; px = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * dy * np.maximum(np.cos(y), .2)); py = -np.gradient(z, axis=0) / dy
     push = 9.81 * np.maximum(chill - DRAIN['calm'], 0) / 270; fx, fy = -push * px, -push * py; f = 2 * 7.292e-5 * np.sin(y); u = v = np.zeros_like(chill); r = np.full_like(chill, 2e-4)
     for _ in range(12): D = r * r + f * f; u, v = (r * fx + f * fy) / D, (r * fy - f * fx) / D; r = (r + DRAIN['drag'] / DRAIN['deep'] * np.hypot(u, v) + 2e-5) / 2
-    return np.stack([u, v], 1)
+    k = DRAIN['most'] / np.hypot(DRAIN['most'], np.hypot(u, v)); return np.stack([u * k, v * k], 1)
 
 
 def pull(sst):
