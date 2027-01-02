@@ -8,6 +8,13 @@ varying vec4 b_;
 varying vec2 rise_;
 varying float h_;
 varying vec3 flat_at;
+uniform sampler2D roof : filter_linear_mipmap, repeat_enable;      // the crowns from above, 128 m, made of the very same trees (forest.gd)
+uniform sampler2D roof_way : filter_linear_mipmap, repeat_enable;
+uniform vec2 zero_roof;
+uniform float roof_high = 13.0;
+uniform vec3 roof_tint = vec3(1.08, 1.24, 1.34);               // from above one looks deeper into the crowns than from the side
+varying float roof_;
+uniform float lit = 0.66;                                      // as in forest/card.gdshader
 
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
@@ -27,7 +34,12 @@ void vertex() {
 	NORMAL = normalize(vec3(-lean.x, 1.0, -lean.y)) * vec3(size, 1.0, size);
 	float d = away(p);
 	float wood = b_.a * as_ground(d) * smooth_;
-	h_ += wood * 7.0 * step(0.0, h_);
+	roof_ = roofed(p, d) * smoothstep(3.0, 5.0, h_);
+	if (deep_wood > 0.5) {
+		h_ += roof_ * (roof_high + 2.5 * textureLod(high_c, zero_in_c * 5.0 + p / WIDE.z * 5.0, lods(wide * 5.0).z).g);
+	} else {
+		h_ += wood * 7.0 * step(0.0, h_);
+	}
 	p_ = p;
 	VERTEX = vec3(g.x / 16.0, h_, g.y / 16.0);
 	flat_at = vec3(p.x, h_, p.y);
@@ -55,6 +67,17 @@ void fragment() {
 	col = mix(col, vec3(0.66, 0.58, 0.42) * (1.0 + 0.15 * fine), (1.0 - smoothstep(0.9, 2.6, h_ + 0.6 * fine)) * (1.0 - rock));
 	float white = smoothstep(-22.0, 22.0, flat_at.y - b_.b + 20.0 * mid + 6.0 * fine) * (1.0 - 0.75 * smoothstep(0.75, 1.15, length(s)));
 	col = mix(col, vec3(0.86, 0.89, 0.93), white);
+	if (deep_wood > 0.5) {
+		float free = 1.0 - smoothstep(clearing.z - 6.0, clearing.z + 6.0, distance(p_, clearing.xy) + 5.0 * fine);
+		vec3 litter = mix(vec3(0.40, 0.29, 0.18), vec3(0.27, 0.30, 0.14), smoothstep(0.1, 0.8, mid + 0.6 * fine)) * (0.9 + 0.5 * tiny + 0.3 * fine);
+		vec3 under = mix(litter, vec3(0.25, 0.29, 0.12) * (1.0 + 0.3 * fine + 0.4 * near_ * tiny), free);
+		vec4 top = texture(roof, zero_roof + p_ / 128.0);
+		vec3 m = texture(roof_way, zero_roof + p_ / 128.0).rgb * 2.0 - 1.0;
+		float up_ = smoothstep(0.05, 0.45, roof_);
+		float dry = smoothstep(3.0, 5.0, h_ - roof_ * roof_high);
+		col = mix(col, mix(under, top.rgb * roof_tint * (1.0 + 0.35 * mid + 0.2 * fine), up_), dry);
+		n = normalize(mix(n, normalize(n + vec3(m.x, 0.0, m.y) * 1.3), up_ * dry));
+	}
 	if (h_ < -1.2 && d > 250.0) {
 		discard;                                               // under the sea, far off: nobody sees it, and it can't flicker through
 	}
@@ -63,4 +86,9 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	vec3 way = normalize(flat_at - CAMERA_POSITION_WORLD);
 	FOG = vec4(as_written(sky_colour(vec3(way.x, 0.0, way.z))), hazy(CAMERA_POSITION_WORLD, flat_at));
+}
+
+void light() {
+	float way_ = dot(NORMAL, LIGHT);
+	DIFFUSE_LIGHT += mix(max(way_, 0.0) * ATTENUATION, clamp(way_ * 0.65 + 0.35, 0.0, 1.0) * lit * mix(ATTENUATION, 1.0, smoothstep(0.05, 0.3, roof_)), smoothstep(0.05, 0.45, roof_)) * LIGHT_COLOR / PI;
 }

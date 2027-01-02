@@ -44,6 +44,10 @@ var by_hand := false                                          # somebody else sa
 var tells := ""
 var counts := ""
 var counted := 0.0
+var laid := Vector3.INF                                       # where the squares were last laid out from
+var laid_new := false
+var zero_was := Vector2.INF
+var _whats := {}
 var told := Label.new()
 
 
@@ -339,6 +343,13 @@ func _draw_world() -> void:
 		m.set_shader_parameter("smooth_", 1.0 if even else 0.0)
 		m.set_shader_parameter("air", Vector3(haze / 1000.0, 900.0, 0))
 	mats.water.set_shader_parameter("clock", clock)
+	# the squares are laid out anew after every 2 m: they give way early enough for that (0.98 in ground.gdshader)
+	var here_ := Vector3(Globe.x + eye.x, lift, Globe.z + eye.z)
+	laid_new = laid.distance_to(here_) > 2.0 or zero_was != Vector2(Globe.x, Globe.z)
+	if not laid_new:
+		return
+	laid = here_
+	zero_was = Vector2(Globe.x, Globe.z)
 	for k: String in used:
 		used[k] = 0
 	var ex := eye.x
@@ -390,6 +401,13 @@ func _split(x: float, z: float, size: float, ex: float, ez: float, far: float) -
 
 ## is there land in this square, is there sea: from the map's cells
 func _what(x: float, z: float, size: float) -> int:
+	var k := Vector3(Globe.map_x(Vector3(x, 0, 0)), Globe.z + z, size)
+	if not _whats.has(k):
+		_whats[k] = _what_(x, z, size)
+	return _whats[k]
+
+
+func _what_(x: float, z: float, size: float) -> int:
 	var x0 := floori((Globe.x + x) / 146.484375) - 2
 	var z0 := floori((Globe.z + z) / 146.484375) - 2
 	var n := ceili(size / 146.484375) + 4

@@ -17,6 +17,8 @@ uniform vec2 zero_in_b;
 uniform vec2 zero_in_c;
 uniform vec3 eye;                                              // who all this is drawn for. Not the camera: a test may move one without the other
 uniform float high;                                            // how high that is over the ground
+uniform float deep_wood = 0.0;                                 // 1: all dry land is one deep wood (forest/)
+uniform vec4 clearing = vec4(0.0);                             // but for this round place: where, how wide, 0
 uniform float smooth_ = 1.0;                                   // 0: as games did it until now, everything changes at once
 uniform vec3 sun_way = vec3(0.4, 0.5, 0.3);
 uniform vec3 air = vec3(0.0);                                  // haze: how thick (1 / m), how high it lies (m), 0
@@ -58,6 +60,7 @@ vec4 base(vec2 p, out vec2 rise) {
 		rise += vec2(along * y[j], row.r * dy[j]);
 	}
 	rise /= CELL;
+	o.a = max(o.a, deep_wood);
 	return o;
 }
 
@@ -103,6 +106,16 @@ vec4 colour(vec2 p) {
 /// trees of each rank end at their own distance, one after the other: of 16 trees twelve within 700 m, three within 1500 and the last within 3000
 float ends(float rank, float luck) {
 	return rank < 0.5 ? mix(1500.0, 3000.0, luck) : rank < 1.5 ? mix(720.0, 1450.0, luck) : mix(300.0, 690.0, luck);
+}
+
+/// the roof of the deep wood: how far the ground has risen into the crowns. Under them nobody sees it, and it reaches their tops where their pictures begin to go
+float roofed(vec2 p, float d) {
+	return deep_wood * smoothstep(200.0, 850.0, d) * smoothstep(clearing.z, clearing.z + 30.0, distance(p, clearing.xy));
+}
+
+/// 0 before a, 1 from b on; or all at once at b
+float goes(float a, float b, float d) {
+	return smooth_ > 0.5 ? smoothstep(a, b, d) : step(b, d);
 }
 
 /// how much of the wood has become part of the ground at this distance
