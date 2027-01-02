@@ -7,8 +7,7 @@ import ground_flow as gf
 CELL_ = 146.
 MOST = 120.                     # m: no more relief than this within one cell of the world
 LOW = .6                        # how far a river lies under the mean of its land, in parts of the relief there
-BEND = 11.                      # a bend is so many widths of its river long (Leopold: 10 to 14)
-POOL = 6.                       # from pool to pool, in widths (5 to 7)
+BEND = 11.                      # a bend is so many widths of its river long (Leopold: 10 to 14). Each has two deep places where it turns, and two shallow ones between
 STEEP = .012                    # fall at which a river in flat land stops winding
 WIND = 1.8                      # a river in flat land swings out so many of its widths to each side (real ones: 1.5 to 3)
 ROUNDED = .5                       # how round the corners of the slopes beside it are, in half widths of the valley floor
@@ -74,11 +73,11 @@ def _walk(order, to, up, x, y, w, S, flat, amp, bank, seed):
     for p in order:
         q = to[p]; u = up[p]
         if q < 0: ph[p] = 6.283 * gf._hash(int(x[p]), int(y[p]), seed); continue
-        ds = np.hypot(x[q] - x[p], y[q] - y[p]); L[p] = L[q] + ds; ph[p] = ph[q] + 6.2832 * ds / (BEND * w[p]); pp[p] = pp[q] + ds / (POOL * w[p]); ps[p] = ps[q] + ds / (w[p] * min(2.5, .25 / max(S[p], .02)))
+        ds = np.hypot(x[q] - x[p], y[q] - y[p]); L[p] = L[q] + ds; ph[p] = ph[q] + 6.2832 * ds / (BEND * w[p]); ps[p] = ps[q] + ds / (w[p] * min(2.5, .25 / max(S[p], .02)))
         if up[q] != p: join[p] = ds; jx[p], jy[p], jb[p] = mx[q], my[q], B[q]; ph[p] += 6.283 * gf._hash(int(x[p]), int(y[p]), seed + 1)
         else: join[p] = join[q] + ds; jx[p], jy[p], jb[p] = jx[q], jy[q], jb[q]
         v = u if u >= 0 else p; tx, ty = x[q] - x[v], y[q] - y[v]; l = max(np.hypot(tx, ty), 1e-6); tx, ty = tx / l, ty / l; g = min(join[p] / (4 * w[p]), 1.); g = g * g * (3 - 2 * g); f = np.exp(-join[p] / (5 * w[p])) if join[p] < 1e8 else 0.
-        k = amp[p] * (.75 + .5 * gf.noise_one(L[p], float(seed), 2.7 * BEND * w[p], seed + 2, 1, .5)); k = max(k, 0.) * g; s = np.sin(ph[p]); c = np.sin(2 * ph[p]); turn[p] = s * min(k / (1.2 * w[p]), 1.)
+        k = amp[p] * (.75 + .5 * gf.noise_one(L[p], float(seed), 2.7 * BEND * w[p], seed + 2, 1, .5)); k = max(k, 0.) * g; s = np.sin(ph[p]); c = np.sin(2 * ph[p]); pp[p] = -np.cos(2 * ph[p]); turn[p] = s * min(k / (1.2 * w[p]), 1.)
         mx[p] = -ty * k * s + tx * .3 * k * c + jx[p] * f; my[p] = tx * k * s + ty * .3 * k * c + jy[p] * f; B[p] = bank[p] * (1 - f) + jb[p] * f
     return L, mx, my, turn, pp, ps, B
 
@@ -107,7 +106,7 @@ def soft_step(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def wander(s, big, seed):
     """Of rivers as points (p places, z heights, q, to, up): how wide they are, how steep, how far they wind and how wide the flat floor is that they have made; then moves the points onto their bends. big: points of the world's rivers, which are only moved once"""
     n = len(s.p); k = (s.to >= 0) & (s.up >= 0); s.order = _order(s.to, np.bincount(s.to[s.to >= 0], minlength=n)); s.w = width(s.q); d = np.hypot(*(s.p[s.to] - s.p).T); S = np.where(s.to >= 0, (s.z - s.z[s.to]) / np.maximum(d, .5), 0.)
-    for _ in range(12): y = S.copy(); y[k] = .5 * S[k] + .25 * S[s.to[k]] + .25 * S[s.up[k]]; S = y
+    for _ in range(60): y = S.copy(); y[k] = .5 * S[k] + .25 * S[s.to[k]] + .25 * S[s.up[k]]; S = y
     s.S = np.clip(S, 0, 1.5); s.flat = 1 / (1 + (s.S / STEEP) ** 2); s.amp = np.where(big, 0, s.w * (.25 + WIND * s.flat)); s.bank = .22 * s.w ** .5 + .12
     s.L, mx, my, s.turn, s.pools, s.steps, s.bank = _walk(s.order, s.to, s.up, s.p[:, 0], s.p[:, 1], s.w, s.S, s.flat, s.amp, s.bank, seed); s.axis = s.p + .35 * np.stack([mx, my], 1); s.before = s.p.copy(); s.p = s.p + np.stack([mx, my], 1)
     if not np.all(big):                                         # where it ran some hundred years ago
@@ -166,10 +165,10 @@ class Rivers:
             if s.to[p] >= 0: s.up[s.to[p]] = p
         m = (s.to >= 0) & (s.up >= 0)
         for _ in range(turns): y = s.p.copy(); y[m] = .5 * s.p[m] + .25 * s.p[s.to[m]] + .25 * s.p[s.up[m]]; s.p = y
-        x, y = s.p.T.copy(); s.p = s.p + np.stack([gf.noise_at(x, y, 150., seed + 21, 3) * 16, gf.noise_at(x, y, 150., seed + 22, 3) * 16], 1)          # no valley is straight
+        x, y = s.p.T.copy(); s.p = s.p + np.stack([gf.noise_at(x, y, 150., seed + 21, 3) * 16, gf.noise_at(x, y, 150., seed + 22, 3) * 16], 1); s.p = spot.place(s.p)          # no valley is straight
         s._join(32.); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
         for _ in range(60): y = s.q.copy(); y[k] = .5 * s.q[k] + .25 * s.q[s.to[k]] + .25 * s.q[s.up[k]]; s.q = y           # a river doesn't grow wide in one step
-        s.to = s.to.astype(np.int64); s.up = s.up.astype(np.int64); s.born = np.zeros(len(s.p), bool); lean = (ndimage.maximum_filter(H, 5) - ndimage.minimum_filter(H, 5)) / (4 * cell); s.lean = .06 + 1.3 * ndimage.map_coordinates(lean, [(s.p[:, 1] - spot.z0) / cell - .5, (s.p[:, 0] - spot.x0) / cell - .5], order=1, mode='nearest')
+        s.to = s.to.astype(np.int64); s.up = s.up.astype(np.int64); s.born = np.zeros(len(s.p), bool); lean = (ndimage.maximum_filter(H, 5) - ndimage.minimum_filter(H, 5)) / (4 * cell); s.lean = .06 + 1.3 * ndimage.map_coordinates(lean, spot.cells(s.p), order=1, mode='nearest')
         wander(s, np.zeros(len(s.p), bool), seed + 50)
 
     def settle(s, ground, big=130000., step=12., still=None):
@@ -265,6 +264,7 @@ class Rivers:
         size = ndimage.gaussian_filter(np.clip(np.log2(np.maximum(ROUNDED * w, .01) / 3.), 0, 3.), 9. / dx); q = [d] + [ndimage.gaussian_filter(d, r / dx) for r in (3., 6., 12., 24.)][0:4]; o = q[1] * np.clip(1 - size, 0, 1)
         for l in (1, 2, 3): o = o + q[l + 1] * np.clip(1 - np.abs(size - l), 0, 1)
         t = np.clip(d / 8., 0, 1); h, w = (v * (1 - t) + t * ndimage.gaussian_filter(v, 9. / dx) for v in (h, w))      # and where two of them meet the one goes over into the other
+        g = ndimage.gaussian_filter(h, 5. / dx); c = ndimage.gaussian_filter(soft_step(ndimage.maximum_filter(np.abs(h - g), int(7 / dx)) * 7 - .5), 2.5 / dx); h, w = h + (g - h) * c, w + (ndimage.gaussian_filter(w, 5. / dx) - w) * c
         return h, w, np.where(far, 1e9, np.where(o > 0, np.where(e < .5, .98, 1 + o / w), np.minimum(e, .99)))
 
     def _join(s, near):

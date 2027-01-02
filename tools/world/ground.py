@@ -32,13 +32,39 @@ STAND = .6                         # the land between cells of the world may be 
 CURVE = .08                        # 1/m: how round hilltops are when the ground rises 1 m a step
 
 
+BENT = {}
+
+
 class Spot:
     """What the world knows about one place: small tables of cells, row 0 in the north. x0, z0: the place of their corner in metres of the game"""
     def __init__(s, height, cell=CELL / 4, x0=0., z0=0., **more):
         s.cell = cell; s.h = np.asarray(height, 'f8'); s.ny, s.nx = s.h.shape; s.x0, s.z0 = x0, z0
         s.land = np.ones(s.h.shape, 'u1'); s.area = np.full(s.h.shape, cell * cell); s.down = np.full(s.h.shape, -1); s.rock = np.full(s.h.shape, 2, 'u1'); s.hard = np.full(s.h.shape, .5)
-        s.sea = s.lake = np.zeros(s.h.shape, bool); s.level = s.mud = np.zeros(s.h.shape); s.rain = np.full(s.h.shape, 900.); s.run = np.full(s.h.shape, 1.7e-4)       # run: m3/s of the Earth for every m2 of the game, 300 mm a year
+        s.sea = s.lake = np.zeros(s.h.shape, bool); s.level = s.mud = np.zeros(s.h.shape); s.rain = np.full(s.h.shape, 900.); s.run = np.full(s.h.shape, 1.7e-4); s.bend = 0.       # run: m3/s of the Earth for every m2 of the game, 300 mm a year
         for k, v in more.items(): setattr(s, k, np.asarray(v))
+
+    def shift(s, x, z):
+        """The world's valleys run along its square cells, straight north or east for hundreds of metres. So the whole net of cells is bent like a cloth, by up to half a cell of the world, and rivers, rock and heights with it: what the world says of the place c stands at c + shift. bend: 1, 0 leaves it straight"""
+        return [s.bend * (50 * gf.noise_at(x, z, 400., 601 + k, 1) + 70 * gf.noise_at(x, z, 900., 611 + k, 1)) for k in (0, 1)] if s.bend else [0., 0.]
+
+    def shifts(s, X, Z):
+        """the same for a table"""
+        if not s.bend: return 0., 0.
+        key = (s.bend, float(X[0]), float(Z[0]), len(X), len(Z), float(X[1] - X[0]))
+        if key not in BENT:
+            while len(BENT) > 2: BENT.pop(next(iter(BENT)))
+            BENT[key] = [s.bend * (50 * gf.noise(X[0], Z[0], len(Z), len(X), key[-1], 400., 601 + k, 1) + 70 * gf.noise(X[0], Z[0], len(Z), len(X), key[-1], 900., 611 + k, 1)) for k in (0, 1)]
+        return BENT[key]
+
+    def place(s, p):
+        """where things stand that the world knows at the places p"""
+        q = p.copy()
+        for _ in range(16 if s.bend else 0): q = p + np.stack(s.shift(q[:, 0], q[:, 1]), 1)
+        return q
+
+    def cells(s, p):
+        """rows and columns (as broken numbers, for map_coordinates) of places in the world's cells"""
+        x, z = s.shift(p[:, 0], p[:, 1]); return [(p[:, 1] - z - s.z0) / s.cell - .5, (p[:, 0] - x - s.x0) / s.cell - .5]
 
     def still(s, field, noise):
         """sea and lakes: where water stands, and how high. field(a, order) gives a table of cells at the places asked for, noise(long, k) soft noise there. The cells' corners are rounded and the shore gets its small bays"""
@@ -48,7 +74,7 @@ class Spot:
 
     def water_at(s, p, seed):
         """the level of sea or lake at places, nan on land: the same shore that the finished ground will have"""
-        yx = [(p[:, 1] - s.z0) / s.cell - .5, (p[:, 0] - s.x0) / s.cell - .5]; lie, level = s.still(lambda a, o: ndimage.map_coordinates(np.asarray(a, 'f8'), yx, order=o, mode='nearest'), lambda long, k: gf.noise_at(p[:, 0], p[:, 1], long, seed + k, 3)); return np.where(lie, level, np.nan)
+        yx = s.cells(p); lie, level = s.still(lambda a, o: ndimage.map_coordinates(np.asarray(a, 'f8'), yx, order=o, mode='nearest'), lambda long, k: gf.noise_at(p[:, 0], p[:, 1], long, seed + k, 3)); return np.where(lie, level, np.nan)
 
     def stand(s, part=STAND):
         """lowers what no rock could hold; keeps the world's own heights as .told"""
@@ -56,7 +82,7 @@ class Spot:
 
     def soft(s, a, X, Z, order=3):
         """a table of cells as a smooth field at places X (columns), Z (rows)"""
-        y, x = np.meshgrid((Z - s.z0) / s.cell - .5, (X - s.x0) / s.cell - .5, indexing='ij')
+        x, z = s.shifts(X, Z); y, x = (Z[:, None] - z - s.z0) / s.cell - .5 + 0 * X[None], (X[None] - x - s.x0) / s.cell - .5 + 0 * Z[:, None]
         return ndimage.map_coordinates(np.asarray(a, 'f8'), [y, x], order=order, mode='nearest')
 
 
@@ -89,9 +115,9 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
     x0, z0, x1, z1 = box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin; th, D1 = kn['th'], 1. / kn['curve']; N = s.h.size
     table = lambda k: np.array([(ROCKS[int(r)][k]) for r in s.rock.ravel()], 'f8').reshape(s.rock.shape)
     lc, steep, hard = table('lc') * kn['lc'], table('steep') * kn['steep'], table('hard'); c = smooth_means(s) if not kn['loose'] else ndimage.gaussian_filter(np.where(s.sea | s.lake, s.level, s.h), kn['loose'] * .7); rise = np.ones(s.h.shape); M = z = None
-    cells = lambda X, Z: np.clip(np.floor((Z - s.z0) / s.cell), 0, s.ny - 1).astype(int) * s.nx + np.clip(np.floor((X - s.x0) / s.cell), 0, s.nx - 1).astype(int)
+    number = lambda y, x: np.clip(np.floor(y + .5), 0, s.ny - 1).astype(int) * s.nx + np.clip(np.floor(x + .5), 0, s.nx - 1).astype(int); cells = lambda P: number(*s.cells(P)); squares = lambda X, Z: number((Z[:, None] - (d := s.shifts(X, Z))[1] - s.z0) / s.cell - .5, (X[None] - d[0] - s.x0) / s.cell - .5)
     begin = np.exp(np.interp(s.rain, (300., 800.), np.log(START)))
-    yes = np.zeros(s.h.shape, bool); i0, i1, j0, j1 = (int(v) for v in (np.ceil((z0 - s.z0) / s.cell - .3), np.floor((z1 - s.z0) / s.cell + .3), np.ceil((x0 - s.x0) / s.cell - .3), np.floor((x1 - s.x0) / s.cell + .3))); yes[i0:i1, j0:j1] = True; yes &= ~(s.sea | s.lake); sure = yes
+    yes = np.bincount(squares(np.arange(x0 + 2, x1, 4.), np.arange(z0 + 2, z1, 4.)).ravel(), minlength=N).reshape(s.h.shape) * 16 > .6 * s.cell ** 2; yes &= ~(s.sea | s.lake); sure = yes      # cells of which most lies on the table
     spread = ndimage.distance_transform_edt(~yes, return_distances=False, return_indices=True)
 
     def count(cell, weight, flat):                             # cells where a river's flat ground takes more than a quarter say nothing about the hills beside it
@@ -108,7 +134,7 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
     plan = [(d, steps, dt, False) for d, steps, dt in kn['mesh']]
     if rivers is not None: plan = [(24, 120, 1., True), (24, 60, 1., True), (24, 60, 1., True)] + plan
     for d, steps, dt, trial in plan:
-        t0 = time.time(); old = M; M = Mesh(x0, z0, x1, z1, d, seed + int(d), rivers); P = M.p; at = lambda a, o=1: ndimage.map_coordinates(np.asarray(a, 'f8'), [(P[:, 1] - s.z0) / s.cell - .5, (P[:, 0] - s.x0) / s.cell - .5], order=o, mode='nearest')
+        t0 = time.time(); old = M; M = Mesh(x0, z0, x1, z1, d, seed + int(d), rivers); P = M.p; yx = s.cells(P); at = lambda a, o=1: ndimage.map_coordinates(np.asarray(a, 'f8'), yx, order=o, mode='nearest')
         bump = lambda long, k, o=3: gf.noise_at(P[:, 0], P[:, 1], long, seed + k, o)
         if z is None: z = at(c, 3) + 4. * bump(90., 0)
         else: i = old.tri.find_simplex(P); i[i < 0] = 0; T = old.tri.transform[i]; b = np.einsum('ijk,ik->ij', T[:, :2], P - T[:, 2]); z = (z[old.tri.simplices[i]] * np.column_stack([b, 1 - b.sum(1)])).sum(1) + .03 * d * bump(2.5 * d, 3, 1)
@@ -117,8 +143,8 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
         lie, level = s.still(at, bump)
         if lie is not None: fixed |= lie; z = np.where(lie, level, z); base = np.where(lie, level, base)
         if floor and d < 20:                                   # the flat ground beside rivers stays as they have made it
-            fz, fw, fe = (ndimage.map_coordinates(f, [(P[:, 1] - FZ[0]) / c4, (P[:, 0] - FX[0]) / c4], order=1, mode='nearest') for f in floor); flat = (fe < 1) & ~fixed & ~M.open; z = np.where(flat, fz + .008 * fe * fw, z); fixed |= flat; count(cells(P[:, 0], P[:, 1]), M.own, flat)
-        LC, ST = at(lc), at(steep) * (1 + .25 * bump(45., 9)); SP = kn['start'] * at(begin) * np.exp(kn['patchy'] * bump(110., 13)); K = D1 / LC ** (1 + 2 * th) * np.exp(kn['rough'] * bump(60., 5)) / at(hard); cell = cells(P[:, 0], P[:, 1]); own = M.own; n = max(1, int(np.ceil(D1 * dt / d / d / .12)))
+            fz, fw, fe = (ndimage.map_coordinates(f, [(P[:, 1] - FZ[0]) / c4, (P[:, 0] - FX[0]) / c4], order=1, mode='nearest') for f in floor); flat = (fe < 1) & ~fixed & ~M.open; z = np.where(flat, fz + .008 * fe * fw, z); fixed |= flat; count(cells(P), M.own, flat)
+        LC, ST = at(lc), at(steep) * (1 + .25 * bump(45., 9)); SP = kn['start'] * at(begin) * np.exp(kn['patchy'] * bump(110., 13)); K = D1 / LC ** (1 + 2 * th) * np.exp(kn['rough'] * bump(60., 5)) / at(hard); cell = cells(P); own = M.own; n = max(1, int(np.ceil(D1 * dt / d / d / .12)))
         for it in range(steps):
             f, order = flood(z, fixed, M.ptr, M.nb); to, far = downhill(f, fixed, M.ptr, M.nb, M.far); A = gf.gather(order, to, own); U = at(rise); z = z + .3 * np.maximum(f - z, 0)      # hollows without a way out fill up with what washes in
             z = gf.cut(z, order, to, far, A, U * dt, K * dt, th, ST, fixed, SP); z = creep(z, np.full(len(z), D1 * dt), own, ST, fixed, M.ptr, M.nb, M.far, M.w, n); miss = steer(z, cell, own, dt)
@@ -131,7 +157,7 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
     for dx, steps, dt in [t for t in kn['table'] if t[0] >= finest]:
         t0 = time.time(); X, Z = np.arange(x0, x1 + .01, dx), np.arange(z0, z1 + .01, dx); n, m = len(Z), len(X); z = M.to(z, X, Z) if M else up(z, n, m); M = None
         I, J = int(round(z0 / dx)), int(round(x0 / dx)); ox = (gf.dice(I, J, n, m, 1, seed + 11) - .5) * kn['jit']; oz = (gf.dice(I, J, n, m, 1, seed + 12) - .5) * kn['jit']
-        z = z + .05 * dx * gf.noise(x0, z0, n, m, dx, 3 * dx, seed + 3, 1); cell = cells(*np.meshgrid(X, Z)).ravel(); one = np.ones(n * m); own = np.full((n, m), float(dx * dx))
+        z = z + .05 * dx * gf.noise(x0, z0, n, m, dx, 3 * dx, seed + 3, 1); cell = squares(X, Z).ravel(); one = np.ones(n * m); own = np.full((n, m), float(dx * dx))
         LC, ST = s.soft(lc, X, Z, 1), s.soft(steep, X, Z, 1) * (1 + .25 * gf.noise(x0, z0, n, m, dx, 45., seed + 9, 3)); SP = kn['start'] * s.soft(begin, X, Z, 1) * np.exp(kn['patchy'] * gf.noise(x0, z0, n, m, dx, 110., seed + 13, 3)); K = D1 / LC ** (1 + 2 * th) * np.exp(kn['rough'] * gf.noise(x0, z0, n, m, dx, 60., seed + 5, 3)) / s.soft(hard, X, Z, 1)
         fixed = np.zeros((n, m), bool); rivers is not None and rivers.lay(X, Z, dx, z, fixed); lie, level = s.still(lambda a, o: s.soft(a, X, Z, o), lambda long, k: gf.noise(x0, z0, n, m, dx, long, seed + k, 3))
         if lie is not None: fixed |= lie; z = np.where(lie, level, z)
@@ -151,7 +177,7 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
 
 def rocks_at(s, X, Z, dx, seed):
     """which rock lies where: the borders of the world's cells waver"""
-    n, m = len(Z), len(X); i, j = ((np.broadcast_to(a, (n, m)) + 30 * gf.noise(X[0], Z[0], n, m, dx, 90., seed + 91 + k, 4) - o) / s.cell for k, (a, o) in enumerate(((Z[:, None], s.z0), (X[None], s.x0))))
+    n, m = len(Z), len(X); d = s.shifts(X, Z); i, j = ((np.broadcast_to(a, (n, m)) - d[1 - k] + 30 * gf.noise(X[0], Z[0], n, m, dx, 90., seed + 91 + k, 4) - o) / s.cell for k, (a, o) in enumerate(((Z[:, None], s.z0), (X[None], s.x0))))
     return s.rock[np.clip(i.astype(int), 0, s.ny - 1), np.clip(j.astype(int), 0, s.nx - 1)].astype('u1')
 
 
@@ -173,7 +199,7 @@ def finish(s, g, rivers, dx=1., seed=7, tell=print, knobs=None, beds=None, part=
     if only: b.beds(z, X[0], Z[0], dx, lie, seed, only=True); return b
     dug = z; z, water, flow, far = b.beds(z, X[0], Z[0], dx, lie, seed); water = np.where(lie, np.where(z < level, level, np.nan), np.where(pond & np.isnan(water) & (z < plev) & (dug - z < .05), plev, water)).astype('f4')
     bare = np.clip(soft_step((slope / steep - .85) / .35) + .9 * ledge * soft_step((slope - .45) / .3), 0, 1); soil = np.clip(1.1 * (1 - slope / steep), .05, 1) * (1 - bare) + 1.5 * floor
-    tell(f'small forms at {dx} m: {time.time() - t0:.1f} s, {len(b.p)} points of rivers and brooks'); return dict(z=z, water=water, flow=flow, bare=bare, soil=soil, floor=floor, rock=rocks_at(s, X, Z, dx, seed), lie=lie, beach=beach, cliff=cliff, X=X, Z=Z, dx=dx, bed=b)
+    tell(f'small forms at {dx} m: {time.time() - t0:.1f} s, {len(b.p)} points of rivers and brooks'); return dict(z=z, water=water, flow=flow, bare=bare, soil=soil, floor=floor, rock=rocks_at(s, X, Z, dx, seed), lie=lie, beach=beach, cliff=cliff, bar=b.bar if len(b.p) else np.zeros((n, m)), X=X, Z=Z, dx=dx, bed=b)
 
 
 def window(g, part):

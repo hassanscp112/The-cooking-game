@@ -24,16 +24,22 @@ Valleys and rivers are found once for the whole land and kept in `land.pkl` (abo
     plot.ground(g.near(x, z), tol)         # 1281 x 1281 heights, a point every half metre, the halo of 128 included: what tools/art/lands/country.py wants
     country.ground(g.far())                # 1025 x 1025, a point every 4 m, 4096 m wide, its middle is the middle of the spot or piece (a corner between squares where a piece is 4 wide)
     g.far('water')                         # level of sea and lakes out there, nothing where it is dry; under water the far ground is the sea's or lake's floor
-    g.near(x, z, 'water')                  # also flow (m3/s), soil (m), bare rock, floor (valley floor), beach, cliff (0 to 1), rock (code)
+    g.near(x, z, 'water')                  # also flow (m3/s), soil (m), bare rock, floor (valley floor), beach, cliff, bar (gravel and sand inside the bends of rivers) (0 to 1), rock (code)
     g.near(x, z, 'kind')                   # which soil (steps/s7_kinds.SOILS); also damp, lack, sun, heat, cold, wind, deep, above: steps/s7_piece.py tells what they are
 
 Rows go south, columns go east. In the land tools the sun stands in the north (minus z); `slope to the sun` must be turned round if the world's sun stands in the south.
 
-## The way
+## The way a cart takes
+
+    python3 ground_way.py LAND [from=x,z to=x,z] [pictures=12]      # LAND: the folder of a whole land or of one spot, x, z in m from its north-west corner
+
+Looks for the way a horse with a loaded cart would take (easy up to 6 in 100, never more than 18, fords up to half a metre deep, round wet meadows) and tells what one meets on it: slopes, fords, water that needs a bridge. `way.png` shows it from above, `way_1.png ...` what a walker sees. Without from and to it takes the longest good way across. It is there to judge the ground, and a first line for whoever builds the road.
+
+## The way it is made
 
 At the head of `ground.py`. Short: the world says where rivers run and how high every cell is. Between that nature's own laws shape the land until its means are the world's: brooks cut (stream power with a threshold, so that slopes carry no stream before enough water has gathered), soil creeps and keeps hilltops round, slopes slide when they are steeper than their rock can hold, hollows fill up. Then the small forms at 1 m.
 
-Read for it: Schott and others 2024 (uplift steered by a given height map), Perron, Kirchner and Dietrich 2009 (why valleys lie evenly apart), Roering 1999 (creep and slides), Montgomery and Dietrich 1988 (where streams begin), Montgomery and Buffington 1997 (steps, pools, plane beds), Leopold (bends 11 widths long, pools every 6).
+Read for it: Schott and others 2024 (uplift steered by a given height map), Perron, Kirchner and Dietrich 2009 (why valleys lie evenly apart), Roering 1999 (creep and slides), Montgomery and Dietrich 1988 (where streams begin), Montgomery and Buffington 1997 (steps, pools, plane beds), Leopold (bends 11 widths long, a deep pool where each turns, a shallow place between).
 
 ## Measured
 
@@ -44,7 +50,7 @@ Against real ground, measured by laser from the air at 1 m. The tool was told on
 | Oregon, coast range | 3.3 m of a spread of 55.9 m | .16 .54 .89 1.19 | .18 .46 .84 1.31 |
 | Pennsylvania | 0.9 of 55.0 | .04 .20 .53 .72 | .04 .19 .50 .70 |
 | Vermont | 1.2 of 55.3 | .15 .32 .54 .82 | .17 .32 .51 .70 |
-| New Zealand, soft clay hills | 5.5 of 54.6 | .13 .34 .66 .99 | .16 .33 .64 .87 |
+| New Zealand, soft clay hills | 6.4 of 54.6 | .13 .34 .66 .99 | .16 .34 .66 .89 |
 | New Zealand, sharp sandstone hills | 3.8 of 47.2 | .22 .60 1.09 1.70 | .22 .48 .72 1.03 |
 | New Zealand, the Alps | 64 of 180 | .52 .86 1.30 1.93 | .58 1.19 1.53 1.83 |
 
@@ -57,6 +63,8 @@ In the Alps ridges and valleys lie where the real ones do, but ours are cut by t
 - **Small streams of the world are a guess** on cells of 36 m. Where one lies on a slope or a ridge the ground gives it up and finds its own valley; big rivers stay where the world put them.
 - **Same spot, same seed: same ground.** Two spots side by side: make the second with `beside=` the first.
 - A side stream that reaches a much deeper valley comes down a steep gully (2 m down for 1 m along at most). That is where waterfalls belong; water in free fall is the lands' work.
+- Rivers have shallow places between their bends, half a metre deep or less up to about 15 m of width, and pools where they turn. Fords are there, wider rivers want a bridge or a ferry.
+- The world's valleys run along its square cells. So the net of cells is bent like a cloth (`Spot.shift`), rivers and rock with it: what the world says of a place can stand up to one cell of the map (146 m) beside it, mostly 30 m.
 - Not in it: caves, overhangs, dunes, glaciers' own forms, lava fields.
 
 ## Knobs

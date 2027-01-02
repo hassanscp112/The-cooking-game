@@ -4,7 +4,7 @@
     g = Made(folder)
     g.squares                           [(0, 0), (1, 0), ...] x to the east, z to the south; g.world(x, z): which square of the whole world that is
     near = g.near(x, z)                 1281 x 1281 heights, a point every half metre, with the halo of 128 points that country.py wants: plot.ground(near, tol)
-    g.near(x, z, 'water')               the same for the other tables: water (its level, nan where dry), flow (m3/s), soil (m), bare, floor, beach, cliff (0 to 1), rock (code), and if the world has heat and rain: kind (which soil), damp, lack, sun, heat, cold, wind, deep, above (steps/s7_piece.py tells what they are)
+    g.near(x, z, 'water')               the same for the other tables: water (its level, nan where dry), flow (m3/s), soil (m), bare, floor, beach, cliff, bar (gravel and sand inside the bends of rivers) (0 to 1), rock (code), and if the world has heat and rain: kind (which soil), damp, lack, sun, heat, cold, wind, deep, above (steps/s7_piece.py tells what they are)
     far = g.far()                       1025 x 1025 heights, a point every 4 m, for Country.ground(far): the middle of the spot is its middle. g.far('water'): level of sea and lakes there, nan elsewhere
 Rows are z and go south, columns are x and go east."""
 import json, os
@@ -13,7 +13,7 @@ from scipy import ndimage
 from ground_top import TOP, WHICH
 
 NEAR, HALF, HALO, POINTS = 512., .5, 128, 1025
-SOFT = dict(z=('f4', 1), water=('f4', 1), flow=('f4', 1), soil=('u1', 100), bare=('u1', 250), floor=('u1', 250), beach=('u1', 250), cliff=('u1', 250), rock=('u1', 1))
+SOFT = dict(z=('f4', 1), water=('f4', 1), flow=('f4', 1), soil=('u1', 100), bare=('u1', 250), floor=('u1', 250), beach=('u1', 250), cliff=('u1', 250), bar=('u1', 250), rock=('u1', 1))
 ALL = SOFT | TOP
 
 
