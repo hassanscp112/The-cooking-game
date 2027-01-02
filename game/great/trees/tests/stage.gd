@@ -163,7 +163,7 @@ func _grove(list: Array, steps := []) -> void:
 ## the far pictures: PICTURED from four sides, and from 0, 25 and 50 degrees up
 func _bake() -> void:
 	const DOTS := 256
-	var cells := Vector2i(12, 6)
+	var cells := Vector2i(12, 9)
 	var forms := []
 	var size := Vector2i(cells.x, cells.y) * DOTS
 	var sheets := [Image.create(size.x, size.y, false, Image.FORMAT_RGBA8), Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)]
@@ -194,7 +194,7 @@ func _bake() -> void:
 			m.shader = load("res://great/trees/shot.gdshader")
 			m.set_shader_parameter("leaf", part == "leaves_0")
 			m.set_shader_parameter("tint", Vector3(0.62, 0.66, 0.78))
-			m.set_shader_parameter("picture", load(DIR + ("beech_leaves.png" if part == "leaves_0" else "beech_bark.png")))
+			m.set_shader_parameter("picture", load(DIR + (Grove.PICTURED[k].get_slice("_", 0) + ("_leaves.png" if part == "leaves_0" else "_bark.png"))))
 			o.material_override = m
 			paints.append(m)
 			n.add_child(o)
@@ -258,7 +258,8 @@ func _act(w: PackedStringArray) -> void:
 			rng.seed = 5
 			var at: Array[Vector2] = [Vector2.ZERO]
 			var mixed := w.size() > 4
-			var list := [[Transform3D(), "beech_0"]]
+			var oaks := "oak" in w
+			var list := [[Transform3D(), "oak_0" if oaks else "beech_0"]]
 			var apart := float(w[2]) if w.size() > 2 else 9.0
 			var wide := float(w[3]) if w.size() > 3 else 95.0
 			for i in 6000:
@@ -268,7 +269,7 @@ func _act(w: PackedStringArray) -> void:
 					ok = ok and o.distance_to(q) > apart
 				if ok and at.size() < int(w[1]):
 					at.append(q)
-					var k := "beech_%d" % (at.size() % 3)
+					var k := "oak_0" if oaks and at.size() % 3 == 0 else "beech_%d" % (at.size() % 3)
 					var big := rng.randf_range(0.82, 1.08)
 					if mixed:
 						var z := rng.randf()

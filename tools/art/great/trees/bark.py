@@ -100,11 +100,20 @@ def beech(out, marks, wide, seed):
     # ready: the fourth channel makes the rims of moss and algae ragged
     Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/beech_bark.png')
     height = gaussian_filter(height, .7, mode=('nearest', 'wrap')) * .0062
+    _way(height, px, py).save(out + '/beech_bark_way.png')
+    _moss(out)
+
+
+def _way(height, px, py):
     dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * px)
     dy = -np.gradient(height, axis=0) / py
     way = np.dstack([-dx, -dy, np.ones_like(dx)])
     way /= np.linalg.norm(way, axis=2, keepdims=True)
-    Image.fromarray(((way * .5 + .5) * 255 + .5).astype('u1')).save(out + '/beech_bark_way.png')
+    return Image.fromarray(((way * .5 + .5) * 255 + .5).astype('u1'))
+
+
+def _moss(out):
+    mix = lambda a, b, t: a + (np.asarray(b) - a) * np.clip(t, 0, 1)[..., None]
     im = Image.open(SCANS + 'moss_ground/colour.jpg').convert('RGB').resize((512, 512), Image.LANCZOS)
     a = np.asarray(im, float) / 255
     l = a @ [.3, .59, .11]
@@ -114,3 +123,39 @@ def beech(out, marks, wide, seed):
     green = mix(green, [.345, .345, .13], .5 * step(.9, 2.2, l))
     green = mix(green, [.085, .092, .040], .6 * step(-.6, -1.6, l))
     Image.fromarray((np.clip(np.dstack([green, np.clip(.5 + .2 * l, 0, 1)]), 0, 1) * 255).astype('u1')).save(out + '/moss.png')
+
+
+def oak(out, wide, seed):
+    """An oak's bark is torn open along the trunk: long ridges that part and meet again, grey on their backs, brown in their flanks, nearly black between. Rain and frost break the ridges across.
+    No knots: a knot in a rim is an eye."""
+    hh = HIGH - (np.arange(H) + .5) / H * (HIGH - LOW)
+    u = (np.arange(W) + .5) / W
+    px, py = wide / W, (HIGH - LOW) / H
+    U, Y = np.meshgrid(u, hh)
+    n = lambda metres, k, long=1.: waves((H, W), 1., seed * 100 + k, (metres * long / py, metres / px)).astype(np.float32)
+    big, mid, small, grain = n(1.3, 1, 2.), n(.35, 2), n(.06, 3), n(.018, 4, 2.)
+    wander = (.034 * n(.9, 5, 2.2) + .007 * n(.10, 6, 2.)) / px                # the ridges wander a little
+    jj, ii = np.meshgrid(np.arange(W), np.arange(H))
+    bend = lambda a: map_coordinates(a, [ii, (jj + wander) % W], order=1, mode='grid-wrap')
+    coarse = np.abs(bend(n(.170, 7, 8.5)))                     # 0 in the middle of a crack
+    fine = np.abs(bend(n(.100, 8, 6.)))
+    old = step(13., 1., Y + .8 * big)                          # deep below, finer higher up
+    crack = 1 - step(.02, .17 + .09 * old, coarse)
+    crack2 = (1 - step(.01, .15, fine)) * (.75 - .25 * old)
+    across = (1 - step(.01, .09, np.abs(n(.17, 9, .55) + .25 * small))) * step(.15, .5, coarse) * .42
+    deep = np.clip(np.maximum(np.maximum(crack, crack2), across), 0, 1)
+    back = step(.16, .62, coarse) * step(.06, .32, fine) * (1 - across)
+    height = (1 - deep) * (.70 + .30 * old) + .22 * back + .07 * small + .05 * grain + .08 * mid
+    mix = lambda a, b, t: a + (np.asarray(b) - a) * np.clip(t, 0, 1)[..., None]
+    col = np.array([.275, .232, .180])[None, None] * (1 + .12 * big + .12 * mid + .10 * small + .10 * grain)[..., None]
+    col = mix(col, np.array([.445, .430, .390]) * (1 + .10 * mid + .12 * small + .10 * grain)[..., None], .80 * back)
+    col = mix(col, [.315, .235, .165], .30 * step(.1, .9, n(.45, 10, 2.)) * (1 - back))
+    col = mix(col, [.072, .058, .046], np.clip(1.10 * deep ** 1.4, 0, .96))
+    lich = step(.60, .78, .75 * n(.20, 11, 1.5) + .5 * n(.06, 12) + .8 * n(1.7, 13)) * back        # pale crusts on the backs only
+    col = mix(col, np.array([.520, .545, .500]) * (1 + .12 * small)[..., None], .58 * lich)
+    run = step(.5, 1.1, n(.55, 14, 9.))
+    col = mix(col, [.150, .135, .110], .40 * run)
+    col = mix(col, [.190, .155, .110], .45 * step(.50, -.1, Y + .18 * big + .12 * mid))
+    moss = .5 + .175 * big + .10 * mid + .042 * small + .05 * (back - .5)
+    Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/oak_bark.png')
+    _way(gaussian_filter(height, .8, mode=('nearest', 'wrap')) * .019, px, py).save(out + '/oak_bark_way.png')

@@ -10,6 +10,7 @@ uniform sampler2D moss : source_color, filter_linear_mipmap, repeat_enable;
 uniform float moss_much = 1.0;                                // 0 none, 1 as painted
 uniform float wet = 0.0;                                      // 1: it rains, bark gets dark and moss bright
 uniform vec3 tint : source_color = vec3(1.0);
+uniform float slim = 0.0;                                     // metres: the plain shape that throws the shade is drawn in by so much at the trunk, or it stands out of the fine one and shades it
 varying vec3 at;
 varying vec3 face;
 varying vec3 seen_at;
@@ -27,6 +28,7 @@ void vertex() {
 	az = MODEL_NORMAL_MATRIX[2];
 	vec3 o = blown(foot, v, COLOR.a, 0.0);
 	seen_at = foot + v + o;
+	VERTEX -= NORMAL * slim * smoothstep(13.0, 9.0, VERTEX.y);
 	VERTEX += (vec4(o, 0.0) * MODEL_MATRIX).xyz / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
 	level_ = level_of(foot, INSTANCE_CUSTOM, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	VERTEX = on_planet(VERTEX, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);

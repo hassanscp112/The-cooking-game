@@ -13,8 +13,8 @@ ROUND = 2 * np.pi * THICK0                                     # so wide is the 
 
 class Age:
     """tall, bare, wide: metres (from, to). thick: radius at breast height. limbs: how many. deep: how often they part. rise: how far a limb climbs. fs: how big a floor of leaves is, and all that
-    belongs to it. spray: size of a spray. small: uses the small sprays. gap: length of one piece of a bough. grid: how fine the skin is cut. fat: thicker boughs are one body with the trunk"""
-    def __init__(self, seed, tall, bare, wide, thick, limbs, deep, rise, fs, spray, small=False, gap=.34, grid=.04, fat=.085, low=(2, 5), torn=False, levels=((12000, .008), (1200, .029), (170, 9)), roots=True, leaves=(99999, 820, 190)):
+    belongs to it. spray: size of a spray. small: uses the small sprays. gap: length of one piece of a bough. grid: how fine the skin is cut. fat: thicker boughs are one body with the trunk. grow, place: another kind's own way to grow and to carry leaves (oak.py). round_: how wide its picture of bark is. grip: how far its roots reach"""
+    def __init__(self, seed, tall, bare, wide, thick, limbs, deep, rise, fs, spray, small=False, gap=.34, grid=.04, fat=.085, low=(2, 5), torn=False, levels=((12000, .008), (1200, .029), (170, 9)), roots=True, leaves=(99999, 820, 190), grow=None, place=None, round_=None, grip=1.):
         self.__dict__.update(locals())
 
 
@@ -31,9 +31,10 @@ TALL = BARE = WIDE = THICK = 0.
 
 def measure(age):
     """no two stand alike: each seed has its own height, bare length, width and lean"""
-    global TALL, BARE, WIDE, THICK, A
+    global TALL, BARE, WIDE, THICK, A, ROUND
     g = np.random.default_rng(age.seed + 1000)
     A = age
+    ROUND = age.round_ or 2 * np.pi * THICK0
     TALL, BARE, WIDE, THICK = g.uniform(*age.tall), g.uniform(*age.bare), g.uniform(*age.wide), age.thick
 
 
@@ -211,14 +212,44 @@ def roots(seed):
             o = np.cross(UP, e) * (1 if g.random() < .5 else -1)
             q = smooth_way([p[m - 2], p[m] + e * .17 + o * .10, p[m] + e * .45 + o * .30 - UP * .05, p[m] + e * .74 + o * .40 - UP * .16, p[m] + e * 1.0 + o * .46 - UP * .46], .10)
             out.append((q, np.linspace(r[m] * .80, .028, len(q)), .07))
-    return [(p * z, r * z, b * z) for p, r, b in out], ways
+    return [(p * [z * A.grip, z, z * A.grip], r * z, b * z) for p, r, b in out], ways
+
+
+def place(s, way, fixed, g):
+    """flat sprays at the ends of the boughs, in floors over each other, tips hanging a little"""
+    inside = np.stack([np.interp(s.p[:, 1], way[:, 1], way[:, 0]), np.full(len(s.p), 0), np.interp(s.p[:, 1], way[:, 1], way[:, 2])], 1)
+    at, along, nose, size, kind = [], [], [], [], []
+    for i in range(fixed, len(s.p)):
+        if s.r[i] > .014 * min(1, A.fs / .7):
+            continue
+        d = unit(s.p[i] - s.p[s.up[i]])
+        out = s.p[i] - inside[i]
+        out[1] = 0
+        q = np.clip((s.p[i, 1] - BARE) / (TALL - BARE), 0, 1)
+        end = not s.kids[i]
+        if not end and i % 5 > 2:
+            continue
+        for j in range((1 if i % 5 < 3 else 2) if end else 1):
+            turn = (.25, -.75)[j] + g.normal(0, .25) if end else (1 if i % 2 else -1) * g.uniform(.6, 1.15)
+            w = np.array([d[0], 0, d[2]]) + unit(out) * .35
+            w = unit(w)
+            w = w * np.cos(turn) + np.cross(UP, w) * np.sin(turn)
+            rise = np.clip(.15 * d[1] + g.normal(-.02, .10) + .22 * step(.85, 1., q), -.4, .6)
+            w = unit(w + UP * rise)
+            roll = g.normal(0, .20)
+            e = unit(np.cross(w, UP))
+            f = np.cross(e, w)
+            at.append(s.p[i] - w * .10 * A.fs + UP * g.normal(0, .05) * A.fs)
+            along.append(w); nose.append(unit(f * np.cos(roll) + e * np.sin(roll)))
+            size.append(g.uniform(*A.spray) * (1. if end else .85)); kind.append(sprays.MANY + g.integers(sprays.SMALL) if A.small else g.integers(sprays.MANY))
+    return at, along, nose, size, kind
 
 
 def build(age):
     measure(age)
     seed = age.seed
     z = THICK / .47
-    s, way, thick, fixed, torn = dead(seed) if age.deep < 0 else grow(seed)
+    s, way, thick, fixed, torn = dead(seed) if age.deep < 0 else (age.grow or grow)(seed)
     chains = s.chains()
     root, ways = roots(seed)
     room = Room(seed + 9)
@@ -253,7 +284,7 @@ def build(age):
     marks = bark.scars(SEED)                                   # all beeches share one picture of bark
     u_, h_ = a / (2 * np.pi), v[:, 1]
     low = step(13.5, 12, h_) * is_trunk
-    if THICK > .4:
+    if THICK > .4 and not age.grow:
         much += low * bark.swell(marks, u_, h_, ROUND)
     v = v + n * much[:, None]
     wood = {}
@@ -262,35 +293,10 @@ def build(age):
         print('   skin', i, len(wood[i][1]), 'wanted', many)
     print('body', len(t), 'boughs', len(thin), 'nodes', len(s.p), 'power %.2f' % s.power)
 
-    # leaves: flat sprays at the ends of the boughs, in floors over each other, tips hanging a little
     g = np.random.default_rng(seed + 20)
     if age.deep < 0:
         return s, way, thick, wood, thin, None, Shade(np.zeros((1, 3)), np.zeros(1)), marks, torn
-    inside = np.stack([np.interp(s.p[:, 1], way[:, 1], way[:, 0]), np.full(len(s.p), 0), np.interp(s.p[:, 1], way[:, 1], way[:, 2])], 1)
-    at, along, nose, size, kind = [], [], [], [], []
-    for i in range(fixed, len(s.p)):
-        if s.r[i] > .014 * min(1, A.fs / .7):
-            continue
-        d = unit(s.p[i] - s.p[s.up[i]])
-        out = s.p[i] - inside[i]
-        out[1] = 0
-        q = np.clip((s.p[i, 1] - BARE) / (TALL - BARE), 0, 1)
-        end = not s.kids[i]
-        if not end and i % 5 > 2:
-            continue
-        for j in range((1 if i % 5 < 3 else 2) if end else 1):
-            turn = (.25, -.75)[j] + g.normal(0, .25) if end else (1 if i % 2 else -1) * g.uniform(.6, 1.15)
-            w = np.array([d[0], 0, d[2]]) + unit(out) * .35
-            w = unit(w)
-            w = w * np.cos(turn) + np.cross(UP, w) * np.sin(turn)
-            rise = np.clip(.15 * d[1] + g.normal(-.02, .10) + .22 * step(.85, 1., q), -.4, .6)
-            w = unit(w + UP * rise)
-            roll = g.normal(0, .20)
-            e = unit(np.cross(w, UP))
-            f = np.cross(e, w)
-            at.append(s.p[i] - w * .10 * A.fs + UP * g.normal(0, .05) * A.fs)
-            along.append(w); nose.append(unit(f * np.cos(roll) + e * np.sin(roll)))
-            size.append(g.uniform(*A.spray) * (1. if end else .85)); kind.append(sprays.MANY + g.integers(sprays.SMALL) if A.small else g.integers(sprays.MANY))
+    at, along, nose, size, kind = (age.place or place)(s, way, fixed, g)
     at, along, nose, size, kind = map(np.array, (at, along, nose, size, kind))
     print('sprays', len(at))
     shade = Shade(np.vstack([at + along * size[:, None] * .5]), size ** 2 * .30)
@@ -446,10 +452,8 @@ def leaf_part(leaves, shade, many, seed=3):
 AGES['beech_dead'] = Age(97, (14, 14), (12.6, 12.6), (1, 1), .43, (0, 1), -1, (1, 2), 1., (1, 1), levels=((9000, 9), (1000, 9), (150, 9)))
 
 
-if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True)
-    only = [x for x in sys.argv[1:] if x in AGES]
-    for name, age in AGES.items():
+def make(ages, only=()):
+    for name, age in ages.items():
         if only and name not in only:
             continue
         s, way, thick, wood, thin, leaves, shade, marks, torn = build(age)
@@ -462,6 +466,12 @@ if __name__ == '__main__':
                 parts.append(('leaves_%d' % i, *leaf_part(leaves, shade, age.leaves[i])))
         print(name, ', '.join('%s %d' % (p[0], len(p[5])) for p in parts), 'from', parts[0][1].min(0).round(1), 'to', parts[0][1].max(0).round(1))
         save_glb(OUT + '/%s.glb' % name, parts)
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    only = [x for x in sys.argv[1:] if x in AGES]
+    make(AGES, only)
     if 'shapes' not in sys.argv and not only:
-        bark.beech(OUT, marks, ROUND, SEED)
+        bark.beech(OUT, bark.scars(SEED), 2 * np.pi * THICK0, SEED)
         sprays.beech(OUT + '/beech_leaves.png')

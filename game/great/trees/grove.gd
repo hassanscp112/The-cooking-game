@@ -7,8 +7,8 @@ extends Node3D
 ##   g.paints                               all its materials: give them the hour (tests/stage.gd shows what they want)
 ## Four ways to draw a tree: fine, plain, far, and a picture that faces the eye. What throws shade is always the plain or the far shape.
 const DIR := "res://assets/great/trees/"
-const PICTURED := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead"]      # the order on the sheet; smaller ones have no picture and end before
-const KINDS := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "beech_pole", "beech_sapling"]
+const PICTURED := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0"]      # the order on the sheet; smaller ones have no picture and end before
+const KINDS := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "beech_pole", "beech_sapling", "oak_0"]
 const NEAR := {beech_young = 0.75, beech_dead = 0.9, beech_pole = 0.55, beech_sapling = 0.4}      # small ones are plain sooner
 var steps := [[12.0, 16.0], [34.0, 42.0], [105.0, 125.0]]        # metres: fine to plain, plain to far, far to picture
 var ends := 3000.0
@@ -45,12 +45,17 @@ static func paint(shader: String, pictures := {}) -> ShaderMaterial:
 	return m
 
 
-static func bark() -> ShaderMaterial:
-	return paint("wood", {skin = "beech_bark", skin_way = "beech_bark_way", moss = "moss"})
+## name: of a tree, like "oak_0". What stands before the line is its kind, and each kind has its own bark and leaves
+static func bark(name := "beech_0") -> ShaderMaterial:
+	var k := name.get_slice("_", 0)
+	return paint("wood", {skin = k + "_bark", skin_way = k + "_bark_way", moss = "moss"})
 
 
-static func leaves(near: bool) -> ShaderMaterial:
-	var m := paint("leaves_near" if near else "leaves", {leaves = "beech_leaves"})
+static func leaves(near: bool, name := "beech_0") -> ShaderMaterial:
+	var k := name.get_slice("_", 0)
+	var m := paint("leaves_near" if near else "leaves", {leaves = k + "_leaves"})
+	if k == "oak":
+		m.set_shader_parameter("shine", Color(0.50, 0.62, 0.22))      # thicker, less light comes through
 	if near:
 		m.render_priority = 110                                 # after the ink
 	return m
@@ -75,7 +80,7 @@ func plant(list: Array) -> void:
 		var forms := PackedVector2Array()
 		for p: Array in JSON.parse_string(f.get_as_text()):
 			forms.append(Vector2(p[0], p[1]))
-		forms.resize(8)
+		forms.resize(12)
 		m.set_shader_parameter("forms", forms)
 		_pictures.material_override = m
 		_pictures.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -108,7 +113,9 @@ func _kind(k: String) -> void:
 				continue
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = _crowd(mesh.mesh)
-			var m := bark() if part == "wood" else leaves(way in ["0", "1"])
+			var m := bark(k) if part == "wood" else leaves(way in ["0", "1"], k)
+			if shade and part == "wood":
+				m.set_shader_parameter("slim", {beech_young = 0.015, beech_pole = 0.0, beech_sapling = 0.0}.get(k, 0.07))
 			if not shade:
 				var from: Array = steps[l - 1] if l else [-2.0, -1.0]
 				var to: Array = steps[l]
