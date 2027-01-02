@@ -5,13 +5,15 @@ extends ForestFloor
 ## of whoever rides, always the same ones at the same place. What the floor looks like, and how a piece is put up, is all ForestFloor's.
 const LAND := "res://assets/great/wood/first.land"
 const MIDDLE := Vector2i(2494, 4950)                         # the engine's zero, in metres from the land's north-west corner
-const KINDS := {fern = 4, sapling = 7, sedge = 3, sorrel = 4, grass = 4, toad = 3, twig = 3, leaf = 4, pebble = 4, stone = 7, roots = [0, 1, 2, 3, 6, 7, 8, 9, 10], log = [27, 28], ivy = [6, 7, 8], shelf = 2}      # as maker.h numbers them: how many of each, or how the floor's shapes are called that belong to a kind of tree
-enum { INFO = 1, LAYERS, MORE, HIGH, MOSS, MOSS_AT, CROWDS, SUBS, ROWS, TREES, TREE_ROWS, O_HIGH, O_LAYERS, O_SPOT, O_RUN, O_INFO, STEMS }
+const KINDS := {fern = 4, sapling = 7, sedge = 3, sorrel = 4, grass = 4, toad = 3, twig = 3, leaf = 4, pebble = 4, stone = 7, roots = [0, 1, 2, 3, 6, 7, 8, 9, 10, 18, 19, 20], log = [35, 36], ivy = [6, 7, 8], shelf = 2}      # as maker.h numbers them: how many of each, or how the floor's shapes are called that belong to a kind of tree
+enum { INFO = 1, LAYERS, MORE, HIGH, MOSS, MOSS_AT, CROWDS, SUBS, ROWS, TREES, TREE_ROWS, O_HIGH, O_LAYERS, O_SPOT, O_RUN, O_INFO, STEMS, W_HIGH, W_ROOF }
 var maker: RefCounted
 var size := 0                                                # metres a side
 var made := {near = [0, 0, 0], far = [0, 0, 0]}              # how many pieces, microseconds of one core for all of them, for the longest
 var late := 0                                                # pieces that were not there yet when they ought to have been seen
 var bridges: Array[ForestBridge] = []
+var far := FarWood.new()
+var _beyond := {}
 var _names: PackedStringArray = []
 var _ground_of := {}                                         # Vector2i: the heights of a piece, asked before it stood there
 var _count := Mutex.new()
@@ -49,8 +51,13 @@ func _land() -> void:
 				told = JSON.parse_string(b.get_string_from_utf8())
 			17:
 				hollows = b.to_float32_array()
+			18:
+				_beyond.near = b
+			19:
+				_beyond.world = b
 			_:
 				maker.take({1: 21, 2: 22}.get(p[0], p[0]), b)
+	maker.take(99, PackedByteArray([1]))
 	told.merge({x0 = 0, z0 = 0, x = -MIDDLE.x, z = -MIDDLE.y, wide = size, hollows = hollows, stems = [], logs = [], fords = []})
 	_layers(Image.FORMAT_RGF)
 
@@ -71,6 +78,17 @@ func _ready() -> void:
 		bridges.append(n)
 	_ground_of.clear()
 	late = 0
+	if not _beyond.is_empty():
+		add_child(far)
+		far.make(self, _beyond)
+		_beyond.clear()
+		air.wall = 0.0
+
+
+func see(cam: Camera3D, whole := false) -> void:
+	super(cam, whole)
+	if far.get_parent():
+		far.see(cam.global_position, whole)
 
 
 ## what one stands on: the ground, or the planks of a bridge
@@ -139,6 +157,10 @@ func _asked(at: Vector2i, what: int, kind: String) -> Dictionary:
 	made[kind][1] += t
 	made[kind][2] = maxi(made[kind][2], t)
 	_count.unlock()
+	return answer(b)
+
+
+static func answer(b: PackedByteArray) -> Dictionary:
 	var o := {}
 	for i in b.decode_s32(0):
 		var from := b.decode_s32(8 + i * 12)

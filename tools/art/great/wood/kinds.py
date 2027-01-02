@@ -12,6 +12,6 @@ ALL = {  # name: (tall, thick, wide, close)
 NAMES = list(ALL)
 K = {n: i for i, n in enumerate(NAMES)}
 PICTURED = 24
-ROOTED = ("beech_0", "beech_1", "beech_2", "beech_old", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide")      # these have roots of the floor's own round their foot
+ROOTED = ("beech_0", "beech_1", "beech_2", "beech_old", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide", "beech_edge_0", "beech_edge_1", "oak_edge_0")      # these have roots of the floor's own round their foot
 IVY = ("oak_0", "oak_1", "oak_2")
 LOW = ("stump", "hazel", "bush", "alder", "fallen", "limb", "thorn", "bramble", "willow")      # no cushion of moss round these, they would drown in it

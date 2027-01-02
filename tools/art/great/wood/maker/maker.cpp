@@ -247,14 +247,12 @@ void Maker::piles() {
 
 struct Sown { int kind, kinds; float per, space, lo, hi, lie; int most; float wide, sink, tint0, tint1; };
 
-void Maker::grow() {
+/// how much of each plant may stand where
+void Maker::greens() {
 	const size_t A = (size_t)N * N;
-	busy.assign(A, 0);
-	for (int i = 1; i < N - 1; i++) for (int j = 1; j < N - 1; j++) if (full[(size_t)i * N + j] > .5f) for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) busy[(size_t)(i + a) * N + j + b] = 1;
-	F f(A, 0.f), so(A, 0.f), gr(A, 0.f), yo(A, 0.f);
+	F &f = fern, &so = sorrel, &gr = grass, &yo = young, &se = sedge, &ro = roadside, &to = toads; for (F *q : {&f, &so, &gr, &yo, &se, &to}) q->assign(A, 0.f);
 	add_noise(f, 3.2, 60, 1); add_noise(f, 17, 64, .6f); add_noise(so, 1.5, 61, .35f); add_noise(so, 14, 65, .3f); add_noise(gr, 1.3, 62, .18f); add_noise(gr, 6, 66, .10f); add_noise(yo, 4, 63, 1);
-	F se(A, 0.f), to(A), ro; if (driven) { ro = noised(1.3, 16); }
-	{ std::vector<u8> in(A); EACH in[k] = full[k] > .5f; distances(in, N, N, off); EACH off[k] *= C; }      // how far to the next wood or stone: nobody's leaves grow through a trunk
+	if (driven) { ro = noised(1.3, 16); }
 	EACH {
 		const float s = shore[k], t = walked ? std::max(trod[k], std::max(rut[k], .8f * carriage[k])) : 0, y = sky[k], c = camp[k], nb = 1 - bar[k]; auto free = [&](float e) { return 1 - clip01(t * e); };
 		const float at_camp = smooth(9, 15, c);
@@ -266,11 +264,18 @@ void Maker::grow() {
 		if (driven) ro[k] = carriage[k] * (1 - rut[k]) * (.25f + .75f * smooth(.35f, .8f, y)) * smooth(-.3f, .7f, ro[k] + .5f * crown[k]);
 		to[k] = clip01(2.5f * beside[k] + .5f * foot[k]) * free(1) * smooth(.3f, .6f, s);
 	}
+}
+
+void Maker::grow() {
+	const size_t A = (size_t)N * N;
+	busy.assign(A, 0);
+	for (int i = 1; i < N - 1; i++) for (int j = 1; j < N - 1; j++) if (full[(size_t)i * N + j] > .5f) for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) busy[(size_t)(i + a) * N + j + b] = 1;
+	{ std::vector<u8> in(A); EACH in[k] = full[k] > .5f; distances(in, N, N, off); EACH off[k] *= C; }      // how far to the next wood or stone: nobody's leaves grow through a trunk
 	static const Sown ALL[7] = {
 		{FERN, 4, .42f, .22f, .7f, 1.4f, .35f, 4, .55f, 0, .85f, 1.12f}, {SAPLING, 7, .11f, .12f, .6f, 1.5f, 0, 4, .6f, 0, .85f, 1.12f}, {SEDGE, 3, 1.6f, .12f, .8f, 1.25f, .3f, 4, .22f, 0, .85f, 1.12f},
 		{SORREL, 4, .95f, .07f, .8f, 1.25f, .9f, 11, .26f, .004f, .85f, 1.12f}, {GRASS, 4, 5.5f, .05f, .75f, 1.5f, .5f, 9, .25f, 0, .85f, 1.12f}, {TOAD, 3, .05f, .07f, .7f, 1.1f, 0, 3, .22f, 0, .85f, 1.12f}, {GRASS, 4, 9.f, .04f, .38f, .8f, .5f, 6, .16f, 0, .85f, 1.12f}};
 	static const float REACH[6] = {.48f, 0, .20f, .05f, .07f, .02f}, LITTLE[7] = {.14f, .20f, .12f, .24f, .18f, .45f, .60f};
-	const F *MUCH[7] = {&f, &yo, &se, &so, &gr, &to, &ro};
+	const F *MUCH[7] = {&fern, &young, &sedge, &sorrel, &grass, &toads, &roadside};
 	const int B = 4;
 	for (int q = 0; q < (driven ? 7 : 6); q++) {
 		const Sown &o = ALL[q]; const F &much = *MUCH[q]; const int w = std::max(1, (int)(o.space / C + .5f)) - 1; const bool keeps = o.space >= .1f; const double rim = 1.6;
@@ -435,9 +440,13 @@ void Maker::far_out(Out &o) {                                        // the piec
 	auto four = [&](const F &t, int i, int j) { float s = 0; for (int p = 0; p < 4; p++) for (int q = 0; q < 4; q++) s += t[(size_t)(M - 4 + i * 4 + p) * N + M - 4 + j * 4 + q]; return s / 16; };
 	for (int i = 0; i < a; i++) for (int j = 0; j < a; j++) { float h = two(H, i, j), w = two(W, i, j); high[((size_t)i * a + j) * 2] = h; high[((size_t)i * a + j) * 2 + 1] = h - w; lo = std::min(lo, h); hi = std::max(hi, h); over = std::min(over, h - w); }
 	F rx, rz; if (wet) { coarse(L.run, 2, rx, 1 / 127.f, N, bx, bz, 2, 0); coarse(L.run, 2, rz, 1 / 127.f, N, bx, bz, 2, 1); }
+	F green((size_t)N * N), over4((size_t)(b + 4) * (b + 4)); EACH green[k] = clip01(grass[k] + (driven ? .8f * roadside[k] : 0.f) + .45f * sorrel[k] + .7f * sedge[k] + .35f * fern[k]) * (1 - .5f * moss[k]);
+	for (int i = 0; i < b + 4; i++) for (int j = 0; j < b + 4; j++) over4[(size_t)i * (b + 4) + j] = four(H, i - 2, j - 2) - four(W, i - 2, j - 2);
 	for (int i = 0; i < b; i++) for (int j = 0; j < b; j++) {
 		size_t q = ((size_t)i * b + j) * 4; lay[q] = byte(four(dryleaf, i, j)); lay[q + 1] = byte(four(wetleaf, i, j)); lay[q + 2] = byte(four(moss, i, j)); lay[q + 3] = byte(four(gravel, i, j));
-		spot[q] = byte(four(sky, i, j)); spot[q + 1] = byte(four(occ, i, j)); spot[q + 2] = byte(walked ? std::max(four(bare, i, j), four(packed, i, j)) : four(bare, i, j)); spot[q + 3] = byte(four(rush, i, j));
+		spot[q] = byte(four(sky, i, j)); spot[q + 1] = byte(four(occ, i, j)); spot[q + 2] = byte(walked ? std::max(four(bare, i, j), four(packed, i, j)) : four(bare, i, j));
+		float dry_ = 9; for (int u = i; u < i + 5; u++) for (int v = j; v < j + 5; v++) dry_ = std::min(dry_, over4[(size_t)u * (b + 4) + v]);
+		spot[q + 3] = dry_ > .1f ? byte(four(green, i, j)) : byte(four(rush, i, j));      // on dry land: how green all low plants make the ground from afar, where single blades are no longer drawn
 		size_t k = (size_t)(M - 2 + i * 4) * N + M - 2 + j * 4; run[q / 2] = (u8)((wet ? rx[k] * .5f + .5f : .5f) * 255); run[q / 2 + 1] = (u8)((wet ? rz[k] * .5f + .5f : .5f) * 255);
 	}
 	const float info[4] = {lo, hi, over, 0}; o.give(O_INFO, info, 16); o.give(O_HIGH, high); o.give(O_LAYERS, lay); o.give(O_SPOT, spot); o.give(O_RUN, run);
@@ -447,7 +456,7 @@ std::vector<u8> Maker::make(int what) {
 	Out o;
 	if (what & WHOLE) whole_out(o);
 	if (what & CARDS) cards_out(o, what >> 4);
-	if (what & (NEAR_ | FAR_OFF)) { ground(); ways(); stand(); stones(); piles(); }
+	if (what & (NEAR_ | FAR_OFF)) { ground(); ways(); stand(); stones(); piles(); greens(); }
 	if (what & NEAR_) {
 		for (const Tree &t : T) { const int v = (int)L.kin[t.kind].ivy; if (v < 0 || !mine(t.x, t.z)) continue; Luck r(t.luck, 5); if (r.u() > .4) continue; const Stands s = stands(t); const double a = r.u(.9, 1.1), b = r.u(); put(IVY + v, s.yaw, t.big, s.up, t.x, s.y, t.z, a, b); }
 		grow(); road_stones(); brook_bits(); twigs(); near_out(o);

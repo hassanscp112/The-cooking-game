@@ -8,11 +8,26 @@ func _init() -> void:
 	wood = GreatWood.new()
 
 
+func _ready() -> void:
+	cam.far = 12500.0
+	super()
+	cam.far = 12500.0
+
+
 func _exit_tree() -> void:
 	print("pieces made: ", (wood as GreatWood).made, ", asked before they were there: ", (wood as GreatWood).late)
 
 
 func _do(w: PackedStringArray, out: String) -> void:
+	if not w.is_empty() and w[0] == "shot":                     # coming out of the wood the air clears slowly; a picture doesn't wait for that
+		wood.see(cam, true)
+		for i in 60:
+			wood.air.see(cam)
+		wood.show_hour()
+	if not w.is_empty() and w[0] == "without":                  # without cards / rings : of the far view only the other half
+		for n: Node in (wood as GreatWood).far.get_children():
+			n.visible = (n is MultiMeshInstance3D) == (w[1] == "rings")
+		return
 	if w.is_empty() or w[0] != "ride":
 		await super(w, out)
 		return

@@ -8,7 +8,7 @@ var kinds := []                                              # their names, numb
 var sooner := []                                             # small ones get plain nearer to the eye (Grove.NEAR, the trees' own numbers)
 const STEPS := [[8.5, 11.5], [25.0, 32.0], [62.0, 78.0]]      # metres: fine to plain, plain to far, far to picture
 const LONG := {oak_fallen = 1.7, beech_fallen = 1.6}         # the eye may stand at their end while their middle is far
-const ENDS := 260.0
+var ends := 260.0                                            # so far pictures are drawn. In great/wood it is less: from there on the far view has them
 const ROW := 20                                              # numbers a tree
 const HALF := 11.4                                           # from a square's middle to its corner
 var shade := 50.0                                            # so far away a tree still throws its shade
@@ -120,7 +120,7 @@ func look(eye: Vector3, to: Vector3, half: float) -> void:
 		var v: Vector3 = q.middle - eye
 		v.y = 0.0
 		var d := v.length()
-		if d > ENDS:
+		if d > ends + HALF:
 			continue
 		var seen := _in(v, d, HALF + 9.0, flat, cone)
 		if not seen and d > shade + HALF:
@@ -175,5 +175,5 @@ func _fill(n: MultiMeshInstance3D, rows: PackedFloat32Array, for_shade: bool) ->
 	mm.visible_instance_count = many
 	rows.resize(mm.instance_count * ROW)
 	mm.buffer = rows
-	var reach := shade + 10.0 if for_shade else ENDS + 20.0
+	var reach := shade + 10.0 if for_shade else ends + 20.0
 	n.custom_aabb = AABB(Vector3(_at.x - reach, _at.y - 40.0, _at.z - reach), Vector3(reach * 2.0, 90.0, reach * 2.0))

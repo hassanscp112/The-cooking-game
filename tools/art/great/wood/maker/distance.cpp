@@ -39,8 +39,8 @@ void Land::finish() {
 
 /// how far away a tree's picture is drawn: in the open the tallest are there longest. Ever fewer, so that no picture has more than some ten thousand
 static float ends(const Land &l, const Tree &t) {
-	const float u = (float)Luck(t.luck, 7).u(); const double rank = std::sqrt(std::max(tops(l, t) > 20 ? u : .35f + .65f * u, .01f));
-	return std::min((float)(500 / (rank * std::sqrt(std::sqrt(rank)))), 4700.f);      // to the power of .625, out of roots, which every machine draws alike
+	const float u = (float)Luck(t.luck, 7).u(); const double rank = std::max(tops(l, t) > 20 ? u : .35f + .65f * u, .01f), two = std::sqrt(rank), eight = std::sqrt(std::sqrt(two));
+	return std::min((float)(900 / (two * eight / std::sqrt(std::sqrt(eight)))), 4700.f);      // to the power of .594, out of roots, which every machine draws alike
 }
 
 void Maker::whole_out(Out &o) { o.give(W_HIGH, L.far_h); o.give(W_ROOF, L.far_roof); }
