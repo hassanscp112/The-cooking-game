@@ -60,6 +60,16 @@ static func ball(all: float, flat: float, long: float) -> TurnoverForm:
 	return f
 
 
+## a lump that broke off something
+static func ragged(all: float, flat: float, long: float, which: float) -> TurnoverForm:
+	var f := ball(all, flat, long)
+	f.wall = 0.02
+	f.folds = clampf(which, 1.0, 40.0)
+	var was := Vector3(f.wide, f.deep, f.high)
+	f._solve(all, func(k: float) -> void: f.wide = was.x * k; f.deep = was.y * k; f.high = was.z * k, 0.5, 2.0)
+	return f
+
+
 ## so much of it in the shape of the round thing it set in, `r` wide at most
 static func cake(all: float, r: float) -> TurnoverForm:
 	var f := ball(all, 1.0, 0.0)
@@ -78,11 +88,11 @@ static func cake(all: float, r: float) -> TurnoverForm:
 static func closes(as_what: int, r: float, dough: float, inside: float) -> bool:
 	match as_what:
 		MOON:
-			return inside < r * r * r * 0.62
+			return inside < r * r * r * 0.42
 		BAG:
 			var ball := pow((dough + inside) * 3.0 / (4.0 * PI), 1.0 / 3.0)
 			return ball < r * 0.56
-	return inside < r * r * r * 0.9
+	return inside < r * r * r * 0.5
 
 
 func _solve(ml: float, put: Callable, from: float, to: float) -> float:
@@ -159,6 +169,10 @@ func at(t: float, a: float) -> Vector3:
 		var up := -cos(PI * t)
 		var q := pow(sin(PI * t), lerpf(0.55, 0.88, clampf(high / maxf(deep, 0.001) - 0.5, 0.0, 1.0)))      # the flatter, the steeper its edge
 		q *= 1.0 + 0.030 * sin(3.0 * a + 1.0 + t * 2.0) + 0.022 * sin(5.0 * a + t * 5.0)
+		if wall > 0.0:                                       # nobody shaped it, it broke off: `wall` how ragged (here it is no dough), `folds` which one
+			var wild := wall / 0.02
+			q *= 1.0 + wild * (0.17 * sin(2.0 * a + folds) + 0.15 * sin(3.0 * a + folds * 2.3 + t * 6.0) + 0.13 * sin(5.0 * a - folds * 1.7 + t * 9.0))
+			up *= 1.0 + wild * (0.22 * sin(2.0 * a + folds * 3.1) + 0.18 * sin(3.0 * a - folds * 0.9)) * sin(PI * t)
 		return Vector3(cos(a) * q * wide, maxf(0.0, (0.5 + 0.5 * up - 0.03) / 0.97) * high, sin(a) * q * deep)
 	var k := sin(PI * t)
 	var thick := high * 0.5 * pow(maxf(1.0 - pow(k, 5.0), 0.0), 0.5)

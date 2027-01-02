@@ -21,7 +21,12 @@ func _plain() -> Dictionary:
 
 
 func idea() -> String:
-	return idea_as(made)
+	return "" if crumb() else idea_as(made)
+
+
+## a bit of minced meat in a pan is only that: nobody shaped it
+func crumb() -> bool:
+	return float(made.kneaded) < 0.5
 
 
 ## set in a bowl or a dish it is a custard or a cake, in the hand it was a ball or something flat

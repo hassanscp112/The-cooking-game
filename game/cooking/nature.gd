@@ -164,6 +164,9 @@ static func wear(it: Item, m: Morsel = null) -> void:
 		if all == null or not all.all.has(it.id):
 			return
 		m = all.of(it)
+	if m.how == "oven" and it.has_method("slump") and of(it.kind).runs > 0.0:
+		it.call("slump", m.melted)
+		return
 	it.call("wear", soaked(it.kind, m, it.mass) if of(it.kind).sponge else m.done, m.gone, m.melted, m.how in ["pot", "steam"])
 
 

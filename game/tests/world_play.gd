@@ -1005,7 +1005,7 @@ func d_croquette() -> void:
 	for o in all:
 		on_._drop(o, on_.pot().global_position + Vector3.UP * 0.25)
 		await wait(0.2)
-	await deep(40)
+	await deep(27)
 	main.kitchen.go_home(thing("mixing_bowl"))
 	await wait(0.4)
 	await halved(all[0] as Food, "croquette_cut")
@@ -1325,8 +1325,10 @@ func t_vessels() -> void:
 func simmer(seconds: int, stirs := false) -> void:
 	for s in seconds:
 		await on_.second("pot", [] as Array[Item])
-		if stirs and s % 6 == 0:
-			await wait(0.05)
+		if stirs:                                            # somebody who stands by it: nothing sits on the bottom long enough to burn
+			soups().stew.stuck.erase(on_.pot().id)
+			soups().stew._still.erase(on_.pot().id)
+	await wait(2.5)                                          # these seconds were few pictures: a colour needs them to spread in the water
 
 
 ## India: lentils with turmeric, and garlic and chili that fried in oil in the pan, poured over at the end
@@ -1334,7 +1336,7 @@ func d_dal() -> void:
 	var v := on_.pot()
 	soups().brews[v.id] = Brew.new({"water": 900.0, "%lentils": 220.0, "turmeric": 2.0}, 95.0)
 	await put("onion", "chopped", 30, v)
-	await simmer(100)
+	await simmer(100, true)
 	await say(v, "dal_0")
 	heat(0.6)
 	oil(30)
@@ -1363,7 +1365,7 @@ func d_paella() -> void:
 	await put("pepper", "sliced", 6)
 	await fry(10, true, 0.65)
 	await rice(pan(), 110, 0.0)
-	soups().fill(pan(), {broth = 260.0, tomato = 20.0, saffron_water = 8.0}, 90.0)
+	soups().fill(pan(), {broth = 340.0, tomato = 20.0, saffron_water = 8.0}, 90.0)
 	salt(pan(), 2.5)
 	await say(pan(), "paella_0")
 	await fry(30, false, 0.6)
@@ -1386,7 +1388,7 @@ func d_egg_drop() -> void:
 	await eggs(b, 2)
 	await use(b, v)
 	await let()
-	await put("scallion", "chopped", 10, v)
+	await put("parsley", "chopped", 10, v)
 	await simmer(10)
 	await say(v, "egg_drop_0")
 
@@ -1474,7 +1476,7 @@ func d_congee() -> void:
 	var v := on_.pot()
 	soups().brews[v.id] = Brew.new({"broth": 500.0, "water": 700.0, "%rice": 120.0, "~salt": 8.0}, 97.0)
 	await put("chicken_fillet", "cubes", 6, v)
-	await simmer(160)
+	await simmer(160, true)
 	await say(v, "congee_0")
 	var to := clean_one("bowl")
 	var l := thing("ladle")
@@ -1488,25 +1490,80 @@ func d_congee() -> void:
 ## India, Turkey, Iran, England: rice, milk, sugar
 func d_rice_pudding() -> void:
 	var v := on_.pot()
+	for o in main.kitchen.items.duplicate():
+		if o.card.get("food", false) and main.kitchen._lies_in(v, o):
+			main.kitchen._gone(o.id)
 	soups().brews[v.id] = Brew.new({"cream": 350.0, "water": 350.0, "%rice": 130.0, "~sweet": 30.0, "cinnamon": 1.0}, 97.0)
-	await simmer(140)
+	await simmer(140, true)
 	await say(v, "rice_pudding_0")
 
 
 ## Greece, Iraq, the Balkans: aubergine, minced meat and tomato in layers in the oven
 func d_moussaka() -> void:
-	var v := thing("rib_dish")
-	for s: Array in [["aubergine", "sliced", 6], ["mince", "whole", 1], ["tomato", "sliced", 5], ["potato", "sliced", 6], ["melting_cheese", "sliced", 3]]:
-		await put(s[0], s[1], s[2], v)
-	await say(v, "moussaka_0")
 	var oven: Oven = main.kitchen.get_node("Oven")
-	for n in 70:
-		for o in main.kitchen.items.duplicate():
-			if o.card.get("food", false) and (o.inside == v or main.kitchen._lies_in(v, o)):
-				oven.roaster.bake(o, 1.0)
-		if n % 8 == 0:
-			await wait(0.05)
+	await on_.put("oven", [] as Array[Item])
+	var v := clean_one("mixing_bowl")
+	await in_oven(v)
+	for a: Array in [["aubergine", "sliced", 6], ["lamb", "chopped", 8], ["tomato", "sliced", 5], ["potato", "sliced", 6], ["melting_cheese", "sliced", 3]]:
+		await put(a[0], a[1], a[2], v)
+	salt(v, 3.0)
+	await say(v, "moussaka_0")
+	await see_in("moussaka_in_0", v)
+	await bakes(v, 110)
 	await say(v, "moussaka_1")
+	await see_in("moussaka_in_1", v)
+
+
+## what lies in a bowl bakes in the oven for so long
+func in_oven(v: Item) -> void:
+	var oven: Oven = main.kitchen.get_node("Oven")
+	v.set_boss(main.kitchen.me())
+	v.global_transform = Transform3D(Basis(), oven.room.to_global(Vector3(0.12, 0.004, 0.10)))
+	v.fly(Vector3.ZERO, Vector3.ZERO)
+	await wait(0.5)
+
+
+func bakes(v: Item, seconds: int) -> void:
+	var oven: Oven = main.kitchen.get_node("Oven")
+	for n in seconds:
+		oven.hot = 0.6
+		if soups().brews.has(v.id):
+			soups()._warm(v, soups().brews[v.id], 1.0)
+		(main.kitchen.get_node("Morsels") as Morsels)._in_pots(1.0)
+		for o in oven.roaster.in_bowls():
+			oven.roaster.bake(o, 1.0)
+		oven.roaster._gratins(1.0)
+		if n % 4 == 0:
+			await wait(0.05)
+
+
+func see_in(name_: String, v: Item) -> void:
+	var c := v.global_position
+	await super._do("cam %f %f %f %f %f %f 40" % [c.x - 0.02, c.y + 0.16, c.z + 0.42, c.x, c.y + 0.02, c.z])
+	await super._do("shot %s" % name_)
+	await super._do("mycam")
+
+
+## a heap of mince from the butcher's block, thrown into the pan, into water, into a bowl
+func d_block_mince() -> void:
+	heat(0.75)
+	oil(12)
+	for v: Item in [pan(), on_.pot(), clean_one("bowl")]:
+		if v == on_.pot():
+			soups().brews[v.id] = Brew.new({"water": 700.0}, 97.0)
+		var p: Mince = main.kitchen.make("mince", main.kitchen.new_id(), Transform3D(Basis(), v.global_position + Vector3.UP * 0.12))
+		p.add(Mix.of("lamb", 160.0), Vector2(0.01, 0.0))
+		p.add(Mix.of("onion", 30.0), Vector2(-0.01, 0.0))
+		p.redraw()
+		on_._drop(p, v.global_position + Vector3.UP * 0.12)
+		await wait(1.5)
+		print("      mince x1 there %s in %s, lies in %s" % [is_instance_valid(p) and p.is_inside_tree(), p.inside if is_instance_valid(p) else null, main.kitchen._lies_in(v, p) if is_instance_valid(p) else null])
+		await say(v, "block_mince_" + v.kind)
+		if v == pan():
+			await fry(25, true, 0.7)
+		elif v == on_.pot():
+			await simmer(40)
+		await say(v, "block_mince_" + v.kind + "_1")
 
 
 ## Turkey, Greece, Iraq: drops of batter in deep oil, honey over them
@@ -1517,11 +1574,12 @@ func d_lokma() -> void:
 	await wait(0.3)
 	await use(b, v)
 	await let()
-	await deep(18)
+	await deep(40)
 	await say(v, "lokma_0")
 	var to := await plate()
 	for o in main.kitchen.items.duplicate():
-		if o is Curd and o.inside == v:
+		if o is Curd:
+			soups()._free(o.id)
 			on_._drop(o, to.global_position + Vector3(randf_range(-0.05, 0.05), 0.07, randf_range(-0.05, 0.05)))
 			await wait(0.3)
 	(main.kitchen.get_node("Mortars") as Mortars).pour_in(to, {honey = 25.0}, 30.0, to.global_position)
@@ -1533,10 +1591,11 @@ func d_lokma() -> void:
 func d_mapo() -> void:
 	heat(0.75)
 	oil(20)
-	await put("mince", "whole", 1)
-	await put("garlic", "chopped", 10)
-	await put("chili", "chopped", 12)
-	await fry(20, true, 0.75)
+	await put("lamb", "chopped", 8)
+	await fry(14, true, 0.75)
+	await put("garlic", "chopped", 6)
+	await put("chili", "chopped", 8)
+	await fry(6, true, 0.55)
 	await say(pan(), "mapo_0")
 	var b := clean_one("bowl")
 	soups().fill(b, {"broth": 200.0, "flour": 10.0, "~salt": 3.0}, 20.0)
@@ -1555,12 +1614,12 @@ func d_mapo() -> void:
 func d_tipped_filling() -> void:
 	heat(0.7)
 	oil(12)
-	await put("onion", "chopped", 12)
-	await put("mushroom", "chopped", 12)
+	await put("onion", "chopped", 4)
+	await put("mushroom", "chopped", 8)
 	await fry(16, true, 0.7)
 	salt(pan(), 0.8)
 	await say(pan(), "tipped_filling_0")
-	var d := await disc(0.085, 75.0)
+	var d := await disc(0.11, 125.0)
 	await use(pan(), d, 0.02)
 	await let()
 	print("      on it x1 %s" % [(main.kitchen.get_node("Bakery").turnovers as Turnovers).filling(d).map(func(e: Array) -> String: return "%s %.1f" % [e[0].kind, e[0].grams])])

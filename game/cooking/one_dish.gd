@@ -11,7 +11,7 @@ const SAUCE := 0.35              # less than this on what comes out of a pot is 
 const SOUP := 0.5                # and this much has to be liquid
 const ALSO := 0.18               # so much of it, and the word is true as well
 const A_LITTLE := 40.0           # millilitres that ran on to a plate along with the food. Its fat is left there
-const FROM_A_GLASS := 0.50       # thinner than this one can drink it
+const FROM_A_GLASS := 0.85       # thinner than this one can drink it, a thick juice as well
 const IN_OIL := 0.6              # more of a pot than this is fat: things are fried in it, and nobody drinks it
 
 
@@ -57,7 +57,9 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 			var said: Dictionary = p.eats(o) if p.has_method("eats") else {}
 			if said and (own.is_empty() or said.get("bites", []).size() > own.get("bites", []).size()):
 				own = said
-		if own and (own.get("what", "") in OWN or not o.card.get("food", false)):
+		if own and own.get("what", "") == "bread" and thing.card.get("fries", false):      # a bread in a hot pan is one of the things in it, not a bread beside them
+			_add(out.bites, own.get("bites", []), have, true)
+		elif own and (own.get("what", "") in OWN or not o.card.get("food", false)):
 			sides.append(Dish.sum(own))
 		elif o.card.get("food", false):
 			_add(out.bites, own.get("bites", [all.bite(o)]) if own else [all.bite(o)], have, true)
@@ -142,6 +144,16 @@ static func hearty(b: Brew) -> bool:
 static func _name(said: Dictionary, was: String, glass := false) -> void:
 	if was in OWN:
 		return
+	if was == "cold":                                         # the bowl says so of what lies in it: but it stood in the oven
+		var hot_ := 0.0
+		var sum := 0.0
+		for o: Dictionary in said.bites:
+			sum += float(o.grams)
+			hot_ += float(o.grams) * float(o.how not in ["", "none"] and (o.done > 0.3 or o.brown > 0.2) and float(o.get("heat", 20.0)) > 45.0)
+		if hot_ > sum * 0.5:
+			said.erase("what")
+			said.erase("how")
+			was = ""
 	var all := 0.0
 	var part := {noodles = 0.0, rice = 0.0, soup = 0.0, fried = 0.0}
 	var b: Brew = said.get("brew")
@@ -150,7 +162,9 @@ static func _name(said: Dictionary, was: String, glass := false) -> void:
 		for k in b.swimmers().filter(func(n: String) -> bool: return float(Grain.ALL.get(n, {}).get("drinks", 0.0)) > 0.3 and n not in ["flour", "lump"]):
 			part.rice += b.grams_of(k) + b.water_in(k)
 			all += b.grams_of(k) + b.water_in(k)
-		part.soup = wet
+		for k: String in b.parts:                              # melted cheese, honey, a thick paste: nobody calls that soup
+			wet -= float(b.parts[k]) * smoothstep(0.70, 0.80, float(Brew.KINDS.get(k, {}).get("thick", 0.0))) * float(k not in ["tomato", "mush"])
+		part.soup = maxf(wet, 0.0)
 		all += wet
 	var beans := 0.0
 	for o: Dictionary in said.bites:

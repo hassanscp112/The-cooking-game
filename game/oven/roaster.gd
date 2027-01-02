@@ -156,6 +156,7 @@ func _process(dt: float) -> void:
 	if _count > 0.4:
 		_count = 0.0
 		_in_bowls = in_bowls()
+		_gratins(0.4 * haste)
 		_sum(pieces)
 	_sizzle(dt)
 	for id: int in _last.keys():
@@ -190,6 +191,28 @@ func in_bowls() -> Array:
 				if o is Food and not o is Animal:
 					out.append(o)
 	return out
+
+
+## cheese, olives, corn that were strewn over it
+func _gratins(secs: float) -> void:
+	var all := Morsels.at(oven.kitchen)
+	if all == null or not oven.kitchen.host():
+		return
+	for v in oven.standing():
+		if v.card.has("pool"):
+			continue
+		for o in oven.kitchen.riders(v):
+			if o is Handful:
+				bake_loose(o, secs)
+
+
+func bake_loose(o: Handful, secs: float) -> void:
+	var all := Morsels.at(oven.kitchen)
+	var h := oven.heat_at(o.global_position + Vector3.UP * 0.01)
+	var was := all.of(o)
+	all.cook(o, h * COOKS, secs, "oven")
+	all.tell(o, {brown = Browning.brown(was.brown, h, 0.0 if was.melted > 0.9 else 0.5, secs * TANS * 2.4), heat = lerpf(was.heat(all.now), 95.0, 1.0 - exp(-secs / 25.0))})
+	all.tell(o, {black = smoothstep(Browning.DARK, Browning.COAL, all.of(o).brown)})
 
 
 var _in_bowls := []

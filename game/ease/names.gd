@@ -52,7 +52,7 @@ static func of(it: Item) -> String:
 
 ## The same when nothing is done to it, one only looks: a plate is called after the food on it, a pot after the soup in it. See Spoken
 static func served(it: Item) -> String:
-	if it and it.holds_what == "" and it.kitchen and not it.card.get("food", false) and OneDish.holds(it):
+	if it and it.holds_what == "" and it.kitchen and not it.card.get("food", false) and OneDish.holds(it) and not (it.kind == "jug" and of(it) != "Jug"):
 		var says := Spoken.on(it.kitchen, it)
 		if says:
 			return says

@@ -34,7 +34,7 @@ void fragment() {
 	c = mix(c, c * vec3(0.93, 0.88, 0.72), clamp(done - 1.0, 0.0, 1.0));
 	vec3 q = normalize(n);
 	float b = dot(q * q, mix(from, to, step(vec3(0.0), q)));
-	c = browned(c, b * (0.6 + 0.7 * a), grain);
+	c = browned(c, b * mix(0.6 + 0.7 * a, 0.82 + 0.28 * a, plain), mix(grain, 0.5 + 0.25 * (grain - 0.5), plain));      // dough gets an even gold
 	float wet = 1.0 - smoothstep(0.3, 1.1, done);
 	c *= 0.86 + 0.18 * smoothstep(0.1, 0.7, lump(p * 430.0 - seed));                 // little hollows
 	ALBEDO = c;

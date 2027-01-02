@@ -6,7 +6,7 @@ extends Node
 ## kind = grams (what flows: millilitres). `how`: what it was done in. `wet`: a broth, sauce or dressing it lies in, in the liquids' own names.
 ## `salt` in grams, `oil` what was taken up, `form`: shaped by hand, `brown`, `is`: what it has to be called after, `cold`: nobody warmed it
 const ALL := {
-	fried_rice = {how = "pan", food = {rice = 260, fried_egg = 55, carrot = 30, peas = 25, scallion = 12, garlic = 4}, oil = 12, salt = 2.2, says = "Fried rice"},
+	fried_rice = {how = "pan", brown = 0.2, food = {rice = 260, fried_egg = 55, carrot = 30, peas = 25, scallion = 12, garlic = 4}, oil = 12, salt = 2.2, says = "Fried rice"},
 	tomato_egg = {how = "pan", food = {fried_egg = 150, tomato = 220, scallion = 8}, wet = {tomato = 40}, sugar = 4, oil = 12, salt = 2.2},
 	pepper_beef = {how = "pan", food = {beef = 180, pepper = 140, onion = 50, garlic = 6, chili = 6}, oil = 14, salt = 2.4, brown = 0.5},
 	cumin_lamb = {how = "pan", food = {lamb = 200, onion = 70, chili = 8, garlic = 6, cumin = 3, coriander_seed = 2}, oil = 14, salt = 2.4, brown = 0.6},
@@ -22,7 +22,7 @@ const ALL := {
 	egg_drop_soup = {how = "pot", food = {egg_white = 45, scallion = 6}, wet = {broth = 450}, salt = 3.2},
 	congee = {how = "pot", food = {rice = 120, chicken = 50, scallion = 6}, wet = {water = 320, broth = 60}, salt = 3.0},
 	beef_noodle_soup = {how = "pot", food = {noodles = 200, beef = 90, scallion = 8, chili = 3, garlic = 3}, wet = {broth = 460}, salt = 4.4, says = "Noodle soup"},
-	chow_mein = {how = "pan", food = {noodles = 220, chicken = 80, carrot = 40, onion = 40, scallion = 10}, oil = 14, salt = 2.6, says = "Fried noodles"},
+	chow_mein = {how = "pan", brown = 0.2, food = {noodles = 220, chicken = 80, carrot = 40, onion = 40, scallion = 10}, oil = 14, salt = 2.6, says = "Fried noodles"},
 	red_braised_beef = {how = "pot", food = {beef = 260, potato = 120, scallion = 8, garlic = 6, cinnamon = 1}, wet = {broth = 120, glaze = 10}, sugar = 10, salt = 3.2},
 	smashed_cucumber = {cold = true, food = {cucumber = 260, garlic = 6, chili = 4, sesame = 4}, wet = {lemon_juice = 8}, sugar = 4, oil = 6, salt = 1.8, says = "Cucumber"},
 	kung_pao = {how = "pan", food = {chicken = 200, walnut = 30, chili = 8, scallion = 20, garlic = 6}, wet = {water = 20, lemon_juice = 8}, sugar = 10, oil = 14, salt = 2.4, brown = 0.4},

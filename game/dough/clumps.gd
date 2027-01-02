@@ -16,6 +16,8 @@ const STICKS := {egg_white = [1.9, 0.1], egg_yolk = [1.7, 0.1], egg = [1.8, 0.1]
 const TONES := {shrimp = Color(0.80, 0.69, 0.60), egg_white = Color(0.90, 0.86, 0.72), egg_yolk = Color(0.94, 0.72, 0.28), egg = Color(0.93, 0.78, 0.42), flour = Color(0.90, 0.86, 0.76)}
 const DONE_TONES := {shrimp = Color(0.92, 0.68, 0.52), egg_white = Color(0.94, 0.90, 0.80), egg_yolk = Color(0.92, 0.76, 0.40), egg = Color(0.92, 0.80, 0.50), flour = Color(0.86, 0.78, 0.60)}
 
+const CRUMB := 13.0              # grams: into such lumps a heap of mince falls
+const CRUMBS := 18               # and never into more than that
 const SETS := 76.0               # degrees: enough egg or flour in it, and nobody stirs, and it is one soft piece
 const CALM := 3.0                # seconds
 const SET_MOST := 700.0          # grams
@@ -84,7 +86,7 @@ func _inside(v: Item) -> Dictionary:
 			size = pow((it as Food).lump.volume / maxi((it as Food).dice.chips.size(), 1), 1.0 / 3.0)
 		b.size = size
 		b.grams = maxf(0.0, float(b.grams) - float(_owes.get(v.id, {}).get(b.kind, 0.0)))
-		if it is Clump or it is Falafel:                     # shaped ones lie in it: that is a bowl of them
+		if it is Clump and not it.crumb() or it is Falafel:                     # shaped ones lie in it: that is a bowl of them
 			return {}
 		all.append([b, Turnovers._colour(it, b), Vector2.ZERO] + Turnovers._hues(it))
 	if mortars and mortars.bed(v):
@@ -287,6 +289,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if kitchen and kitchen.host():
 		_let_set(_look_in)
+		_let_crumble()
 	_look_in = 0.0
 
 
@@ -336,6 +339,60 @@ func _sets(v: Item, b: Brew) -> void:
 	var id := kitchen.new_id()
 	_from[id] = v.id
 	_born(id, Transform3D(Basis(), v.global_transform * Vector3(0, h.floor_at(0.0) + f.high * 0.5 + 0.002, 0)), made, {tastes = w.tastes, heat = w.heat, done = 0.55}, kitchen.me())
+
+
+# ---------------------------------------------------------------- a heap of mince somewhere else than on its block
+
+## Chopped meat from the butcher's block that was thrown into a pan, a pot or a bowl falls apart into lumps, and those cook like anything else. On a plate
+## it stays one heap, for those who like it raw
+func _let_crumble() -> void:
+	for p: Mince in kitchen.every(Mince).duplicate():
+		if not p.holders.is_empty() or p.carrier or p.is_queued_for_deletion() or p.mix.grams() < 1.0:
+			continue
+		for v in kitchen.items:
+			if v is Basin or v == p or not v.is_vessel() or v.global_position.distance_squared_to(p.global_position) > 0.16 or not (p.inside == v or kitchen._lies_in(v, p)):
+				continue
+			crumble(p, v)
+			break
+
+
+func crumble(p: Mince, v: Item) -> void:
+	var mix := {}
+	var tastes := {}
+	for k: String in p.mix.parts:
+		if k.begins_with("~"):
+			tastes[k.substr(1)] = float(p.mix.parts[k])
+		else:
+			var what: String = "onion" if k == "onion_water" else k
+			mix[what] = float(mix.get(what, 0.0)) + float(p.mix.parts[k])
+	var grams := p.mix.grams()
+	var whole: bool = v.card.has("heaped") and grams < 400.0
+	var n := 1 if whole else clampi(roundi(grams / CRUMB), 1, CRUMBS)
+	var here := p.global_position
+	var r := minf(p.wide() * 0.75, v.round_part() * 0.6)
+	var chance := RandomNumberGenerator.new()
+	chance.seed = p.id
+	var shares: Array[float] = []
+	var sum := 0.0
+	for i in n:
+		shares.append(chance.randf_range(0.6, 1.4))
+		sum += shares[-1]
+	for i in n:
+		var g := grams * shares[i] / sum
+		var w := of_mix(mix, g, 0.6 + 0.4 * p.mix.fine)
+		if w.is_empty():
+			continue
+		var made := made_of(w, g, 0.75, 0.0)
+		if not whole:
+			made.kneaded = 0.0                               # see Clump.crumb()
+			made.form = TurnoverForm.ragged(g / 1.05 * 1e-6, chance.randf_range(0.1, 0.6), chance.randf_range(0.0, 0.35), chance.randf_range(1.0, 38.0)).pack()
+		var part := {}
+		for k: String in tastes:
+			part[k] = float(tastes[k]) * shares[i] / sum
+		var at_ := here + Vector3.UP * (0.012 + 0.006 * (i % 3)) + Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * r * sqrt(i / float(n))
+		_born(kitchen.new_id(), Transform3D(Basis.from_euler(Vector3(0.0 if whole else chance.randf_range(-0.6, 0.6), chance.randf() * TAU, 0.0)), at_), made, {tastes = part, heat = Morsel.AIR, done = 0.0}, kitchen.me())
+	_known.erase(v.id)
+	kitchen.vanish(p, false)
 
 
 # ---------------------------------------------------------------- one is made

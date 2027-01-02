@@ -101,30 +101,43 @@ static func hot_enough(l: Lot) -> bool:
 	return l.heat > 90.0
 
 
-## what boils away is water: salt, colour and taste stay
+## what boils away is water: salt, colour and taste stay, and so does what a tomato or a broth is made of
 static func _boils_away(soup: Liquids, it: Item, ml: float) -> void:
 	var b: Brew = soup.brews[it.id]
-	var got := soup.soak(it, ml)
-	var back := {}
-	for k: String in got:
-		if k.begins_with("~"):
-			back[k] = got[k]
-	if back:
-		soup.fill(it, back, b.heat)
+	var wet := 0.0
+	for k: String in b.parts:
+		wet += float(b.parts[k]) * float(k == "water" or PanStew.LEAVES.has(k))
+	if wet < 0.5:
+		return
+	for k: String in b.parts.keys():
+		if k == "water" or PanStew.LEAVES.has(k):
+			PanStew.leaves(it, k, ml * float(b.parts[k]) / wet, soup)
 
 
-## what it drinks colours it: tomato red, broth golden
+## what it drinks colours it, whatever that is: tomato red, saffron yellow, broth golden. And it is in there from then on
 static func _colours(l: Lot, got: Dictionary) -> void:
-	var red := float(got.get("sour_red", 0.0))
-	var gold := float(got.get("broth", 0.0))
-	if red > 0.0:
-		l.parts.tomato_paste = l.parts.get("tomato_paste", 0.0) + red * 0.05
-	if gold > 0.0:
-		l.parts["~savoury"] = l.parts.get("~savoury", 0.0) + gold * 0.02
-	if red > 0.0:
-		var t := red * 0.05 / maxf(l.grams(), 1.0) * 100.0 * 0.16
+	var tint := Color(0, 0, 0, 0)
+	for k: String in got:
+		var ml := float(got[k])
+		if k == "water" or k.begins_with("~") or k.begins_with("%") or k.begins_with("#") or ml <= 0.0:
+			continue
+		if k == "broth":
+			l.parts["~savoury"] = l.parts.get("~savoury", 0.0) + ml * 0.02
+		elif Grains.DYES.has(k):
+			var d: Array = Grains.DYES[k]
+			var g := ml * float(d[1])
+			l.parts[d[0]] = l.parts.get(d[0], 0.0) + g
+			tint += (d[2] as Color) * (ml / maxf(l.grams(), 1.0) * float(d[3]))
+		else:
+			l.with[k] = float(l.with.get(k, 0.0)) + ml
+			tint += Lot.dye_of(k) * (ml / maxf(l.grams(), 1.0) * 1.6 * maxf(1.0, float(Brew.KINDS.get(k, {}).get("tint", 1.0)) / 12.0))
+	if tint.r + tint.g + tint.b > 0.0:
+		l.heap.plain = false
+		l.heap.changed = true
 		for i in l.heap.tint.size():
-			l.heap.tint[i].g = minf(1.0, l.heap.tint[i].g + t)
+			var a := l.heap.tint[i].a
+			l.heap.tint[i] = (l.heap.tint[i] + tint).clamp()
+			l.heap.tint[i].a = a
 
 
 ## how much it smokes, 0..1: it begins before all is lost

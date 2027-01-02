@@ -402,6 +402,8 @@ func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> 
 		_washes(it, l, where, way, len)
 	if l.done > 0.5 and l.drunk > l.thirst() * 0.4 and len > 0.0005:      # what is kept moving over a fire is turned out of the heat before it burns
 		l.secs = minf(l.secs, 1.5)
+	if it.card.has("pool") and l.done > 0.5 and l.heat > 80.0 and l.sunk < 0.1 and len > 0.0005:      # cooked, and now it goes round in a hot pan: that is fried rice, wherever it is served
+		l.parts["~fried"] = minf(l.grams(), float(l.parts.get("~fried", 0.0)) + l.grams() * len * 1.2)
 	if (l.dry() or it.card.has("pool")) and l.crust > 0.01:
 		l.mixes_toast(len * clampf(wide / maxf(l.heap.rim.x, 0.01), 0.1, 1.0))
 	l.heap.steep = l.steep()
@@ -968,8 +970,8 @@ func _sets(dt: float) -> void:
 			_dirty[id] = true
 
 
-## liquids that leave their colour: [what is in them, grams of it in a millilitre, colour as in Mass]
-const DYES := {saffron_water = ["saffron", 0.008, Color(1.0, 0, 0, 0)], sour_red = ["tomato_paste", 0.05, Color(0, 0.6, 0.1, 0)]}
+## liquids that leave their colour: [what is in them, grams of it in a millilitre, colour as in Mass, how strongly a millilitre colours each gram of rice that drinks it]
+const DYES := {saffron_water = ["saffron", 0.008, Color(1.0, 0, 0, 0), 9.0], sour_red = ["tomato_paste", 0.05, Color(0, 0.6, 0.1, 0), 1.3]}
 
 
 # ---------------------------------------------------------------- eating
@@ -1009,6 +1011,8 @@ func bites(it: Item) -> Array:
 	var tastes := {}
 	var egg := {}
 	for k: String in l.parts:
+		if k == "~fried":
+			continue
 		if k.begins_with("~"):
 			tastes[k.substr(1)] = l.parts[k]
 		elif k in ["egg_white", "egg_yolk"]:
@@ -1021,11 +1025,12 @@ func bites(it: Item) -> Array:
 	for k: String in l.with:
 		soaked[k] = l.with[k]
 	var brown: float = maxf(maxf(l.mean()[1].a, l.crust * 0.25), l.toast)
-	var fried := it.card.has("pool") or l.done > 0.5 and l.toast > 0.12
+	var tossed := float(l.parts.get("~fried", 0.0)) > l.grams() * 0.3
+	var fried := it.card.has("pool") or l.done > 0.5 and l.toast > 0.12 or tossed
 	var out := []
 	if mix:
 		out.append({id = "lot", kind = l.kind(), grams = Lot.weigh(mix), size = 0.007, done = l.done, brown = brown, black = smoothstep(Browning.DARK, Browning.COAL, l.crust) * 0.6, dry = 1.0 - smoothstep(0.55, 0.9, l.drunk / maxf(l.thirst(), 0.1)) if l.thirst() > 0.0 else 0.0,
-			gave = 0.0, fine = 0.0, how = "pan" if fried else "pot" if l.done > 0.05 else "", tastes = tastes, soaked = soaked, mix = mix, heat = l.heat})
+			gave = 0.0, fine = 0.0, how = "pan" if fried else "pot" if l.done > 0.05 else "", tastes = tastes, soaked = soaked, mix = mix, heat = l.heat, tossed = tossed})
 	if egg:
 		out.append({id = "lot_egg", kind = "fried_egg", grams = Lot.weigh(egg), size = 0.012, done = l.eggs, brown = brown * 0.5, black = 0.0, dry = 0.0, gave = 0.0, fine = 0.0, how = "pan" if fried else "pot", tastes = {}, soaked = {}, mix = egg, heat = l.heat})
 	return out

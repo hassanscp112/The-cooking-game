@@ -126,6 +126,14 @@ func wear(done: float, gone: float, melted: float, _wet := false) -> void:
 	skin.scale = Vector3(1.0 + 0.5 * melted, 1.0 - 0.6 * melted, 1.0 + 0.5 * melted)
 
 
+## in the oven it lies on top of a dish and the heat comes from above: there it doesn't run away underneath, every strand sinks into a flat drop, and they
+## are one soft layer that browns
+func slump(melted: float) -> void:
+	skin.scale = Vector3(1.0 + 0.35 * melted, 1.0 - 0.6 * melted, 1.0 + 0.35 * melted)
+	if bits:
+		bits.melts(melted)
+
+
 func pack() -> PackedByteArray:
 	return PackedFloat32Array([left]).to_byte_array()
 

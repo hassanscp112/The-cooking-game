@@ -20,6 +20,8 @@ const WORDS := {aubergine_flesh = "aubergine", tomato_sauce = "tomato", tomato_p
 	lemon_juice = "lemon", dried_chili = "chili", beef_shank = "beef", lamb_shank = "lamb", short_ribs = "beef ribs", lamb_ribs = "lamb ribs", brisket = "beef", thick_cream = "cream", sugar_grains = "sugar", coriander_seed = "coriander",
 	penny_bun = "mushroom", oyster_mushroom = "mushroom", chanterelle = "mushroom", patty = "meat", saffron_water = "saffron", melting_cheese = "cheese", mozzarella = "cheese", black_olives = "olives", green_olives = "olives", carp = "fish",
 	onion_sumac = "onion", flatbread = "bread", meat_rub = "spices", masgouf_sauce = "tamarind", bbq_sauce = "barbecue sauce", peas = "peas", chickpeas = "chickpeas"}
+const PRESSED := ["pomegranate", "lemon", "tomato", "carrot", "beetroot", "onion"]      # what runs out of these is their juice
+const ALONE := 0.85              # one liquid and next to nothing else is no soup: it is honey, or cream
 const MANY := {egg = "eggs", mushroom = "mushrooms", potato = "potatoes", onion = "onions", walnut = "walnuts", carrot = "carrots", tomato = "tomatoes", pepper = "peppers"}
 const ONE := {lentils = "lentil", chickpeas = "chickpea", peas = "pea", olives = "olive", noodles = "noodle", eggs = "egg", pickles = "pickle"}
 const ROUND := {burger = "Burger", pizza = "Pizza", dolma = "Dolma", shawarma = "Shawarma", wrap = "Wrap", kebab = "Kebab", bread = "Bread", tea = "Tea", masgouf = "Masgouf", barbecue = "Mixed grill", ribs = "Ribs"}
@@ -47,7 +49,7 @@ static func on(kitchen: Kitchen, it: Item) -> String:
 ## one thing made by hand: "Lamb dumpling", "Potato ball", "Bun with lamb"
 static func piece(it: Item) -> String:
 	var form: String = it.idea()
-	if form == "" or not it.get("made") is Dictionary:
+	if not it.get("made") is Dictionary:
 		return _up(form)
 	var mix: Dictionary = it.made.get("mix", {})
 	var all := Brew.amount_of(mix)
@@ -56,6 +58,8 @@ static func piece(it: Item) -> String:
 		shares[k] = float(mix[k]) / maxf(all, 0.001)
 	var foods := named({seen = shares})
 	var main: String = foods[0] if foods else ""
+	if form == "":                                            # a lump of mince
+		return "Minced " + _and(foods.slice(0, 2), " with ") if foods else ""
 	if AROUND.has(form) or form in ["omelette", "custard"]:
 		foods.erase("egg")
 		return _up(form) + (" with " + foods[0] if foods else "")
@@ -73,8 +77,9 @@ static func of(d: Dictionary, most := MOST) -> String:
 		var words := []
 		for p: Dictionary in beside:
 			var w := _said(p, 0 if beside.size() > 2 else 1)
-			if w and w not in words and words.size() < 3:
-				words.append(w if words.is_empty() else w.left(1).to_lower() + w.substr(1))
+			w = w if words.is_empty() else w.left(1).to_lower() + w.substr(1)
+			if w and not words.any(func(had: String) -> bool: return had.to_lower() == w.to_lower()) and words.size() < 3:
+				words.append(w)
 		return _and(words, " and " if words.size() == 2 and " and " not in words[0] else " with ")
 	return _said(d, most)
 
@@ -87,7 +92,7 @@ static func _said(d: Dictionary, most: int) -> String:
 	var head := ""
 	var main: String = foods[0] if foods else ""
 	var gone := [main]                                       # what the first word has said already
-	var fried: bool = d.get("how", "") == "pan" and what != "fried" or "fried" in also
+	var fried: bool = d.get("tossed", false)
 	var crisp: bool = d.get("crisp", 0.0) > CRISP
 	if ROUND.has(what):
 		head = ROUND[what]
@@ -109,6 +114,10 @@ static func _said(d: Dictionary, most: int) -> String:
 		var much: float = d.get("solid", 0.0)
 		var body := "soup" if what == "cold" else "porridge" if main in PORRIDGE and (much > 0.3 or d.get("thick", 0.0) > STEW) else "stew" if much > 0.45 or d.get("thick", 0.0) > STEW and much > 0.15 else "soup"
 		var broth: Dictionary = d.get("broth", {})
+		if d.get("solid", 0.0) < 0.1 and main and float(_liquid(d).get(main, 0.0)) > ALONE:
+			return _up(("" if what == "cold" else "warm ") + main + (" juice" if main in PRESSED else ""))
+		if _floury(d) > 0.2 and main in ["", "egg", "cream", "yogurt", "sugar", "honey"] and d.get("raw", 0.0) + float(what == "cold") > 0.5:
+			return "Batter"
 		if main == "" and broth:
 			var of_ := broth.keys()
 			of_.sort_custom(func(a: String, b: String) -> bool: return broth[a] > broth[b])
@@ -134,6 +143,10 @@ static func _said(d: Dictionary, most: int) -> String:
 		if what == "boiled" and ("soup" in also or d.get("solid", 1.0) < 0.9):
 			how = "Braised"
 		head = how + " " + _many(main) if how else main
+	elif _floury(d) > 0.3:                                    # dough and nothing in it
+		head = {fried = "Fried dough", steamed = "Steamed dough", boiled = "Boiled dough", roast = "Baked dough", grilled = "Grilled dough"}.get(what, "Dough")
+		if d.get("raw", 0.0) > 0.5:
+			head = "Dough"
 	if head == "":
 		return ""
 	if d.get("burnt", 0.0) > 0.4:
@@ -176,6 +189,24 @@ static func _form(form: String, main: String, d: Dictionary, foods: Array, gone:
 	return how + body
 
 
+## what share of all that isn't water each food has, by its ordinary name
+static func _liquid(d: Dictionary) -> Dictionary:
+	var out := {}
+	var seen: Dictionary = d.get("seen", {})
+	for k: String in seen:
+		if k not in Meal.NOT_FOOD and not k.begins_with("~"):
+			out[word(k)] = float(out.get(word(k), 0.0)) + float(seen[k])
+	return out
+
+
+static func _floury(d: Dictionary) -> float:
+	var seen: Dictionary = d.get("seen", {})
+	var much := 0.0
+	for k: String in ["flour", "dough", "starch"]:
+		much += float(seen.get(k, 0.0))
+	return much
+
+
 static func _dessert(d: Dictionary) -> bool:
 	var t: Dictionary = d.get("taste", {})
 	return t.get("sweet", 0.0) > 1.6 and t.get("savoury", 0.0) < 0.8 and t.get("salt", 0.0) < 0.4
@@ -186,7 +217,7 @@ static func _drink(d: Dictionary, main: String) -> String:
 		return "Sweet water" if d.get("taste", {}).get("sweet", 0.0) > 0.5 else "Salt water" if d.get("taste", {}).get("salt", 0.0) > 0.2 else "Water"
 	var share := 0.0
 	for k: String in d.get("seen", {}):
-		share += float(d.seen[k]) if k not in Meal.NOT_FOOD else 0.0
+		share += float(d.seen[k]) / (1.0 if Larder.line(k).flows else Liquids.JUICE * 0.001) if k not in Meal.NOT_FOOD else 0.0      # the juice of a tomato has its own water, see Liquids
 	if main in ["cream", "yogurt"]:
 		return main + (" drink" if share < 0.85 else "")
 	return main + (" juice" if share > 0.6 and main != "honey" else " water")

@@ -122,7 +122,12 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 		var most := o.mass * Liquids.JUICE
 		var juice := Broths.juice(o.kind)
 		var ml := minf(1.0 - had, dt / secs * strong * Nature.lets_out(o, done)) * most
-		_tell(home, o.id, juice, ml)
+		if o is Clump:                                         # a meatball gives what its meat and its onion give
+			var of_ := _from((o as Clump).made.mix)
+			for k: String in of_:
+				_tell(home, o.id, k, ml * float(of_[k]))
+		else:
+			_tell(home, o.id, juice, ml)
 		if Broths.line(juice).white > 0.0:
 			_giving[home] = true
 		var tan := all.of(o).brown if all else 0.0
@@ -130,6 +135,25 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 			l.turn(l.kitchen.thing(home), "broth", "glaze", ml * ROASTED * Broths.rich(juice) * smoothstep(0.2, Browning.BROWN, tan))
 	elif MUSH.has(food) and done > had:
 		_tell(home, o.id, "mush", (minf(done, 2.0) - had) * o.mass * float(MUSH[food]))
+
+
+## the juices of a mix, the two that count most of it, and their shares
+static func _from(mix: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in mix:
+		if k in ["egg_white", "egg_yolk", "flour", "bread", "salt", "water", "oil"]:
+			continue
+		var j := Broths.juice(k)
+		out[j] = float(out.get(j, 0.0)) + float(mix[k])
+	var by := out.keys()
+	by.sort_custom(func(a: String, b: String) -> bool: return out[a] > out[b])
+	var sum := 0.0
+	for k: String in by.slice(0, 2):
+		sum += float(out[k])
+	var best := {}
+	for k: String in by.slice(0, 2):
+		best[k] = float(out[k]) / maxf(sum, 0.01)
+	return best if best else {food = 1.0}
 
 
 func _tell(home: int, id: int, kind: String, ml: float) -> void:

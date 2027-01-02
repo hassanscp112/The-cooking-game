@@ -56,6 +56,42 @@ func count() -> void:
 	_dirty = true
 
 
+static var _drop: ArrayMesh
+
+
+## strands of cheese in the heat from above: each becomes a flat drop, and those run into each other
+func melts(much: float) -> void:
+	if much < 0.3:
+		return
+	if _drop == null:
+		var uv: PackedVector2Array = Strewn.shape(food.kind).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		_drop = _flat_drop(uv[uv.size() / 2] if uv else Vector2(0.5, 0.5))
+	multimesh.mesh = _drop
+	size = lerpf(0.55, 1.15, smoothstep(0.3, 1.0, much))
+	flat = lerpf(1.6, 1.0, smoothstep(0.3, 1.0, much))
+	_dirty = true
+
+
+static func _flat_drop(paint_at: Vector2) -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	s.set_smooth_group(0)
+	s.set_color(Color.WHITE)
+	var rings := [[0.0, 0.0024], [0.0050, 0.0021], [0.0090, 0.0012], [0.0112, 0.0]]
+	var at_ := func(i: int, k: int) -> Vector3:
+		var a := TAU * k / 11.0
+		var r: float = rings[i][0] * (1.0 + 0.16 * sin(2.0 * a + 0.7) + 0.11 * sin(3.0 * a))
+		return Vector3(cos(a) * r, rings[i][1], sin(a) * r)
+	for i in rings.size() - 1:
+		for k in 11:
+			for c: Array in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]:
+				s.set_uv(paint_at)
+				s.add_vertex(at_.call(c[0], c[1]))
+	s.index()
+	s.generate_normals()
+	return s.commit()
+
+
 ## how high the vessel's inside is so far from its middle
 func _floor(r: float) -> float:
 	if _walls.is_empty():

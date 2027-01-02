@@ -35,6 +35,7 @@ const SAFE := 0.6                # meat, fish and egg less done than this are ra
 const DONE := 0.8                # from here on it is as it should be
 const OVER := 1.45               # and up to here, if long cooking harms it at all: see "stews" in the Larder
 const RISK := 4.0                # grams of raw meat nobody would swallow
+const TOSSED := 0.10             # so brown, and rice was fried and not only cooked in a pan
 const LITTLE := 0.05             # of something liquid: less solid food than that in it doesn't decide how it is
 const SPOILT := 1.0 / 3.0        # more than this part burnt
 const BY_HOW := {pot = "soup", coals = "kebab", grill = "grilled", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", steam = "steamed", none = "cold"}
@@ -83,6 +84,7 @@ static func sum(said: Dictionary) -> Dictionary:
 	var forms := {}
 	var coat := {}
 	var smooth_ := 0.0
+	var grain := Vector2.ZERO                                # rice and noodles, and how much of them has been fried
 	var cooked := 0.0
 	var warm := brew.heat * brew.amount() if brew else 0.0
 	var c := Vector3.ZERO
@@ -219,6 +221,9 @@ static func sum(said: Dictionary) -> Dictionary:
 			warm += own_crust * float(b.heat)
 			crisp += (own_crust + g) * smoothstep(0.10, 0.30, b.crust_brown) * (1.0 - black) * smoothstep(0.02, 0.06, own_crust / maxf(g, 1.0)) * float(b.how != "pot")
 		_more(hows, b.how if b.how else "none", g)
+		if b.kind in ["noodles", "rice", "bulgur", "lentils"]:
+			grain.x += g
+			grain.y += g * float(b.get("tossed", b.how == "pan" and b.brown > TOSSED))
 		var col: Color = Browning.colour(Foods.ALL[b.kind].out if Foods.has(b.kind) else Color(0.6, 0.45, 0.28), b.brown)
 		c += Vector3(col.r, col.g, col.b) * g
 	if grams < 1.0:
@@ -266,6 +271,8 @@ static func sum(said: Dictionary) -> Dictionary:
 		out.form = forms_
 	out.fine = smooth_ / maxf(solid, 1.0)
 	out.solid = minf(pieces_ / grams, 1.0)
+	if grain.y > grain.x * 0.5:
+		out.tossed = true
 	if coat:
 		out.coat = coat
 	if out.bad == "":
