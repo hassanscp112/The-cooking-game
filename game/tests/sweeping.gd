@@ -42,8 +42,9 @@ func _ready() -> void:
 	get_tree().quit(1 if bad else 0)
 
 
+## the back first: the carrot that stands in for the fish rolls onto its side once the table has been tidied
 func _all() -> Array:
-	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _beside_a_half, _click_on_heap, _lies_wrong]
+	return [_along_the_back, _chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _by_finger, _squashed, _smaller, _thick_end, _beside_a_half, _click_on_heap, _lies_wrong]
 
 
 func wait(s: float) -> void:
