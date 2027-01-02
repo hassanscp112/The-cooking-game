@@ -27,6 +27,8 @@ var runs := false
 var text := Label.new()
 var sounds := {}
 var steps: Array[AudioStreamPlayer] = []
+var in_grass: Array[AudioStreamPlayer] = []
+var meadow := 0.0                                            # how much of a meadow lies round about, for the grasshoppers
 var by_itself := Vector2.ZERO
 var gallops := false
 var ridden := 0.0
@@ -76,7 +78,7 @@ func _ready() -> void:
 
 
 func _sounds() -> void:
-	for k: String in ["birds", "stream", "wind", "crickets", "rain", "crowns"]:
+	for k: String in ["birds", "stream", "wind", "crickets", "hoppers", "rain", "crowns"]:
 		var p := "res://assets/great/%s/sound/%s.ogg" % ["air" if k == "crowns" else "floor", k]
 		if not ResourceLoader.exists(p):
 			continue
@@ -88,13 +90,14 @@ func _sounds() -> void:
 		add_child(n)
 		n.play()
 		sounds[k] = n
-	for i in 9:
-		var p := "res://assets/great/floor/sound/step_%d.ogg" % i
-		if ResourceLoader.exists(p):
-			var n := AudioStreamPlayer.new()
-			n.stream = load(p)
-			add_child(n)
-			steps.append(n)
+	for k: String in ["step", "grass"]:
+		for i in 9:
+			var p := "res://assets/great/floor/sound/%s_%d.ogg" % [k, i]
+			if ResourceLoader.exists(p):
+				var n := AudioStreamPlayer.new()
+				n.stream = load(p)
+				add_child(n)
+				(steps if k == "step" else in_grass).append(n)
 
 
 func _loud(k: String, much: float, dt: float) -> void:
@@ -372,6 +375,10 @@ func _process(dt: float) -> void:
 			var far := 1.5 * pow(1.38, k / 8)
 			if far < near and wood.over(at + Vector2.from_angle(k % 8 * TAU / 8.0) * far) < 0.0:
 				near = far
+		meadow = wood.turf(at)
+		for k in 24:
+			meadow += wood.turf(at + Vector2.from_angle(k % 8 * TAU / 8.0) * [5.0, 11.0, 20.0][k / 8]) * [0.9, 0.5, 0.2][k / 8]
+		meadow = minf(meadow / 6.0, 1.0)
 	var brook := clampf(1.0 - near / 24.0, 0.06, 1.0)
 	_loud("stream", brook * brook * 0.55, dt)
 	var w_: Dictionary = wood.air.now
@@ -380,6 +387,7 @@ func _process(dt: float) -> void:
 	_loud("wind", 0.06 + 0.22 * blows, dt)
 	_loud("crowns", 0.75 * maxf(blows - 0.10, 0.0), dt)        # the gust itself: first where it is, then here
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain) * smoothstep(7.0, 14.0, float(w_.temp)), dt)
+	_loud("hoppers", meadow * smoothstep(8.0, 28.0, wood.air.high) * 0.30 * (1.0 - wood.rain) * (1.0 - 0.7 * wood.wet) * (1.0 - 0.6 * float(w_.dark)) * smoothstep(15.0, 21.0, float(w_.temp)), dt)      # they sing in the sun, when the dew is gone
 	_loud("rain", maxf(wood.rain * 0.5, smoothstep(0.1, 1.0, wood.air.leaf) * 0.10), dt)
 	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about two minutes, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
 
@@ -393,7 +401,7 @@ func _tread(hard: float) -> void:
 	wood.feet.resize(mini(wood.feet.size(), 4))
 	if steps.is_empty() or wood.over(p) < 0.0:
 		return
-	var s: AudioStreamPlayer = steps.pick_random()
+	var s: AudioStreamPlayer = (in_grass if randf() < smoothstep(0.25, 0.75, wood.turf(p)) and in_grass else steps).pick_random()
 	s.volume_db = linear_to_db(0.5 * hard * lerpf(1.0, 0.55, wood.wet))
 	s.pitch_scale = randf_range(0.92, 1.08) * lerpf(1.0, 0.88, wood.wet)      # wet leaves are softer
 	s.play()
@@ -408,7 +416,7 @@ func _check(out: String) -> void:
 	by_itself = Vector2(0, -1)
 	for i in 180:
 		await get_tree().process_frame
-	print("stands at ", at, "  feet ", feet_y, "  sounds ", sounds.size(), " ", steps.size())
+	print("stands at ", at, "  feet ", feet_y, "  sounds ", sounds.size(), " ", steps.size(), " ", in_grass.size())
 	rides = true
 	gallops = true
 	for leg: Array in [[-60.0, 45.0, 5.69], [110.0, 40.0, 0.6], [100.0, -140.0, 2.36]]:

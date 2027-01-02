@@ -645,6 +645,12 @@ func _open_at(p: Vector2) -> float:
 	return _open.get_pixel(clampi(int((p.x - told.x) / told.wide * n), 0, n - 1), clampi(int((p.y - told.z) / told.wide * n), 0, n - 1)).r
 
 
+## how much of a meadow a place is, 0 to 1
+func turf(p: Vector2) -> float:
+	var n := _open.get_width()
+	return clampf(_open.get_pixel(clampi(int((p.x - told.x) / told.wide * n), 0, n - 1), clampi(int((p.y - told.z) / told.wide * n), 0, n - 1)).a * 2.0 - 1.0, 0.0, 1.0)
+
+
 func show_hour() -> void:
 	air.show_hour()
 
