@@ -1,7 +1,7 @@
 """Helper of s7_soil: soil, damp, sun and the rest for ground that ground.py has made out of the map.
 
     from steps.s7_piece import lay, land
-    land('FOLDER')        a whole finished land (ground_land.py): lays soil and damp over all its pieces anew and saves them; the ground itself stays as it is. 5 to 10 minutes for 13 x 13 squares. From the shell: python3 -m steps.s7_piece FOLDER [to=OTHER_FOLDER]
+    land('FOLDER')        a whole finished land (ground_land.py): lays soil and damp over all its pieces anew and saves them; the ground itself stays as it is. 5 to 10 minutes for 13 x 13 squares. From the shell: python3 -m steps.s7_piece FOLDER [to=OTHER_FOLDER] [hands=2]. hands: how many things at a time; left out, as many as there are processors. It takes up to 9 GB, a little less with hands=1, and stops at the start if there is less. It says 'laid over N pieces' at the end: if that line is missing, the soils are the old ones
     t = lay(w, row, col, f['z'], f['dx'], water=f['water'], bare=f['bare'], depth=f['soil'], floor=f['floor'], X=f['X'], Z=f['Z'], rock=f['rock'])      one piece. f: what ground.finish gives (margin included). With a folder: m = Made(folder), m.table('z') and so on
     t['kind']       u1, which soil (numbers and names in s7_kinds.SOILS, WR is water)
     t['damp']       0 to 1, water in reach of roots, mean of the months when things grow           t['lack']    mm a year that plants lack
@@ -28,17 +28,25 @@ DARK = .45            # how much darker soaked earth is than dry earth (Lobell a
 HIGH = 8.             # m of the Earth in one metre up of the game (ground.UP)
 ROUGH = 5.            # m: how far the soils' borders waver
 ALONE = Lock()        # numba may not be started from two threads at once
+NEEDS = 8.            # GB of memory that the laws take for a land of 13 x 13 squares, one thread at a time
+EACH = 1.3            # GB of memory that one piece of 1921 x 1921 points takes while it is laid
 ROUND = 1000.         # m of far land round a land that still throw shade on it and send it water
 
 
-def laws(w, z, cell, X, Z, wet=None, floor=None, rock=None, high=HIGH):
+def free():
+    """GB of memory that nobody uses"""
+    try: return next(int(l.split()[1]) for l in open('/proc/meminfo') if l.startswith('MemAvailable')) / 2 ** 20
+    except (OSError, StopIteration): return 99.           # not Linux: nobody knows
+
+
+def laws(w, z, cell, X, Z, wet=None, floor=None, rock=None, high=HIGH, hands=None):
     """the tables on a coarse grid. X, Z: where its columns and rows lie in the world, m; wet: True where water lies"""
     at = np.meshgrid(np.asarray(Z, 'f8') / CELL - .5, np.asarray(X, 'f8') / CELL - .5, indexing='ij'); g = Ground(z, cell, climate_at(w, *at), water=wet)
     g.lift = ((g.c['up'] - g.z * high) * 6e-3).astype('f4')        # a hill of the game stands for one eight times as high, and is as cold on top
-    with ThreadPoolExecutor(os.cpu_count()) as ex: list(ex.map(g._day, range(12)))      # the sun of twelve months, the longest part, on all processors
+    with ThreadPoolExecutor(hands or os.cpu_count()) as ex: list(ex.map(g._day, range(12)))      # the sun of twelve months, the longest part, on all processors
     warm = [float(t.mean()) for t in g.T]; hot = int(np.argmax(warm)); grows = [np.clip((t - 4) / 2, 0, 1) + (1e-3 if m == hot else 0) for m, t in enumerate(g.T)]; much = sum(grows); mean = lambda f: sum(f(m) * grows[m] for m in range(12)) / much
     t = dict(damp=mean(g.damp), lack=g.lack, sun=mean(g.share), heat=g.warm(hot, 13, 1.), cold=g.cold_air(hot), wind=sum(g.windy(m) for m in range(12)) / 12, deep=g.deep, above=g.above); t = {k: np.asarray(np.broadcast_to(v, g.z.shape), 'f4') for k, v in t.items()}
-    t['kind'] = soil_on(w, None, None, g, floor=floor, at=at, rock=rock); return t
+    t['kind'] = soil_on(w, None, None, g, floor=floor, at=at, rock=rock, hands=hands); return t
 
 
 def fine(t, x0, z0, cell, X, Z, water=None, bare=None, depth=None, seed=7):
@@ -69,8 +77,9 @@ def _banks(kind):
     wet = kind == CODE['WR']; return kind if not wet.any() else np.full_like(kind, CODE['FL']) if wet.all() else kind[tuple(distance_transform_edt(wet, return_distances=False, return_indices=True))]
 
 
-def land(folder, to=None, w=None, tell=print):
+def land(folder, to=None, w=None, tell=print, hands=None):
     """soil and damp for all pieces of a finished land at once. to: another folder for the new tables (the pieces with everything else as it was)"""
+    if free() < (NEEDS if hands == 1 else NEEDS + 1): raise MemoryError(f'laying the soils takes up to {NEEDS + 1:.0f} GB ({NEEDS:.0f} with hands=1), only {free():.1f} GB are free. Nothing was changed: {folder} still has its old soils')      # else the system kills the program in the middle without a word
     from ground_squares import Made
     from ground_top import TOP
     from world import World
@@ -82,12 +91,13 @@ def land(folder, to=None, w=None, tell=print):
         floor[d], rock[d] = g.table('floor')[s], g.table('rock')[s]; water = np.isfinite(g.table('water')).astype('f4'); wet[d] = sum(water[s[0] + p, s[1] + q] for p in (-1, 0, 1) for q in (-1, 0, 1)) > 2
         i, j = np.flatnonzero((Z >= b[1] - m + 4) & (Z < b[3] + m - 4)), np.flatnonzero((X >= b[0] - m + 4) & (X < b[2] + m - 4)); d = np.ix_(i, j); s = np.ix_((m + np.round((Z[i] - b[1]) / g.dx)).astype(int), (m + np.round((X[j] - b[0]) / g.dx)).astype(int)); off = np.maximum(np.maximum(box[0] - X[j], X[j] - box[2] + step), 0)[None] + np.maximum(np.maximum(box[1] - Z[i], Z[i] - box[3] + step), 0)[:, None]
         u = np.where(off > 0, np.clip(1 - off / (m - 8), 0, 1), 0); z[d] = z[d] * (1 - u) + gaussian_filter(g.table('z'), 1.2)[s] * u; wet[d] = np.where(u > .5, water[s] > 0, wet[d]); g.memory.clear()      # beyond the land's edge far land and the outer pieces' margins turn into each other, without a ledge
-    tell(f'{folder}: {z.shape[0]} x {z.shape[1]} points, {time.time() - t0:.0f} s'); t = laws(w, z, step, X, Z, wet, floor, rock); tell(f'the laws: {time.time() - t0:.0f} s')
+    tell(f'{folder}: {z.shape[0]} x {z.shape[1]} points, {time.time() - t0:.0f} s'); t = laws(w, z, step, X, Z, wet, floor, rock, hands=hands); tell(f'the laws: {time.time() - t0:.0f} s')
     def over(one):
         name, g = one; b, n, m = g.told['box'], *g.table('z').shape; water = np.isfinite(g.table('water')); new = fine(t, X[0], Z[0], step, b[0] - g.margin + np.arange(m) * g.dx, b[1] - g.margin + np.arange(n) * g.dx, water, g.table('bare'), g.table('soil'), g.told['seed'])
         a = {k: g.t[k] for k in g.t.files} | {k: (np.round(new[k], 1) if v == 'f2' else np.clip(np.round(new[k] * much), 0, 255)).astype(v) for k, (v, much) in TOP.items()}; to_ = f'{to or folder}/{name}'; g.t.close(); g.memory.clear()
         os.makedirs(to_, exist_ok=True); np.savez_compressed(f'{to_}/new.npz', **a); os.replace(f'{to_}/new.npz', f'{to_}/ground.npz'); json.dump(g.told, open(f'{to_}/ground.json', 'w'), indent=1)
-    with ThreadPoolExecutor(os.cpu_count()) as ex: list(ex.map(over, pieces.items()))
+    many = hands or int(np.clip((free() - 1) / EACH, 1, os.cpu_count())); tell(f'{many} pieces at a time, {free():.1f} GB free')
+    with ThreadPoolExecutor(many) as ex: list(ex.map(over, pieces.items()))
     tell(f'laid over {len(pieces)} pieces: {time.time() - t0:.0f} s'); return t, X, Z
 
 
@@ -98,4 +108,4 @@ def colours(t):
     c = look[t['kind']]; wet = np.clip((t['damp'] - .5) / .5, 0, 1); return c * (1 - DARK * wet[..., None] ** 2)
 
 
-if __name__ == '__main__': land(sys.argv[1], *[a[3:] for a in sys.argv[2:3]])
+if __name__ == '__main__': a = dict(x.split('=', 1) for x in sys.argv[2:]); land(sys.argv[1], a.get('to'), hands=int(a.get('hands', 0)) or None)
