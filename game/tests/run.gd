@@ -448,7 +448,7 @@ func _putting_down() -> void:
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine
 			for o: Item in before:
-				if o.holders:                                      # you clicked right on it: the other hand took it
+				if o.holders or o.inside:                          # you clicked right on it: the other hand took it. And what swims in the pot drifts about
 					continue
 				check("putting the %s down moves no %s" % [kind, o.kind], Vector2(o.global_position.x - before[o].x, o.global_position.z - before[o].z).length() < 0.012, o.global_position - before[o])      # a carrot may turn on to its side by itself
 			if held() == null:
@@ -491,7 +491,7 @@ func _kneading() -> void:
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
 	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.13, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
-	await put(home.x - 0.15, home.y + 0.03)
+	await put(home.x - 0.15, home.y + 0.30)           # the free wood at its other end
 	await wait(0.4)
 	check("a click picks the dough up and puts it down", held() == null and d.global_position.y < 1.05 and d.global_position.distance_to(d.home.origin) > 0.2, [d.global_position, k.flat.job, k.flat.state, k.flat._place_ok, d.radius, k.flat._spot])
 

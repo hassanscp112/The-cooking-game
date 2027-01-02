@@ -68,8 +68,9 @@ func _one(it: Item) -> Array:
 	var foot := Vector3(mid.x, was.origin.y + 0.005, mid.z)
 	var by := OFF
 	for o in k.items:
-		if o != it and not o.inside and not o.holders and absf(o.global_position.y - was.origin.y) < 0.15:
-			by = minf(by, 0.4 * Vector2(o.global_position.x - mid.x, o.global_position.z - mid.z).length())
+		if o != it and not o.inside and not o.holders and absf(o.global_position.y - was.origin.y) < 0.3:
+			for p: Vector3 in [o.global_position, o.global_transform * o.shapes_middle()]:      # an open sack leans: its mouth is not over its foot
+				by = minf(by, 0.4 * Vector2(p.x - mid.x, p.z - mid.z).length())
 	var aims := {"middle": mid, "foot": foot, "left": foot + c.facing() * Vector3(-by, 0, 0), "right": foot + c.facing() * Vector3(by, 0, 0), "behind": foot + c.facing() * Vector3(0, 0, -by), "before": foot + c.facing() * Vector3(0, 0, by)}
 	for a: String in aims:
 		f.look_to(aims[a])
