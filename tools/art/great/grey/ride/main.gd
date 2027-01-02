@@ -51,6 +51,7 @@ var _quit_t := 0.0
 var _times := {}                                              # place -> frame times
 var _slow := PackedFloat32Array()
 var _write := 0.0
+var _tick := 0
 var _card := 0.0                                              # milliseconds the graphics card needs for a picture,
 var _cards := {}                                              # and the most of it on the way from each place
 var _cull := 0.0
@@ -74,7 +75,7 @@ func _ready() -> void:
 		places[k][1] = _widest(places[k][0])
 	_light(1.0)
 	jump(0, false)
-	_tell("The first forest, in grey. W rides, A and D turn, Shift gallops.", 7.0)
+	_tell("The first forest, in grey. W rides, A and D turn, Shift gallops. H shows all keys.", 9.0)
 	var a := OS.get_cmdline_user_args()
 	if a.has("test"):
 		var t: Node = load("res://test.gd").new()
@@ -629,6 +630,10 @@ func _hoof(_foot: int, hard: float) -> void:
 # ------------------------------------------------------------------ how fast it runs
 
 func _log(dt: float) -> void:
+	var now := Time.get_ticks_usec()                          # the engine's own step is never longer than an eighth of a second, a real hitch is
+	if _tick:
+		dt = (now - _tick) / 1e6
+	_tick = now
 	_slow.append(dt)
 	if _slow.size() > 240:
 		_slow = _slow.slice(120)
@@ -656,7 +661,7 @@ func _speed_file() -> void:
 	var t := "Grey ride, how fast it ran\n%s, %s\nWindow %s, picture %s, vsync %s\n\n" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name(), get_window().size, screen.view.size, DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED]
 	for k: String in _times:
 		var a: PackedFloat32Array = _times[k].duplicate()
-		if a.size() < 60:
+		if a.size() < 20:
 			continue
 		a.sort()
 		var sum := 0.0
