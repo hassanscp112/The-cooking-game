@@ -6,13 +6,12 @@ cd "$(dirname "$0")/../.."
 export OLD_CAMP=${OLD_CAMP:-whole}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 export OLD_TABLE=1        # the places on the table of version 0.11
 T=$(mktemp -d)
-play() { timeout 80 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play() { timeout 120 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 HOT="coals settled; iron 0.85"
-play "start; wait .5; lay 36101 0.2 1.0 0.3; sheet 4.84 .89 .48 210 .095; meet made 1; until 2; wait 1; go 4.14 0.48; to 4.84 .92 0.48 .3; click; wait .9; to 9 1.45 -.42 .5; wait .1; down; wait .4; circle 6 .75; circle 6 .75; circle 6 .75; doughs; circle 6 .75; circle 6 .75; circle 6 .75; up; wait 2; doughs; wait 3; $HOT; go .80 -1.12; to 1.0 1.215 -.485 .4; click; wait 6.6; baked; wait 5.0; baked; until 3; wait 6; baked; wait 2.0" a &
+play "start; wait .5; lay 36101 0.2 1.0 0.3; sheet 4.84 .89 .48 210 .095; meet made 1; until 2; meet in 2; wait 1; go 4.14 0.48; to 4.84 .92 0.48 .3; click; wait .9; to 9 1.45 -.42 .5; wait .1; down; wait .4; circle 6 .75; circle 6 .75; circle 6 .75; meet whirl 2; doughs; circle 6 .75; circle 6 .75; circle 6 .75; up; wait 2; meet lies 2; doughs; wait 3; $HOT; go .80 -1.12; to 1.0 1.215 -.485 .4; click; meet iron 2; wait 6.6; baked; meet turned 2; baked; until 3; wait 6; baked; wait 2.0" a &
 sleep 0.5
-play "once made 1; join 127.0.0.1; until 2; lay 36101 0.2 1.0 0.3; wait .4; go 1.27 -1.12; wait 4.6; doughs; wait 4.4; doughs; wait 2.4; $HOT; wait 6.9; baked; to 1.02 1.122 -.44 .4; wait .3; down; wait .2; drag 0 -.05 .25; drag 0 -.16 .5; up; wait 2.9; baked; until 3; wait 6; baked; wait 1" b &
-sleep 28
-play "wait .5; join 127.0.0.1; until 3; wait 6; baked; wait .5" c &
+play "once made 1; join 127.0.0.1; until 2; lay 36101 0.2 1.0 0.3; wait .4; go 1.27 -1.12; meet in 2; meet whirl 2; doughs; meet lies 2; doughs; wait 2.4; $HOT; meet iron 2; wait 6.6; baked; to 1.02 1.122 -.44 .4; wait .3; down; wait .2; drag 0 -.05 .25; drag 0 -.16 .5; up; wait 2.9; meet turned 2; baked; until 3; wait 6; baked; wait 1" b &
+play "once turned 2; join 127.0.0.1; until 3; wait 6; baked; wait .5" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b" "$T/c"
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
