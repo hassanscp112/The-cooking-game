@@ -919,6 +919,7 @@ func pour_in(it: Item, what: Dictionary, degrees: float, place: Vector3) -> void
 	l.heat = lerpf(l.heat, degrees, clampf(ml / maxf(l.grams() + l.drunk, 1.0), 0.0, 1.0))
 	l.done = l.done if l.done > 1.0 else minf(1.0, l.done + ml / l.thirst() * 0.3)
 	var egg := {}
+	var mixed := Lot.dye_of_mix(what)
 	for k: String in what:
 		var much: float = what[k]
 		if much <= 0.0:
@@ -952,7 +953,7 @@ func pour_in(it: Item, what: Dictionary, degrees: float, place: Vector3) -> void
 			l.heap.stain(at_, maxf(0.022, l.heap.cell * 1.1), (dyes[2] as Color) * minf(much * 0.20, 1.0))
 		else:
 			l.drinks(k, much)
-			l.heap.stain(at_, maxf(0.022, l.heap.cell * 1.1), Lot.dye_of(k) * minf(much * 0.20, 1.0))
+			l.heap.stain(at_, maxf(0.022, l.heap.cell * 1.1), mixed * minf(much * 0.20, 1.0))
 	if egg:                                                  # it runs between the grains, raw at first: see _sets()
 		l.put(Lot.handful(egg, {done = l.done, heat = was, loose = l.loose, starch = l.starch, eggs = 0.0}), at_, 0.045)
 	_fresh[it.id] = 0.0

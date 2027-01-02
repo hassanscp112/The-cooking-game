@@ -170,11 +170,25 @@ func drinks(what: String, ml: float) -> void:
 ## the four colours a grain can take on (see Grain.dye) for a liquid that somebody poured over it
 static func dye_of(what: String) -> Color:
 	var k: Dictionary = Brew.KINDS.get(what, {})
-	if k.is_empty() or float(k.tint) < 0.8:
+	return dye(k.colour, k.tint) if k else Color(0, 0, 0, 0)
+
+
+## and for a sauce of several: broth in yogurt is white, it makes no yellow spot
+static func dye_of_mix(what: Dictionary) -> Color:
+	var all := 0.0
+	var tints := 0.0
+	for k: String in what:
+		if Brew.KINDS.has(k):
+			all += float(what[k])
+			tints += float(what[k]) * float(Brew.KINDS[k].tint)
+	return dye(Brew.new(what.duplicate()).pure(), tints / all) if all > 0.0 else Color(0, 0, 0, 0)
+
+
+static func dye(c: Color, tint: float) -> Color:
+	if tint < 0.8:
 		return Color(0, 0, 0, 0)
-	var c: Color = k.colour
 	var red := smoothstep(0.12, 0.55, c.r - c.g) * c.s
-	return Color(smoothstep(0.10, 0.55, minf(c.r, c.g) - c.b) * (1.0 - 0.6 * red), red, smoothstep(0.70, 0.25, c.v), 0.0) * clampf(float(k.tint) / 8.0, 0.25, 1.0)
+	return Color(smoothstep(0.10, 0.55, minf(c.r, c.g) - c.b) * (1.0 - 0.6 * red), red, smoothstep(0.70, 0.25, c.v), 0.0) * clampf(tint / 8.0, 0.25, 1.0)
 
 
 ## A handful of this and that, as put() wants it
