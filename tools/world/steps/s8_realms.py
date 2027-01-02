@@ -4,7 +4,7 @@ A plant or an animal wanders easily through the climate it knows and hardly thro
 The longer the way, the fewer kinds two lands have in common: what they don't share is 1 - exp(-way / FADE), the decay of likeness with distance (Nekola and White 1999). Lands are joined from below by that number (average linkage, as Holt 2013 and Kreft and Jetz 2010 do it with real lists of animals) until two groups share less than 1 - APART.
 On the real Earth this finds the realms of Wallace by itself: Eurasia north of the Himalaya, Africa, North and South America (cut in Mexico), south-east Asia, Australia with New Guinea up to the Wallace line, Antarctica. The Sahara goes to Africa here; books share it out."""
 import numpy as np
-from scipy.ndimage import distance_transform_edt, label
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, label
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.cluster.hierarchy import linkage, fcluster
@@ -52,7 +52,10 @@ def realms(w, cold, moist, on, seed=0):
     part, m = label(land, np.ones((3, 3))); edge = np.where((part[:, 0] > 0) & (part[:, -1] > 0))[0]
     for r in edge: part[part == part[r, -1]] = part[r, 0]
     A = np.bincount(part.ravel(), np.broadcast_to(w.area()[:, None], part.shape).ravel()); A[0] = 0; big = np.where(A > 2.5e6)[0]; lonely = []
-    if len(big):
+    if len(big):                                                                           # the cells of this map are 160 km wide: on the big lands the border between two realms winds softly between them
+        y, x = np.mgrid[0:H, 0:W].astype('f4'); wave = lambda: (lambda a: a / a.std() * .45)(gaussian_filter(rng.standard_normal((H, W)).astype('f4'), 7, mode=('nearest', 'wrap'))); at = np.stack([np.clip((y + .5) / 8 - .5 + wave(), 0, n_ - 1), ((x + .5) / 8 - .5 + wave()) % (2 * n_) + 3]); g8 = g[who].reshape(mine.shape); main = np.isin(part, big); best = np.zeros((H, W), 'f4')
+        for k in np.unique(out[main]):
+            v = map_coordinates(np.pad(gaussian_filter((g8 == k).astype('f4'), .7, mode=('nearest', 'wrap')), ((0, 0), (3, 3)), mode='wrap'), at, order=1, mode='nearest'); go = main & (v > best); out[go] = k; best[go] = v[go]
         src = np.where((to_c(np.isin(part, big)) > .3).ravel())[0]; G = graph(w, cold, dry, on, CH)[0]; way = np.repeat(np.repeat(dijkstra(G, directed=False, indices=src, min_only=True).reshape(CH, CW), 4, 0), 4, 1)
         rows, cols = np.where((part > 0) & ~np.isin(part, big)); ids = part[rows, cols]; o = np.argsort(ids, kind='stable'); rows, cols, ids = rows[o], cols[o], ids[o]
         for k, r, c in zip(*(lambda u, i: (u, np.split(rows, i[1:]), np.split(cols, i[1:])))(*np.unique(ids, return_index=True))):

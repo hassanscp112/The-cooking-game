@@ -3,7 +3,7 @@
 The way, in ten lines (the laws themselves stand at the head of s5_air.py and s5_ground.py):
 1. The sea evaporates: faster in wind, in dry air, and where the water is warmer than the air above it (Kondo 1975).
 2. The wind carries the water. Most of it travels between 500 and 3000 m, so three winds are mixed: near the ground, at 1500 m, at 3000 m. Storms mix it to and fro.
-3. Mountains hold back what is lower than their passes. What can't get over goes round, piles up in front or falls there. Behind them it is dry.
+3. Mountains hold back the wind, the low layer more than the high ones. What can't get over goes round, piles up in front or falls there. Behind them it is dry.
 4. It rains by itself where the air is damp, storms wring out a share of the water every day, and slopes lift it. Over the sea damp air rains easily, over land it has to be much damper.
 5. What falls on land is snow or rain, fills the ground, and goes back to the air as far as sun, heat and roots allow: forests hand the water on inland.
 6. The rest runs off. Over a year: rain = evaporation + runoff on every spot of land, and for the whole world rain = evaporation.
@@ -23,8 +23,8 @@ AIR = dict(
     mix0=.43, mix1=5.39,                                           # to and fro mixing, 100 000 m2/s: always, and for every hPa of storms (over the sine of the latitude)
     damp_height=2610., climbs=6.18,                                # m: height at which 1/e of the water is left above the ground; a wind climbs that many times its own height before 1/e of it is left, the rest goes round
     pass_height=6340.,                                             # m: the same as damp_height for what slopes push up: how much of the water does not fit over the pass in front
-    sea_damp=1.7, sea_steep=2.5,                                   # rain by itself over the sea: exp(steep (dampness - damp)) of the water a day. Dampness: water there / water the air could hold, 0 to 1
-    land_damp=1.03, land_steep=6.67,                               # the same over land: nothing for long, then a lot
+    sea_damp=1.704, sea_steep=2.496,                               # rain by itself over the sea: exp(steep (dampness - damp)) of the water a day. Dampness: water there / water the air could hold, 0 to 1
+    land_damp=1.034, land_steep=6.668,                             # the same over land: nothing for long, then a lot
     meet=1.61, warmer=.82, tower=.707,                             # winds that meet (1) or part (-1) over the sea; sea air 5 C warmer than all around; water 5 C warmer than the air above, also over the near coast: each adds that much inside exp()
     beside=2.04,                                                   # land beside a sea whose air is 5 C colder than all around: that much less inside exp(), so deserts lie on cold seas
     storm_rain=.12, storm_dry=.207, storm_damp=.587,               # share of the water that storms wring out a day, for every 4 hPa above .8; nothing below storm_dry, all from storm_damp on
@@ -48,7 +48,8 @@ def carrier(w, k):
     storms = w.get('storms') if w.has('storms') else guess_storms(w)
     up = w.get('wind_up') if w.has('wind_up') else guess_up(w)
     mid = k['mid'] * np.clip(1 - h / 2, 0, 1); near = k['low0'] * (1 + k['low_land'] * L * np.clip(1 - h, 0, 1))     # open land brakes the wind only near the ground
-    return np.stack([near * low, mid * up[:, 0], (k['high'] + k['mid'] - mid) * up[:, 1]]), storms, up[:, 1]
+    calm = np.minimum(np.cos(np.radians(lats(CH))) / np.cos(np.radians(84)), 1)[:, None]                            # round the poles the cells are slivers: a wind that blows into them from all sides would drown them
+    return calm * np.stack([near * low, mid * up[:, 0], (k['high'] + k['mid'] - mid) * up[:, 1]]), storms, up[:, 1]
 
 
 def stirred(warm, wind):
@@ -91,10 +92,12 @@ def balance(w):
     return dict(rain_land=a, rain_sea=b, evap_land=c, evap_sea=d, runoff=r)
 
 
-# How good it is (2027-01-01, first usable version). Likeness of the rain of every month / of the year, land only, with the measured winds:
-#   Americas .874 / .866 (tuned on), all other lands .875 / .894 (never seen). Sea .96 / .96 and .95 / .96. Against rain gauges, year: .73 and .85.
-#   The biomes that s8_life makes out of this rain: 86.0 % of the land right within 300 km (Americas 81, rest 88). Out of the measured rain: 91.
-# With our own winds, storms and air of 22:23 UTC instead: land .54 and .68 by month, .56 and .70 by year; biomes 80.8 % (76, 83). So the winds cost more than the rain.
-# Without wind_up and storms (stand-ins of s5_guess): land .40 and .48 by month.
-# Still wrong: winter rain of California and the Mediterranean about a third too little, the summer there not dry enough; deserts on cold seas (Namib, Atacama) get 250 mm instead of 30;
-#   coasts where a shallow damp wind slips under hot dry air (Senegal, Yemen, Somalia in July) get too much, because there is one layer of water here and not two.
+# How good it is (2027-01-02). Likeness of the rain of every month / of the year, land only, with the measured winds:
+#   Americas .870 / .862 (tuned on), all other lands .875 / .897 (never seen). Sea .96 / .97 and .95 / .96. Against rain gauges, year: .74 and .86. Evaporation .91 and .89, snow .93 and .96 by month.
+#   The biomes that s8_life makes out of this rain: 87.4 % of the land right within 300 km (Americas 82.3, rest 89.6). Out of the measured rain: 90.9 (87.2, 92.5). Numbers a hair apart move the half of the Americas by .8, so less than that means nothing.
+#   Dry months 1.8 in the Americas (real 2.0), 5.2 elsewhere (5.3). Land with less than 250 mm: 3.9 % (3.4) and 24.2 % (26.8).
+# With our own winds, storms and air (commit feceaf57) over the measured sea: land .57 and .76 by month, .58 and .82 by year; biomes 84.5 % (80.5, 86.3).
+# Without wind_up and storms (stand-ins of s5_guess): land .43 and .50 by month.
+# Worlds nobody tuned for: the mirrored Earth gives the mirror image (mean miss .005 mm a month), a world of sea gives belts, a square continent two deserts and a wet belt between, a wall in its west a wet side and a dry side.
+# Still wrong: winter rain of the Mediterranean a quarter and of California two fifths too little, the summer there not dry enough; deserts on cold seas (Namib, Atacama) get 150 mm instead of 30, the Empty Quarter 140 instead of 20;
+#   the south edge of the Sahara and Yemen get too much from May to July, because there a shallow damp wind slips under hot dry air, and here is one layer of water and not two; the mountains of inner Asia get too little in summer.

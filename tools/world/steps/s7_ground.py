@@ -59,7 +59,7 @@ def grounds(w):
     s = np.argsort(T, 0, kind='stable'); X['summer_dry'] = np.log((np.take_along_axis(P, s[:3], 0).sum(0) + 10) / (np.take_along_axis(P, s[9:], 0).sum(0) + 10))
     frost, thaw = (np.maximum(-T, 0) * DAYS[:, None]).sum(0), (np.maximum(T, 0) * DAYS[:, None]).sum(0); X['frost'] = np.sqrt(frost) / (np.sqrt(frost) + np.sqrt(thaw) + 1e-3); X['heat'] = (np.maximum(T - 5, 0) * DAYS[:, None]).sum(0)
     # relief: what stands in the cell, and the country around
-    lo, hi = (w.get('valley'), w.get('peaks')) if w.has('valley') and w.has('peaks') else (around(minimum_filter, up, 3), around(maximum_filter, up, 3)); X['relief'] = pick(np.maximum(hi - lo, 1)); X['up'] = up[on]
+    lo, hi = (w.get('valley'), w.get('peaks')) if w.has('valley') and w.has('peaks') else (around(minimum_filter, up, 3), around(maximum_filter, up, 3)); lo = np.maximum(np.asarray(lo, 'f4'), 0); hi = np.maximum(np.asarray(hi, 'f4'), lo); X['relief'] = pick(np.maximum(hi - lo, 1)); X['up'] = up[on]
     wide = np.pad(up, ((0, 0), (16, 16)), mode='wrap'); X['low'] = pick((gaussian_filter(wide, 3) - wide)[:, 16:-16])                                                   # m below the country around
     # time
     icy = get('icy', 0); R = np.minimum(.5 * X['relief'], 1400); wear = .01 + 2.5e-4 * R / (1 - (R / 1500) ** 2) * np.clip(X['rain'] / 800, .15, 1.5); age = LAYER / wear * 1000; age = np.where(icy > 50, np.minimum(age, ICE_GONE), age)

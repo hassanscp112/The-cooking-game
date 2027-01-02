@@ -25,6 +25,13 @@ def fb(seed, s, n=5, p=1.7):
     return a / a.std()
 
 
+def ball(seed, km, n=5, p=1.7):
+    """Uneven ground of the same grain all over the planet, also at the poles: read out of a block of noise along the surface of a ball. km: size of the biggest bumps; mean 0, spread 1"""
+    la, lo = np.meshgrid(np.radians(90 - (np.arange(N * S) + .5) * 180 / (N * S)), np.radians((np.arange(M * S) + .5) * 360 / (M * S)), indexing='ij'); at = np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], 'f4') * 6371; r = np.random.default_rng(seed); a = 0
+    for i in range(n): a = a + map_coordinates(r.standard_normal((64, 64, 64)).astype('f4'), at / (km / 2 ** i) + 11.3 * i, order=1, mode='grid-wrap') / p ** i
+    return a / a.std()
+
+
 def soft(a):
     """Sea ice from the coarse grid: near the poles neighbours along a row are mixed over the same real width everywhere, so no bricks can be seen"""
     a = np.asarray(a, 'f4'); lat = np.abs(90 - (np.arange(CH) + .5) * 180 / CH); a = G(a, (1.3, 1.3)); f = np.fft.rfft(a, axis=1); k = np.arange(f.shape[1]); wide = 1.6 / np.maximum(np.cos(np.radians(lat)), .012)
@@ -62,14 +69,15 @@ def paint(w, month=6):
     rock = step(rough, 190, 420) * step(Zs, 900, 2200); im = mix(im, (122, 113, 103), rock * .7)
     # snow that stays in the warmest month, ice
     peak = warm - np.clip(Z - Zs, -900, 1500) * .0062; snow = step(-peak, -3.6, -.4)
-    if fine and 'ice' in more: snow = np.maximum(snow, step(G(half(more['ice']), .7 * BIG) + 12 * n3, 20, 90))
+    if fine and 'ice' in more: thick = G(half(more['ice']), .7 * BIG); snow = np.maximum(snow, step(thick * (1 + .25 * n3), 15, 90))
     elif w.has('glacier'): snow = np.maximum(snow, step(U(w.get('glacier')), 30, 150))
     im = mix(im, (236, 240, 244), snow)
     # light from the north-west
     gy, gx = np.gradient(Z); a = (gx + gy) / 260.; gy2, gx2 = np.gradient(G(Zs, 5)); b = (gx2 + gy2) / 120.; im *= np.clip(1 + .42 * np.tanh(a) + .30 * np.tanh(b), .42, 1.5)[..., None]
     # sea by depth
     d = np.clip(-Zs, 0, 7000); s = np.ones(im.shape, 'f4') * np.array((14, 36, 62), 'f4'); s = mix(s, (24, 58, 88), np.exp(-d / 2500)); s = mix(s, (52, 112, 128), np.exp(-d / 90) * .8); s *= (1 + .02 * n1 + np.clip(.10 * np.tanh((gx2 + gy2) / 300.), -.1, .1))[..., None]
-    if w.has('ice'): s = mix(s, (226, 234, 240), step(up(w.ice8() if isinstance(w, Part) else to_f(soft(w.get('ice')[8]))) + .04 * n2 + .02 * n3, .15, .42) * (.95 + .02 * n2))
+    i2, i3 = (n2, n3) if isinstance(w, Part) else (ball(2, 320), ball(3, 70, 3))                       # noise of the flat map would be drawn out like hair round the poles
+    if w.has('ice'): s = mix(s, (226, 234, 240), step(up(w.ice8() if isinstance(w, Part) else to_f(soft(w.get('ice')[8]))) + .04 * i2 + .02 * i3, .15, .42) * (.95 + .02 * i2))
     im = np.where(L[..., None], im, s); lk = more['lake'] if fine else None; lake = (G(half((lk == 1) | (lk == 2)), .6) > .42) & L if fine else up(G(land == 2, .6)) > .46; im[lake] = (30, 62, 84)
     if w.has('lake'): im = mix(im, (222, 214, 198), step(G(half(lk == 3), 1.1) + .05 * n3 if fine else up(G(w.get('lake') == 3, .9)), .25, .5))
     if fine: return Image.fromarray(np.clip(streams(im, w, more, lake | ~L), 0, 255).astype('u1'))
@@ -100,7 +108,8 @@ def streams(im, w, more, water, least=90):
     """The fine ground's own rivers, drawn twice as large and then halved, so they are soft and wind as they really do"""
     if isinstance(w, Part): return brooks(im, w, more, water)
     q, down = more['q'].ravel(), more['down']; n = 2 * W * S; i = np.flatnonzero((q > least) & (down >= 0)); i = i[~more['sea'].ravel()[i]]
-    if w.has('glacier'): g = w.get('glacier'); i = i[g[i // n // 4, i % n // 4] < 60]
+    if 'ice' in more: i = i[more['ice'].ravel()[i] == 0]
+    elif w.has('glacier'): g = w.get('glacier'); i = i[g[i // n // 4, i % n // 4] < 60]
     j = down[i]; y, x = np.divmod(i, n); y2, x2 = np.divmod(j, n); ok = abs(x - x2) < 3; r = np.random.default_rng(8); jit = (r.random((2, 1 << 16)) - .5) * .8; dr = ImageDraw.Draw(m := Image.new('L', (n, n // 2)))
     o = np.argsort(q[i]); o = o[ok[o]]; k, l = i % 65521, j % 65521
     for a in o: f = q[i[a]]; dr.line([x[a] + jit[0, k[a]], y[a] + jit[1, k[a]], x2[a] + jit[0, l[a]], y2[a] + jit[1, l[a]]], fill=int(70 + 185 * min(1, np.log(f / least) / 4.5)), width=1 if f < 3000 else 2 if f < 20000 else 3 if f < 80000 else 5)
@@ -110,7 +119,7 @@ def streams(im, w, more, water, least=90):
 
 def brooks(im, w, more, water, least=12):
     """The same from close"""
-    n = 4 * M; full = 4 * W; down = more['down']; rr = (w.rows[:, None] * 4 + np.arange(4)).ravel(); cc = (w.cols[:, None] * 4 + np.arange(4)).ravel(); q = more['q']; y, x = np.nonzero((q > least) & ~more['sea']); i = rr[y] * full + cc[x]; j = down[i]; ok = j >= 0
+    n = 4 * M; full = 4 * W; down = more['down']; rr = (w.rows[:, None] * 4 + np.arange(4)).ravel(); cc = (w.cols[:, None] * 4 + np.arange(4)).ravel(); q = more['q']; y, x = np.nonzero((q > least) & ~more['sea'] & (more['ice'] == 0 if 'ice' in more else True)); i = rr[y] * full + cc[x]; j = down[i]; ok = j >= 0
     y, x, i, j = y[ok], x[ok], i[ok], j[ok]; dy = j // full - i // full; dx = (j % full - i % full + full // 2) % full - full // 2; f = q[y, x]; jit = (np.random.default_rng(8).random((2, 65521)) - .5) * .8; k, l = i % 65521, j % 65521; z = 4; dr = ImageDraw.Draw(m := Image.new('L', (n * z, n * z)))
     P = lambda a, t, e: (a + .5 + jit[t, e]) * z
     for a in np.argsort(f): r = max(1, .55 * np.log2(f[a] / least + 1)) * z / 4; A = P(x[a], 0, k[a]), P(y[a], 1, k[a]); B = P(x[a] + dx[a], 0, l[a]), P(y[a] + dy[a], 1, l[a]); dr.line([*A, *B], fill=int(90 + 165 * min(1, np.log(f[a] / least) / 5)), width=max(1, int(round(2 * r)))); dr.ellipse([B[0] - r, B[1] - r, B[0] + r, B[1] + r], fill=int(90 + 165 * min(1, np.log(f[a] / least) / 5)))
