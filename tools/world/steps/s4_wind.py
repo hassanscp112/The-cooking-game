@@ -24,6 +24,8 @@ KNEAD = dict(coast=1.0, slope=1.0, knead=8.0)
 KINDS = (dict(free=dict(KNEAD, stir=0.0), ground=dict(stirred=0.0)), dict(free=dict(KNEAD, sea_old=1.0), ground=dict(stirred=0.0)), dict(free=dict(KNEAD, land_old=1.0)), dict(free=KNEAD))
                             # every run has its own of these changes of s4_air. Nobody knows how to sum up clouds smaller than a cell: the package's own tall clouds are better where the sea feeds them evenly, ours
                             # over hot land and the monsoons. So all four pairs of the two over sea and land, and their mean beats each, in the Americas as in the rest, like the mean of many models in the climate reports
+HALF = 0.5                  # in the turns of wind and sea every new wind goes only this share of the way from the last one: a cold sea in the east makes a strong wind, that makes a colder sea, and so they swing from turn to turn.
+                            # With it all seas of the Earth come closer every turn: 1.9, 1.8, 1.7 C of error after 1, 2, 3 turns, and a fourth changes no more
 BLUR = 0.9                  # cells of the model's grid, takes the ripples of its waves away
 DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0, most=25.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs;
                             # m/s that no mean of a month goes beyond
@@ -124,7 +126,8 @@ def run(w, rounds=None, early=False, members=MEMBERS, kinds=KINDS, **kw):
     jobs = [(cores[k % len(cores)], k, height, land, sst, ice, {**kw, **{p: {**kinds[k % len(kinds)].get(p, {}), **kw.get(p, {})} for p in ('free', 'ground')}}, rounds, grounds[k]) for k in range(members)]
     with ProcessPoolExecutor(min(members, len(cores)), mp_context=mp.get_context('spawn')) as pool: runs = list(pool.map(member, jobs))
     M, still = means(runs)
-    for k, a in fine(M, still, to_c(land > 0), ice, height, sst).items(): w.put(k, a)
+    last = lambda k: f'{MINE}/{w.name}/{k}.npy'
+    for k, a in fine(M, still, to_c(land > 0), ice, height, sst).items(): w.put(k, HALF * a + (1 - HALF) * np.load(last(k)) if early and old and os.path.exists(last(k)) else a)
     np.savez_compressed(kept, how=how, shape=shape, **{f'{m}_{k}': v for m, (_, _, g) in enumerate(runs) for k, v in g.items()}); return M, still
 
 
