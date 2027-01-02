@@ -49,7 +49,7 @@ def local(w, X, row, col, b):
         level = X['mean']
         out[13] = big(dry & (is_(form, F, 'canyon') | (np.isin(rock, (3, 7)) & (X['ln_rough'] > ln(350)))) & (level > 5), share=.012); out[19] = big(is_(form, F, 'tower') & (level > 12), share=.008); out[21] = big(is_(form, F, 'cave') & (level > 3) & ~dry, share=.01)
     if volcano is not None: out[16] = big(grown(full(volcano >= 2), 3)[row, col] & (X['mean'] < 12) & (at != 15), full=.3, least=20, share=.006)
-    if lake is not None: out[20] = big(grown(full(lake == 3), 1)[row, col] & dry, full=.3, least=12)
+    if lake is not None: out[20] = big(grown(full(lake == 3), 2)[row, col] & dry, full=.35, least=12)
     return out
 
 
