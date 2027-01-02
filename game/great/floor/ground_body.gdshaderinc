@@ -2,7 +2,6 @@
 #include "light.gdshaderinc"
 uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tile_n : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 mean[7];                                          // the middle colour of each pile
 #ifdef PLAIN
 uniform sampler2DArray layers : filter_linear, repeat_disable; // dry leaves, wet leaves, moss, gravel
 #else
@@ -15,6 +14,11 @@ uniform vec2 starts = vec2(-2.0, -1.0);
 uniform vec2 ends = vec2(1e6, 2e6);
 const float WIDE = 1.5;
 varying vec3 at;
+
+/// the middle colour of a pile. A uniform vec3[6] arrives black in Compatibility, so it is the smallest of its pictures
+vec3 mean(int i) {
+	return textureLod(tiles, vec3(0.5, 0.5, float(i)), 20.0).rgb;
+}
 
 vec2 in_tile(vec2 xz) {
 	return ((xz - tile.xy) / 32.0 * (tile.w - 2.0) + 1.0) / tile.w;
@@ -41,7 +45,7 @@ void fragment() {
 	if (gone(FRAGCOORD.xy, away, starts, ends)) {
 		discard;
 	}
-	vec4 s = textureLod(spot, in_spot(at.xz), 0.0);
+	vec4 s = spot_at(at.xz);
 	vec2 bed = bed_at(at.xz);
 #ifdef PLAIN
 	vec4 lie = textureLod(layers, in_spot(at.xz), 0.0);
@@ -109,7 +113,7 @@ void fragment() {
 		vec3 c = vec3(0.0);
 		float all = 0.0;
 		for (int i = 0; i < 7; i++) {
-			c += mean[i] * w[i] * w[i];
+			c += mean(i) * w[i] * w[i];
 			all += w[i] * w[i];
 		}
 		col = mix(col, c / all * 0.9, smoothstep(50.0, 61.0, away));
@@ -124,7 +128,7 @@ void fragment() {
 	float depth = max(-bed.g, 0.0);
 	float over = bed.g;
 	if (what > 4.5 && what < 5.5) {                                                                 // grey mud belongs to the brook; bare earth up in the wood is brown
-		col = mix(col, col * mean[0] / max(mean[5], vec3(0.01)), 0.8 * smoothstep(0.3, 0.9, over));
+		col = mix(col, col * mean(0) / max(mean(5), vec3(0.01)), 0.8 * smoothstep(0.3, 0.9, over));
 	}
 	float edge = smoothstep(0.20, 0.03, over + 0.09 * (tone - 0.5) + 0.06 * (textureLod(gaps, at.xz * 0.31, 1.0).g - 0.5));      // earth drinks: a dark band above the water
 	float soaked = max(max(wood_wet.x, edge), smoothstep(0.0, 0.05, depth) + more.y * 0.15 * (1.0 - step(2.5, what) * step(what, 3.5)));
@@ -134,6 +138,7 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
 	float open = free_.y * (0.35 + 0.65 * free_.x);
 	gate = under_crowns(at, CAMERA_POSITION_WORLD);
+	col = by_dark(col);
 	ALBEDO = col;
 	vec3 shine = vec3(0.0);
 	if (soaked > 0.1) {

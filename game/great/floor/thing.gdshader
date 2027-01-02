@@ -25,7 +25,7 @@ void vertex() {
 	own = crowd > 0.5 ? INSTANCE_CUSTOM : vec4(1.0, 0.0, 0.0, 0.0);
 	far_ = away_from(crowd > 0.5 ? MODEL_MATRIX[3].xyz : at, MAIN_CAM_INV_VIEW_MATRIX);
 	if (follows > 0.5) {
-		at.y += bed_at(at.xz).r - bed_at(MODEL_MATRIX[3].xz).r - 0.22 * smoothstep(0.15, 0.5, textureLod(spot, in_spot(at.xz), 0.0).b);      // a road was laid over them
+		at.y += bed_at(at.xz).r - bed_at(MODEL_MATRIX[3].xz).r - 0.22 * smoothstep(0.15, 0.5, spot_at(at.xz).b);      // a road was laid over them
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 	}
 	VERTEX = on_planet(VERTEX, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
@@ -84,6 +84,7 @@ void fragment() {
 	vec3 f = mat3(INV_VIEW_MATRIX) * v;
 	float free = COLOR.r;
 	gate = under_crowns(at, CAMERA_POSITION_WORLD) * mix(1.0, free, 0.4);
+	col = by_dark(col);
 	ALBEDO = col;
 	float open = sky_at(at);
 	EMISSION = col * free * from_sky(f, open * (0.5 + 0.5 * free));

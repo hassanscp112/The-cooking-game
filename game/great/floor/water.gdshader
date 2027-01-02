@@ -43,7 +43,7 @@ void fragment() {
 	if (bed_.g > 0.10) {
 		discard;
 	}
-	vec4 s = textureLod(spot, in_spot(at.xz), 0.0);
+	vec4 s = spot_at(at.xz);
 	float deep = max(-bed_.g, 0.0);
 	float rush = smoothstep(0.35, 0.85, s.a);
 	float t = TIME;
@@ -126,8 +126,8 @@ void fragment() {
 	float f = 0.03 + 0.97 * pow(1.0 - max(dot(see, face), 0.0), 5.0);
 	vec3 col = mix(bed, mirrored, clamp(f * 1.3 + 0.05, 0.0, 1.0));
 	// sun on the folds, and white water
-	float glint = pow(max(dot(reflect(-see, face), wood_sun_to), 0.0), 180.0);
-	col += wood_sun * gate * glint * 0.6;
+	float glint = pow(max(dot(reflect(-see, face), wood_sun_to), 0.0), 2200.0);
+	col += min(wood_sun * gate * clouded(at) * glint * 0.5, vec3(0.50, 0.46, 0.38));
 	float white = smoothstep(0.16, 0.34, c.z + b.z * 0.8 + 0.10 * smoothstep(0.16, 0.05, deep)) * rush * smoothstep(0.0, 0.05, thick);
 	vec2 drawn = vec2(dot(p, vec2(sin(one), -cos(one))), dot(p, vec2(cos(one), sin(one))));
 	float lace = fold(vec2(drawn.x * 4.1, drawn.y * 1.5 - t_ * 0.9), seen + 1.6).r + fold(vec2(drawn.x * 7.3 + 0.4, drawn.y * 2.9 - t_ * 1.3), seen + 2.4).g;

@@ -74,6 +74,7 @@ void fragment() {
 	}
 	float h = at.y - foot_;
 	float free = mix(0.68, 1.0, smoothstep(-0.05, 0.45, h));
+	col = by_dark(col);
 	ALBEDO = col;
 #ifdef AFTER_INK
 	ALPHA = 1.0;

@@ -40,7 +40,7 @@ void vertex() {
 		n = normalize(mat3(MODEL_MATRIX) * n);
 		if (follows > 0.5) {
 			root.y += bed_at(root.xz).r - bed_at(MODEL_MATRIX[3].xz).r;
-			root.y -= 0.22 * smoothstep(0.15, 0.5, textureLod(spot, in_spot(root.xz), 0.0).b);
+			root.y -= 0.22 * smoothstep(0.15, 0.5, spot_at(root.xz).b);
 		}
 		vec2 bed = bed_at(root.xz);
 		mossy *= smoothstep(0.05, 0.13, root.y - bed.r + bed.g);
@@ -86,6 +86,7 @@ void fragment() {
 	float free = mix(0.35, 1.0, free_);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + vec3(0.0, 0.3, 0.0)));
 	gate = under_crowns(at, CAMERA_POSITION_WORLD) * mix(0.35, 1.0, up);
+	col = by_dark(col);
 	ALBEDO = col;
 	EMISSION = col * free * from_sky(face, sky_at(at));
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
