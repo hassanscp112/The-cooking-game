@@ -14,7 +14,7 @@ def dress(w, row, col, f, seed=7):
     lacks = [k for k in ('temp', 'rain', 'height') if not w.has(k)]
     if lacks: print('no soil and damp: this world has no ' + ', '.join(lacks)); return f
     from steps.s7_piece import lay
-    f.update(lay(w, row, col, f['z'], f['dx'], water=f['water'], bare=f['bare'], depth=f['soil'], floor=f['floor'], seed=seed)); return f
+    f.update(lay(w, row, col, f['z'], f['dx'], water=f['water'], bare=f['bare'], depth=f['soil'], floor=f['floor'], X=f['X'], Z=f['Z'], rock=f['rock'], seed=seed)); return f
 
 
 def bare(f, ready=None):

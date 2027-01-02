@@ -99,6 +99,8 @@ def main(a):
             for p in jobs:
                 if p.wait(): sys.exit('a piece could not be made')
     far_land(to, sizes); k, most = joined(to, sizes); told = pickle.load(open(f'{to}/land.pkl', 'rb'))['told']; json.dump(dict(told, pieces=len(todo), seams=k, biggest_step=most, seconds=round(time.time() - t0)), open(f'{to}/land.json', 'w'), indent=1); print(f'{to}: {time.time() - t0:.0f} s, {k} seams, biggest step {most} m')
+    from steps.s7_piece import land                             # soil, damp and sun know no pieces: once for the whole land
+    if all(World(told['world']).has(v) for v in ('temp', 'rain', 'height')): land(to)
 
 
 if __name__ == '__main__': main(sys.argv[1:])
