@@ -383,6 +383,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/shawarma_hands.tscn -- check    # the hands in every step of a wrap: 0 faults. A folder instead of `check` gives pictures
     godot --headless --fixed-fps 60 res://plates/tests/probe.tscn -- part=0 of=3      # every food in the game is laid on a plate; held: with the plate in the other hand; kinds=a,b: only these
     godot --headless --fixed-fps 60 res://plates/tests/eaten.tscn  # travelers eat from a plate and bring it back, it goes onto the pile, a guest sees the same
+    godot --headless --fixed-fps 60 res://plates/tests/journey.tscn  # on a journey they come after the kitchen cart, are filled there, and ride along
     plates/tests/two.sh                                          # three players, one fills it, one carries it off, one comes late (alone on the machine)
     xvfb-run -a godot --rendering-method gl_compatibility --fixed-fps 60 res://plates/tests/play.tscn -- OUT_DIR "start; hour 11; roll 1 red 61; panful 1 300; go 4.4 .2; plate left; handful 1; click; wait 2; shot a"      # a station's meal put on a plate, in pictures; play_pan, play_noodles and play_fish for those stations, words in plates/tests/plate_words.gd
     godot --headless --fixed-fps 60 res://fishing/tests/run.tscn # casting, bites, the bucket, the hood, the old carp and the giant alone, on the grass, dragged, through water, the kettle, bait, a new rod, also by finger. Names behind -- run only those
