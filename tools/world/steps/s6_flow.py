@@ -265,6 +265,41 @@ def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=
     return stand, pan
 
 
+def no_plus(m, worth, switch, rounds=6):
+    """Nothing on our maps may look like a plus: wherever a cell and its four sides are on in `m` and all four corners are off, the corner with the greatest `worth` is switched on too.
+    switch(corner, middle) writes that into whatever else belongs to it. Changes m."""
+    h, w = m.shape; side = lambda a, x: np.roll(a, x, 1); n = 0
+    for _ in range(rounds):
+        p = np.zeros((h + 2, w), bool); p[1:-1] = m; on = p[1:-1] & p[:-2] & p[2:] & side(m, 1) & side(m, -1); off = ~(side(p, 1)[:-2] | side(p, -1)[:-2] | side(p, 1)[2:] | side(p, -1)[2:]); y, x = np.nonzero(on & off)
+        if not len(y): break
+        for r, c in zip(y, x):
+            if r in (0, h - 1): continue
+            k = max(((r + a, (c + b) % w) for a in (-1, 1) for b in (-1, 1)), key=lambda q: worth[q]); m[k] = True; switch(k, (r, c)); n += 1
+    return n
+
+
+@njit(cache=True, nogil=True)
+def no_crossing(down, q, h, least):
+    """Three rivers that meet in one cell, straight from three sides, and leave by the fourth, would draw a plus. The smallest of the side ones joins one cell further down instead.
+    Changes down and takes its water out of q of the cell it no longer touches. least: m3/s from which a river is drawn at all."""
+    n = len(down); w = n // h; much = np.zeros((n, 4), np.float32); who = np.full((n, 4), -1, np.int32); mended = 0
+    def side(a, b):                                                       # 0 north, 1 east, 2 south, 3 west of a lies b, -1 on a slant
+        dr = b // w - a // w; dc = (b % w - a % w + w // 2) % w - w // 2
+        if dr == 0 and abs(dc) == 1: return 1 if dc == 1 else 3
+        return (0 if dr == -1 else 2) if dc == 0 and abs(dr) == 1 else -1
+    for c in range(n):
+        if down[c] >= 0 and q[c] >= least:
+            k = side(down[c], c)
+            if k >= 0: much[down[c], k] = q[c]; who[down[c], k] = c
+    for c in range(n):
+        d = down[c]
+        if d < 0: continue
+        o = side(c, d)
+        if o < 0 or who[c, (o + 1) % 4] < 0 or who[c, (o + 2) % 4] < 0 or who[c, (o + 3) % 4] < 0: continue
+        k = (o + 1) % 4 if much[c, (o + 1) % 4] < much[c, (o + 3) % 4] else (o + 3) % 4; down[who[c, k]] = d; q[c] -= much[c, k]; mended += 1
+    return mended
+
+
 @njit(cache=True, nogil=True)
 def open_rings(down, z):
     """Where two boxes of land were pasted together, a few cells at the seam can drain into each other. Every such ring ends in its lowest cell instead. Writes into down."""
