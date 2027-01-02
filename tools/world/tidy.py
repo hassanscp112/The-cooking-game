@@ -8,7 +8,7 @@ import no_cross
 SETS = (('kind', 'biome'), ('biome', 'kind'), ('rock',), ('soil',), ('form',))     # the first is looked through, the others get the same cell's value
 
 
-def once(a, land):
+def once(a, land, set_):
     """One round over all sets. a: {name: map}, changed in place. Gives how many cells of each"""
     done = {}; h, w = land.shape
     for names in SETS:
@@ -18,20 +18,20 @@ def once(a, land):
             if k == 0: continue
             for r, c, s in no_cross.find((m == k) & land):
                 if not (m[r:r + s, np.arange(c, c + s) % w] == k).all(): continue                 # gone already
-                q = [(r + i, (c + j) % w) for i in (-1, s) for j in (-1, s) if 0 <= r + i < h and land[r + i, (c + j) % w]]
-                if not q or any(m[t] == k for t in q): continue
+                q = [(r + i, (c + j) % w) for i in (-1, s) for j in (-1, s) if 0 <= r + i < h and land[r + i, (c + j) % w] and (names[0], r + i, (c + j) % w) not in set_]
+                if not q or any(0 <= r + i < h and land[r + i, (c + j) % w] and m[r + i, (c + j) % w] == k for i in (-1, s) for j in (-1, s)): continue
                 t = max(q, key=lambda t: sum(m[min(max(t[0] + i, 0), h - 1), (t[1] + j) % w] == k for i in (-1, 0, 1) for j in (-1, 0, 1)))
                 near = next(o for o in ((t[0], (t[1] + (1 if t[1] != (c + s) % w else -1)) % w), (r, c)) if m[o] == k)
                 for x in names: a[x][t] = a[x][near]
-                n += 1
+                set_.add((names[0], *t)); n += 1                          # a cell changes once, or two shapes would hand it to and fro
         done[names[0]] = done.get(names[0], 0) + n
     return done
 
 
 def tidy(a, land, rounds=8):
-    total = {}
+    total = {}; set_ = set()
     for _ in range(rounds):
-        d = once(a, land)
+        d = once(a, land, set_)
         for k, v in d.items(): total[k] = total.get(k, 0) + v
         if not any(d.values()): break
     return total
