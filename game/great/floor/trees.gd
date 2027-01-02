@@ -9,6 +9,7 @@ var sooner := []                                             # small ones get pl
 const STEPS := [[8.5, 11.5], [25.0, 32.0], [62.0, 78.0]]      # metres: fine to plain, plain to far, far to picture
 const LONG := {oak_fallen = 1.7, beech_fallen = 1.6}         # the eye may stand at their end while their middle is far
 var ends := 260.0                                            # so far pictures are drawn. In great/wood it is less: from there on the far view has them
+const STEMS := {alder_0 = [1.45, 1.77], alder_1 = [1.73, 2.32], alder_2 = [0.41, 0.42], beech_0 = [0.80, 0.54], beech_1 = [0.79, 0.57], beech_2 = [0.75, 0.64], beech_dead = [0.72, 0.59], beech_edge_0 = [0.76, 7.48], beech_edge_1 = [0.41, 4.29], beech_old = [1.00, 0.67], beech_pole = [0.06, 0.06], beech_young = [0.21, 0.24], birch_0 = [0.39, 0.40], birch_1 = [0.78, 1.16], hornbeam_0 = [0.47, 0.56], hornbeam_1 = [0.83, 3.72], hornbeam_old = [0.73, 1.09], oak_0 = [0.87, 0.67], oak_1 = [0.75, 0.64], oak_2 = [1.07, 0.79], oak_dead = [0.84, 0.69], oak_edge_0 = [0.93, 5.74], oak_old = [1.24, 0.96], oak_wide = [1.21, 2.20], oak_young = [0.20, 0.33]}      # tools/art/great/floor/stems.py: metres from the middle of the foot, up to 2.5 m and above. Farther out is no trunk any more, and what is right before the eyes fades
 const ROW := 20                                              # numbers a tree
 const HALF := 11.4                                           # from a square's middle to its corner
 var shade := 50.0                                            # so far away a tree still throws its shade
@@ -47,7 +48,7 @@ func make(paint: Callable, coat: Texture2D, names: Array) -> void:
 					var bark: String = Grove.SKINS[tree][0] if tree in Grove.SKINS else tree
 					var thin := way < 2 and name in Grove.THIN
 					var lies := "stump" in name or "fallen" in name or "limb" in name
-					m = paint.call("tree_wood_thin" if thin else "tree_wood", {skin = load(DIR + bark + "_bark.png"), skin_way = load(DIR + bark + "_bark_way.png"), coat = coat, fine = ForestFloor.picture("bark_fine"), oak = float(bark in ["oak", "alder"]),
+					m = paint.call("tree_wood_thin" if thin else "tree_wood", {skin = load(DIR + bark + "_bark.png"), skin_way = load(DIR + bark + "_bark_way.png"), stem = Vector2(STEMS[name][0], STEMS[name][1]) if name in STEMS else Vector2(1e3, 1e3), coat = coat, fine = ForestFloor.picture("bark_fine"), oak = float(bark in ["oak", "alder"]),
 							slim = Grove.SLIM.get(name, 0.17) if way > 2 else 0.0, lies = float(name in LONG or "limb" in name), top_moss = Grove.MOSSY.get(name, 0.45) if lies else 0.0, tint = Grove.SKINS[tree][1] if tree in Grove.SKINS else Color.WHITE})
 					if lies:
 						m.set_shader_parameter("under_earth", load(DIR + "under_earth.png"))

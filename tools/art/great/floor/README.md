@@ -39,7 +39,7 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - Blades thinner than a dot (1.8 mm for each metre away) sparkle while one walks: the plainer shapes have fewer and broader blades in the same places, and the picture asks every dot twice (MSAA 2x; 4x is no better). Blinking in the lower third .0119 before, .0074 now, the wood's floor .0032.
 
 ## Shapes near the eye
-`brushes()` in light.gdshaderinc: leaves, plants and boughs nearer than .95 m fade dot by dot and are gone at .35 m. Trunks stay. Without it one leaf fills the picture in every bush.
+`brushes()` in light.gdshaderinc: leaves, plants and boughs nearer than .95 m fade dot by dot and are gone at .35 m. Trunks stay: `STEMS` in trees.gd says how far from the middle of its foot each kind's trunk reaches, leaning ones too (`stems.py`, again when the trees' files change). Without it one leaf fills the picture in every bush.
 
 ## What makes a wood real, and where today's camp wood falls short
 1. The floor is made of leaves, not of brown with leaves on it. Camp: bare earth with a few single bright leaves.
