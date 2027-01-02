@@ -630,7 +630,7 @@ func _carried_off() -> void:
 		var was := m.stands(st)
 		var iron := t.iron
 		var lay := was.affine_inverse() * iron.global_transform
-		var to := Moves.flat(Vector2(was.origin.x, was.origin.z) + Vector2(0.9, 1.3), was.basis.get_euler().y + 1.0)
+		var to := Moves.flat(Vector2(was.origin.x, was.origin.z) + (Vector2(0.9, 1.3) if st == "spit" else Vector2(-1.3, 0.5)), was.basis.get_euler().y + 1.0)      # beside the tower stands the stall from far away
 		m.lift(st)
 		m.pose(st, to)
 		await wait(0.1)

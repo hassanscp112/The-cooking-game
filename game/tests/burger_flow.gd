@@ -143,7 +143,7 @@ func _whole() -> void:
 	f.grip = true
 	await wait(1.3)
 	f.grip = false
-	await wait(0.6)
+	await wait(0.2)                                          # not longer: it browns meanwhile, and the word below is asked before it does
 	check("and it is flat", p.flat() and p.high < 0.0125, p.high)
 	await at(func() -> Vector3: return iron.home.origin + Vector3.UP * 0.01 if iron.home else room(0.3), 1.0)
 	check("the press is put away", hold() == null, [hold(), f.job])

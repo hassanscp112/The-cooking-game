@@ -94,7 +94,7 @@ func slices(at_: Vector2, many := 3) -> Array:
 
 
 func bundles() -> Array:
-	return k.items.filter(func(it: Item) -> bool: return it is NoodleBundle)
+	return k.items.filter(func(it: Item) -> bool: return it is NoodleBundle and it.kind == "noodles")      # not the dry ones on the stall from far away
 
 
 func tap(p: Vector3) -> void:
