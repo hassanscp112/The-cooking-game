@@ -503,6 +503,8 @@ func _tests(a: PackedStringArray) -> void:
 	var begin := Time.get_ticks_usec()
 	var still := 0.0
 	var put := 0
+	var nearest := {near = INF, far = INF}                     # how near a piece was that was not all there yet
+	var small := PackedFloat32Array()
 	while absi(_on - to) > 8 and still < 20.0:
 		var t0 := Time.get_ticks_usec()
 		go(1.0 / 60.0)
@@ -512,6 +514,16 @@ func _tests(a: PackedStringArray) -> void:
 		RenderingServer.force_draw(false)
 		var t3 := Time.get_ticks_usec()
 		put += wood.took[2]
+		var least := {near = INF, far = INF}
+		for q: Vector2i in great.tiles:
+			for k: String in least:
+				if great.tiles[q][k] != 2:
+					var o := Vector2(q) * 32.0
+					least[k] = minf(least[k], mount.at.distance_to(mount.at.clamp(o, o + Vector2(32, 32))))
+		if steps > 300:
+			small.append(least.near)
+			for k: String in least:
+				nearest[k] = minf(nearest[k], least[k])
 		t.horse.append((t1 - t0) / 1000.0)
 		t.wood.append((t2 - t1) / 1000.0)
 		t.engine.append((t3 - t2) / 1000.0)
@@ -534,6 +546,8 @@ func _tests(a: PackedStringArray) -> void:
 		if rest > 0:
 			OS.delay_usec(rest)
 	print("road %d to %d of %d: %d s ridden, slower than 6 m/s for %d s, never more than %.1f m beside the road; late pieces %d, memory %d MB, longest job %.1f ms" % [from, _on, to, steps / 60, slow / 60, off, great.late, most, wood.longest / 1000.0])
+	small.sort()
+	print("   the nearest piece that was not all there yet: its small things %.0f m away (in the middle %.0f), its trees %.0f m" % [nearest.near, small[small.size() / 2], nearest.far])
 	for k: String in t:
 		var x: PackedFloat32Array = t[k]
 		x.sort()

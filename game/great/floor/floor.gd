@@ -440,10 +440,11 @@ func _arrived(box: Dictionary) -> void:
 			n.position = Vector3(x0 + q % 2 * 16.0, 0, z0 + q / 2 * 16.0)
 			n.custom_aabb = AABB(Vector3(0, box.told.base + box.told.low - 0.1, 0), Vector3(16, box.told.top - box.told.low + 0.2, 16))
 			n.visibility_range_end = _farthest(GROUND.y, n.custom_aabb.size)
-		own.moss = [_paint("moss", _moss(0, {floor_ = 1.0}).merged(own), "-"), _paint("moss", _moss(1, {floor_ = 1.0}).merged(own), "-")]
+		var maps := own.duplicate()                              # only these: with own.leaf in it each paint would hold itself, and no piece would ever be forgotten
+		own.moss = [_paint("moss", _moss(0, {floor_ = 1.0}).merged(maps), "-"), _paint("moss", _moss(1, {floor_ = 1.0}).merged(maps), "-")]
 		own.leaf = []
 		for l in 3:
-			var m := _paint("plant", _green.leaf.merged(own).merged({strewn = 1.0}), "-")
+			var m := _paint("plant", _green.leaf.merged(maps).merged({strewn = 1.0}), "-")
 			_limits(m, "leaf", l)
 			own.leaf.append(m))
 	for q in 16:
