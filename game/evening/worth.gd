@@ -155,6 +155,13 @@ const WARES := {
 	noomi = {shop = "trader", price = 2, lot = 240.0, thing = "noomi", says = "A bowl of dried limes"}, sumac_bowl = {shop = "trader", price = 2, lot = 150.0, thing = "sumac_bowl", says = "A bowl of sumac"},
 	tahini_jug = {shop = "trader", price = 3, lot = 270.0, thing = "tahini_jug", says = "A jug of tahini"}, yogurt_jug = {shop = "trader", price = 2, lot = 270.0, thing = "yogurt_jug", says = "A jug of yogurt"},
 	rub_bowl = {shop = "trader", price = 2, lot = 200.0, thing = "rub_bowl", says = "A bowl of spice rub"}, bbq_pot = {shop = "trader", price = 3, lot = 620.0, thing = "bbq_pot", says = "A crock of barbecue sauce"},
+	# what belongs to the big stations: the fish grill, dolma, pizza, noodles and shawarma
+	tamarind_bowl = {shop = "trader", price = 2, lot = 190.0, thing = "tamarind_bowl", says = "A bowl of tamarind"}, amba_bowl = {shop = "trader", price = 2, lot = 190.0, thing = "amba_bowl", says = "A bowl of amba"},
+	onion_bowl = {shop = "trader", price = 1, lot = 1300.0, thing = "onion_bowl", says = "A bowl of sumac onions"}, pickle_bowl = {shop = "trader", price = 2, lot = 1300.0, thing = "pickle_bowl", says = "A bowl of pickles"},
+	sauce_pot = {shop = "trader", price = 2, lot = 760.0, thing = "sauce_pot", says = "A pot of masgouf sauce"}, sauce_jug = {shop = "trader", price = 3, lot = 3060.0, thing = "sauce_jug", says = "A jug of dolma sauce"},
+	saffron_cup = {shop = "trader", price = 3, lot = 70.0, thing = "saffron_cup", says = "A cup of saffron water"}, sauce_crock = {shop = "trader", price = 3, lot = 2300.0, thing = "sauce_crock", says = "A crock of tomato sauce"},
+	scallions = {shop = "trader", price = 1, lot = 500.0, thing = "scallions", says = "A bowl of spring onions"}, bun_bottom = {shop = "trader", price = 1, lot = 4, thing = "bun_basket", says = "A basket with four buns"},
+	marinated_beef = {shop = "trader", price = 6, lot = 1, meat = true, says = "Marinated beef for the spit"}, marinated_chicken = {shop = "trader", price = 5, lot = 1, meat = true, says = "Marinated chicken for the spit"},
 	tomahawk = {shop = "trader", price = 4, lot = 1, meat = true, says = "A tomahawk steak"}, short_ribs = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of short ribs"},
 	brisket = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of brisket"}, lamb_rack = {shop = "trader", price = 5, lot = 1, meat = true, says = "A rack of lamb"},
 	turkey_drum = {shop = "trader", price = 3, lot = 1, meat = true, says = "A turkey leg"}, quail = {shop = "trader", price = 3, lot = 1, meat = true, says = "A quail"},

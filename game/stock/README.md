@@ -14,6 +14,8 @@ With a basket on the arm look at the crates and press R once. With a bag, a flas
 ## What stands at a station
 Eggs and butter at the pan, the mortar's sixteen bowls and the lemon juice, charcoal at the manqal. `station = "Mortars"` in its line in `WARES` says so: the slate counts it only when that station stands at the camp. The charcoal grill's spice rub and barbecue sauce are jars of their own, sold by the trader once a grill stands there.
 
+The big stations' sauces, pickles and onions, the spring onions for noodles, the shawarma meat and the buns are ordinary lines in `WARES` too, each with its own bowl as `thing`. Buns are sold in a basket (`bun_basket` in `part.gd`) and go into their crate like butter. A bowl that would look empty in a shop gets a surface in `market/filled.gd`.
+
 - **A bowl that one tips out of**: `stocked = {cumin = 60.0}` on its card, the food and the grams when it is full. Its level is kept like a jar's. Whoever pours says it with `strewed(it, grams)`; with `all` every device works the same out itself and nothing is sent. Its own script draws how full it is, so `Stock` only tells it while something falls in: `gets_some(where, dt)`.
 - **A set**: `thing = "mortar_box"` and `brings = ["lemon_juice"]` in `WARES`, and `box = "mortar_box"` on the card of everything it fills. One sweep along the rows fills all of them (`SWEEP` in `stock.gd`, state SWEEP in `a_stock_unload.gd`). Each bowl gets what it lacks, and a bowl that is full takes nothing. It counts as used up when the emptiest of them is.
 - **Single pieces** lie in a crate of their own like any vegetable: eggs in `pan/store.gd`.
@@ -25,7 +27,7 @@ Eggs and butter at the pan, the mortar's sixteen bowls and the lemon juice, char
 ## Check it
     godot --headless --fixed-fps 60 --path . res://stock/tests/list.tscn
     godot --headless --fixed-fps 60 --path . res://stock/tests/stock.tscn
-    godot --headless --fixed-fps 60 --path . res://stock/tests/unload.tscn -- _basket _a_bag_in_the_hand _what_is_full_stays      # also _an_empty_crate _walks_away _is_saved _endless. OUT=dir takes pictures
+    godot --headless --fixed-fps 60 --path . res://stock/tests/unload.tscn -- _basket _a_bag_in_the_hand _what_is_full_stays      # also _an_empty_crate _walks_away _is_saved _endless _at_the_grill _at_the_big_stations. OUT=dir takes pictures
     godot --headless --fixed-fps 60 --path . res://stock/tests/eggs.tscn          # also mortar_box.tscn, coal.tscn
     godot --headless --fixed-fps 60 --path . res://stock/tests/days.tscn          # some days of one cook: what is used up, what it costs
     stock/tests/friends.sh        # three players and what stands at the stations; the third one comes late

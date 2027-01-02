@@ -136,7 +136,7 @@ func _every_ware() -> void:
 	print("       one of everything: %d coins" % sum)
 	var odd := []
 	for id: String in Worth.for_sale() + Worth.CUTS.map(func(c_: Array) -> String: return c_[0]):
-		var n: String = Names.said(id) if not Worth.ware(id).has("gift") else Worth.ware(id).called
+		var n: String = Cards.all.get(Worth.vessel(id), {}).get("called", Names.said(id)) if not Worth.ware(id).has("gift") else Worth.ware(id).called
 		var card: Dictionary = Cards.all["ware_" + id]
 		if n.begins_with("Ware") or card.get("called", Names.said(id)) != n:
 			odd.append([id, n, card.get("called")])

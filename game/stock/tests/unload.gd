@@ -13,7 +13,7 @@ var _dir := ""
 
 func tests() -> Array[Callable]:
 	super()
-	return [_basket, _a_bag_in_the_hand, _what_is_full_stays, _an_empty_crate, _walks_away, _is_saved, _endless, _empty_bags, _at_the_grill]
+	return [_basket, _a_bag_in_the_hand, _what_is_full_stays, _an_empty_crate, _walks_away, _is_saved, _endless, _empty_bags, _at_the_grill, _at_the_big_stations]
 
 
 func _begins(journey := true) -> void:
@@ -248,9 +248,41 @@ func _at_the_grill() -> void:
 		check("   full again", absf(st.left(it) - Worth.ware(id).lot) < 1.0 and in_b().is_empty(), [st.left(it), in_b()])
 
 
+## Everything that stands at a big station, the far ones too: it runs out, the trader has more, and that goes back in with one press
+func _at_the_big_stations() -> void:
+	const AT := {masgouf = ["tamarind_bowl", "amba_bowl", "onion_bowl", "pickle_bowl", "sauce_pot"], rice = ["sauce_jug", "saffron_cup"], oven = ["sauce_crock"],
+		shawarma = ["marinated_beef", "marinated_chicken"], ramen = ["scallions"], burger = ["bun_bottom"]}
+	await _begins()
+	for gift: String in AT:
+		check("%s: nobody sells its things before it is there" % gift, AT[gift].all(func(id: String) -> bool: return not id in Worth.for_sale("trader") or not m.has(id)), AT[gift])
+		y().give(Worth.gift(gift), PackedInt32Array())
+		await wait(1.0)
+		for id: String in AT[gift]:
+			var at_ := st.place(id)
+			check("%s is there" % id, at_ != null, at_)
+			if at_ == null:
+				continue
+			var full := st.most(id)
+			if at_ is Pantry.Crate:
+				(k.get_node("Pantry") as Pantry).gets(id, -int(st.has(id)))
+			else:
+				for it in st.vessels(id):
+					st._sets(it, 0.0)
+			await wait(0.3)
+			check("   it runs out, and no order asks for it then", st.has(id) < 0.5 and not st.enough(id), [st.has(id), st.enough(id)])
+			check("   the trader has it, for %d" % Worth.ware(id).price, id in Worth.for_sale("trader") and m.has(id), id)
+			var bag := "bag_" + id if Cards.all.has("bag_" + id) else id
+			_fill({bag: 1})
+			await _before([id])
+			check("   it says what R does", main.hud._backs == "Unload the basket", main.hud._backs)
+			await _presses()
+			await wait(1.0)
+			check("   %s: there is some again" % Cards.all[bag].get("called", Names.said(bag)), st.has(id) >= minf(Worth.ware(id).lot, full) * 0.97 and in_b().is_empty(), [st.has(id), full, Worth.ware(id).lot, in_b()])
+
+
 func _empty_bags() -> void:
 	await _begins()
-	for id: String in ["rice", "oil", "lentils", "charcoal"]:
+	for id: String in ["rice", "oil", "lentils", "charcoal", "sauce_pot", "rub_bowl", "bun_bottom"]:
 		var it := k.make("bag_" + id, k.new_id(), Transform3D(Basis(), Vector3(6.6, 2.0, 8.0))) as Item
 		it.freeze = true
 		it.call("runs_empty")

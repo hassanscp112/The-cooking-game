@@ -16,7 +16,7 @@ const OTHER := {
 	catch_grand = "Great fish", catch_middle = "Fish", catch_old = "Old fish", catch_small = "Small fish", used_cauldron = "Old cauldron",
 	used_helmet = "Old helmet", used_hood = "Old hood", patty = "Burger", ribbons = "Noodles", shaped_dough = "Dough", soft_egg = "Egg",
 	spit_wheel = "Spit wheel", tower_wheel = "Spit wheel", tannour_cushion = "Bread cushion", tannour_hook = "Bread hook",
-	pan_turner = "Turner", pepper_bowl = "Black pepper", turmeric_bowl = "Turmeric", sumac_bowl = "Sumac",
+	pan_turner = "Turner", pepper_bowl = "Black pepper", turmeric_bowl = "Turmeric", sumac_bowl = "Sumac", onion_bowl = "Sumac onions", pickle_bowl = "Pickles", tamarind_bowl = "Tamarind", amba_bowl = "Amba",
 	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Cloth", dish = "Dish", tray = "Tray", mince = "Minced meat",
 	pepper = "Pepper", sheep = "Lamb", falafel_mould = "Falafel mould", stone_mortar = "Mortar", stone_pestle = "Pestle", small_rice_sack = "Rice sack",
 	sack_scoop = "Scoop", kebab = "Kebab", saffron_cup = "Saffron", pomegranate_rind = "Rind", meat = "Beef",

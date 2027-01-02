@@ -69,11 +69,11 @@ static func _cards() -> void:
 				continue
 			for k: String in ["dry", "holds", "filled", "grains", "refills", "spout", "most", "stocked", "box", "heap"]:      # they are closed: what is in them comes out at the cart
 				c.erase(k)
-			if c.has("two"):                                 # a bag is a small sack
+			if c.has("two") or c.model == "Clay_Jug":        # a bag is a small sack, and that jug a small jug
 				c.erase("two")
 				c.scale = float(c.get("scale", 1.0)) * BAG
 				c.mass = float(c.mass) * 0.4
-			c.called = Names.said(id)
+			c.called = c.get("called", Names.said(id))
 			if id == "honey":
 				c.own = "res://market/honey.gd"
 			elif FILLED.suits(c, id):                        # one sees what is in it
