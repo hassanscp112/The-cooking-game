@@ -133,7 +133,7 @@ func _ready() -> void:
 		turf = {plain = 1.0, tint = Color(.368, .460, .190), gold = Color(.590, .510, .300), through = 0.7, sways = 0.3, meadow = 1.0},
 		hair = {plain = 1.0, tint = Color(.480, .530, .260), gold = Color(.700, .590, .350), through = 0.9, meadow = 1.0},
 		reed = {plain = 1.0, tint = Color(.480, .520, .270), gold = Color(.620, .520, .320), through = 0.7, meadow = 1.0},
-		flower = {paint = picture("flower"), wood = Color(.380, .470, .220), through = 0.6, meadow = 1.0},
+		flower = {paint = picture("flower"), wood = Color(.380, .470, .220), through = 0.6, meadow = 2.0},
 		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6},
 		sapling = {paint = leaf, through = 0.9, turns = 1.0, yields = 0.0},
 		ivy = {paint = picture("ivy"), gives = 0.0, sways = 0.4, through = 0.4},
@@ -217,6 +217,8 @@ var _coat: Texture2D
 
 func _process(_d: float) -> void:
 	var g := RenderingServer
+	for k: String in ["top", "rim"]:                          # wide water mirrors the sky as it is now
+		(paints.water as ShaderMaterial).set_shader_parameter("sky_" + k, (air.sheets.sky as ShaderMaterial).get_shader_parameter(k))
 	for i in 4:
 		g.global_shader_parameter_set("wood_foot_%d" % i, feet[i] if i < feet.size() else Vector4.ZERO)
 	if _trail_new:

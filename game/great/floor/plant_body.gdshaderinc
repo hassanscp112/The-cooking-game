@@ -158,6 +158,10 @@ void fragment() {
 		float luck = fract(own.y * 0.37 + own.z * 3.1);
 		col = turns > 1.5 ? mix(col, vec3(0.300, 0.185, 0.085) * (0.25 + 3.0 * dot(col, vec3(0.3, 0.6, 0.1))), smoothstep(0.25, 0.95, wood_year.x * 1.3 - 0.35 * luck)) : autumn(col, 0.6 + 0.4 * luck, luck);
 	}
+	if (meadow > 1.5) {                                           // at night white flowers are a little paler than the grass, no lamps, and nobody sees that one is purple
+		float pale = dot(col, vec3(0.3, 0.6, 0.1));
+		col = mix(col, vec3(pale) * 0.62, wood_haze.y * smoothstep(0.30, 0.60, pale + 2.0 * max(max(col.r, col.b) - col.g, 0.0)));
+	}
 	col = wetted(by_dark(col), gives > 1.5 ? 0.9 : 0.25);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
 	float free = COLOR.r;

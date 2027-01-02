@@ -450,7 +450,7 @@ TURN = {key(*a[:2]): a[6] for a in ALDERS} | FACE
 say("trees", len(TREES), "of the grey ride", n0, "close", n1 - n0, "young", n2 - n1, "bitten", n3 - n2, "stumps", n4 - n3, "gaps", [(round(p[0]), round(p[1])) for p in GIANT])
 
 # ---------------------------------------------------------------- shapes of trunks and stones, one for many
-ARMS, FEET, SHAPES = {}, {}, {}
+ARMS, FEET, BARE, SHAPES = {}, {}, {}, {}                     # BARE: the feet without roots of our own
 TALL = 24.
 
 
@@ -479,7 +479,7 @@ def grown(k):
     g = trimesh.load(HERE + "/../../../../game/assets/great/trees/" + KIND[k] + ".glb").geometry["wood_0"]
     v, _ = trimesh.sample.sample_surface(g.submesh([np.where(g.triangles_center[:, 1] < .8)[0]], append=True), 30000, seed=4)
     v = v[v[:, 1] > -.03]
-    FEET[k] = np.unique(np.round(v[:, [0, 2]] / .1), axis=0) * .1
+    BARE[k] = FEET[k] = np.unique(np.round(v[:, [0, 2]] / .1), axis=0) * .1
     if KIND[k] not in ROOTED:
         return
     a = np.degrees(np.arctan2(v[:, 2], v[:, 0])); far = np.hypot(v[:, 0], v[:, 2])
@@ -576,20 +576,40 @@ def row(M, p, own):
     return np.r_[M[0], p[0], M[1], p[1], M[2], p[2], own]
 
 
+LOW = ("bramble", "blackthorn", "hawthorn", "hazel", "willow", "beech_bush")      # between the many thin stems of a bush there is light and grass, no black hole
+ROAD_AT = cKDTree(ROAD); turned_ = [0, 0]
+
+
+def off_the_road(k, x, z, s, yaw, least=1.25):
+    """the turn nearest to its own in which none of its long roots lies across the road, and whether there is one"""
+    p = FEET[k] * s
+    if ROAD_AT.query((x, z))[0] > np.hypot(*p.T).max() + least:
+        return yaw, True
+    span = .7 if "edge" in KIND[k] else np.pi
+    w = np.linspace(-span, span, 49); w = yaw + w[np.argsort(np.abs(w), kind="stable")]
+    c, d = np.cos(w)[:, None], np.sin(w)[:, None]
+    deep = (least - ROAD_AT.query(np.stack([x + c * p[:, 0] + d * p[:, 1], z - d * p[:, 0] + c * p[:, 1]], -1))[0]).clip(0).max(1)
+    b = int(np.argmin(deep)); turned_[0] += b > 0; turned_[1] += deep[b] > .05
+    return float(w[b]), deep[b] <= .05
+
+
 OPEN1 = np.zeros((SEEN, SEEN), np.float32)                   # leaves overhead, by the metre
 yy, xx = np.mgrid[0:SEEN, 0:SEEN] + .5
 ROWS = []                                                    # the trees: turn and place, and the numbers their paints want
 for x, z, t, h, k, s in TREES:
     k = int(k)
     yaw = 0. if k == 0 and (x, z) == (MADE["beech"][0], MADE["beech"][2]) else TURN.get((round(x, 3), round(z, 3)), rnd.uniform(0, 6.28))
+    short = False
+    if KIND[k] in ROOTED and yaw != 0:
+        yaw, ok = off_the_road(k, x, z, s, yaw); short = not ok
     y = MADE["beech"][1] if yaw == 0 else float(ground(x, z)) - .04 + (.17 if KIND[k].startswith("alder") else 0)
     M = turned(yaw, s, F.unit(np.array([0, 1., 0]) + rnd.normal(size=3) * [1, 0, 1] * (.012 if t > .3 else .03 if rnd.random() < .8 else .10)))
     ROWS.append(np.r_[row(M, (x, y, z), ((x * 7.13 + z * 3.7) % 1, (x * 3.31 - z * 5.9) % 1, k / 255., (yaw / 6.28318) % 1)), k])
     if inside(x, z, 0):
         c, d = np.cos(yaw) * s, np.sin(yaw) * s
-        p = FEET[k]; i, j = ((z - d * p[:, 0] + c * p[:, 1] - BZ) / C).astype(int), ((x + c * p[:, 0] + d * p[:, 1] - BX) / C).astype(int)
-        q = (i >= 0) & (j >= 0) & (i < N) & (j < N); full[i[q], j[q]] = 1
-        if KIND[k] in ROOTED and yaw != 0:
+        p = BARE[k] if short else FEET[k]; i, j = ((z - d * p[:, 0] + c * p[:, 1] - BZ) / C).astype(int), ((x + c * p[:, 0] + d * p[:, 1] - BX) / C).astype(int)
+        q = (i >= 0) & (j >= 0) & (i < N) & (j < N); full[i[q], j[q]] = np.maximum(full[i[q], j[q]], .3 if KIND[k].startswith(LOW) else 1.)
+        if KIND[k] in ROOTED and yaw != 0 and not short:
             add(f"roots_{k}", row(turned(yaw, s), (x, y + .03, z), (rnd.uniform(.85, 1.1), 0, 0, 0)))
         if k in IVY and rnd.random() < .4:
             add(f"ivy_{k}", row(M, (x, y, z), (rnd.uniform(.9, 1.1), rnd.random(), 0, 0)))
@@ -601,7 +621,7 @@ for x, z, t, h, k, s in TREES:
     OPEN1[q] += np.exp(-((xx[q] - (x - SX)) ** 2 + (yy[q] - (z - SZ)) ** 2) / (.60 * wide) ** 2) * THROWS.get(KIND[k], 1.)
 for r in OLD["bough"]:                                       # the small trees and the oak of land.py
     add("bough", r)
-say("feet")
+say("feet; turned away from the road", turned_[0], "left without roots", turned_[1])
 
 # fallen trees
 BAKED = []                                                   # (paint, shape)
