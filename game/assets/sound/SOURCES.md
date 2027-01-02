@@ -1,6 +1,6 @@
 # Sounds: where every one comes from
 
-Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, faded, freed of rumble and brought to one loudness by `tools/sound/cut.py`. No music, no made-up sounds, no voices.
+Only real recordings, all CC0 1.0 on their own pages (Freesound, and BigSoundBank for the horse). They were cut, faded, freed of rumble and brought to one loudness by `tools/sound/cut.py`. No music, no made-up sounds, no voices.
 **Nobody has listened to them yet**: the takes were picked by measuring and by looking at pictures of the sound.
 
 | Sound | Cut | Recording | Title | Author | Link | Licence |
@@ -25,10 +25,10 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | boot_3.ogg | from 1.79 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_4.ogg | from 2.38 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_5.ogg | from 4.04 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
-| breath_0.ogg | from 6.25 s, 0.43 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
-| breath_1.ogg | from 9.70 s, 0.52 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
-| breath_2.ogg | from 11.44 s, 0.50 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
-| breath_3.ogg | from 17.12 s, 0.40 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| breath_0.ogg | from 0.03 s, 0.47 s long | 287 | Horse breath #3 | Denis Chardonnet | https://bigsoundbank.com/breath-horse-3-s0287.html | CC0 1.0 |
+| breath_1.ogg | from 0.03 s, 0.55 s long | 1543 | Horse breath #4 | Joseph Sardin | https://bigsoundbank.com/breath-horse-4-s1543.html | CC0 1.0 |
+| breath_2.ogg | from 0.03 s, 0.47 s long, played at 0.90 of its speed | 287 | Horse breath #3 | Denis Chardonnet | https://bigsoundbank.com/breath-horse-3-s0287.html | CC0 1.0 |
+| breath_3.ogg | from 0.03 s, 0.55 s long, played at 0.88 of its speed | 1543 | Horse breath #4 | Joseph Sardin | https://bigsoundbank.com/breath-horse-4-s1543.html | CC0 1.0 |
 | chew_0.ogg | from 4.42 s, 0.28 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
 | chew_1.ogg | from 5.16 s, 0.22 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
 | chew_2.ogg | from 5.76 s, 0.22 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
@@ -175,10 +175,10 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | snap_2.ogg | from 0.12 s, 0.14 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snore_0.ogg | from 1.15 s, 1.60 s long | 180148 | snoring.wav | justinstroud | https://freesound.org/people/justinstroud/sounds/180148/ | CC0 1.0 |
 | snore_1.ogg | from 11.15 s, 1.60 s long | 180148 | snoring.wav | justinstroud | https://freesound.org/people/justinstroud/sounds/180148/ | CC0 1.0 |
-| snort_0.ogg | from 4.40 s, 0.58 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
-| snort_1.ogg | from 8.56 s, 0.42 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
-| snort_2.ogg | from 22.38 s, 0.60 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
-| snort_3.ogg | from 24.98 s, 0.54 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| snort_0.ogg | from 0.07 s, 0.53 s long | 285 | Horse breath #1 | Denis Chardonnet | https://bigsoundbank.com/breath-of-a-horse-1-s0285.html | CC0 1.0 |
+| snort_1.ogg | from 0.19 s, 0.41 s long | 286 | Horse breath #2 | Denis Chardonnet | https://bigsoundbank.com/breath-of-a-horse-2-s0286.html | CC0 1.0 |
+| snort_2.ogg | from 0.07 s, 0.53 s long, played at 0.90 of its speed | 285 | Horse breath #1 | Denis Chardonnet | https://bigsoundbank.com/breath-of-a-horse-1-s0285.html | CC0 1.0 |
+| snort_3.ogg | from 0.19 s, 0.41 s long, played at 0.88 of its speed | 286 | Horse breath #2 | Denis Chardonnet | https://bigsoundbank.com/breath-of-a-horse-2-s0286.html | CC0 1.0 |
 | soft_0.ogg | from 3.50 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_1.ogg | from 5.29 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_2.ogg | from 0.25 s, 0.27 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |

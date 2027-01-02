@@ -1,0 +1,31 @@
+The Cooking Game
+A game by Hassan
+
+MADE WITH
+Godot Engine
+Copyright (c) 2014-present Godot Engine contributors
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur
+
+GodotSteam, by GP Garcia
+Epic Online Services for Godot, by Delano Lourenco
+
+FONTS
+Averia Serif Libre, by Dan Sayers
+Jacquard 24, by The Soft Type Project Authors
+Caveat Brush, by Google Inc.
+Patrick Hand, by Patrick Wagesreiter
+Kalam, by Indian Type Foundry
+Mansalva, by The Mansalva Project Authors
+Mali, by The Mali Project Authors
+Merienda, by The Merienda Project Authors
+Finger Paint, by Ralph du Carrois
+All under the SIL Open Font License 1.1
+
+PHOTO SCANS, WITH THANKS
+ambientCG, by Lennart Demes
+Poly Haven: Rob Tuytel, Dimitrios Savva, Rico Cilliers, Amal Kumar, Charlotte Baglioni, Dario Barresi, colormass, Oliver Harries, Kuutti Siitonen, Greg Zaal, Jenelle van Heerden, Ulan Cabanilla, eye-candy.xyz, Aron Łyczek, Alexander Shulha, Sebastian Platen, Jan Martens
+
+SOUND RECORDINGS, WITH THANKS
+The people of freesound.org: 1urker, AardsReal, ABouch, adharca, aerror, aglinder, ahill86, ahriik, alec_mackay, alegemaate, Ali_6868, alppdcjr12, bahaish, bbrocer, BeeProductive, Bini_trns, BlondPanda, blukotek, BorzSounds, bowlingballout, breadparticles, Breviceps, bwarpus99, cabled_mess, calodas, Carolmon, CHallSmith, christo13, clairinski, cognito perceptu, creeeeak, csaszi, dangale, davahey, davjanus, DDT197, Defelozedd94, dynamique, edschaefer, ericnorcross81, ErikH2000, exterminat, florianreichelt, FngerSounds, G.Lamont, Garuda1982, georgesavic, giddster, GodofPH, gruenebanane, hnhnh, IENBA, ImAFoley, jakobhandersen, JARP53728, JarredGibb, jb_stems, jhumbucker, jmehlferber, Joao_Janz, jokallset, jsbarrett, justinstroud, KaleidacousticsAudio, kaydinhamby, kessir, khenshom, KidsCastTechy, Kodack, Konamiuss, krissyeliot, KVV_Audio, kyles, laft2k, levypeck, LewisEmmott5, lolamadeus, lucasfuchs, Magnesus, magnuswaker, martian, Matislav, mcmikai, mealwyrm, monsterthing, moxobna, Mydo1, nicoproson, Noted451, Oldome, Ornery, OwlStorm, Pfannkuchn, PrincessGrace, quatricise, qubodup, rabban625, ricexzeeb, RossBell, Rudmer_Rotteveel, RyanKingArt, Sadiquecat, SamuelGremaud, seenms, Shamewap, sheepfilms, shelbyshark, SketchComPod, skysonglark, Solar01, sonscharcruterie, SpliceSound, swiftoid, taure, thedapperdan, totalcult, Trautwein, TRP, Uganda, Ultra-Edward, Vrymaa, WavJunction.com, wilhelmsqueek, xenognosis, Yuval, zazz.sound.design
+
+The horse, from bigsoundbank.com: Denis Chardonnet, Joseph Sardin

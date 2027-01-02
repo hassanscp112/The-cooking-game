@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 import numpy as np
-from scipy.signal import butter, sosfilt, sosfiltfilt
+from scipy.signal import butter, resample_poly, sosfilt, sosfiltfilt
 
 SR = 44100
 ONLY = next((a[5:] for a in sys.argv if a.startswith('part=')), '')
@@ -64,8 +64,9 @@ PLACES = {
     'nibble': ('cat/723851', [(.28, .50), (.655, .79), (1.085, 1.28)], -29, dict(low=150)),
     'hoof': ('hooves/233345', [(7.47, 7.70), (9.52, 9.78), (10.04, 10.30), (11.60, 11.92), (12.12, 12.44)], -29, {}),
     'clop': ('hooves/238920', [(2.55, 2.75), (5.04, 5.26), (7.51, 7.72), (10.41, 10.62), (13.36, 13.57)], -29, {}),
-    'snort': ('horse_breath/479792', [(4.40, 4.98), (8.56, 8.98), (22.38, 22.98), (24.98, 25.52)], -28, dict(low=120, start=.03)),      # a voice speaks before 2.6 s
-    'breath': ('horse_breath/479792', [(6.25, 6.68), (9.70, 10.22), (11.44, 11.94), (17.12, 17.52)], -34, dict(low=120, start=.05)),
+    # two horses each: the third and fourth are the same ones, a little slower, like a bigger horse
+    'snort': (['horse_breath/285', 'horse_breath/286'] * 2, [(.07, .60), (.19, .60), (.07, .60, .90), (.19, .60, .88)], -28, dict(low=120, start=.03)),
+    'breath': (['horse_breath/287', 'horse_breath/1543'] * 2, [(.03, .50), (.03, .58), (.03, .50, .90), (.03, .58, .88)], -34, dict(low=120, start=.05)),
     'bite': ('eating/256311', [(1.38, 1.74), (2.20, 2.52), (3.72, 4.02)], -27, dict(low=120, start=.02)),
     'chew': ('eating/256311', [(4.42, 4.70), (5.16, 5.38), (5.76, 5.98), (6.50, 6.76), (7.10, 7.34)], -34, dict(low=140, high=6000, start=.02)),
     'clink': ('tea_spoon/665189', [(.235, .50), (1.16, 1.43), (3.335, 3.60), (5.445, 5.70), (6.365, 6.62)], -34, dict(low=300, start=.002)),
@@ -308,11 +309,15 @@ for name, (key, count, length, want, e) in PIECES.items():
         used[nme] = (key, 'from %.2f s, %.2f s long' % (j * .02, length))
     print('%-8s pieces at' % name, [round(j * .02, 1) for j in pick], 'lasting note', [round(line(made['%s_%d' % (name, i)]), 1) for i in range(len(pick))])
 for name, (key, where, want, e) in PLACES.items():
-    x = filt(load(find(key)), e)
-    for i, (a, b) in enumerate(where):
+    keys = key if isinstance(key, list) else [key] * len(where)      # one recording for all, or one for each
+    xs = {k: filt(load(find(k)), e) for k in dict.fromkeys(keys)}
+    for i, (a, b, *slow) in enumerate(where):
         nme = '%s_%d' % (name, i)
-        save(nme, level(fades(x[int(a * SR):int(b * SR)], e.get('start', .003), (b - a) * .4), want))
-        used[nme] = (key, 'from %.2f s, %.2f s long' % (a, b - a))
+        y = xs[keys[i]][int(a * SR):int(b * SR)]
+        if slow:
+            y = resample_poly(y, 100, round(slow[0] * 100))
+        save(nme, level(fades(y, e.get('start', .003), len(y) / SR * .4), want))
+        used[nme] = (keys[i], 'from %.2f s, %.2f s long' % (a, b - a) + (', played at %.2f of its speed' % slow[0] if slow else ''))
     print('%-8s' % name, 'lasting note', [round(line(np.pad(made['%s_%d' % (name, i)], 4096)), 1) for i in range(len(where))])
 for name, (key, length, want, e) in LOOPS.items():
     x = filt(load(find(key), e.get('to')), e)[int(e.get('from', 0) * SR):]
@@ -354,7 +359,7 @@ for l in kit.split('\n'):
             kf[n] = c[3]
     elif len(c) > 5 and c[1].isdigit():
         kr[c[1]] = c
-o = ['# Sounds: where every one comes from', '', 'Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, faded, freed of rumble and brought to one loudness by `tools/sound/cut.py`. No music, no made-up sounds, no voices.',
+o = ['# Sounds: where every one comes from', '', 'Only real recordings, all CC0 1.0 on their own pages (Freesound, and BigSoundBank for the horse). They were cut, faded, freed of rumble and brought to one loudness by `tools/sound/cut.py`. No music, no made-up sounds, no voices.',
      '**Nobody has listened to them yet**: the takes were picked by measuring and by looking at pictures of the sound.', '', '| Sound | Cut | Recording | Title | Author | Link | Licence |', '|---|---|---|---|---|---|---|']
 for n in sorted(used):
     c = rows[used[n][0]]
