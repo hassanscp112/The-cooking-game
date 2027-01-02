@@ -21,6 +21,7 @@ from steps.s8_realms import realms
 from steps.s8_kinds import kinds, KINDS
 from steps.s8_ways import ways, thirst
 from steps.s8_book import teachers, page
+from steps.s8_shapes import round_, grown, uncross
 
 ln = math.log
 # ---- knobs ----
@@ -29,7 +30,7 @@ NORTH = 1850          # heat sum at the height of the sea that tells cold by hei
 WARM = 17.5           # mean of the year, C, where the warm belt begins. Koeppen 18, west 17.7
 WEST_COAST = .65      # ln(wettest cold month / driest hot month) above which the summer is the dry time. West .6
 NEED = {              # how soft a limit is, in its own unit
-    'mean': 1.5, 'cold': 2.5, 'hot': 1., 'heat': 80, 'heat_sea': 150, 'warm_days': 10, 'swing': 2., 'lift': 1.5, 'no_dry': 12, 'ln_moist': .2, 'ln_rain': .2, 'ln_wet3': .25, 'ln_summer': .3, 'summer_dry': .3, 'warm_rain': .08, 'ln_rough': .5, 'stream': .6, 'up': 8, 'coast': .1, 'sea': 40}
+    'mean': 1.5, 'cold': 2.5, 'hot': 1., 'heat': 80, 'heat_sea': 150, 'warm_days': 10, 'swing': 2., 'lift': 1.5, 'no_dry': 12, 'ln_moist': .2, 'ln_rain': .2, 'ln_wet3': .25, 'ln_summer': .3, 'summer_dry': .3, 'warm_rain': .08, 'ln_rough': .5, 'stream': .6, 'up': 8, 'coast': .1, 'sea': 40, 'fog': 4}
 NICHES = [            # biome, name, favour, {what: (at least, at most)}
     (1, 'rainforest', 0, dict(mean=(WARM, None), no_dry=(-20, None), ln_rain=(ln(1400), None))),
     (2, 'dry warm forest on broken ground', 0, dict(mean=(20, None), no_dry=(None, -20), ln_rain=(ln(600), ln(1500)), ln_rough=(ln(200), None))),                  # cliffs and valleys stop the grass fires that keep a savanna open
@@ -52,6 +53,8 @@ NICHES = [            # biome, name, favour, {what: (at least, at most)}
 LISTEN = 1.5          # how much a spot listens to its neighbours
 REACH = 1.6           # how far, in cells (20 km)
 SMALL = {k: 50 for k in range(1, 16)} | {9: 6, 14: 1, 10: 8, 11: 12, 15: 2, 3: 12, 5: 20}      # cells a land must have; 50 are 20,000 km2, in our world about 1 km2
+ICY = 60              # m of ice, mean of a spot, from which on it is a land of ice: nearly half of it is covered
+APART = 2             # cells between impossible neighbours: what lies between them is a land, not a thread
 FLAT = 12             # m: no real land is flatter than this over 60 km; worlds drawn smooth would drown in marsh without it
 MELT, SWAY = 4., 5.   # mm of snow melted by a day one degree above zero; how much single days differ from the month's mean, C (the usual numbers of glacier science)
 # pairs of biomes that never touch in nature: less than 0.5 % of the border of either (Ecoregions 2017, whole Earth)
@@ -83,6 +86,7 @@ def quick_flow(z, sea, runoff, ground):
 
 
 def around(f, a, n): return f(a, n, mode=('nearest', 'wrap'))
+def around_soft(a, n): return gaussian_filter1d(gaussian_filter1d(np.asarray(a, 'f4'), n, axis=0, mode='nearest'), n, axis=1, mode='wrap')
 
 
 def grounds(w):
@@ -99,7 +103,7 @@ def grounds(w):
         q = quick_flow(z.astype('f8'), land == 0, ro, w.area())
     X['stream'] = np.log1p(around(maximum_filter, np.where(land == 0, 0, q), 5)[on]) - 2 * np.log(np.maximum(rough(3), FLAT) + 3)                                                  # much water, little slope
     X['flow'] = np.where(land == 0, 0, q)[on]; X['snow'] = np.where(T < 1, P, 0).sum(0); X['melt'] = MELT * 30.44 * (SWAY / math.sqrt(2 * math.pi) * np.exp(-T ** 2 / 2 / SWAY ** 2) + T / 2 * erfc(-T / math.sqrt(2) / SWAY)).sum(0)
-    X['ice'] = (w.get('glacier')[on] > 20) if w.has('glacier') else X['snow'] > X['melt']
+    X['ice'] = (around_soft(np.minimum(w.get('glacier'), 150), 1.)[on] - ICY) / 20 if w.has('glacier') else 4 * np.log((X['snow'] + 20) / (X['melt'] + 20))               # more than 0: ice wins
     return X, row, col
 
 
@@ -123,7 +127,7 @@ def quiet(S, ids, row, col, ice):
     L = np.full((16, H, W), -60., 'f4')
     for k in range(1, 15):
         m = [i for i, b in enumerate(ids) if b == k]; L[k, row, col] = S[:, m].max(1)
-    L[15, row, col] = np.where(ice, 30, -60); L[:, row, col] -= L[:, row, col].max(0); on = np.zeros((H, W), bool); on[row, col] = True
+    L[15, row, col] = L[:, row, col].max(0) + np.clip(ice, -8, 8); L[:, row, col] -= L[:, row, col].max(0); on = np.zeros((H, W), bool); on[row, col] = True
     cost = np.ones((16, 16), 'f4'); cost[np.arange(16), np.arange(16)] = 0
     for a, b in NEVER: cost[a, b] = cost[b, a] = 3
     cost[:, 0] = cost[0] = 0; cost[14, :] = cost[:, 14] = 0
@@ -133,6 +137,8 @@ def quiet(S, ids, row, col, ice):
         q = np.exp(2 * (E - E[1:].max(0))) * on; q[0] = 0; q /= np.maximum(q.sum(0), 1e-9); B = np.stack([blur(q[k]) if k else q[0] for k in range(16)]) / wt
         E = L - LISTEN * np.tensordot(cost, B, (1, 0)); E[0] = -99
     out = np.where(on, E.argmax(0), 0).astype('u1')
+    ribbon = (out == 9) & ~round_(out == 9); dry = blur(blur((out == 13).astype('f4'))) / np.maximum(blur(blur((on & (out != 9)).astype('f4'))), 1e-3); ribbon &= dry < .8                 # a marsh is wide; only through a desert a river draws a green ribbon, as the Nile does
+    E[9][ribbon] = -999; out[ribbon] = E[:, ribbon].argmax(0)
     for turn in range(4):                                                                  # what is too small goes to the land around it
         gone = np.zeros((H, W), bool)
         for k in live:
@@ -144,12 +150,15 @@ def quiet(S, ids, row, col, ice):
         have = np.stack([blur(((out == k) & ~gone).astype('f4')) for k in range(16)]); have[0] = 0; can = have > 1e-4
         out = np.where(gone & can.any(0), np.where(can, E + .5 * np.log(have + 1e-6), -999).argmax(0), out).astype('u1')
     bad = cost > 2
-    for turn in range(40):                                                                 # the last impossible neighbours: between them comes what gets on with both
-        near = np.stack([around(maximum_filter, (out == k).astype('u1'), 3) for k in range(16)]).astype(bool)
-        mine = np.take_along_axis(np.tensordot(bad, near, (1, 0)), out[None].astype('i8'), 0)[0] > 0
-        if not mine.any(): break
-        r, c = np.where(mine); ok = ~(np.tensordot(bad, near[:, r, c], (1, 0)) > 0); ok[[0, 9, 14, 15]] = False; e = np.where(ok, E[:, r, c], -999); pick = e.argmax(0)
-        go = ok.any(0) & (np.random.default_rng(turn).random(len(r)) < .6); out[r[go], c[go]] = pick[go]
+    for again in range(3):
+        for turn in range(40):                                                             # the last impossible neighbours: between them comes what gets on with both
+            near = np.stack([grown(out == k, APART) for k in range(16)]); mine = np.take_along_axis(np.tensordot(bad, near, (1, 0)), out[None].astype('i8'), 0)[0] > 0
+            if not mine.any(): break
+            r, c = np.where(mine); ok = ~(np.tensordot(bad, near[:, r, c], (1, 0)) > 0); ok[[0, 9, 14, 15]] = False; e = np.where(ok, E[:, r, c], -999); pick = e.argmax(0)
+            go = ok.any(0) & (np.random.default_rng(turn).random(len(r)) < .6); out[r[go], c[go]] = pick[go]
+        for turn in range(6):                                                              # a mangrove whose shore is too cool after all goes to that shore
+            foe = around(maximum_filter, np.where(bad[14][out], out, 0), 3); no = (out == 14) & (foe > 0); out[no] = foe[no]
+        if not uncross(out, live, on): break                                               # and nowhere a land that looks like a cross from above
     return out
 
 
@@ -157,13 +166,13 @@ def book(w, b, k, r, share, lonely):
     """Who lives where: everything of life.json but the ways"""
     area = np.broadcast_to(w.area()[:, None], (H, W)); land = (w.get('land') > 0) & (b > 0) & (r > 0); sums = lambda a, n: np.bincount(r[land].astype(int) * n + a[land], area[land], minlength=(int(r.max()) + 1) * n).reshape(-1, n)
     B, K = sums(b, 16), sums(k, 64); areas = {i: {j: float(B[i, j]) for j in range(1, 16) if B[i, j] > 0} for i in range(1, len(B)) if B[i].sum() > 0}; family = teachers(areas, {i: float(K[i, 1]) for i in areas}, share)
-    realms_ = {i: dict(like=family[i], km2=int(B[i].sum()), lands={BIOMES[j]: int(v) for j, v in sorted(areas[i].items(), key=lambda x: -x[1])}, shares_with={int(j + 1): round(float(x), 2) for j, x in enumerate(share[i - 1]) if j + 1 != i and x > .02} if i <= len(share) else {}) for i in areas}
+    realms_ = {i: dict(like=family[i].split(' and ')[0], also=(family[i].split(' and ') + [None])[1], km2=int(B[i].sum()), lands={BIOMES[j]: int(v) for j, v in sorted(areas[i].items(), key=lambda x: -x[1])}, shares_with={int(j + 1): round(float(x), 2) for j, x in enumerate(share[i - 1]) if j + 1 != i and x > .02} if i <= len(share) else {}) for i in areas}
     life = {i: {BIOMES[j]: page(family[i], j) for j, v in areas[i].items() if v > 3000 and page(family[i], j)} for i in areas if family[i] != 'nobody'}
     for s in lonely:                                                                       # islands far out: some of their kinds live nowhere else
         i = int((90 - s['lat']) * H / 180), int((s['lon'] + 180) * W / 360) % W; j = int(b[i]) or int(around(maximum_filter, b[max(i[0] - 3, 0):i[0] + 4], 7)[min(i[0], 3), i[1]])
         if s['own'] > .1 and j and j != 15: s.update(biome=BIOMES[j], only_here=page('lonely islands', j))
     lands = {n: dict(name=KINDS[n][0], built=bool(KINDS[n][1]), like=KINDS[n][2], km2=int(K[:, n].sum()), realms=[i for i in areas if K[i, n] > 5000]) for n in KINDS if K[:, n].sum() > 0}
-    about = 'realms: lands that share their life; like: the real part of the Earth whose kinds live there. life: [realm][biome]. Food: when nature gives it, in the seasons of that land (south of the equator half a year later). own: share of an island\'s kinds that live nowhere else. lands: our own kinds of land; built false means nature puts them in this world and nobody has made them yet. herds: path has the place (latitude, longitude) in the middle of each month from January. birds: path from summer to winter.'
+    about = 'realms: lands that share their life; like: the real part of the Earth whose kinds live there; also: a second one, then half of the kinds are from each. life: [realm][biome]. Food: when nature gives it, in the seasons of that land (south of the equator half a year later). own: share of an island\'s kinds that live nowhere else. lands: our own kinds of land; built false means nature puts them in this world and nobody has made them yet. herds: path has the place (latitude, longitude) in the middle of each month from January. birds: path from summer to winter.'
     return dict(about=about, realms=realms_, life=life, islands=lonely, lands=lands), family
 
 

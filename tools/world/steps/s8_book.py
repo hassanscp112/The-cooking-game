@@ -111,18 +111,27 @@ HOME = {'europe': {4: .16, 5: .03, 6: .2, 8: .12, 12: .06, 13: .33, 11: .07, 10:
         'australia': {13: .38, 7: .23, 1: .13, 8: .08, 12: .09, 4: .07, 2: .02}}
 
 
+# Real parts of the Earth that hung together once, or for long had a bridge, and share old kinds since: marsupials and southern beeches, elephants and hornbills, maples and deer, camels and llamas
+KIN = (('australia', 'south america'), ('north america', 'east asia'), ('africa', 'south asia'), ('north america', 'south america'), ('south asia', 'australia'), ('europe', 'north america'), ('africa', 'south america'), ('south asia', 'east asia'), ('europe', 'east asia'), ('europe', 'africa'))
+
+
 def teachers(areas, lands, share=None):
-    """areas: {realm: {biome: km2}}. Who teaches whom: {realm: family}. The realm with most green forest (kind 1, the first land of the game) is taught by Europe; small realms by the lonely islands, but cold ones by the land they share most with (ice wiped them clean); else the best fit of all together, nobody twice while somebody is free."""
+    """areas: {realm: {biome: km2}}. Who teaches whom: {realm: family}. The realm with most green forest (kind 1, the first land of the game) is taught by Europe; small realms by the lonely islands, but cold ones by the land they share most with (ice wiped them clean); else the best fit of all together, nobody twice: when there are more continents than families, the rest are mixtures of two (KIN)."""
     import numpy as np
     from scipy.optimize import linear_sum_assignment
     total = {r: sum(a.values()) for r, a in areas.items()}; live = {r: sum(v for b, v in a.items() if b != 15) for r, a in areas.items()}
     out = {r: 'lonely islands' for r in areas if live[r] < 1.2e6}; out.update({r: 'nobody' for r in areas if live[r] < .05 * total[r]}); rest = [r for r in areas if r not in out]; names = list(HOME)
     like = lambda r, n: sum(min(areas[r].get(b, 0) / live[r], s) for b, s in HOME[n].items())
     if rest and max(lands.get(r, 0) for r in rest) > 0: first = max(rest, key=lambda r: lands.get(r, 0)); out[first] = 'europe'; rest.remove(first); names.remove('europe')
-    while rest:
-        C = np.array([[-like(r, n) for n in names] for r in rest]); i, j = linear_sum_assignment(C)
+    if rest:
+        i, j = linear_sum_assignment(np.array([[-like(r, n) for n in names] for r in rest]))
         for a, b in zip(i, j): out[rest[a]] = names[b]
-        rest = [r for k, r in enumerate(rest) if k not in set(i)]; names = list(HOME)
+        rest = [r for k, r in enumerate(rest) if k not in set(i)]
+    mixed = [' and '.join(p) for p in KIN]                                                  # more continents than families: the others were once joined to two and keep half of each, no two continents are alike
+    while rest:
+        i, j = linear_sum_assignment(np.array([[-sum(like(r, n) for n in m.split(' and ')) for m in mixed] for r in rest]))
+        for a, b in zip(i, j): out[rest[a]] = mixed[b]
+        rest = [r for k, r in enumerate(rest) if k not in set(i)]
     for r in [r for r in out if out[r] == 'lonely islands' and share is not None and r <= len(share)]:
         big = [x for x in out if out[x] not in ('lonely islands', 'nobody') and x <= len(share)]
         if big and sum(areas[r].get(b, 0) for b in (6, 11)) > .7 * live[r]: out[r] = out[max(big, key=lambda x: share[r - 1][x - 1])]
@@ -131,6 +140,10 @@ def teachers(areas, lands, share=None):
 
 def page(family, biome):
     """What lives there: {trees, bushes, ground, animals, food: [{what, when}], from}"""
+    if ' and ' in family:                                                                  # every second kind of the one and of the other
+        a, b = (page(f, biome) for f in family.split(' and '))
+        if not a or not b or a['of'] == b['of']: return a or b
+        have = {x['what'] for x in a['food'][::2]}; return {k: (f"{a[k]} and {b[k]}" if k == 'of' else a[k][::2] + [x for x in b[k][1::2] if x not in a[k][::2] and not (k == 'food' and x['what'] in have)]) for k in a}
     for b in LIKE.get(biome, ()):
         for f in (family,) + COUSINS.get(family, ()):
             if b == biome or f == family:

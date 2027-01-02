@@ -151,3 +151,16 @@ def creep(z, D, dx, steep, fixed, rounds):
         for i in prange(n): b[i, 0] = b[i, 1]; b[i, m - 1] = b[i, m - 2]
         a, b = b, a
     return a
+
+
+@njit(cache=True, parallel=True)
+def round_tops(z, most, fixed, dx, rounds):
+    """Takes off ridges and corners that are sharper than soil leaves them. most: the strongest curve a ridge may have (1/m)"""
+    n, m = z.shape; a = z.copy(); b = z.copy()
+    for r in range(rounds):
+        for i in prange(1, n - 1):
+            for j in range(1, m - 1):
+                c = (a[i - 1, j] + a[i + 1, j] + a[i, j - 1] + a[i, j + 1] - 4 * a[i, j]) / (dx * dx) + most[i, j]
+                b[i, j] = a[i, j] + .22 * dx * dx * c if c < 0 and not fixed[i, j] else a[i, j]
+        a, b = b, a
+    return a

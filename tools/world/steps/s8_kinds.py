@@ -4,8 +4,9 @@
 A kind lives inside certain biomes and has soft limits like a biome does (s8_life.suits); the best one wins. Lands made by rock, fire or sea (LOCAL) lie on top wherever steps 2 and 6 say that their ground is there."""
 import importlib, math
 import numpy as np
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, maximum_filter, distance_transform_cdt
 from world import *
+from steps.s8_shapes import wide, parts, grown, uncross
 
 ln = math.log
 # number: (name, built, the real place it was looked at or that it stands for)
@@ -25,7 +26,7 @@ RULES = [             # number, biomes it can stand in, limits, favour (for a na
     (4, (6,), dict(heat=(720, None))), (5, (6,), dict(heat=(None, 720))), (5, (11,), dict(heat=(380, None), ln_rough=(ln(200), None))), (38, (11,), dict(heat=(None, 400))), (38, (11,), dict(ln_rough=(None, ln(200)))),
     (9, (7,), dict(ln_rain=(ln(520), None))), (46, (7,), dict(ln_rain=(None, ln(520)))), (12, (8,), dict(ln_moist=(None, -.3))), (12, (8,), dict(cold=(None, -12))), (41, (8,), dict(ln_moist=(-.3, None), cold=(-12, None))),
     (10, (9,), {}), (6, (10,), dict(ln_moist=(.3, None), ln_rough=(ln(700), None))), (34, (10,), dict(ln_moist=(None, .3))), (34, (10,), dict(ln_rough=(None, ln(700)))), (11, (12,), dict(cold=(3, None))),
-    (14, (13,), dict(cold=(4, None))), (36, (13,), dict(cold=(None, 4))), (42, (13,), dict(sea=(None, 120), swing=(None, 10), hot=(None, 24)), .6), (35, (14,), {}), (37, (15,), {})]
+    (14, (13,), dict(cold=(4, None))), (36, (13,), dict(cold=(None, 4))), (42, (13,), dict(sea=(None, 120), swing=(None, 10), hot=(None, 24), fog=(20, None)), .6), (35, (14,), {}), (37, (15,), {})]
 
 
 def words(step, name):
@@ -35,22 +36,27 @@ def words(step, name):
 
 
 def local(w, X, row, col, b):
-    """Lands that the ground makes, over those that the climate makes: {number: bool for every spot}"""
+    """Lands that the ground makes, over those that the climate makes: {number: bool for every spot}. Few and wide: rock like that is common (soft limestone is a sixth of all land), but a land of stone towers is rare."""
     get = lambda n: w.get(n)[row, col] if w.has(n) else None; out = {}
     form, shore, rock, volcano, lake = (get(n) for n in ('form', 'shore', 'rock', 'volcano', 'lake')); none = np.zeros(len(row), bool)
     is_ = lambda layer, table, *w_: none if layer is None else np.isin(layer, [k for k, v in table.items() if any(x in v for x in w_)])
-    F, S = words('s6_rivers', 'FORMS'), words('s6_rivers', 'SHORES'); dry = X['moist'] < .65
-    out[18] = is_(shore, S, 'beach') & (X['cold'] > 17); out[17] = is_(shore, S, 'cliff') & (X['mean'] < 14) & (X['mean'] > 1)
+    F, S = words('s6_rivers', 'FORMS'), words('s6_rivers', 'SHORES'); dry = X['moist'] < .65; at = b[row, col]; on = np.zeros((H, W), bool); on[row, col] = True
+    full = lambda m: (lambda a: (a.__setitem__((row, col), m), a)[1])(np.zeros((H, W), bool)); big = lambda m, **how: wide(full(m), on, **how)[row, col]
+    def along(m, n=6):                                                                     # a coast is a line: beaches with small gaps are one, single spots are left to the small details
+        m = full(m); m = maximum_filter(m, 3, mode=('nearest', 'wrap')) & on & (distance_transform_cdt(on, 'chessboard') == 1); part, size = parts(m); return (size >= n)[part][row, col]
+    out[18] = along(is_(shore, S, 'beach') & (X['cold'] > 17)); out[17] = along(is_(shore, S, 'cliff') & (X['mean'] < 14) & (X['mean'] > 1))
     if rock is not None:
-        out[13] = dry & (is_(form, F, 'canyon') | (np.isin(rock, (3, 7)) & (X['ln_rough'] > ln(350)))) & (X['mean'] > 5); out[19] = is_(form, F, 'tower') & (X['mean'] > 12); out[21] = is_(form, F, 'cave') & (X['mean'] > 3) & ~dry
-    if volcano is not None: out[16] = (volcano >= 2) & (X['mean'] < 12)
-    if lake is not None: out[20] = lake == 3
+        level = X['mean']
+        out[13] = big(dry & (is_(form, F, 'canyon') | (np.isin(rock, (3, 7)) & (X['ln_rough'] > ln(350)))) & (level > 5), share=.012); out[19] = big(is_(form, F, 'tower') & (level > 12), share=.008); out[21] = big(is_(form, F, 'cave') & (level > 3) & ~dry, share=.01)
+    if volcano is not None: out[16] = big(grown(full(volcano >= 2), 3)[row, col] & (X['mean'] < 12) & (at != 15), full=.3, least=20, share=.006)
+    if lake is not None: out[20] = big(grown(full(lake == 3), 1)[row, col] & dry, full=.3, least=12)
     return out
 
 
 def kinds(w, X, row, col, b, suits):
     """(H, W) of numbers"""
-    X = dict(X, sea=X['to_sea']); S = np.full((len(row), max(KINDS) + 1), -99., 'f4'); at = b[row, col]
+    X = dict(X, sea=X['to_sea'], fog=w.get('fog')[:, row, col].sum(0, dtype='f4') * .3044 if w.has('fog') else np.full(len(row), 60., 'f4'));      # days a year, if step 5 has told them
+    S = np.full((len(row), max(KINDS) + 1), -99., 'f4'); at = b[row, col]
     for n, homes, limits, *favour in RULES: S[:, n] = np.maximum(S[:, n], np.where(np.isin(at, homes), suits(X, limits) + sum(favour), -99))
     best = np.zeros((H, W), 'f4') - 1e9; out = np.zeros((H, W), 'u1'); on = np.zeros((H, W), 'f4'); on[row, col] = 1; md = ('nearest', 'wrap')
     for n in KINDS:                                                                      # wide again: the mean wish of the land around, but only among the kinds this biome can have
@@ -58,5 +64,6 @@ def kinds(w, X, row, col, b, suits):
         if not have.any(): continue
         a = np.zeros((H, W), 'f4'); k = a.copy(); k[row[have], col[have]] = 1; a[row[have], col[have]] = np.maximum(S[have, n], -12); a = gaussian_filter(a, 2, mode=md) / np.maximum(gaussian_filter(k, 2, mode=md), 1e-3)
         mine = np.zeros((H, W), bool); mine[row[have], col[have]] = True; go = mine & (a > best); out[go] = n; best[go] = a[go]
-    for n, m in local(w, X, row, col, b).items(): out[row[m], col[m]] = n
-    return out
+    rock_lands = local(w, X, row, col, b)
+    for n, m in rock_lands.items(): out[row[m], col[m]] = n
+    uncross(out, [n for n in KINDS if (out == n).any()], on > 0); return out
