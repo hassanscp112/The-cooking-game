@@ -29,6 +29,7 @@ var paint_ := ShaderMaterial.new()
 var _was := 0.0
 
 const CRUST := 0.24              # so brown a side has to be before one turns it over
+const DARK := 0.68               # from here on the word warns
 const TINGE := 0.14              # and so brown at least the other one, before it comes off
 const THROUGH := 0.85            # and so far it has to be done in all
 
@@ -125,21 +126,25 @@ func through() -> bool:
 	return done >= THROUGH and maxf(sides[1], sides[4]) >= CRUST and minf(sides[1], sides[4]) >= TINGE
 
 
+const WAITS := ["raw below", "pale below"]
+
+
 ## what a cook sees of it as soon as it has met a fire, for the small word under the dot: is it time to turn it, or to take it off?
 func word() -> String:
 	if done < 0.02 and frying <= 0.0:
 		return ""
 	var up := global_basis.y.y > 0.0
 	var below := sides[4] if up else sides[1]
-	if maxf(below, sides[1] if up else sides[4]) > Browning.COAL:
+	if maxf(below, sides[1] if up else sides[4]) >= Browning.BURNT:
 		return "burnt"
+	var dark := below > DARK and frying > 0.0                 # it lies there for too long
 	if through():
-		return "done"
+		return "done, getting dark" if dark else "done"
 	if not flat() and below < CRUST:                           # as thick as it is, it takes for ever
 		return "press it flat"
 	if (heats.x if up else heats.y) < 0.30:
 		return "raw below"
-	return "pale below" if below < CRUST else "brown below" if (sides[1] if up else sides[4]) < TINGE else "pink inside"
+	return "pale below" if below < CRUST else "getting dark" if dark else "brown below" if (sides[1] if up else sides[4]) < TINGE else "pink inside"
 
 
 ## what a hand takes hold of: its size changes, so its grip does too

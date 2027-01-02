@@ -47,6 +47,12 @@ func title() -> String:
 	return "lay" if _laden() else "turn" if not _clicks() else "take off" if _off else "flip once"
 
 
+## Meat on the iron that isn't brown below yet: how it is, and nothing that sounds like "do it now". A click turns it all the same
+func says() -> String:
+	var p := meant_one() as Patty
+	return "%s, %s" % [Names.of(p), p.word()] if p and not _off and p.word() in Patty.WAITS else ""
+
+
 ## what holding does instead, until it was done once
 func more() -> String:
 	return "" if _laden() or not _clicks() or f.done.has("held off" if not _off else "held over") else "Hold to lift" if not _off else "Hold to flip"

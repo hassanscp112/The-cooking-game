@@ -301,6 +301,9 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     WHAT=knife godot --headless --fixed-fps 60 res://tests/pot_all_round.tscn   # the pot on its tripod the way people really point: past a pole, at its handle, over its rim, beside it, a step too far, still walking. WHAT: ladle knife hand onion, a minute each, side by side. MODE=endless or MODE=full before it
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
     tests/burger_two.sh                                      # three players: one smashes, one carries and shakes a pile, one comes late
+    godot --headless --fixed-fps 60 res://tests/burger_flow.tscn   # a whole burger by clicks, from the bowl of mince to the plate, and what the words say
+    godot --headless --fixed-fps 60 res://tests/burger_journey.tscn   # the same on a cart that has nothing but the burger's gift
+    tests/burger_flow_two.sh                                 # two cooks build one burger together, a third comes late
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     tests/wade_two.sh                                        # two players in the pool, in the big pond and up on a log see each other in the same place; what falls into the pond comes back

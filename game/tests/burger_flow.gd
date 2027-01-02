@@ -10,7 +10,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_ball, _takes, _whole, _full_hand, _under, _refills, _plated, _onto_plate, _by_finger]
+	return [_ball, _takes, _whole, _gets_dark, _full_hand, _under, _refills, _plated, _onto_plate, _by_finger]
 
 
 func _fresh() -> void:
@@ -152,6 +152,8 @@ func _whole() -> void:
 	await at(func() -> Vector3: return tool.global_transform * tool.shapes_middle())
 	check("the turner in the hand", hold() == tool, hold())
 	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.004)
+	await wait(0.2)
+	check("before that it only says how it is", said() in ["Patty, raw below", "Patty, pale below"], said())
 	var s := 0.0
 	while not said().ends_with("brown below") and s < 20.0:
 		await wait(0.25)
@@ -206,6 +208,21 @@ func _whole() -> void:
 	check("a click takes all of it", hold() == bun, hold())
 	check("and it counts as one", Dish.of(k, bun).what == "burger", Dish.of(k, bun).what)
 	print("took %.0f s" % ((Time.get_ticks_msec() - t0) * 0.001))
+
+
+## Somebody forgets it: a quarter of a minute it is just right, then the word warns, and then it is burnt
+func _gets_dark() -> void:
+	hot()
+	var p := patty(b.plate.global_position + Vector3(0, 0.05, 0), 110.0, 0.0095, 0.0)
+	var at := {}
+	var s := 0.0
+	while s < 50.0 and p.word() != "burnt":
+		await wait(0.25)
+		s += 0.25
+		if not at.has(p.word()):
+			at[p.word()] = s
+	check("time enough to fetch the turner", at.get("getting dark", 0.0) - at.get("brown below", 99.0) > 13.0, at)
+	check("and time enough to hurry", at.get("burnt", 0.0) - at.get("getting dark", 99.0) > 6.0, at)
 
 
 ## with the left hand full, what comes in pushes the lid up by itself
