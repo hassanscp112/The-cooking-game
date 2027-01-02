@@ -215,6 +215,7 @@ func film() -> void:
 	var hi := int(args[3])
 	var s := {k = 0, fast = false, go = true, goal = 1000000}
 	main._said = 0.0
+	main._count.visible = false                             # it would say how fast the film is, not the game
 	main.auto = func() -> Array:
 		if not s.go:
 			return [Vector2.ZERO, false]
@@ -238,7 +239,7 @@ func film() -> void:
 		match part[1]:
 			"camp":
 				s.k = at_camp - 42
-				main.last = "Village"
+				main.last = "Camp"
 			"gallop":
 				s.k = at_camp + 700
 				s.fast = true
