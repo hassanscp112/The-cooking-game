@@ -6,7 +6,7 @@ The way, in ten lines (the laws themselves stand at the head of s5_air.py and s5
 3. Mountains hold back the wind, the low layer more than the high ones. What can't get over goes round, piles up in front or falls there. Behind them it is dry.
 4. It rains by itself where the air is damp, storms wring out a share of the water every day, and slopes lift it. Over the sea damp air rains easily, over land it has to be much damper.
 5. What falls on land is snow or rain, fills the ground, and goes back to the air as far as sun, heat and roots allow: forests hand the water on inland.
-6. The rest runs off. Over a year: rain = evaporation + runoff on every spot of land, and for the whole world rain = evaporation.
+6. The rest runs off. Over a year: rain = evaporation + runoff on every spot of land, and for the whole world rain = evaporation (reckoned on a ball, where wind and water live, also for our flat maps).
 7. Air and ground need each other, so they take turns: first on coarse cells (156 km), then on finer ones down to 20 km, each starting from the last.
 Nothing here knows a place on the map. Every number below has a meaning; they were found on the Americas and the seas around them, the rest of the Earth is the test.
 Sources: Bretherton 2004 (rain and damp air), Smith and Barstad 2004 (slopes), Trenberth 2011 (the water balance of the air), Kondo 1975 (the sea), Priestley and Taylor 1972, FAO 56, Gao 2014 (roots)."""
@@ -31,6 +31,7 @@ AIR = dict(
     climb=.765, storm_climb=.644,                                  # storms: that many times more for every km a day that the mean wind climbs; for every m per km that the land rises against the wind of the storms, which comes from the equator and with the high wind
     lift=.642, lift_damp=.95, lift_storm=.099,                     # share of the water pushed up a slope that falls there, from that dampness on, for every hPa of storms that much earlier
     gust0=.05, gust1=.262,                                         # m/s: gusts that push air up slopes from all sides, always and for every hPa of storms
+    front=150.,                                                    # km over which the air rises before and on a slope, so that the rain doesn't all fall on the one square where the mountain begins
     wide=1450., aloft=.064, cold_skin=1.17)                        # the free air above knows nothing of a small cold sea: km it is smoothed over, share of that smooth heat, C it may be colder than that at most
 GROUND = dict(
     cloud0=.1, cloud1=.592, bright=.19, pt=.991,                   # clouds without and with damp air, light thrown back by the ground, evaporation against what the sun alone would give (Priestley and Taylor: 1.26 over wet grass)
@@ -87,14 +88,15 @@ def balance(w):
     """Does every drop come back? In 1000 km3 a year, on a globe as the air sees it."""
     A = np.cos(np.radians(lats(H)))[:, None] * (ROUND / 2 / H) ** 2 / 1e9; L = w.get('land') > 0; s = lambda n, m: float((A * m * w.get(n).sum(0, dtype='f8')).sum())
     a, b, c, d, r = s('rain', L), s('rain', ~L), s('evap', L), s('evap', ~L), s('runoff', L); lake = L & (w.get('land') == 2); drunk = float((A * lake * np.maximum((w.get('evap') - w.get('rain')).sum(0, dtype='f8'), 0)).sum())
+    if w.flat: m = lambda n: w.get(n).sum(0, dtype='f8')[L].mean(); print(f'  (wind and water run on a ball, so these sums are those of a ball. On the flat map, all squares alike: land {100 * L.mean():.0f} % of the map, on it {m("rain"):.0f} mm of rain a year, {m("evap"):.0f} evaporate, {m("runoff"):.0f} run off)')
     print(f'  water in 1000 km3 a year: rain on land {a:.1f} (Earth 110 to 117), on the sea {b:.1f} (385 to 403); evaporation of land {c:.1f} (66 to 74), of the sea {d:.1f} (430 to 450); runoff {r:.1f} (40 to 46), of it lakes drink {drunk:.1f} again')
     print(f'  all rain / all evaporation {(a + b) / (c + d):.4f}, land: rain / (evaporation + runoff) {a / max(c + r - drunk, 1e-9):.4f}')
     return dict(rain_land=a, rain_sea=b, evap_land=c, evap_sea=d, runoff=r)
 
 
 # How good it is (2027-01-02). Likeness of the rain of every month / of the year, land only, with the measured winds:
-#   Americas .870 / .862 (tuned on), all other lands .875 / .897 (never seen). Sea .96 / .97 and .95 / .96. Against rain gauges, year: .74 and .86. Evaporation .91 and .89, snow .93 and .96 by month.
-#   The biomes that s8_life makes out of this rain: 87.4 % of the land right within 300 km (Americas 82.3, rest 89.6). Out of the measured rain: 90.9 (87.2, 92.5). Numbers a hair apart move the half of the Americas by .8, so less than that means nothing.
+#   Americas .876 / .869 (tuned on), all other lands .877 / .899 (never seen). Sea .96 / .97 and .95 / .96. Against rain gauges, year: .74 and .86. Evaporation .91 and .89, snow .93 and .96 by month.
+#   The biomes that s8_life makes out of this rain: 87.3 % of the land right within 300 km (Americas 82.0, rest 89.6). Out of the measured rain: 90.9 (87.2, 92.5). Numbers a hair apart move the half of the Americas by .8, so less than that means nothing.
 #   Dry months 1.8 in the Americas (real 2.0), 5.2 elsewhere (5.3). Land with less than 250 mm: 3.9 % (3.4) and 24.2 % (26.8).
 # With our own winds, storms and air (commit feceaf57) over the measured sea: land .57 and .76 by month, .58 and .82 by year; biomes 84.5 % (80.5, 86.3).
 # Without wind_up and storms (stand-ins of s5_guess): land .43 and .50 by month.

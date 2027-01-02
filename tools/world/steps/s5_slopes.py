@@ -29,4 +29,16 @@ class Slopes:
             f = np.maximum(1 + np.minimum(k['slope_wet'] * lifted / np.maximum(P, 5), 1) + s.above, .3); f = np.where(s.land, P * f / s.blur(f, k['share_km']), P)
             for _ in range(2): f *= grow((rain[m] + 1e-3) / (shrink(f, n) + 1e-3), H)                                          # the 78 km cell keeps what it had
             out[m] = f
-        return np.maximum(out, 0)
+        return s.bend(np.maximum(out, 0), u, v)
+
+    def bend(s, rain, u, v, most=12000., steps=6):
+        """The wettest places on the Earth get about 12 000 mm a year. What goes over that is bent softly toward it, and the rest drifts on with the wind of its month and falls over the next 120 km, so no drop gets lost."""
+        free = most / 4; rain = rain.astype('f4'); ball = np.cos(np.radians(lats(H))); a, b = (grow(x, H) for x in (u, v)) if (rain.sum(0) > most - free).any() else (0, 0)
+        for turn in range(60):
+            year = rain.sum(0); r, c = np.nonzero(year > (most if turn else most - free) + 1); over = year[r, c] - most
+            if turn == 0: over = over + free * np.exp(-(over + free) / free)                            # once softly, then only what still stands over the top
+            if not len(r): break
+            gone = rain[:, r, c] * (over / year[r, c]); rain[:, r, c] -= gone; x, y = a[:, r, c], b[:, r, c]; z = np.maximum(np.hypot(x, y), 1e-6)
+            for k in range(1, steps + 1):
+                to = np.clip(np.rint(r - y / z * k).astype(int), 0, H - 1); m = np.arange(12)[:, None]; np.add.at(rain, (m, to, np.rint(c + x / z * k).astype(int) % W), gone / steps * ball[r] / ball[to])
+        return rain
