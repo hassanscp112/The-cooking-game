@@ -25,6 +25,13 @@ def fb(seed, s, n=5, p=1.7):
     return a / a.std()
 
 
+def ball(seed, km, n=5, p=1.7):
+    """Uneven ground of the same grain all over the planet, also at the poles: read out of a block of noise along the surface of a ball. km: size of the biggest bumps; mean 0, spread 1"""
+    la, lo = np.meshgrid(np.radians(90 - (np.arange(N * S) + .5) * 180 / (N * S)), np.radians((np.arange(M * S) + .5) * 360 / (M * S)), indexing='ij'); at = np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], 'f4') * 6371; r = np.random.default_rng(seed); a = 0
+    for i in range(n): a = a + map_coordinates(r.standard_normal((64, 64, 64)).astype('f4'), at / (km / 2 ** i) + 11.3 * i, order=1, mode='grid-wrap') / p ** i
+    return a / a.std()
+
+
 def soft(a):
     """Sea ice from the coarse grid: near the poles neighbours along a row are mixed over the same real width everywhere, so no bricks can be seen"""
     a = np.asarray(a, 'f4'); lat = np.abs(90 - (np.arange(CH) + .5) * 180 / CH); a = G(a, (1.3, 1.3)); f = np.fft.rfft(a, axis=1); k = np.arange(f.shape[1]); wide = 1.6 / np.maximum(np.cos(np.radians(lat)), .012)
@@ -69,7 +76,8 @@ def paint(w, month=6):
     gy, gx = np.gradient(Z); a = (gx + gy) / 260.; gy2, gx2 = np.gradient(G(Zs, 5)); b = (gx2 + gy2) / 120.; im *= np.clip(1 + .42 * np.tanh(a) + .30 * np.tanh(b), .42, 1.5)[..., None]
     # sea by depth
     d = np.clip(-Zs, 0, 7000); s = np.ones(im.shape, 'f4') * np.array((14, 36, 62), 'f4'); s = mix(s, (24, 58, 88), np.exp(-d / 2500)); s = mix(s, (52, 112, 128), np.exp(-d / 90) * .8); s *= (1 + .02 * n1 + np.clip(.10 * np.tanh((gx2 + gy2) / 300.), -.1, .1))[..., None]
-    if w.has('ice'): s = mix(s, (226, 234, 240), step(up(w.ice8() if isinstance(w, Part) else to_f(soft(w.get('ice')[8]))) + .04 * n2 + .02 * n3, .15, .42) * (.95 + .02 * n2))
+    i2, i3 = (n2, n3) if isinstance(w, Part) else (ball(2, 320), ball(3, 70, 3))                       # noise of the flat map would be drawn out like hair round the poles
+    if w.has('ice'): s = mix(s, (226, 234, 240), step(up(w.ice8() if isinstance(w, Part) else to_f(soft(w.get('ice')[8]))) + .04 * i2 + .02 * i3, .15, .42) * (.95 + .02 * i2))
     im = np.where(L[..., None], im, s); lk = more['lake'] if fine else None; lake = (G(half((lk == 1) | (lk == 2)), .6) > .42) & L if fine else up(G(land == 2, .6)) > .46; im[lake] = (30, 62, 84)
     if w.has('lake'): im = mix(im, (222, 214, 198), step(G(half(lk == 3), 1.1) + .05 * n3 if fine else up(G(w.get('lake') == 3, .9)), .25, .5))
     if fine: return Image.fromarray(np.clip(streams(im, w, more, lake | ~L), 0, 255).astype('u1'))
