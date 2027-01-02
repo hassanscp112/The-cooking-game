@@ -13,7 +13,9 @@ global uniform vec3 wood_down;                                 // and what comes
 global uniform vec3 wood_air;                                  // what far things turn into
 global uniform vec3 wood_glow;                                 // the air towards the sun
 global uniform vec3 wood_white;                                // the mist
-global uniform vec4 wood_haze;                                 // after how many metres two thirds are haze, how blind the eye is for colour, nothing, how open the roof is
+global uniform vec4 wood_rim;                                  // the sky's rim, where the farthest land ends; how much haze a metre of free air has
+global uniform vec4 wood_west;                                 // the same under the sun; how much more of it lies down in the valleys
+global uniform vec4 wood_haze;                                 // after how many metres two thirds are haze, how blind the eye is for colour, how far the eye is out of the wood, how open the roof is
 global uniform vec4 wood_mist;                                 // how thick the mist is (a metre of it), how high it stands over a hollow's floor, where its top lies at the eye, how soft the top is
 global uniform vec4 wood_cloud;                                // how far the clouds have gone (x, z), how much of the sky they cover, how dark their shade is
 global uniform vec4 wood_wet;                                  // how wet everything is, rain that falls, wind, the time for the wind
@@ -139,27 +141,55 @@ float mist_top(vec2 xz) {
 }
 
 /// the mist between eye and place, in metres of full mist. It lies flat as a lake in each hollow, so the two ends are enough to know all of the way
-float mist_between(float eye_over, float at_over, float d) {
-	float s = wood_mist.w;
+float mist_between(float eye_over, float at_over, float d, float s) {
 	vec2 h = vec2(eye_over, at_over) / s;
 	vec2 f = min(h, vec2(0.0)) - log(1.0 + exp(-min(abs(h), vec2(30.0))));
 	float w = h.y - h.x;
 	return d * clamp(abs(w) > 0.02 ? (f.y - f.x) / w : 1.0 / (1.0 + exp(clamp(h.x, -30.0, 30.0))), 0.0, 1.0);
 }
 
+/// The air over the crowns, for miles, seen from a hill. Blue light goes first, so a near ridge turns bluish, and the farthest is as pale as the sky behind it. Haze lies
+/// thicker down in the valleys, so every ridge stands out from the one behind it; and on a morning with mist they are lakes of white
+vec4 far_to(vec3 at, vec3 eye) {
+	vec3 to = at - eye;
+	float d = length(to);
+	vec2 flat_ = normalize(to.xz + vec2(1e-4));
+	float side = dot(flat_, normalize(wood_sun_to.xz + vec2(1e-5))) * 0.5 + 0.5;
+	vec3 rim = mix(wood_rim.rgb, wood_west.rgb, side * side * side);
+	vec2 h = exp(-max(vec2(eye.y, at.y), vec2(0.0)) / 70.0);      // 70 m up there is a third of what lies at the sea
+	float w = at.y - eye.y;
+	float low = abs(w) > 1.0 ? abs(70.0 * (h.x - h.y) / w) : h.x;
+	vec3 left = exp(-d * (wood_rim.a + wood_west.a * low) * mix(vec3(1.0), vec3(0.84, 1.0, 1.26), 0.35 + 0.65 * min(wood_sun.g * 0.4, 1.0)));      // under a grey sky it is grey
+	float all = 1.0 - left.g;
+	vec3 c = rim * (1.0 - left) / max(all, 0.0001);
+	if (wood_mist.x > 0.0002) {
+		// from above only what stands over the crowns is seen of it, a thin white that fills the low ground between two ridges
+		float free = exp(-wood_mist.x * 0.55 * mist_between(eye.y - wood_mist.z - 11.0, at.y - mist_top(at.xz) - 11.0, d, 9.0));
+		float more = 1.0 - (1.0 - all) * free;
+		c = (c * all * free + (wood_white * 1.25 + wood_glow * 0.9 * pow(side, 6.0)) * (1.0 - free)) / max(more, 0.0001);
+		all = more;
+	}
+	return vec4(c, all);
+}
+
 /// the air between the eye and a place: its colour, and how much of it
 vec4 air_to(vec3 at, vec3 eye) {
+	if (wood_haze.z > 0.999) {
+		return far_to(at, eye);
+	}
 	vec3 to = at - eye;
 	float d = length(to);
 	float s = max(dot(to / max(d, 0.001), wood_sun_to), 0.0);
 	float clear = exp(-pow(d / wood_haze.x, 1.1));
 	vec3 c = wood_air + wood_glow * s * s * s;
 	if (wood_mist.x < 0.0002) {
-		return vec4(c, 1.0 - clear);
+		vec4 near = vec4(c, 1.0 - clear);
+		return wood_haze.z > 0.001 ? mix(near, far_to(at, eye), wood_haze.z) : near;
 	}
-	float free = exp(-wood_mist.x * mist_between(eye.y - wood_mist.z, at.y - mist_top(at.xz), d));
+	float free = exp(-wood_mist.x * mist_between(eye.y - wood_mist.z, at.y - mist_top(at.xz), d, wood_mist.w));
 	float all = 1.0 - clear * free;
-	return vec4((c * (1.0 - clear) * free + (wood_white + wood_glow * 0.9 * s * s * s * s) * (1.0 - free)) / max(all, 0.0001), all);
+	vec4 near = vec4((c * (1.0 - clear) * free + (wood_white + wood_glow * 0.9 * s * s * s * s) * (1.0 - free)) / max(all, 0.0001), all);
+	return wood_haze.z > 0.001 ? mix(near, far_to(at, eye), wood_haze.z) : near;
 }
 
 /// rain makes things darker and a little shiny, moss only greener

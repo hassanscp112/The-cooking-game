@@ -392,7 +392,17 @@ func show_hour() -> void:
 	# the air: clear by day; damp, rain and real fog take the far trunks away
 	var near := near_air * lerpf(1.0, 0.62, clampf(float(w.rain) * 1.3, 0.0, 1.0)) * lerpf(1.0, 0.80, closed) * lerpf(1.0, 0.13, fog)
 	var thin := lerpf(1.0 / near, 1.0 / (far_air * lerpf(1.0, 0.3, maxf(closed, dark)) * lerpf(1.0, 0.02, fog)), clear_eye)
-	g.global_shader_parameter_set("wood_haze", Vector4(1.0 / thin, c.blind, 0, roof))
+	g.global_shader_parameter_set("wood_haze", Vector4(1.0 / thin, c.blind, clear_eye, roof))
+	# and over the crowns. The land is small and round, from a hill of 100 m it ends after 4 to 5 km: there two thirds are haze on a clear day,
+	# more in the damp of the morning and under cloud, nearly all in rain
+	var hang := maxf(closed, dark)
+	var end: Vector3 = c.dim.lerp(c.rim, 0.6) * lerpf(1.0, 0.5, dark)
+	var edge: Vector3 = c.rim.lerp(end, hang)
+	var warm: Vector3 = c.rim.lerp(c.west, smoothstep(0.62, 0.05, sun_to.y)).lerp(end, hang)
+	var early := smoothstep(-6.0, 2.0, height) * smoothstep(30.0, 8.0, height)
+	var more := 1.0 + 1.2 * closed + 2.0 * float(w.rain) + 60.0 * fog
+	g.global_shader_parameter_set("wood_rim", Vector4(edge.x, edge.y, edge.z, more / 6500.0))
+	g.global_shader_parameter_set("wood_west", Vector4(warm.x, warm.y, warm.z, more * lerpf(1.0, 2.2, early) / 4600.0))
 	var mist: float = w.mist
 	var tall := lerpf(1.2, 4.2, mist)
 	g.global_shader_parameter_set("wood_mist", Vector4(0.060 * mist, tall, _hollow(Vector2(_at.x, _at.z)) + tall, 0.35 + 0.45 * tall * 0.5))

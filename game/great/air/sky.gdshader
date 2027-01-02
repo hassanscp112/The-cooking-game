@@ -86,19 +86,21 @@ void fragment() {
 		float shuffle = (noise_dot(FRAGCOORD.xy * 0.5) + float((dot_.x & 1) + 2 * (dot_.y & 1))) * 0.25;
 		float free = 1.0;
 		vec3 sum = vec3(0.0);
-		float far = exp(-wood_drops.w / d / 26000.0);              // the far ones drown in the rim
-		for (int i = 0; i < 7; i++) {
-			float h = (float(i) + shuffle) / 7.0;
+		float far = exp(-wood_drops.w / d / mix(26000.0, 42000.0, wood_haze.z));              // the far ones drown in the rim
+		int steps = int(mix(7.0, mix(22.0, 9.0, smoothstep(0.08, 0.6, up)), wood_haze.z));      // through the gaps of the roof nobody sees more than seven; over a hill the far ones would be combed
+		for (int i = 0; i < steps && free > 0.03; i++) {
+			float h = (float(i) + shuffle) / float(steps);
 			vec2 p = CAMERA_POSITION_WORLD.xz + way.xz / d * (wood_drops.w + h * tall);
-			float bulge = textureLod(wood_sky, (p + wood_cloud.xy + vec2(h * 310.0, h * -470.0)) / 2600.0, 0.0).g;      // other bulges at every height, or their walls are streaks
+			float bulge = textureLod(wood_sky, (p + wood_cloud.xy + vec2(h * 310.0, h * -470.0) * (1.0 + 0.9 * wood_haze.z)) / 2600.0, 2.6 * wood_haze.z).g;      // other bulges at every height, or their walls are streaks
 			float n = heap_at(p, much) - h * h * 0.34 - (1.0 - bulge) * (0.05 + 0.17 * h);
 			if (n > 0.0) {
 				float thick = clamp(n * 9.0, 0.0, 1.0);
+				float a = thick * 0.85;
 				float behind = heap_at(p + to.xz / max(to.y, 0.25) * 260.0, much) - 0.1 * h;      // what lies between it and the sun
 				float bright = clamp(0.28 + 0.75 * h + 0.9 * exp(-max(behind, 0.0) * 9.0) - 0.55 * smoothstep(0.02, 0.30, n) * (1.0 - h), 0.0, 1.0);
 				bright = mix(bright, 1.0, 0.5 * pow(s, 8.0) * (1.0 - thick));      // thin edges before the sun glow
 				vec3 c = mix(dim * mix(1.0, 0.36, state.w), lit * mix(1.0, 0.46, state.w), bright * bright * (3.0 - 2.0 * bright));
-				float a = thick * 0.85;
+				a = steps > 7 ? 1.0 - pow(1.0 - a, 7.0 / float(steps)) : a;
 				sum += free * a * c;
 				free *= 1.0 - a;
 			}
