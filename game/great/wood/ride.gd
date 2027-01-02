@@ -61,6 +61,14 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	if GreatWood.found() == null:                              # somebody took the program along without the file beside it
+		text.text = "wood_maker.dll is missing.\n\nThis forest needs both files in the same folder:\n" + OS.get_executable_path().get_file() + "\nwood_maker.dll"
+		text.position = Vector2(60, 60)
+		text.add_theme_font_size_override("font_size", 28)
+		add_child(text)
+		for f: Callable in [set_process, set_process_input, set_process_unhandled_input]:
+			f.call(false)
+		return
 	var g := Ground.new()
 	g.wood = great
 	mount.land = g

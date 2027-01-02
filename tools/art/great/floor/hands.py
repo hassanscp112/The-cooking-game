@@ -18,8 +18,10 @@ def move(x, y, n=10):
     time.sleep(5)
 def step(name, do):
     a = grab(); do(); b = grab(); b.save(f"{out}/{name}.png"); print("%-34s picture changed by %5.1f" % (name, far(a, b)), flush=True)
+def window(): return next((c for c in root.query_tree().children if c.get_attributes().map_state == X.IsViewable and c.get_geometry().width > 100), None)
 for i in range(60):                                          # until the forest stands there
-    time.sleep(1)
+    time.sleep(1); w = window()
+    if w and i % 4 == 2: w.set_input_focus(X.RevertToParent, X.CurrentTime); d.sync()      # there is nobody here who gives a new window the keys
     if np.asarray(grab(), float)[H * 5 // 18:].mean() > 25: break
 time.sleep(5); print("there after", i, "s"); grab().save(out + "/a_start.png")
 step("b_nothing_done", lambda: time.sleep(5))
@@ -32,7 +34,7 @@ if len(sys.argv) > 3:
 def busy(secs=6):
     def used(): a = open(f"/proc/{g.pid}/stat").read().rsplit(")", 1)[1].split(); return int(a[11]) + int(a[12])
     a = used(); time.sleep(secs); return (used() - a) / secs
-w = next(c for c in root.query_tree().children if c.get_attributes().map_state == X.IsViewable and c.get_geometry().width > 100)
+w = window()
 w.set_input_focus(X.RevertToParent, X.CurrentTime); d.sync(); time.sleep(4); b = busy()
 d.set_input_focus(X.NONE, X.RevertToNone, X.CurrentTime); d.sync(); time.sleep(8); r = busy(); print("rests behind another window: %d %% of a core, before %d %%   %s" % (r, b, "ok" if r < 20 < b else "WRONG"), flush=True)
 xtest.fake_input(d, X.MotionNotify, x=W // 2, y=H // 2); xtest.fake_input(d, X.ButtonPress, 1); d.sync(); time.sleep(.4); xtest.fake_input(d, X.ButtonRelease, 1); d.sync(); w.set_input_focus(X.RevertToParent, X.CurrentTime); d.sync(); time.sleep(5)
