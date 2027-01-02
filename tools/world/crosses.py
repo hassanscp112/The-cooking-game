@@ -4,7 +4,7 @@
     python3 crosses.py test                  hides 80 crosses in seas and on coasts and tells how many it finds
 In a program: finds = crosses.look(World('world16')); each is a dict: what, score 0 to 1, row, col (grid f), arm (cells of grid f), view ('map': as the flat map of the game shows it, 'globe': as the globe does)
 
-What it looks at: land, sea, lakes, ice, ranges, every kind of land (biome) and groups of them on the 20 km grid; coast, lakes and meeting rivers on the 5 km ground. Arms from 1.5 cells to 110 (a continent).
+What it looks at: land, sea, lakes, ice, ranges, every kind of land (biome), groups of them, our own lands (kind), rock and soil on the 20 km grid; coast, lakes and meeting rivers on the 5 km ground. Arms from 1.5 cells to 110 (a continent).
 How: from every spot in the middle of something it looks along a ring of 72 directions. Four separate arms that reach the ring, about a quarter turn apart and with open gaps between them, are a find. Shapes are smoothed a little at every size, and gaps
 between islands are bridged, so that ragged or broken crosses count as well. Patches of a few cells are looked at cell by cell (no_cross.py). It gives ten false alarms rather than miss one: a person or Claude has to look at the sheets and decide. Score .7 and more first."""
 import os, sys
@@ -18,6 +18,7 @@ K = 72                                                  # directions of the ring
 ARMS = (2.3, 3, 4.2, 6, 8.5, 12, 17, 24, 34, 48, 68, 96)     # cells
 LEAST = .4                                              # fainter finds are not told
 WRAP = dict(mode=('nearest', 'wrap'))
+CODES = ('above', 'rock:', 'soil:', 'kind:')
 GROUPS = {'woods': (1, 2, 3, 4, 5, 6, 14), 'dry land': (12, 13), 'grass': (7, 8, 9, 10), 'cold land': (11, 15)}
 
 
@@ -106,13 +107,16 @@ def maps(w):
         b = np.asarray(w.get('biome')); see |= {n: np.isin(b, g) & (land > 0) for n, g in GROUPS.items()}
         from steps.s8_life import BIOMES
         see |= {(v if isinstance(v, str) else v[0]): b == k for k, v in BIOMES.items()}
+    from steps.s2_mountains import NAMES; from steps.s7_kinds import SOILS; from steps.s8_kinds import KINDS
+    for layer, names in (('rock', NAMES), ('soil', SOILS), ('kind', KINDS)):
+        if w.has(layer): a = np.asarray(w.get(layer)); see |= {f'{layer}: {v if isinstance(v, str) else v[layer == 'soil']}': (a == k) & (land > 0) for k, v in names.items() if (a == k).any()}
     p = w._where('fine_more', '.npz'); more = dict(np.load(p)) if p else {}
     return see, ({'small land': ~more['sea'].astype(bool), 'small water': more['sea'].astype(bool), 'small lake': more['lake'] % 3 > 0} if 'sea' in more else {}), more
 
 
 def look(w, tell=print):
     see, fine, more = maps(w); out = []
-    for n, m in see.items(): out += [dict(what=n, score=a, row=round(r, 1), col=round(c, 1), arm=s, view=v) for a, r, c, s, v in find(m, bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .7 if n.startswith('above') else .55)]
+    for n, m in see.items(): out += [dict(what=n, score=a, row=round(r, 1), col=round(c, 1), arm=s, view=v) for a, r, c, s, v in find(m, *((ARMS[:8], ('map',)) if n.startswith(CODES[1:]) else (ARMS, ('map', 'globe'))), bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .7 if n.startswith(CODES) else .55)]
     for n, m in fine.items(): out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view=v) for a, r, c, s, v in find(m, (3, 4, 6, 9), bridge=n != 'small water')]
     out += [dict(what=n, score=a, row=r, col=c, arm=s, view='map') for n, m in see.items() for a, r, c, s in tiny(m)]
     out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='map') for n, m in fine.items() for a, r, c, s in tiny(m)]
