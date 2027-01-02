@@ -7,7 +7,7 @@ In a program: finds = crosses.look(World('world16')); each is a dict: what, scor
 What it looks at: land, sea, lakes, ice, ranges, every kind of land (biome), groups of them, our own lands (kind), rock and soil on the 20 km grid; coast, lakes and meeting rivers on the 5 km ground. Arms from 1.5 cells to 110 (a continent).
 How: from every spot in the middle of something it looks along a ring of 72 directions. Four separate arms that reach the ring, about a quarter turn apart and with open gaps between them, are a find. Shapes are smoothed a little at every size, and gaps
 between islands are bridged, so that ragged or broken crosses count as well. Patches of a few cells are looked at cell by cell (no_cross.py). It gives ten false alarms rather than miss one: a person or Claude has to look at the sheets and decide. Score .7 and more first."""
-import os, sys
+import multiprocessing, os, sys
 import numpy as np
 from scipy.ndimage import binary_closing, distance_transform_edt, gaussian_filter, label, map_coordinates, maximum_filter, zoom
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -114,12 +114,21 @@ def maps(w):
     return see, ({'small land': ~more['sea'].astype(bool), 'small water': more['sea'].astype(bool), 'small lake': more['lake'] % 3 > 0} if 'sea' in more else {}), more
 
 
+_MAPS = {}
+
+
+def _one(key):
+    """all finds in one map"""
+    small, n = key; m = _MAPS[key]
+    if small: big = [(a, round((r + .5) / 4 - .5, 2), round((c + .5) / 4 - .5, 2), s / 4, v) for a, r, c, s, v in find(m, (3, 4, 6, 9), bridge=n != 'small water') + [(*o, 'map') for o in tiny(m)]]
+    else: big = [(a, round(r, 1), round(c, 1), s, v) for a, r, c, s, v in find(m, *((ARMS[:8], ('map',)) if n.startswith(CODES[1:]) else (ARMS, ('map', 'globe'))), bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .7 if n.startswith(CODES) else .55) + [(*o, 'map') for o in tiny(m)]]
+    return [dict(what=n, score=a, row=r, col=c, arm=s, view=v) for a, r, c, s, v in big]
+
+
 def look(w, tell=print):
-    see, fine, more = maps(w); out = []
-    for n, m in see.items(): out += [dict(what=n, score=a, row=round(r, 1), col=round(c, 1), arm=s, view=v) for a, r, c, s, v in find(m, *((ARMS[:8], ('map',)) if n.startswith(CODES[1:]) else (ARMS, ('map', 'globe'))), bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .7 if n.startswith(CODES) else .55)]
-    for n, m in fine.items(): out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view=v) for a, r, c, s, v in find(m, (3, 4, 6, 9), bridge=n != 'small water')]
-    out += [dict(what=n, score=a, row=r, col=c, arm=s, view='map') for n, m in see.items() for a, r, c, s in tiny(m)]
-    out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='map') for n, m in fine.items() for a, r, c, s in tiny(m)]
+    see, fine, more = maps(w); _MAPS.clear(); _MAPS.update({(0, n): m for n, m in see.items()} | {(1, n): m for n, m in fine.items()}); out = []
+    with multiprocessing.get_context('fork').Pool(min(4, os.cpu_count())) as p:
+        for a in p.imap_unordered(_one, sorted(_MAPS, key=lambda k: -k[0]), chunksize=1): out += a
     if 'q' in more: out += [dict(what='rivers', score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='map') for a, r, c, s in rivers(more)[:40]]
     out.sort(key=lambda o: -o['score']); keep = []
     for o in out:
