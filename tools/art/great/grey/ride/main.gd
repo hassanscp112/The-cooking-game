@@ -42,6 +42,7 @@ var _line := Label.new()
 var _say := Label.new()
 var _count := Label.new()
 var _help := Label.new()
+var map := preload("res://map.gd").new()
 var _said := 0.0
 var _whoa := false
 var _bob := 0.0
@@ -56,9 +57,13 @@ var _card := 0.0                                              # milliseconds the
 var _cards := {}                                              # and the most of it on the way from each place
 var _cull := 0.0
 var _shake := Vector2.ZERO
+var resting := false
+var _trust := true                                            # the window says truly whether it is in front
+var _here_at := 0                                             # when the window last was in front, in milliseconds
 
 
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_words()
 	_tell("One moment, the land is being laid out ...", 99.0)
 	await get_tree().process_frame
@@ -75,7 +80,8 @@ func _ready() -> void:
 		places[k][1] = _widest(places[k][0])
 	_light(1.0)
 	jump(0, false)
-	_tell("The first forest, in grey. W rides, A and D turn, Shift gallops. H shows all keys.", 9.0)
+	map.lay(self)
+	_tell("The first forest, in grey\nW rides, A and D turn\nMouse looks around, Shift gallops\nM shows the big map, H all keys", 9.0)
 	var a := OS.get_cmdline_user_args()
 	if a.has("test"):
 		var t: Node = load("res://test.gd").new()
@@ -83,8 +89,9 @@ func _ready() -> void:
 		t.args = a.slice(a.find("test") + 1)
 		add_child(t)
 	else:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		Engine.max_fps = _pace()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _to(a: Vector2, b: Vector2) -> float:
@@ -301,7 +308,8 @@ func _words() -> void:
 	var box := CanvasLayer.new()
 	box.layer = 5
 	add_child(box)
-	for l: Array in [[_line, 30, PRESET_BOTTOM_LEFT, 0], [_say, 36, PRESET_TOP_WIDE, 1], [_count, 22, PRESET_TOP_RIGHT, 2], [_help, 30, PRESET_CENTER, 1]]:
+	box.add_child(map)
+	for l: Array in [[_line, 30, PRESET_BOTTOM_LEFT, 0], [_say, 36, PRESET_TOP_WIDE, 1], [_count, 22, PRESET_TOP_LEFT, 0], [_help, 30, PRESET_CENTER, 1]]:
 		var n: Label = l[0]
 		n.add_theme_font_override("font", font)
 		n.set_meta("big", l[1])
@@ -312,7 +320,7 @@ func _words() -> void:
 		n.grow_horizontal = Control.GROW_DIRECTION_BEGIN if l[3] == 2 else (Control.GROW_DIRECTION_BOTH if l[2] == PRESET_CENTER else Control.GROW_DIRECTION_END)
 		n.grow_vertical = Control.GROW_DIRECTION_BEGIN if l[2] == PRESET_BOTTOM_LEFT else (Control.GROW_DIRECTION_BOTH if l[2] == PRESET_CENTER else Control.GROW_DIRECTION_END)
 		box.add_child(n)
-	_help.text = "W A S D   ride or walk\nShift   gallop or run\nE   get down, get up\n1 2 3 4 5 6   camp, village, hill, sea bay, north coast, deep wood\nL   morning, noon, evening\nT   trees away and back\nP   other picture\nEsc   leave"
+	_help.text = "W A S D   ride or walk\nMouse   look around\nShift   gallop or run\nE   get down, get up\n1 2 3 4 5 6   camp, village, hill, sea bay, north coast, deep wood\nM   big map\nL   morning, noon, evening\nT   trees away and back\nP   other picture\nEsc   leave"
 	_help.visible = false
 	get_viewport().size_changed.connect(_fit)
 	_fit()
@@ -326,7 +334,7 @@ func _fit() -> void:
 	_line.offset_left = 22 * k
 	_line.offset_bottom = -12 * k
 	_say.offset_top = 64 * k
-	_count.offset_right = -14 * k
+	_count.offset_left = 14 * k
 	_count.offset_top = 8 * k
 
 
@@ -337,8 +345,13 @@ func _tell(t: String, secs := 4.0) -> void:
 
 # ------------------------------------------------------------------ keys
 
-func _unhandled_input(e: InputEvent) -> void:
+## _input, not _unhandled_input: this node is a Control over the whole window, and such a one keeps every movement of the mouse for itself
+func _input(e: InputEvent) -> void:
 	if land == null or auto.is_valid():
+		return
+	if resting and (e is InputEventMouseButton or e is InputEventKey) and e.pressed:      # whoever clicks is here, whatever the window says about itself
+		_trust = false
+		_rest(false)
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw = wrapf(yaw - e.relative.x * 0.0022, -PI, PI)
@@ -360,8 +373,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k == KEY_P:
 			screen.choose((screen.look + 1) % 3, false)
 			_tell(screen.LOOKS[screen.look].title)
+		elif k == KEY_M:
+			map.big = not map.big
+			_help.visible = false
 		elif k == KEY_H or k == KEY_F1:
 			_help.visible = not _help.visible
+			map.big = false
+		elif k == KEY_ESCAPE and map.big:
+			map.big = false
 		elif k == KEY_ESCAPE:
 			if _quit_t > 0.0:
 				_speed_file()
@@ -375,6 +394,58 @@ func _unhandled_input(e: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and land:
 		_speed_file()
+
+
+## Put away what the game's own code keeps outside the tree (the cart's model), or the engine trips on it while it closes: an access violation on Windows, every time
+func _exit_tree() -> void:
+	Paint.forget()
+
+
+## Minimized or behind another window nothing is drawn, nothing moves and nothing sounds: the card rests. Asked every time instead of waiting for a message, and a click or a key wakes it too, so that it can never stay asleep
+func _rests() -> bool:
+	if auto.is_valid() or OS.get_cmdline_user_args().has("test") or DisplayServer.get_name() == "headless":
+		return false
+	var now := Time.get_ticks_msec()
+	var front := get_window().has_focus() and get_window().mode != Window.MODE_MINIMIZED
+	_trust = _trust or front
+	if front or not _trust or _here_at == 0:
+		_here_at = now
+	if resting and _here_at == now:
+		_rest(false)
+	elif not resting and now - _here_at > 400:
+		_rest(true)
+	return resting
+
+
+## A little more than the screen can show: where the driver has V-sync switched off, the card would else draw as many as it can
+func _pace() -> int:
+	var s := DisplayServer.screen_get_refresh_rate()
+	return ceili(s) + 10 if s > 20.0 else 0
+
+
+func _rest(on: bool) -> void:
+	resting = on
+	_tick = 0
+	AudioServer.set_bus_mute(0, on)
+	_wind.stream_paused = on
+	Engine.max_fps = 10 if on else _pace()
+	if on:
+		_speed_file()
+		_tell("Resting. Click here to ride on", 99.0)
+		_say.modulate.a = 1.0
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		screen.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		for k in 3:                                              # the words are still drawn, over the last picture
+			await get_tree().process_frame
+		if resting:
+			RenderingServer.render_loop_enabled = false
+	else:
+		RenderingServer.render_loop_enabled = true
+		screen.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_said = 0.0
+		_say.modulate.a = 0.0
+		if _quit_t <= 0.0:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _keys() -> Vector2:
@@ -471,6 +542,8 @@ func _lead(_dt: float) -> void:
 func _process(dt: float) -> void:
 	if land == null or not horse.bones or places.is_empty():
 		return
+	if _rests():
+		return
 	_log(dt)
 	dt = minf(dt, 0.05)
 	var keys := _keys()
@@ -509,7 +582,7 @@ func _process(dt: float) -> void:
 	if _quit_t <= 0.0 and _quit_t + dt > 0.0:
 		_help.visible = false
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_say.modulate.a = clampf(_said * 2.0, 0.0, 1.0)
+	_say.modulate.a = 0.0 if map.big else clampf(_said * 2.0, 0.0, 1.0)      # not over the names on the map
 	_line.text = "From %s: %d:%02d, %s m" % [_low(last), int(gone) / 60, int(gone) % 60, _thousands(ridden)]
 
 

@@ -4,6 +4,7 @@ extends Node
 ##   spots              200 places on foot, 80 on the horse: does anybody fall through, hang, stand in a tree or in a wall?
 ##   pops DIR X Z YAW    what changes in a still picture while the land is drawn for somebody galloping by, two pictures 1/60 s apart each time: see tools/world_test/pops.py
 ##   keys               every key once, and riding over each edge of the land
+##   memory N           N jumps and short gallops: does anything grow? What the whole program holds is seen from outside (ps)
 ##   film DIR FROM TO    the film of one minute, pictures FROM to TO of it (30 a second), so that several can be taken at once
 ##   shot FILE.json     pictures: [{file, at: [x, z], yaw, pitch, high (over the ground), hour, trees, foot (walk, no horse), size}]
 var main: Node
@@ -38,6 +39,8 @@ func _shots() -> void:
 		main.trees = s.get("trees", true)
 		main.view.still = true
 		main._say.visible = false
+		main.map.visible = s.get("map", 0) > 0                     # 1: the small map, 2: the big one
+		main.map.big = s.get("map", 0) > 1
 		main.horse.visible = not s.has("high")
 		if s.has("foot"):                                        # beside the horse: how far back, how far to its right
 			var b := Basis(Vector3.UP, main.mount.yaw)
@@ -175,6 +178,7 @@ func pops() -> void:
 	main._say.visible = false
 	main._line.visible = false
 	main._count.visible = false
+	main.map.visible = false
 	main.horse.visible = false
 	main.screen.look = 0
 	main.screen._strong = false
@@ -199,6 +203,21 @@ func pops() -> void:
 
 ## what the film shows: [seconds, what happens]
 const FILM := [[9.0, "camp"], [9.0, "gallop"], [9.0, "bridge"], [8.0, "village"], [9.0, "hill"], [8.0, "north"], [8.0, "bare"]]
+
+
+
+## The same six places again and again: after the first round nothing may grow any more
+func memory() -> void:
+	var s := {t = 0}
+	main.auto = func() -> Array: return [Vector2(0.25 * sin(s.t * 0.05), -1.0), true]
+	for n in int(args[1]):
+		main.jump(n % 6, false)
+		for k in (12 if DisplayServer.get_name() == "headless" else 3):
+			s.t += 1
+			await get_tree().process_frame
+		if n % 6 == 5:
+			print("MEMORY round %d: %d things, %d nodes, %d left over, %d resources, own %.1f MB, pictures %.1f MB, shapes %.1f MB" % [n / 6 + 1, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), OS.get_static_memory_usage() / 1048576.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0])
+	get_tree().quit()
 
 
 func _starts(k: int) -> void:
