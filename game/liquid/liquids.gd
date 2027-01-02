@@ -947,17 +947,19 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 	else:
 		top.light(dt + slept)
 	var f := top.flow
-	var boil := boils(v) if f and ml > 200.0 else 0.0
+	var boil := boils(v) if f and (ml > 200.0 or ml > 20.0 and stands > ml + 200.0) else 0.0      # between rice and noodles it boils to the last spoonful
 	if f and HotIron.dry_part(b) < ml * 0.1:                 # hot oil only bubbles round what fries in it
 		boil = iron.in_oil(v)
 	elif f:
 		boil = maxf(boil, iron.wild(v))
+	var lid: bool = (boil > 0.01 or b.heat > 45.0) and kitchen.ask("shuts", v)
 	if boil > 0.01:
 		var slow := smoothstep(0.35, 0.8, b.thick())         # thick soup plops
-		sounds.keep("simmer", v.id, top.global_position, (0.25 + 0.5 * boil) * (1.0 - 0.8 * slow), 0.92 + 0.12 * boil)
-		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil * (1.0 - slow), 0.95)
-		sounds.keep("glop", v.id, top.global_position, 0.7 * boil * slow, 0.8)
-	if b.heat > 45.0:
+		var loud := 0.55 if lid else 1.0                     # under a lid it only mumbles
+		sounds.keep("simmer", v.id, top.global_position, (0.25 + 0.5 * boil) * (1.0 - 0.8 * slow) * loud, (0.92 + 0.12 * boil) * (0.84 if lid else 1.0))
+		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil * (1.0 - slow) * loud, 0.80 if lid else 0.95)
+		sounds.keep("glop", v.id, top.global_position, 0.7 * boil * slow * loud, 0.8)
+	if b.heat > 45.0 and not lid and not top.own_steam:      # a lid lets it out at its edge, see dolma/lid_talk.gd
 		var strong := smoothstep(45.0, 100.0, b.heat)
 		if f:                                                  # a pot that only stands there hot gives off a thin thread, rolling soup a cloud, resting oil next to nothing
 			strong *= lerpf(0.42 if HotIron.dry_part(b) >= ml * 0.1 else 0.10, 1.0, smoothstep(0.0, 0.4, boil))
@@ -982,7 +984,7 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 		top.alive = clampf(f.busy * 0.5 + boil * 0.8, 0.0, 1.0)
 	owed = minf(owed, 0.12)                                  # back in sight: it goes on from where it was
 	if f and (boil > 0.01 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0):
-		_bubbles_of(v).frame(top, f, shows(boil), f.shown, f.thick, owed)
+		_bubbles_of(v).frame(top, f, shows(boil), f.shown, maxf(f.thick, top.slow), owed)
 	top.boil = shows(boil)
 	top.show_brew(b, owed)
 	bits.swim(v, b, owed, boil)
@@ -1230,6 +1232,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var across: Vector3 = edge[2]
 	s.folds = b.folds()
 	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds), tops[v.id].murk if tops.has(v.id) else 340.0)      # tea lets the light through
+	s.mat.set_shader_parameter("chalk", smoothstep(0.72, 0.84, b.pure().b) * smoothstep(0.12, 0.42, b.cloud()))
 	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
 	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
 	var balls := _mostly_balls(b)

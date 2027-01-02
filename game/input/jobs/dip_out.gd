@@ -40,8 +40,11 @@ func _as_good_as_empty(l: Liquids, it: Item) -> bool:
 	return it.cargo.is_empty() and l.brews.has(it.id) and l.brews[it.id].amount() < Hollow.of(it).room * 0.06 and l.brews[it.id].pieces() == 0 and l.bits.of_things(it.id).is_empty()
 
 
-## Not everything can: a pan's handle would have to go through the side of the pot, and the fist round a glass right into the boiling soup
+## Not everything can: a pan's handle would have to go through the side of the pot, and the fist round a glass right into the boiling soup. And a flat plate
+## brings up nothing
 static func _no_way(it: Item) -> bool:
+	if Plates.is_one(it):
+		return true
 	var brim := Hollow.of(it).brim.x
 	return Grips.handle(it.card, Vector3(0, 0.05, 0)).has("cup") \
 			or it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar") and not g.has("mug") and maxf(Vector2(g.bar.x, g.bar.z).length(), Vector2(g.to.x, g.to.z).length()) > brim + 0.10)

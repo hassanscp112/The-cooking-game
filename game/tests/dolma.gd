@@ -8,7 +8,7 @@ var soup: Liquids
 
 
 func tests() -> Array[Callable]:
-	return [_rolling, _by_clicks, _in_one_go, _another_pinch, _onions, _vegetables, _chops, _into_the_palm, _walking_off, _pressing, _stove_door, _cooking_dolma, _burning, _washing, _onto_the_stove, _cooking_rice, _turning_rice, _turning_dolma, _sharing, _under_the_plate, _serving, _saffron, _late_friend, _with_a_finger]
+	return [_rolling, _by_clicks, _in_one_go, _another_pinch, _onions, _vegetables, _chops, _into_the_palm, _walking_off, _pressing, _stove_door, _cooking_dolma, _burning, _washing, _onto_the_stove, _cooking_rice, _sack_to_plate, _turning_rice, _turning_dolma, _sharing, _under_the_plate, _serving, _saffron, _late_friend, _with_a_finger]
 
 
 func find() -> void:
@@ -476,6 +476,139 @@ func _cooking_rice() -> void:
 	await wait(160.0)
 	Engine.time_scale = 1.0
 	check("and forgotten it burns", l.crust > 1.0, l.crust)
+
+
+func takes(x: float, z: float, it: Item, spot := Vector3(0, 0.02, 0)) -> bool:
+	await by(x, z, it, spot)
+	await click()
+	await wait(0.9)
+	return it in [f.hand().held, f.other().held]
+
+
+## out of the hands and back in its place: how it is put down is looked at in tests/put_back.gd
+func home(it: Item) -> void:
+	for h in c.hands:
+		if h.held == it:
+			k.release(h)
+	it.global_transform = it.home
+	it.linear_velocity = Vector3.ZERO
+
+
+## looks at a place on the table or the ground, x along the table
+func at_place(x: float, y: float, z: float) -> void:
+	var p := d.table.out(Vector2(x, z))
+	f.look_to(Vector3(p.x, y, p.y))
+	await wait(0.25)
+
+
+## The whole way as somebody goes it who only ever clicks, and holds the button still for water and for washing
+func _sack_to_plate() -> void:
+	await again()
+	var sack := thing("rice_sack")
+	var bowl := thing("wash_bowl")
+	var jar := thing("water_jar")
+	var pot := thing("wide_pot")
+	var lid := thing("cloth_lid")
+	check("the scoop", await takes(-0.60, -0.88, thing("scoop")), what())
+	for i in 2:
+		await by(-0.60, -0.88, sack, Vector3(0, 0.2, 0))
+		await click()
+		await wait(0.9)
+		await by(-0.20, -0.90, bowl, Vector3(0, 0.05, 0))
+		await click()
+		await wait(1.2)
+	check("two scoops lie in the bowl", g.ml(bowl) > 600.0, g.ml(bowl))
+	home(thing("scoop"))
+	for i in 2:
+		check("the water", await takes(0.20, -0.90, jar, Vector3(0, 0.1, 0)), what())
+		await by(0.10, -0.90, bowl, Vector3(0, 0.05, 0))
+		await press()
+		await wait(3.0)
+		await press(false)
+		await wait(0.3)
+		home(jar)
+		await wait(0.5)
+		await by(0.10, -0.90, bowl, Vector3(0, 0.05, 0))
+		await press()
+		await wait(2.4)
+		await press(false)
+		await wait(0.4)
+		check("the bowl of white water", await takes(0.10, -0.90, bowl, Vector3(0, 0.05, 0)), what())
+		await at_place(-0.3, 0.0, -1.5)
+		var had := g.ml(bowl)
+		await click()
+		await wait(1.6)
+		check("a click pours the water away and no rice", soup.brews.get(bowl.id) == null or soup.brews[bowl.id].amount() < 20.0 and g.ml(bowl) > had * 0.93, [soup.brews.get(bowl.id), had, g.ml(bowl)])
+		if i == 0:
+			home(bowl)
+			await wait(0.5)
+	check("two washes make it clean", g.lot(bowl).starch < 0.30, g.lot(bowl).starch)
+	await by(-0.20, -0.90, pot, Vector3(0, 0.06, 0))
+	var all := g.ml(bowl)
+	await click()
+	var longest := 0.0
+	var runs := 0.0
+	var before := all
+	for i in 160:
+		await wait(1.0 / 60.0)
+		longest = maxf(longest, before - g.ml(bowl))
+		runs += 1.0 / 60.0 if before - g.ml(bowl) > 1.0 else 0.0
+		before = g.ml(bowl)
+	check("it runs into the pot as a stream, not as one lump", runs > 0.7 and longest < 70.0, [runs, longest])
+	check("all of it, and nothing beside it", g.ml(pot) > all * 0.97, [all, g.ml(pot)])
+	home(bowl)
+	await takes(0.20, -0.90, jar, Vector3(0, 0.1, 0))
+	await by(-0.20, -0.90, pot, Vector3(0, 0.06, 0))
+	await press()
+	await wait(4.0)
+	await press(false)
+	await wait(0.3)
+	check("there is enough water on it", soup.brews.get(pot.id) != null and soup.brews[pot.id].amount() > 500.0, soup.brews.get(pot.id))
+	home(jar)
+	await wait(0.4)
+	check("the pot", await takes(-0.60, -0.88, pot, Vector3(0, 0.06, 0)), what())
+	var p := d.table.out(Vector2(-1.25, -0.80))
+	var fire := Vector3(d.STOVE.x, DolmaStation.SEAT, d.STOVE.y)
+	await stand(p.x, p.y, fire)
+	f.look_to(fire)
+	await wait(0.3)
+	await click()
+	await wait(1.0)
+	check("stands on the fire after one click", f.hand().held == null and Vector2(pot.global_position.x, pot.global_position.z).distance_to(d.STOVE) < 0.03, [what(), pot.global_position])
+	check("the lid, two steps from there", await takes(-1.25, -0.80, lid), what())
+	await by(-1.25, -0.80, pot, Vector3(0, 0.08, 0))
+	await click()
+	await wait(1.0)
+	check("and it is on the pot", d.shut(pot) if d.has_method("shut") else lid.global_position.y > pot.global_position.y + 0.1, lid.global_position - pot.global_position)
+	var l := g.lot(pot)
+	Engine.time_scale = 4.0
+	var t := 0.0
+	while l.done < 0.97 and t < 120.0:
+		await wait(1.0)
+		t += 1.0
+	Engine.time_scale = 1.0
+	check("it is done in about a minute, on the fire as it was", t > 20.0 and t < 80.0, t)
+	check("off comes the lid", await takes(-1.25, -0.80, lid, Vector3(0, 0.05, 0)), what())
+	home(lid)
+	await wait(0.3)
+	check("the turner", await takes(-0.60, -0.88, thing("turner")), what())
+	await by(-1.20, -0.85, pot, Vector3(0, 0.06, 0))
+	check("first it loosens the rice", f.job == "loosen", f.job)
+	await click()
+	await wait(1.8)
+	var plate := thing("plate", 3)
+	check("a plate in the other hand", await takes(0.80, -0.92, plate), what())
+	await by(-1.20, -0.85, pot, Vector3(0, 0.06, 0))
+	for i in 2:
+		check("it is loose: now it is lifted out", f.job == "scoop", f.job)
+		await click()
+		await wait(1.1)
+		check("the turner is full", g.ml(thing("turner")) > 100.0, g.ml(thing("turner")))
+		await click()
+		await wait(1.7)
+	check("and a good plate of rice it is", g.ml(plate) > 250.0 and g.lot(plate).done > 0.9, g.ml(plate))
+	var dish := Dish.of(k, plate)
+	check("whoever gets it says rice", dish != null and "rice" in str(dish.what), dish.what if dish else "")
 
 
 ## the tray in the hand, over the pot, round, a knock, and up

@@ -85,6 +85,11 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v if v else held
 
 
+## what lies on the blade goes onto the plate in your other hand
+func into(held: Item, v: Item, _ever: bool) -> bool:
+	return held.card.get("flips", false) and not held.cargo.is_empty() and Plates.is_one(v)
+
+
 func working_on(v: Item) -> bool:
 	return f.working() and _pan == v
 
@@ -169,6 +174,9 @@ func begin(on: Item, at: Vector3) -> void:
 	_under = []
 	if not f.hand().held.cargo.is_empty():
 		_state = LAY
+		if on == f.other().held:                               # the plate in your other hand
+			_pan = on
+			_spot = at
 		return
 	_aim(on, at)
 	_on = _want

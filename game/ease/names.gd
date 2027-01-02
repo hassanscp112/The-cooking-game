@@ -17,7 +17,7 @@ const OTHER := {
 	used_helmet = "Old helmet", used_hood = "Old hood", patty = "Burger", ribbons = "Noodles", shaped_dough = "Dough", soft_egg = "Egg",
 	spit_wheel = "Spit wheel", tower_wheel = "Spit wheel", tannour_cushion = "Bread cushion", tannour_hook = "Bread hook",
 	pan_turner = "Turner", pepper_bowl = "Black pepper", turmeric_bowl = "Turmeric", sumac_bowl = "Sumac",
-	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Cloth", dish = "Dish", tray = "Tray", mince = "Minced meat",
+	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Pot lid", dish = "Dish", tray = "Tray", mince = "Minced meat",
 	pepper = "Pepper", sheep = "Lamb", falafel_mould = "Falafel mould", stone_mortar = "Mortar", stone_pestle = "Pestle", small_rice_sack = "Rice sack",
 	sack_scoop = "Scoop", kebab = "Kebab", saffron_cup = "Saffron", pomegranate_rind = "Rind", meat = "Beef",
 }
@@ -31,7 +31,7 @@ const GIFTS := {
 	masgouf = "Fish grill", roast = "Roasting spit", oven = "Pizza oven", bigpot = "Big copper pot", shawarma = "Shawarma spit", ramen = "Noodle bowls", burger = "Burger iron",
 	sheep = "Meat cart",
 	bread = "Bread", blades = "Kitchen knives", tray = "Carrying tray", jug = "Jug and two bowls", coals = "Pot with coals", baskets = "Gathering baskets", cream = "Jug of cream",
-	second_board = "Table with a board", second_pot = "Table with a pot", rods = "Fishing rods", saws = "Saws", barrow = "Wheelbarrow", catdish = "Cats' dish", saddle = "Saddle with baskets",
+	second_board = "Table with a board", second_pot = "Table with a pot", rods = "Fishing rods", saws = "Saws", barrow = "Wheelbarrow", catdish = "Cats' dish", plates = "Six plates", saddle = "Saddle with baskets",
 }
 
 
@@ -49,6 +49,11 @@ static func of(it: Item) -> String:
 ## how far meat and fish are inside, as soon as a fire has seen them: "raw inside", "pink inside", "done" ... Else nobody can know before the first cut.
 ## Of a whole animal that hasn't been taken apart: the part that needs longest
 static func inside(it: Item) -> String:
+	if it and it.kitchen:                                    # rice in its pot, and what one smells through a lid: Grains and DolmaStation know
+		for p in it.kitchen.parts:
+			var t: String = p.tells(it) if p.has_method("tells") else ""
+			if t:
+				return t
 	var m := Morsels.at(it.kitchen) if it and it.kitchen else null
 	if m == null:
 		return ""

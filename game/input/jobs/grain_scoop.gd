@@ -15,6 +15,7 @@ var _lean := 0.0
 var _deep := 0.0
 var _t := 0.0
 var _own := 0.0                  # what is left of the stroke that goes by itself, seconds
+var _longer := 0.0               # and so much longer at most, if it isn't full by then
 var _due := 0.0                  # millilitres it should have by now and hasn't told yet
 var _wait := 0.0
 var _heard := 0.0
@@ -38,10 +39,26 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	if Grains.inside(held).is_empty() or held.card.has("two"):
 		return null
+	for h in f.cook.hands:                                   # a plate in one hand and the turner in the other: then it is the turner that goes into the pot
+		if h.held and h.held != held and h.held.card.has("scoops") and not held.card.has("scoops"):
+			return null
 	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
 	if v == null or v == held or v.holders or v.round_part() < held.round_part() * 1.2 or _g.ml(v) < 25.0:
 		return null
-	return v if _g.ml(held) < _g.room(held) * 0.30 else null
+	if held.card.get("turns", false) and _sets(_g, v):        # rice that has set is loosened first, see grain_turn.gd
+		return null
+	return v if _g.ml(held) < _full(held, v) * 0.30 else null
+
+
+func _full(held: Item, v: Item) -> float:
+	var l := _g.lot(v)
+	return _g.room(held, l.done if l else 0.0)
+
+
+## cooked rice that is still one block in its pot
+static func _sets(g: Grains, v: Item) -> bool:
+	var l := g.lot(v)
+	return l != null and l.done > 0.5 and l.stands < 0.05 and v.card.get("packs", false) and l.set_hard()
 
 
 func help() -> Item:
@@ -70,9 +87,12 @@ func _room() -> float:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var it := f.hand().held
 	_t += dt
-	var full := clampf(_g.ml(it) / (_g.room(it) * 0.80), 0.0, 1.0)
+	var full := clampf(_g.ml(it) / (_full(it, _on) * 0.80), 0.0, 1.0)
 	if _own > 0.0:                                           # a click: once through the heap, away from you
 		_own -= dt
+		if _own <= 0.02 and full < 1.0 and _longer > 0.0:
+			_own = 0.02
+			_longer -= dt
 		_at.y = move_toward(_at.y, -_room() * 0.8, dt * 0.30)
 		_shown = _shown.lerp(_at, 1.0 - exp(-dt * 16.0))
 		_v = Vector2(0, -0.25)
@@ -105,7 +125,7 @@ func _take(it: Item, fast: float, dt: float) -> void:
 	_wait -= dt
 	if _wait <= 0.0 and _due > 4.0:
 		_wait = 0.05
-		var got := _g.scoop(_on, it, there + _in_vessel(_way) * wide * 0.4, wide * 1.15, minf(_due, _g.room(it) * 0.25), Vector2.ZERO)
+		var got := _g.scoop(_on, it, there + _in_vessel(_way) * wide * 0.4, wide * 1.15, minf(_due, _full(it, _on) * 0.25), Vector2.ZERO)
 		_due = 0.0
 		_heard += got
 		if _heard > 45.0:
@@ -150,8 +170,33 @@ func near() -> float:
 func end(moved: float, seconds: float) -> void:
 	if moved < 0.03 and seconds < 0.30:
 		_own = STROKE
+		_longer = 0.25
+		_at = _where_it_lies(_at)
+
+
+## A click goes through where the most lies, as near as it can to where you looked: nobody has to look for the rest of the heap
+func _where_it_lies(q: Vector2) -> Vector2:
+	var l := _g.lot(_on)
+	if l == null or l.empty():
+		return q
+	var best := q
+	var most := -1.0
+	var r := _room()
+	for i in 49:
+		var p := Vector2(i % 7 - 3, i / 7 - 3) / 3.0 * r
+		if p.length() > r:
+			continue
+		var much := 0.0
+		for k in 3:                                          # the way it goes from there
+			var on := _in_vessel(Vector2(p.x, maxf(p.y - 0.035 * k, -r)))
+			much += l.heap.deep_at(on.x, on.y)
+		much -= p.distance_to(q) * 0.10
+		if much > most:
+			most = much
+			best = p
+	return best
 
 
 func busy() -> bool:
 	var it := f.hand().held
-	return _own > 0.0 and it != null and _g.ml(it) < _g.room(it) * 0.78
+	return _own > 0.0 and it != null and is_instance_valid(_on) and _g.ml(it) < _full(it, _on) * 0.78

@@ -24,6 +24,20 @@ func motion() -> String:
 	return "round"
 
 
+func says() -> String:
+	if _g == null or not is_instance_valid(f.over) or not _g.washing(f.over):
+		return ""
+	var more := _g.tells(f.over)
+	if f.over.card.get("packs", false):                      # a pot is there to cook in: what matters is the water, and a click takes it to the fire
+		return "%s, %s" % [Names.of(f.over), more] if more else ""
+	return "Wash the %s" % Names.said(_g.lot(f.over).kind()).to_lower() + (", " + more if more and more != "enough water" else "")
+
+
+func tells() -> String:
+	var says_ := _g.tells(_on) if is_instance_valid(_on) and _g.washing(_on) else ""
+	return says_ if says_ != "enough water" else ""
+
+
 func alone(t: float) -> Vector2:
 	return rounds(t, 0.40, 1.7)
 
@@ -50,7 +64,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 ## rice in water, or a filling; dry rice alone needs no hand
 func _worth(v: Item) -> bool:
 	var l := _g.lot(v)
-	if l == null or l.heap.ml < 60.0 or l.heat > 55.0:
+	if l == null or l.heap.ml < 60.0 or l.heat > 55.0 or _g.fire_under(v) > 0.05:      # nobody puts a hand into a pot on the fire
 		return false
 	var soup := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
 	return l.parts.size() > 1 or soup != null and soup.wet(v)

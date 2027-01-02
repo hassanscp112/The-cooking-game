@@ -37,6 +37,7 @@ uniform float spun = 0.0;                // how far all that lies on it has gone
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
+varying float chalky;
 varying float veil;                      // `cloud` where its colour has arrived, and clear water where it has not
 
 // sauce and porridge are no mirror: soft lumps lie in them, about a centimetre wide
@@ -291,7 +292,8 @@ void fragment() {
 	edge_ *= 1.0 - smoothstep(1.5, 4.0, way / max(fwidth(way), 1e-5));      // only a line: what is thin all over, as in a bowl that is nearly empty, was as white as milk
 	ALPHA = clamp(full, 0.0, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = full * mix(vec3(0.42, 0.30, 0.20), vec3(1.0), dim) * clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
+	chalky = smoothstep(0.72, 0.84, pure.b) * (1.0 - clear);    // milky water from washing rice: white over brown came out mauve, and it must be the whitest thing there
+	ALBEDO = full * mix(vec3(0.42, 0.30, 0.20), vec3(1.0), dim) * clamp(mix(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), max(col, pure * 0.9) * vec3(0.98, 1.0, 0.99), chalky), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
 	// a bowl is so small and still that this light fills all of it, and a golden broth would be as pale as milk: there it is as golden as the broth
 	vec3 soft_light = mix(vec3(1.0), col * 0.85, (1.0 - clear) * (1.0 - smoothstep(0.065, 0.12, wide)));
@@ -303,7 +305,7 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	// light goes into soup and comes out again: no hard dark side
 	// by lamplight alone every brown broth was as red as wine: what is in it keeps some of its own colour. A yellow one needs the lamp, or it is olive
-	float own = 0.42 * smoothstep(0.12, 0.30, veil) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01)));
+	float own = mix(0.42 * smoothstep(0.12, 0.30, veil) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01))), 0.55, chalky);
 	vec3 lamp_is = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.42, 0.50, 0.08))), own);
 	DIFFUSE_LIGHT += lamp_is * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
