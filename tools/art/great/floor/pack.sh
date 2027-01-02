@@ -3,7 +3,7 @@
 #   pack.sh WORK_DIR [NAME]    needs Godot's export templates. The result: WORK_DIR/out/NAME.exe. Every file that goes to a PC gets a name of its own
 set -e
 here=$(cd "$(dirname "$0")/../../../../game" && pwd); w=$1/p; rm -rf "$w"; mkdir -p "$w/look" "$w/great" "$w/assets/great" "$1/out"
-cp -r "$here/great/floor" "$here/great/trees" "$here/great/planet.gdshaderinc" "$w/great/"; rm -rf "$w/great/trees/tests"; cp -r "$here/assets/great/floor" "$here/assets/great/trees" "$w/assets/great/"
+cp -r "$here/great/floor" "$here/great/trees" "$here/great/air" "$here/great/planet.gdshaderinc" "$w/great/"; rm -rf "$w/great/trees/tests"; cp -r "$here/assets/great/floor" "$here/assets/great/trees" "$here/assets/great/air" "$w/assets/great/"
 cp "$here"/look/{pixel_view.gd,tone.gdshader,ink.gdshader} "$w/look/"
 printf 'class_name Settings\nextends RefCounted\n## stands in for the game settings\nstatic func hear(f: Callable) -> void:\n\tf.call("")\nstatic func light() -> float:\n\treturn 1.0\n' > "$w/settings.gd"
 python3 - "$here/project.godot" "$w/project.godot" <<'P'
