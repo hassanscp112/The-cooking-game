@@ -130,6 +130,7 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 	pace = float(Figure.of(kind, "pace")) * sqrt(legs) * LIVELY
 	hurry = 1.5
 	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
+	puppet.clothes.room = Vector2(float(Figure.of(kind, "round")) - 0.05, float(Figure.of(kind, "flies")) - 0.06)
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
 	h.bone_name = "helm" if figure.has_meta("face") and puppet.at.has("helm") else "head"      # behind a slit it goes up with the helmet

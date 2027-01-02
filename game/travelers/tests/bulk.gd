@@ -13,6 +13,7 @@ static var _skins := {}                                  # kind -> [points, thei
 var t: Traveler
 var far: Array[PackedFloat32Array] = []                  # slice -> how far it reaches in each direction, in the world; empty: nothing there
 var at := Vector2.ZERO
+var bare := 0.0                                          # the same without what it carries
 var wide := 0.0                                          # the furthest from its middle
 
 
@@ -82,6 +83,7 @@ func look() -> void:
 			q += (bones[o[0]] * (o[2] as Vector3)) * (o[1] as float)
 			w += o[1]
 		_take(q / w)
+	bare = wide
 	if t._holding and is_instance_valid(t.bowl):
 		_box(t.bowl.skin)
 	if t.load_ and is_instance_valid(t.load_.node):

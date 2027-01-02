@@ -16,6 +16,7 @@ var _counted := 0.0
 var _clocked := 0.0
 var _used: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]       # each place at the counter: somebody stands there, somebody is on the way there
 var _did := {}
+var _yaws := {}
 var _stuck := 0.0                                        # seconds walkers stood still on their way, all together
 var _stood := {}                                         # number -> how long it has stood still on its way
 var _longest := [0.0, ""]
@@ -73,6 +74,19 @@ func _process(dt: float) -> void:
 		if t.visible and is_instance_valid(t) and not t.is_queued_for_deletion() and t.global_position.distance_to(Vector3(0, 0, 6)) < 16.0:
 			var b := Bulk.new(t)
 			fills.append(b)
+			if OS.get_environment("ROOM_CSV"):
+				var ahead := Vector2(-sin(t.yaw), -cos(t.yaw))
+				var most := [0.0, 0.0, 0.0, 0.0, 0.0]                 # front, half front, side, half back, back
+				for i in Bulk.DIRS:
+					var ang := absf(ahead.angle_to(Bulk.dirs()[i]))
+					var far := 0.0
+					for h in Bulk.HIGH:
+						if not b.far[h].is_empty():
+							far = maxf(far, b.far[h][i] - b.at.dot(Bulk.dirs()[i]))
+					var which := clampi(roundi(ang / (PI / 4.0)), 0, 4)
+					most[which] = maxf(most[which], far)
+				print("CSV %s %s %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %.2f %d %.1f" % [t.kind, t.state, t.speed, angle_difference(_yaws.get(t.number, t.yaw), t.yaw) / _since, t.sitting, most[0], most[1], most[2], most[3], most[4], 1 if t.load_ else 0, b.bare, t.number, g.berth.clock])
+				_yaws[t.number] = t.yaw
 			var key := "%s %s" % [t.kind, "walks" if t.speed > 0.1 else "sits" if t.sitting >= 1.0 else t.state]
 			var s := b.sides() if absf(angle_difference(t.yaw, roundf(t.yaw / (PI / 8.0)) * PI / 8.0)) < 0.1 else Vector4.ZERO
 			var was: Vector4 = _widest.get(key, Vector4.ZERO)
@@ -105,9 +119,19 @@ func _touch(a: Traveler, b: Traveler, d: Vector2, now: Dictionary, its: String, 
 		o.reach = [its, others]
 		for s: Array in [["a", a], ["b", b]]:
 			var t: Traveler = s[1]
-			o[s[0]] = "%s %s%s" % [t.kind, t.state, " walking" if t.speed > 0.1 else " sits" if t.sitting >= 1.0 else ""]
+			o[s[0]] = "%d %s %s%s%s%s" % [t.number, t.kind, t.state, " walking" if t.speed > 0.1 else " sits" if t.sitting >= 1.0 else "", " with %.2v" % t._load_size() if t.load_ else "", _plan(t)]
+		o.clock = g.berth.clock
 		o.at = Vector2(a.spot.x + b.spot.x, a.spot.z + b.spot.z) * 0.5
 		o.apart = Vector2(a.spot.x - b.spot.x, a.spot.z - b.spot.z).length()
+
+
+## how far somebody is from where its way says it should be now
+func _plan(t: Traveler) -> String:
+	var trip: Berth.Trip = g.berth.trips.get(t)
+	if trip == null:
+		return " no way"
+	var off := Vector2(t.spot.x, t.spot.z).distance_to(trip.where(g.berth.clock))
+	return " %.2f off%s%s%s, speed %.2f, turns %.1f" % [off, " short" if trip.short else "", " bumped" if trip.bumped else "", " near %s" % str(trip.near.values()) if trip.near else "", t.speed, absf(angle_difference(t.yaw, t.want_yaw))]
 
 
 ## what a pair was doing and where, in few words
@@ -136,7 +160,7 @@ func _one_day(day: Day, o: Array) -> void:
 			print("   %s: %d, %.0f s, %.0f cm" % [w, by[w][0], by[w][1], 100.0 * by[w][2]])
 		some.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.deep > q.deep)
 		for q: Dictionary in some.slice(0, 12):
-			print("      %2.0f cm, %4.1f s, %.1f m up, %.2f m apart, at %.1f %.1f: %s (%s) / %s (%s)" % [100.0 * q.deep, q.secs, q.high, q.apart, q.at.x, q.at.y, q.a, q.reach[0], q.b, q.reach[1]])
+			print("      %.1f: %2.0f cm, %4.1f s, %.1f m up, %.2f m apart, at %.1f %.1f: %s (%s) / %s (%s)" % [q.clock, 100.0 * q.deep, q.secs, q.high, q.apart, q.at.x, q.at.y, q.a, q.reach[0], q.b, q.reach[1]])
 	print("stood still on their way: %.0f s all together, the longest %.1f s (%s)" % [_stuck, _longest[0], _longest[1]])
 	print("   the places at the counter: %s;  there %s" % [", ".join(_used.map(func(v: Vector2) -> String: return "%d %% taken + %d %% kept" % [100.0 * v.x / _clocked, 100.0 * v.y / _clocked])), _did])
 	for n: int in _odd:

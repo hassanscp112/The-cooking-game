@@ -59,8 +59,14 @@ class Trip:
 	func where(clock: float) -> Vector2:
 		return at[half(clock)]
 
-	## where that is of it which goes so far behind it, or so far to its right
+	## where that is of it which goes so far behind it, before it (below 0), or so far to its right
 	func part(u: int, b: Vector3) -> Vector2:
+		if b.x < 0.0:
+			var g := gone[u] - b.x
+			var v := u
+			while v < at.size() - 1 and gone[v] < g:
+				v += 1
+			return at[v] if gone[v] >= g or v == 0 else at[v] + (at[v] - at[maxi(v - 3, 0)]).normalized() * (g - gone[v])
 		if b.x > 0.0:
 			var g := gone[u] - b.x
 			var v := u
@@ -113,14 +119,14 @@ static var _wide := {}
 static func _more(t: Traveler, walks: bool) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if walks:
-		var flies := float(Figure.of(t.kind, "flies"))
-		if flies > wide(t) + 0.05:
-			out.append(Vector3(flies - 0.26, 0, 0.26))
-			if flies > 0.75:
-				out.append(Vector3(0.34, 0, 0.30))
+		for o: Array in [["ahead", -1.0], ["flies", 1.0]]:
+			var far_ := float(Figure.of(t.kind, o[0]))
+			if far_ > wide(t) + 0.05:
+				out.append(Vector3(o[1] * (far_ - 0.28), 0, 0.28))
 	if t.load_ and is_instance_valid(t.load_.node):
 		var s := t._load_size()
 		out.append(Vector3(float(Figure.of(t.kind, "behind")) + s.z * 0.5, 0, maxf(s.x, s.z) * 0.5 + 0.05))
+		out.append(Vector3(-0.42, 0, 0.32))                   # bent under it, and it puts it down before its feet
 	if t.leads:
 		out.append_array([Vector3(1.5, 0, 0.6), Vector3(2.5, 0, 0.7), Vector3(3.6, 0, 0.9), Vector3(4.8, 0, 0.9)])
 	for k: Little in t.kids.filter(func(k: Variant) -> bool: return is_instance_valid(k)):
@@ -132,7 +138,7 @@ static func _more(t: Traveler, walks: bool) -> Array[Vector3]:
 ## the same as one circle round its middle
 static func _all_of_it(main: float, more: Array[Vector3]) -> float:
 	for b in more:
-		main = maxf(main, b.x + absf(b.y) + b.z)
+		main = maxf(main, absf(b.x) + absf(b.y) + b.z)
 	return main
 
 
@@ -367,6 +373,7 @@ func _meets(t: Traveler, trip: Trip) -> int:
 		var all := my_all + _all_of_it(wide(o), its)
 		var k := 0
 		var d0 := middle(t).distance_to(middle(o))
+		var d1 := PackedFloat32Array()                        # so near they are now, each part to each: nobody is blamed for that
 		var squeeze := _squeeze(t, o)
 		var until := clock + SURE * STEP
 		for a: Trip in [trip, other]:                         # no place is promised to either of them yet: that is seen to when they come nearer
@@ -383,13 +390,18 @@ func _meets(t: Traveler, trip: Trip) -> int:
 			var least := p.distance_to(q) - all
 			if least < 0.0:
 				least = p.distance_to(q) - minf(apart(t, p, o, q) * squeeze, maxf(0.0, d0 - 0.02))
+				var n := 0
 				for a: Vector3 in [Vector3.ZERO] + mine:
 					var pa := trip.part(u, a) if a else p
 					for b: Vector3 in [Vector3.ZERO] + its:
 						if a or b:
 							var qb := q if not b else other.part(v, b) if other else _part(q, o.yaw, b)
 							var r := (a.z if a else _room(t, p)) + (b.z if b else _room(o, q))
-							least = minf(least, pa.distance_to(qb) - minf(r * squeeze, maxf(0.0, d0 - 0.02)))
+							var d := pa.distance_to(qb)
+							if k == 0:
+								d1.append(d)
+							least = minf(least, d - minf(r * squeeze, maxf(0.0, (d1[n] if d1 else INF) - 0.02)))
+							n += 1
 			if least < -0.03:
 				return k
 			k += maxi(1, int(least / 0.7))
@@ -876,6 +888,11 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 		var its := _more(o, other != null)
 		var still := _more(o, false).size()                   # (a cloak doesn't fly any more when it has arrived, and that one comes first)
 		var touch := my_all + _all_of_it(wide(o), its)
+		var d1 := PackedFloat32Array()                        # so near they are now, each part to each: nobody is blamed for that
+		for i in parts.size():
+			for j in its.size() + 1:
+				var b := its[j - 1] if j else Vector3.ZERO
+				d1.append(maxf(0.0, parts[i][0].distance_to(middle(o) if not b else other.part(other.half(clock), b) if other else _part(middle(o), o.yaw, b)) - 0.01))
 		var last := 0
 		var later: bool = o in _later
 		if other:
@@ -887,7 +904,8 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 			var q := other.at[v] if other else middle(o)
 			var qs := PackedVector2Array([q])
 			var rs := PackedFloat32Array([_room(o, q)])
-			for j in range(its.size() - still if stands else 0, its.size()):
+			var skip := its.size() - still if stands else 0
+			for j in range(skip, its.size()):
 				qs.append(other.part(v, its[j]) if other else _part(q, o.yaw, its[j]))
 				rs.append(its[j].z)
 			var most := w - 1 if stands else mini(w - 1, 2 * (k + 1))
@@ -901,7 +919,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 						for i in parts.size():
 							for j in qs.size():
 								if i or j:
-									d = minf(d, parts[i][u].distance_to(qs[j]) - minf(((half[i] if i else wide_[u]) + rs[j]) * squeeze, d0))
+									d = minf(d, parts[i][u].distance_to(qs[j]) - minf(((half[i] if i else wide_[u]) + rs[j]) * squeeze, d1[i * (its.size() + 1) + (j + skip if j else 0)]))
 				if d >= 0.0:
 					u += maxi(1, int(d / fastest))
 					continue
