@@ -43,7 +43,7 @@ void fragment() {
 	if (bed_.g > 0.10) {
 		discard;
 	}
-	vec4 s = textureLod(spot, clamp(in_spot(at.xz), 0.001, 0.999), 0.0);
+	vec4 s = spot_at(at.xz);
 	float deep = max(-bed_.g, 0.0);
 	float rush = smoothstep(0.35, 0.85, s.a);
 	float t = TIME;

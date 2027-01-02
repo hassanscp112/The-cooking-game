@@ -1,25 +1,43 @@
 # The trees of the great world's first forest
 
-Two kinds. The oak so far as one tree, `oak_0` (30 m, 1.1 m thick, bare for the lowest third, a dead limb, water shoots), made by `oak.py`. The beech in eight shapes: three grown ones (`beech_0` to `beech_2`, about 29 m, 94 cm thick, bare for the lowest third), `beech_old` (a limb torn off),
-`beech_young` (18 m), `beech_pole` (8 m), `beech_sapling` (2 m) and `beech_dead` (a standing trunk of 14 m, bark falling off). They are the lines of AGES in beech.py; another line is another tree.
-Hassan has not judged them yet. The very first version, with a closed round crown, is commit 2405351e.
+Hassan said yes to the oak (`oak_0`) on 2027-01-02. What came after it has not been judged yet.
+
+| Made by | Names |
+|---|---|
+| `beech.py` | `beech_0` to `beech_2` (grown, about 29 m, 94 cm thick), `beech_old` (a limb torn off), `beech_young` (18 m), `beech_pole` (8 m), `beech_sapling` (2 m), `beech_dead` (a standing trunk, bark falling off) |
+| `oak.py` | `oak_0` (30 m), `oak_1` (slim, 31 m, leans a little), `oak_2` (thick, low heavy limbs), `oak_old` (1.6 m thick, a great limb torn off), `oak_wide` (22 m high, 30 m across: for clearings, give it 20 m of room, better 30), `oak_young` (14 m), `oak_small` (3.5 m) |
+| `hazel.py` | `hazel_0` (4 m), `hazel_1` (3 m), `beech_bush` (1.3 m, bitten low by deer) |
+| `alder.py` | `alder_0` (five trunks from one foot, 17 m), `alder_1` (three that lean to +x: turn +x to the water, 18 m), `alder_2` (one alone, 20 m, for wet hollows), `alder_young` (7 m, five thin stems) |
+| `deadwood.py` | `oak_dead` (stands, heavy bare limbs), `oak_stump`, `oak_stump_small` (felled with an axe), `oak_stump_old`, `beech_stump_old` (rotten, mossy), `beech_stump_torn` (broken by a storm), `oak_fallen` (16 m with its plate of roots), `beech_fallen` (13 m, broke off: belongs to `beech_stump_torn`), `oak_limb` (4 m) |
+
+They are the lines of AGES in each file; another line, or another seed, is another tree. The very first version of the beech, with a closed round crown, is commit 2405351e.
+
+What lies has its origin in the MIDDLE of its length, on the ground; the roots are at -x, the thin end at +x. It is straight and rigid: put it where the ground is flat to about 20 cm, or turn it with the slope.
+The plate of roots goes 1.1 m into the ground at x = -7.5; a pit belongs under and behind it (the floor's part).
+Dead limbs never stand opposite each other and always go up steeply, or trunk and limbs make a cross against the sky.
 
     pip install numpy scipy numba scikit-image fast_simplification pillow
     python3 tools/art/great/trees/beech.py            # about 40 s; with the word shapes only the shapes, writes game/assets/great/trees/
     python3 tools/art/great/trees/oak.py              # the same for the oak
+    python3 tools/art/great/trees/hazel.py            # bushes; the word leaves makes only their sheet of leaves
+    python3 tools/art/great/trees/alder.py            # the words leaves and bark make only those
+    python3 tools/art/great/trees/deadwood.py         # stumps and fallen wood; the word under makes only earth and rings
     godot --path game res://great/trees/tests/stage.tscn -- OUT_DIR "hour day; cam 4 1.65 7.2 0 4 0 66; shot a; cost"
     ... "bake"                                                # the far pictures, after every change of a shape; then import again
-    ... "wood 110 7 60 mixed; cam 4 1.65 5 1 12 -2 84; shot up"     # THIS picture decides: a walker's eyes, in a group. "mixed oak" puts oaks among them
+    ... "wood 110 7 60 mixed; cam 4 1.65 5 1 12 -2 84; shot up"     # THIS picture decides: a walker's eyes, in a group. "mixed oak all" puts oaks, bushes, stumps and fallen trunks among them; "first oak_wide 32" before it makes a clearing, "with oak_fallen 0 -3 25" puts one thing at a place
 
 | File | What |
 |---|---|
 | `wood.py` | skeleton that grows into free air, one skin round trunk, roots and limbs, light inside the crown, GLB |
 | `beech.py` | the beech: its measures, crown, roots, where its sprays sit |
 | `oak.py` | the oak: crooked limbs, leaves in heaps. It uses beech.py's skin, roots, levels (`make`); a new kind brings its own `grow` and `place` |
+| `hazel.py`, `deadwood.py` | bushes; stumps, fallen trunks, the dead oak. They bring only their own `grow` (and `away`: what was cut or broke off), all else is beech.py's |
 | `bark.py` | its bark as one picture for the whole trunk, and the moss |
 | `sprays.py` | its leaf sprays: four big ones and two small ones for young trees, each of many small single leaves on a zigzag twig |
 | `game/great/trees/grove.gd` | draws many trees, each as plainly as its distance allows. How to call it stands at its top |
 | `game/great/planet.gdshaderinc`, `level.gdshaderinc` | the round world's bend (a copy from claude/project-thread-k60djc), and the change from shape to shape dot by dot |
+| `game/great/trees/under.gdshaderinc` | earth between torn roots and the rings of a cut, for stumps and fallen trunks (COLOR.g says where) |
+| `game/great/trees/` `wood_thin` | the same paint as `wood`, drawn after the ink, for stems as thin as a finger: with ink they were only black lines |
 | `game/great/trees/` `wood`, `leaves`, `leaves_near`, `picture`, `shot` `.gdshader` | the paints (`shot` only bakes the pictures); `air.gdshaderinc` sky light and wind, `haze.gdshaderinc` the air |
 | `game/great/trees/tests/` | a stand to look at one tree. Its floor and sky are only there for that |
 
@@ -42,9 +60,16 @@ Not done: a closed roof for whole far forests, speed on a real graphics card, a 
 The oak's bark (2048 x 4096) is sewn together out of the clean parts of a scan, Poly Haven's tree_bark_03 (CC0, /mnt/project-files/cc0/scans-rainforest/tree_bark_03, with its height.png).
 Its depth is in the colour too, because in the wood there is hardly any light from one side.
 In the plainer shapes leaves whose twig is gone are let in to the nearest wood or spray (`settle`), so none hangs in the air.
-The oak: about 30,000, 4,800, 910. With every third grown tree an oak the same wood costs 345,000 ahead and 399,000 looking up, shade 142,000 and 154,000.
-What throws shade is drawn in by 17 cm at the trunk (`slim`), or the plain shape lays dark patches on the fine one.
-A kind's name is what stands before the line in the tree's name: `oak_0` takes `oak_bark`, `oak_bark_way`, `oak_leaves`.
+Triangles, fine / plain / far: oak_0 30,000 / 4,800 / 910, oak_1 28,000 / 4,600 / 890, oak_2 43,000 / 7,000 / 1,100, oak_old 63,000 / 9,700 / 1,330, oak_wide 70,000 / 12,600 / 1,570, oak_young 14,600 / 1,900 / 550,
+oak_small 5,600 / 930 / 360, oak_dead 11,000 / 1,300 / 460, hazel_0 7,800 / 2,600 / 510, hazel_1 3,500 / 1,100 / 260, beech_bush 6,300 / 1,000 / 90, stumps 1,500 to 6,500 / 260 to 900 / 60 to 160,
+oak_fallen 16,500 / 2,700 / 540, beech_fallen 9,500 / 1,300 / 300, oak_limb 3,900 / 910 / 210.
+A wood of 110 grown ones with everything in it ("mixed oak all"): 280,000 to 450,000 seen, 150,000 to 176,000 throwing shade (up to 4 times each), so about 1.15 million at worst, without the floor.
+The sheet of far pictures has 16 kinds now (`PICTURED`: the first 7 as ever, 7 to 12 the other oaks, 13 to 15 the alders), 16 x 18 cells of 128 dots, room for 24; `forms` has 24 places. Bushes, stumps and what lies have no picture, they end dot by dot with their far shape.
+What throws shade is drawn in by 17 cm at the trunk (`slim`, less for small ones: SLIM in grove.gd), or the plain shape lays dark patches on the fine one.
+Alders at a bank: put them where the ground is .1 to .3 m over the water and lift them .12 to .15 m, so the roots arch over and go down into it; on dry ground lift nothing. Looked at in the floor's own forest at its brook, day and evening.
+Triangles, fine / plain / far: alder_0 31,300 / 4,800 / 920, alder_1 24,700 / 4,200 / 870, alder_2 17,200 / 3,600 / 810, alder_young 14,500 / 2,100 / 550. Their bark is the oak's scan, half as big and dark; the leaves the hazel's scan, bent round.
+A kind's name is what stands before the line in the tree's name: `oak_0` takes `oak_bark`, `oak_bark_way`, `oak_leaves`. The hazel takes the beech's bark with a brown tint. Its leaves are a scan of a broad beech's (ambientCG LeafSet015, CC0): as round and toothed, but not a hazel's.
+The earth is Poly Haven's farm_soil (CC0), the rings are drawn.
 
 Traps: a bow over a slit in the bark is a closed eye, look at the trunk from six sides after every change of `scars`. Pictures need mipmaps switched on by hand in their `.import`, and then the leaves'
 opacity has to be tuned again (`rim`, `small`). `render_mode fog_disabled` also switches FOG off.

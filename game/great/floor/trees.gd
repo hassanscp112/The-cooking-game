@@ -4,11 +4,10 @@ extends Node3D
 ## Like great/trees/grove.gd, but made for a land that is loaded while one rides: trees come and go by squares of 16 m, each square's rows lie
 ## ready as the engine wants them, and sorting them again only puts rows together, which takes well under a millisecond or two.
 const DIR := "res://assets/great/trees/"
-const KINDS := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "beech_pole", "beech_sapling"]      # as wood.py numbers them
-const PICTURED := 7                                          # so many of them have a picture
-const SOONER := [1.0, 1.0, 1.0, 1.0, 0.75, 0.9, 1.0, 0.55, 0.4]      # small ones get plain nearer to the eye
+var kinds := []                                              # their names, numbered as wood.py did; those with a picture come first, in the order of its sheet
+var sooner := []                                             # small ones get plain nearer to the eye (Grove.NEAR, the trees' own numbers)
 const STEPS := [[8.5, 11.5], [25.0, 32.0], [62.0, 78.0]]      # metres: fine to plain, plain to far, far to picture
-const SLIM := [0.17, 0.17, 0.17, 0.17, 0.03, 0.17, 0.17, 0.0, 0.0]      # what throws the shade is drawn in, or its flat sides lie as dark planks on the fine trunk
+const LONG := {oak_fallen = 1.7, beech_fallen = 1.6}         # the eye may stand at their end while their middle is far
 const ENDS := 260.0
 const ROW := 20                                              # numbers a tree
 const HALF := 11.4                                           # from a square's middle to its corner
@@ -22,11 +21,14 @@ var _to := Vector3.ZERO
 var changed := true
 
 
-func make(paint: Callable, coat: Texture2D) -> void:
-	for k in KINDS.size():
-		var all: Node = (load(DIR + KINDS[k] + ".glb") as PackedScene).instantiate()
-		var tree: String = KINDS[k].get_slice("_", 0)
-		var s: float = SOONER[k]
+func make(paint: Callable, coat: Texture2D, names: Array) -> void:
+	kinds = names
+	for n: String in kinds:
+		sooner.append(LONG.get(n, Grove.NEAR.get(n, 1.0)))
+	for k in kinds.size():
+		var all: Node = (load(DIR + kinds[k] + ".glb") as PackedScene).instantiate()
+		var tree: String = kinds[k].get_slice("_", 0)
+		var s: float = sooner[k]
 		var ways := []
 		for way in 5:
 			var got := []
@@ -37,9 +39,19 @@ func make(paint: Callable, coat: Texture2D) -> void:
 					continue
 				var m: ShaderMaterial
 				if part == "wood":
-					m = paint.call("tree_wood", {skin = load(DIR + tree + "_bark.png"), skin_way = load(DIR + tree + "_bark_way.png"), coat = coat, fine = ForestFloor.picture("bark_fine"), oak = float(tree == "oak"), slim = SLIM[k] if way > 2 else 0.0})
+					var name: String = kinds[k]
+					var bark := "beech" if tree == "hazel" else tree
+					var thin := way < 2 and name in Grove.THIN
+					var lies := "stump" in name or "fallen" in name or "limb" in name
+					m = paint.call("tree_wood_thin" if thin else "tree_wood", {skin = load(DIR + bark + "_bark.png"), skin_way = load(DIR + bark + "_bark_way.png"), coat = coat, fine = ForestFloor.picture("bark_fine"), oak = float(bark != "beech"),
+							slim = Grove.SLIM.get(name, 0.17) if way > 2 else 0.0, lies = float(name in LONG or "limb" in name), top_moss = Grove.MOSSY.get(name, 0.45) if lies else 0.0, tint = Color(0.84, 0.70, 0.52) if tree == "hazel" else Color.WHITE})
+					if lies:
+						m.set_shader_parameter("under_earth", load(DIR + "under_earth.png"))
+						m.set_shader_parameter("under_rings", load(DIR + "under_rings.png"))
+					if thin:
+						m.render_priority = 105                       # after the ink, before the leaves
 				else:
-					m = paint.call("tree_leaves_near" if way < 2 else "tree_leaves", {leaves = load(DIR + tree + "_leaves.png"), thick = 0.8 if tree == "oak" else 1.0})
+					m = paint.call("tree_leaves_near" if way < 2 else "tree_leaves", {leaves = load(DIR + tree + "_leaves.png"), thick = {oak = 0.8, alder = 0.7}.get(tree, 1.0)})
 					if way < 2:
 						m.render_priority = 110                       # after the ink
 				if way < 3:
@@ -55,7 +67,7 @@ func make(paint: Callable, coat: Texture2D) -> void:
 	var forms := PackedVector2Array()
 	for p: Array in JSON.parse_string(FileAccess.get_file_as_string(DIR + "pictures.json")):
 		forms.append(Vector2(p[0], p[1]))
-	forms.resize(12)
+	forms.resize(24)
 	_pictures = _crowd(QuadMesh.new(), paint.call("tree_picture", {sheet = load(DIR + "pictures.png"), sheet_way = load(DIR + "pictures_way.png"), forms = forms, reach = Vector4(STEPS[2][0], STEPS[2][1], 1e6, 2e6)}))
 	_pictures.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -100,7 +112,7 @@ func look(eye: Vector3, to: Vector3, half: float) -> void:
 	var wide := half + 0.15 + absf(to.normalized().y) * 0.9      # looking up one sees more to the sides
 	var cone := cos(minf(wide, PI))
 	var lists := []                                             # [kind][way]: rows
-	for k in KINDS.size():
+	for k in kinds.size():
 		lists.append([PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()])
 	var far := PackedFloat32Array()
 	for where: Vector2i in _squares:
@@ -115,11 +127,11 @@ func look(eye: Vector3, to: Vector3, half: float) -> void:
 			continue
 		for k: int in q.kinds:
 			var rows: PackedFloat32Array = q.kinds[k]
-			var s: float = SOONER[k]
+			var s: float = sooner[k]
 			if d - HALF > STEPS[1][1] * s + 1.0 and d - HALF > shade:      # far off: the whole square at once
 				if d - HALF < (STEPS[2][1] + 1.0) * s:
 					lists[k][2].append_array(rows)
-				if k < PICTURED and d + HALF > STEPS[2][0] * s - 1.0:
+				if k < Grove.PICTURED.size() and d + HALF > STEPS[2][0] * s - 1.0:
 					far.append_array(rows)
 				continue
 			for i in range(0, rows.size(), ROW):
@@ -137,7 +149,7 @@ func look(eye: Vector3, to: Vector3, half: float) -> void:
 				if e < shade * s:
 					lists[k][3 if e < 20.0 * s else 4].append_array(row)
 	counted = {fine = 0, plain = 0, far = 0, picture = far.size() / ROW, squares = _squares.size()}
-	for k in KINDS.size():
+	for k in kinds.size():
 		counted.fine += lists[k][0].size() / ROW
 		counted.plain += lists[k][1].size() / ROW
 		counted.far += lists[k][2].size() / ROW

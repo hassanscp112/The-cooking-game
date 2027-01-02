@@ -38,7 +38,7 @@ void fragment() {
 	vec3 col = c.rgb * vec3(0.72, 0.66, 0.70) * (0.84 + 0.32 * fract(luck * 7.3));
 	col = by_dark(autumn(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72), tree, fract(luck * 3.1)));
 	vec3 n = normalize(face);
-	float open = textureLod(spot, in_spot(at.xz), 0.0).r;
+	float open = spot_at(at.xz).r;
 	float lit = mix(0.42, 1.0, smoothstep(0.18, 0.75, open)) * mix(1.0, 1.15, smoothstep(8.0, 24.0, at.y - bed_at(at.xz).r));      // under a closed roof little is left
 	float see = clamp(dot(normalize(at - CAMERA_POSITION_WORLD), wood_sun_to), 0.0, 1.0);
 	ALBEDO = col;

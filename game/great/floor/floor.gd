@@ -7,7 +7,7 @@ extends Node3D
 
 const AT := "res://assets/great/floor/"
 ## up to how many metres each shape of a thing stands there: the full one, a plainer one, the plainest. They change dot by dot.
-const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0]}
+const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0], ivy = [8.0, 48.0]}
 const SHADES := {fern = 5.5, sapling = 12.0, stone = 30.0}      # these throw the shade of their plainer shape, up to here
 const HEM := 0.2
 const CHANGE := 1.5                                          # over so many metres one shape turns into the next
@@ -113,8 +113,8 @@ func _ready() -> void:
 	_open = Image.create_from_data(int(told.n), int(told.n), false, Image.FORMAT_RGBA8, taken(all, told.spot))
 	add_child(air)
 	air.over(_overview, Vector3(told.x, told.z, told.wide), high, func(p: Vector2) -> float: return _open.get_pixel(clampi(int((p.x - told.x) / told.wide * told.n), 0, int(told.n) - 1), clampi(int((p.y - told.z) / told.wide * told.n), 0, int(told.n) - 1)).r)
-	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5"])
-	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n"])}
+	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6"])
+	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n"])}
 	_paint("ground_far", _ground.merged({layers = table.call("layers", int(told.n), Image.FORMAT_RGBA8), starts = GROUND}), "ground_far")
 	var w := _paint("water", {waves = picture("waves"), run_map = table.call("run", int(told.n), Image.FORMAT_RG8)}, "water")
 	w.render_priority = 10
@@ -135,6 +135,7 @@ func _ready() -> void:
 		grass = {plain = 1.0, tint = Color(.50, .60, .25), through = 0.8},
 		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6},
 		sapling = {paint = leaf, through = 0.9, turns = 1.0},
+		ivy = {paint = picture("ivy"), gives = 0.0, sways = 0.4, through = 0.4},
 		spray = {paint = leaf, through = 0.9, gives = 0.0, sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0},
 		twig = {paint = picture("dead"), cut = -1.0, tint = Color(.80, .74, .70), through = 0.0, sways = 0.0, gives = 0.0},
@@ -144,7 +145,7 @@ func _ready() -> void:
 	}
 	_paint("plant", {paint = picture("ivy"), crowd = 0.0, gives = 0.0, sways = 0.4, through = 0.4, ends = Vector2(25, 32)}, "ivy")
 	for far in 2:
-		for what: String in ["baked", "stone", "roots"]:
+		for what: String in ["baked", "stone", "roots", "log"]:
 			_paint("moss", _moss(far, {crowd = float(what != "baked"), follows = float(what == "roots")}), "moss_%s_%d" % [what, far])
 	var s := opened("shapes")
 	for name: String in s.told.shapes:
@@ -155,7 +156,7 @@ func _ready() -> void:
 	for g: Array in [[8.0, 0.25], [8.0, 0.125], [16.0, 0.25], [16.0, 0.125], [32.0, 1.0]]:
 		_grids[Vector2(g[0], g[1])] = _grid(g[0], g[1])
 	add_child(trees)
-	trees.make(_paint, _coat)
+	trees.make(_paint, _coat, told.kinds)
 	for t: Array in told.tiles:
 		tiles[Vector2i(int(t[0]), int(t[1]))] = {walked = t[2] > 0, far = 0, near = 0, far_nodes = [], near_nodes = []}      # 0 not there, 1 on its way, 2 there
 
@@ -270,8 +271,9 @@ func _read_near(box: Dictionary) -> void:
 	for name: String in f.told.crowds:
 		for where: Array in f.told.crowds[name]:
 			var rows := taken(f, where).to_float32_array()
-			box.crowds.append([name, where, rows, 0])
-			if name.begins_with("stone") or name.begins_with("roots"):      # their moss is drawn in so many coats
+			if not name.begins_with("log"):                         # of a fallen trunk only the fur lies here, the wood is a tree's
+				box.crowds.append([name, where, rows, 0])
+			if name.begins_with("stone") or name.begins_with("roots") or name.begins_with("log"):      # their moss is drawn in so many coats
 				for coats: int in [5, 3]:
 					for sub: Array in where[9]:
 						var many := PackedFloat32Array()
@@ -572,7 +574,7 @@ func _limits(m: ShaderMaterial, kind: String, level: int, whole := false) -> voi
 	m.set_shader_parameter("starts", Vector2(-2, -1) if first else Vector2(to[level - 1] - CHANGE, to[level - 1]))
 	var ends := Vector2(1e6, 2e6)
 	if whole:
-		ends = Vector2(9.0, 14.0)                                 # the stalks of a little tree are not seen far
+		ends = Vector2(to[0] - CHANGE, to[0])                     # the round stalks of a little tree, further off its plainer shape has its own
 	elif level < 9:
 		ends = Vector2(to[level] * 0.66 if level == to.size() - 1 else to[level] - CHANGE, to[level])      # where it ends for good it thins out slowly
 	m.set_shader_parameter("ends", ends)
@@ -587,7 +589,12 @@ func _level(kind: String, level: int, whole := false) -> ShaderMaterial:
 			m = (_things[kind] as ShaderMaterial).duplicate()
 			paints[name] = m
 		else:
-			m = _paint("plant", _green[kind], name)
+			var little := kind == "sapling"
+			m = _paint("plant_after" if little and level < 9 else "plant", _green[kind], name)
+			if little:
+				m.set_shader_parameter("ribbon", 0.0 if level == 0 or whole else 2.0 if level == 9 else 1.0)
+				if level < 9:
+					m.render_priority = 105
 		_limits(m, kind, level, whole)
 	return paints[name]
 

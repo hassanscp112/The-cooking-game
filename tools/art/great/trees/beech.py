@@ -13,8 +13,8 @@ ROUND = 2 * np.pi * THICK0                                     # so wide is the 
 
 class Age:
     """tall, bare, wide: metres (from, to). thick: radius at breast height. limbs: how many. deep: how often they part. rise: how far a limb climbs. fs: how big a floor of leaves is, and all that
-    belongs to it. spray: size of a spray. small: uses the small sprays. gap: length of one piece of a bough. grid: how fine the skin is cut. fat: thicker boughs are one body with the trunk. grow, place: another kind's own way to grow and to carry leaves (oak.py). round_: how wide its picture of bark is. grip: how far its roots reach"""
-    def __init__(self, seed, tall, bare, wide, thick, limbs, deep, rise, fs, spray, small=False, gap=.34, grid=.04, fat=.085, low=(2, 5), torn=False, levels=((12000, .008), (1200, .029), (170, 9)), roots=True, leaves=(99999, 820, 190), grow=None, place=None, round_=None, grip=1.):
+    belongs to it. spray: size of a spray. small: uses the small sprays. gap: length of one piece of a bough. grid: how fine the skin is cut. fat: thicker boughs are one body with the trunk. grow, place: another kind's own way to grow and to carry leaves (oak.py). round_: how wide its picture of bark is. grip: how far its roots reach. more: whatever else its own `grow` wants to know"""
+    def __init__(self, seed, tall, bare, wide, thick, limbs, deep, rise, fs, spray, small=False, gap=.34, grid=.04, fat=.085, low=(2, 5), torn=False, levels=((12000, .008), (1200, .029), (170, 9)), roots=True, leaves=(99999, 820, 190), grow=None, place=None, round_=None, grip=1., more=None):
         self.__dict__.update(locals())
 
 
@@ -249,7 +249,7 @@ def build(age):
     measure(age)
     seed = age.seed
     z = THICK / .47
-    s, way, thick, fixed, torn = dead(seed) if age.deep < 0 else (age.grow or grow)(seed)
+    s, way, thick, fixed, torn = (age.grow or (dead if age.deep < 0 else grow))(seed)
     chains = s.chains()
     root, ways = roots(seed)
     room = Room(seed + 9)
@@ -270,8 +270,10 @@ def build(age):
                 thin.append((p[k - 2:], r[k - 2:]))
         else:
             thin.append((p, r))
-    body += splinters(torn, s, way, seed)
-    v, t = carve(body, A.grid)
+    m_ = A.more or {}
+    body += getattr(s, 'body', [])                             # earth between roots, an old stool
+    spikes = splinters(torn, s, way, seed)
+    v, t = carve(body, A.grid, m_['away'], spikes + getattr(s, 'spikes', [])) if 'away' in m_ else carve(body + spikes, A.grid)
     top = lambda y: np.stack([np.interp(y, way[:, 1], way[:, i]) for i in (0, 2)], 1)
     off = v[:, [0, 2]] - top(v[:, 1])
     a, rad = np.arctan2(off[:, 1], off[:, 0]), np.linalg.norm(off, axis=1)
@@ -286,6 +288,8 @@ def build(age):
     low = step(13.5, 12, h_) * is_trunk
     if THICK > .4 and not age.grow:
         much += low * bark.swell(marks, u_, h_, ROUND)
+    if 'swell' in m_:
+        much = m_['swell'](much, v, room)
     v = v + n * much[:, None]
     wood = {}
     for i, (many, _) in enumerate(A.levels):
@@ -355,7 +359,7 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
     d, _ = dist(mid, near)
     seg = near[np.arange(len(t)), d.argmin(1)]
     o = own[seg]
-    o[(mid[:, 1] < (BARE - 1.5 if A.deep >= 0 else 6.4)) | (np.linalg.norm(mid[:, [0, 2]] - np.stack([np.interp(mid[:, 1], way[:, 1], way[:, i]) for i in (0, 2)], 1), axis=1) < np.interp(mid[:, 1], way[:, 1], thick) * 1.12)] = 0
+    o[(mid[:, 1] < (A.more or {}).get('trunk', BARE - 1.5 if A.deep >= 0 else 6.4)) | (np.linalg.norm(mid[:, [0, 2]] - np.stack([np.interp(mid[:, 1], way[:, 1], way[:, i]) for i in (0, 2)], 1), axis=1) < np.interp(mid[:, 1], way[:, 1], thick) * 1.12)] = 0
     # every triangle on its own first, then those alike are put together again
     c = t.ravel()
     p, no, oo, sg = v[c], n[c], np.repeat(o, 3), np.repeat(seg, 3)
@@ -390,7 +394,7 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
         far = len(r) if sides > 4 else max(2, int((r > least * .5).sum()))
         q, r = q[:far], r[:far]
         if len(q) > 4:
-            pick = np.unique(np.r_[np.arange(0, len(q), 2 if r[0] > .03 else 3), len(q) - 1])
+            pick = np.unique(np.r_[np.arange(0, len(q), 7 if sides == 3 else 2 if r[0] > .03 or r[0] < .016 and sides > 4 and (A.more or {}).get('skin') else 3), len(q) - 1])
             q, r = q[pick], r[pick]
         if len(q) < 2:
             continue
@@ -401,6 +405,11 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
     p, no, uv, t = map(np.vstack, (VV, NN, UU, TT))
     # boughs take their bark from the trunk between 4 and 12 m, there and back again
     hi = np.r_[oo == 0, np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < bark.HIGH - .5)
+    if (A.more or {}).get('stems'):                            # several trunks: each has its own old bark below and its young one above
+        up = np.array([k == 0 or s.p[c[1], 1] < BARE * .3 for c, k in lines])
+        up = np.r_[up[oo], np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < bark.HIGH - .5)
+        uv[up, 1] = p[up, 1]
+        hi |= up
     x = uv[~hi, 1] % 15.
     uv[~hi, 1] = 4.2 + np.abs(x - 7.5)
     uv[:, 1] = (bark.HIGH - uv[:, 1]) / (bark.HIGH - bark.LOW)
@@ -410,9 +419,34 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
     raw = np.zeros(len(p))                                     # where there is wood and no bark
     for q, z in torn:
         raw = np.maximum(raw, step(z, z * .75, np.linalg.norm((p - q) * [1, .9, 1], axis=1) + .12 * Room(3)(p * [1, .35, 1], .25)))
-    if A.deep < 0:                                             # dead: the bark comes off in sheets, most of it higher up
+    m_ = A.more or {}
+    if 'raw' in m_:
+        raw = np.maximum(raw, m_['raw'](p, no, Room))
+    elif A.deep < 0:                                           # dead: the bark comes off in sheets, most of it higher up
         raw = np.maximum(raw, step(-.06, .06, Room(8)(p * [1, .38, 1], 1.3) * .8 + .25 * Room(9)(p * [1, .5, 1], .4) + np.interp(p[:, 1], [0, 2, 7, 13], [-.9, -.35, .1, .5])))
-    col = np.stack([sky, 0 * sky, raw, sway], 1)
+    what = np.zeros(len(p))                                    # .0 wood and bark, up to .7 earth, 1 a cut across the rings
+    if 'earth' in m_:                                          # all that is no root and no trunk
+        q = np.vstack([smooth_way(s.p[c], .08) for c in s.chains() if len(c) > 2])
+        w = np.concatenate([np.interp(np.linspace(0, 1, len(smooth_way(s.p[c], .08))), np.linspace(0, 1, len(c)), np.r_[s.r[c[1]], s.r[c[1:]]] if c[0] else s.r[c]) for c in s.chains() if len(c) > 2])
+        d, j = cKDTree(q).query(p, 6)
+        what = .7 * step(.015, .07, (d - w[j]).min(1)) * m_['earth'](p)
+    if 'face' in m_:                                           # of a cut each triangle has its own flat side, and its places are metres from the heart
+        q = p[t]
+        flat = unit(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]))
+        cut = m_['face'](q.mean(1), flat)
+        k = np.unique(t[cut])
+        fresh = np.full(len(p), -1)
+        fresh[k] = len(p) + np.arange(len(k))
+        ax = np.stack([np.interp(p[k, 1], way[:, 1], way[:, i]) for i in (0, 2)], 1)
+        f = np.zeros((len(p), 3))
+        for i in range(3):
+            np.add.at(f, t[cut][:, i], flat[cut])
+        t = t.copy()
+        t[cut] = fresh[t[cut]]
+        p, no, uv, sky, raw, sway, what = (np.concatenate([x, y]) for x, y in ((p, p[k]), (no, unit(f[k])), (uv, p[k][:, [0, 2]] - ax), (sky, sky[k]), (raw, raw[k] * 0), (sway, sway[k]), (what, what[k] * 0 + 1)))
+    if 'after' in m_:
+        p, no, sky = m_['after'](p, no, sky)
+    col = np.stack([sky, what, raw, sway], 1)
     key = np.round(np.hstack([p * 2000, no * 50, uv * 4000])).astype(np.int64)
     _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
     return p[first], no[first], uv[first], col[first], back.ravel()[t]
@@ -484,9 +518,9 @@ def make(ages, only=()):
         s, way, thick, wood, thin, leaves, shade, marks, torn = build(age)
         parts = []
         for i, (_, least) in enumerate(age.levels):
-            if i == 2:                                         # far away: a plain tube for the trunk and a few for its strongest limbs
+            if i == 2 and not (age.more or {}).get('skin'):    # far away: a plain tube for the trunk and a few for its strongest limbs
                 wood[2], thin, least = far_wood(s, way, thick)
-            parts.append(('wood_%d' % i, *wood_part(s, way, thick, wood[i], thin, shade, torn, (6, 4, 5)[i], least)))
+            parts.append(('wood_%d' % i, *wood_part(s, way, thick, wood[i], thin, shade, torn, (6, 4, 3 if (age.more or {}).get('skin') else 5)[i], least)))
             if leaves:
                 seen = [way[way[:, 1] > BARE * .2]] + [p for p, r in thin if i == 2 or r[0] >= least]
                 if i < 2:

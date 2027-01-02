@@ -21,7 +21,7 @@ void vertex() {
 		vec3 cell = vec3(me.x, 1.0 - fract(t), me.z) * BOX;
 		cell.xz += fract(sin(floor(t) * vec2(12.99, 78.23) + me.xz * 91.0) * 43758.5) * BOX.xz;      // never twice down the same way
 		vec3 at = vec3(eye.x + mod(cell.x - eye.x, BOX.x) - BOX.x * 0.5, eye.y - 3.0 + cell.y, eye.z + mod(cell.z - eye.z, BOX.z) - BOX.z * 0.5);
-		float open = smoothstep(0.45, 0.85, textureLod(spot, in_spot(at.xz), 0.0).r);
+		float open = smoothstep(0.45, 0.85, spot_at(at.xz).r);
 		float under = max(wood_drops.x * 0.42, wood_drops.y * 0.035);      // through the leaves: less of it, later, and long after
 		float much = max(mix(under, raining, open), under * 0.6);
 		float away = length(at.xz - eye.xz);

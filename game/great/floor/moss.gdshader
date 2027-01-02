@@ -40,6 +40,7 @@ void vertex() {
 		n = normalize(mat3(MODEL_MATRIX) * n);
 		if (follows > 0.5) {
 			root.y += bed_at(root.xz).r - bed_at(MODEL_MATRIX[3].xz).r;
+			root.y -= 0.22 * smoothstep(0.15, 0.5, spot_at(root.xz).b);
 		}
 		vec2 bed = bed_at(root.xz);
 		mossy *= smoothstep(0.05, 0.13, root.y - bed.r + bed.g);

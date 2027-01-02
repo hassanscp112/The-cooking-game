@@ -22,6 +22,7 @@ global uniform vec4 wood_gust;                                 // which way the 
 global uniform vec4 wood_year;                                 // how far the leaves have turned, how many have fallen, nothing, snow (not yet)
 global uniform sampler2D wood_sky : filter_linear_mipmap, repeat_enable;     // great/air/sky.png: heaps, small bulges, veils, where much is gathered
 uniform sampler2D gaps : filter_linear_mipmap, repeat_enable, hint_default_black;       // holes in the roof: r sharp, g blurred (12 m)
+global uniform vec4 wood_mist_area;                            // the same for mist_map, which may be another and wider one
 global uniform vec4 wood_area;                                 // where the overview begins, how wide it is
 global uniform vec4 wood_foot_0;                               // where somebody treads: place and how wide
 global uniform vec4 wood_foot_1;
@@ -33,6 +34,11 @@ uniform sampler2D mist_map : filter_linear, repeat_disable, hint_default_black; 
 
 vec2 in_spot(vec2 xz) {
 	return (xz - wood_area.xy) / wood_area.z;
+}
+
+/// what the overview says of a place, see `spot`
+vec4 spot_at(vec2 xz) {
+	return textureLod(spot, clamp(in_spot(xz), 0.002, 0.998), 0.0);
 }
 
 vec2 bed_at(vec2 xz) {
@@ -69,7 +75,7 @@ float sun_through(vec3 at) {
 	float t = wood_wet.w;
 	q += vec2(sin(t * 0.83 + q.y * 0.35), cos(t * 0.67 + q.x * 0.31)) * 0.05 * (0.4 + wood_wet.z);
 	vec2 brook = at.xz + wood_sun_to.xz / max(wood_sun_to.y, 0.35) * 7.0;      // the roof is open over the brook
-	float open = textureLod(spot, clamp(in_spot(brook), 0.002, 0.998), 0.0).r;
+	float open = spot_at(brook).r;
 	float a = textureLod(gaps, q / 12.0, 0.0).r;
 	float b = textureLod(gaps, q.yx / 17.0 + 0.37, 0.0).r;
 	float more = (wood_haze.w - 0.5) * 0.5 + 0.22 * smoothstep(0.45, 0.95, open) - 0.14 * smoothstep(0.34, 0.20, open)      // and nearly closed where the trees stand close
@@ -98,7 +104,7 @@ float under_crowns_up(vec3 at, vec3 eye) {
 }
 
 float sky_at(vec3 at) {
-	float s = textureLod(spot, in_spot(at.xz), 0.0).r;
+	float s = spot_at(at.xz).r;
 	return mix(s, 1.0, smoothstep(6.0, 22.0, at.y - bed_at(at.xz).r));
 }
 
@@ -126,7 +132,7 @@ float noise_dot(vec2 p) {
 
 /// where the mist ends over this place
 float mist_top(vec2 xz) {
-	return textureLod(mist_map, clamp(in_spot(xz), 0.002, 0.998), 0.0).r + wood_mist.y;
+	return textureLod(mist_map, (xz - wood_mist_area.xy) / wood_mist_area.z, 0.0).r + wood_mist.y;
 }
 
 /// the mist between eye and place, in metres of full mist. It lies flat as a lake in each hollow, so the two ends are enough to know all of the way

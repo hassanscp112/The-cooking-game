@@ -392,18 +392,28 @@ def sorrel(seed, many, wide=.16, plain=False, big=1.):
     return join(out)
 
 
-def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False):
-    """a young beech: leaves lie in flat steps, left and right by turns"""
+def ribbon(path, rad):
+    """a stalk as a band that the paint turns to the eye: its normal is the way it runs, uv: which side, and half its width"""
+    path, n = np.asarray(path, float), len(path)
+    t = unit(np.gradient(path, axis=0))
+    i = np.arange(n - 1)[:, None] * 2 + np.array([[0, 1, 3, 0, 3, 2]])
+    c = np.ones((n * 2, 4)); c[:, [1, 3]] = 0
+    return dict(v=np.repeat(path, 2, 0), n=np.repeat(t, 2, 0), uv=np.c_[np.tile([-1., 1.], n), np.repeat(rad, 2)], c=c, i=i.reshape(-1, 3))
+
+
+def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False, far=False):
+    """a young beech: leaves lie in flat steps, left and right by turns. far: every second leaf and larger, and the stalks are bands (ribbon)"""
     r = rng(seed)
     n = 7
     t = np.linspace(0, 1, n)
     bow = r.normal(size=2) * .10 * tall
     c = np.stack([bow[0] * t ** 2 + .02 * tall * np.sin(t * 5 + seed), t * tall - .03, bow[1] * t ** 2], 1)
     R = np.interp(t, [0, 1], [.0035 + .007 * tall, .0016])
-    st = tube(c, R, 5, cap=False)
-    st["uv"] = st["uv"] * 0 + [.5, .5]
+    st = tube(c, R, 5, cap=False) if not far else ribbon(c, R)
+    if not far:
+        st["uv"] = st["uv"] * 0 + [.5, .5]
     st["c"][:, 3] = 0
-    st["c"][:, 2] = np.repeat(t ** 2, 6) * .6
+    st["c"][:, 2] = np.repeat(t ** 2, 2 if far else 6) * .6
     wood, out = [st], []
     for k in range(twigs):
         s = .30 + .70 * (k + .5) / twigs
@@ -414,10 +424,11 @@ def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False):
         m = r.integers(*leaves) if L > .12 else 3
         q = np.linspace(0, 1, 4)
         line = b + np.stack([np.cos(w) * L * q, rise * L * q - .22 * L * q ** 2, np.sin(w) * L * q], 1)
-        tw = tube(line, np.interp(q, [0, 1], [.0028, .001]), 3, cap=False)
-        tw["uv"] = tw["uv"] * 0 + [.5, .5]
+        tw = tube(line, np.interp(q, [0, 1], [.0028, .001]), 3, cap=False) if not far else ribbon(line[[0, 3]], np.array([.0028, .0016]))
+        if not far:
+            tw["uv"] = tw["uv"] * 0 + [.5, .5]
         tw["c"][:, 3] = 0
-        tw["c"][:, 2] = s ** 2 * .6 + .2 * np.repeat(q, 4)
+        tw["c"][:, 2] = s ** 2 * .6 + .2 * np.repeat(q[[0, 3]] if far else q, 2 if far else 4)
         wood.append(tw)
         d = unit(line[-1] - line[0])
         sd = unit(np.cross(d, [0, 1, 0]))
@@ -428,8 +439,10 @@ def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False):
             o = d if j == m - 1 else d * .55 + sd * e
             o = o + np.array([0, r.normal() * .22 - .22, 0])
             z = size * r.uniform(.75, 1.15)
-            out.append(leaf_card(at, o, [0, 1, 0], z, z * .68, (r.integers(3), r.integers(3)), (3, 3), .12, .10, r.uniform(.75, 1.1), min(1, s ** 2 * .6 + .35), rows=3, flat=plain))
-    return join(wood), join(out)
+            leaf = leaf_card(at, o, [0, 1, 0], z * (1.34 if far else 1), z * .68 * (1.34 if far else 1), (r.integers(3), r.integers(3)), (3, 3), .12, .10, r.uniform(.75, 1.1), min(1, s ** 2 * .6 + .35), rows=3, flat=plain or far)
+            if not far or (j + k) % 2 or j == m - 1:
+                out.append(leaf)
+    return (join(wood), join(out)) if not far else join(wood + out)
 
 
 def spray(seed, L=1.5):
@@ -465,7 +478,7 @@ def spray(seed, L=1.5):
     return W, join(out)
 
 
-def ivy_line(seed, pts, ups, size=.05, every=.045):
+def ivy_line(seed, pts, ups, size=.05, every=.045, flat=False):
     """ivy along a line on a trunk or over the ground: pts where it lies, ups which way is away from what it clings to"""
     r = rng(seed)
     st = tube(pts, .0028, 4, cap=False)
@@ -482,7 +495,7 @@ def ivy_line(seed, pts, ups, size=.05, every=.045):
         e = -1 if k % 2 else 1
         o = unit(d * r.uniform(-.1, .7) + sd * e + up * r.uniform(.15, .5))
         z = size * r.uniform(.6, 1.2) * (1 - .45 * u / s[-1])
-        out.append(leaf_card(at + up * .006, o, up + o * .2, z, z * 1.05, (r.integers(3), r.integers(2)), (3, 2), .15, .12, r.uniform(.7, 1.1), .05, rows=3))
+        out.append(leaf_card(at + up * .006, o, up + o * .2, z, z * 1.05, (r.integers(3), r.integers(2)), (3, 2), .15, .12, r.uniform(.7, 1.1), .05, rows=3, flat=flat))
     return st, join(out)
 
 

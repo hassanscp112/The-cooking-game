@@ -141,6 +141,10 @@ wood_gust={
 "type": "vec4",
 "value": Vector4(0.77, -0.64, 0, 0.5)
 }
+wood_mist_area={
+"type": "vec4",
+"value": Vector4(-192, -256, 416, 0)
+}
 wood_year={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
