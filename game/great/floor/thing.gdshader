@@ -84,6 +84,7 @@ void fragment() {
 	vec3 f = mat3(INV_VIEW_MATRIX) * v;
 	float free = COLOR.r;
 	gate = under_crowns(at, CAMERA_POSITION_WORLD) * mix(1.0, free, 0.4);
+	col = by_dark(col);
 	ALBEDO = col;
 	float open = sky_at(at);
 	EMISSION = col * free * from_sky(f, open * (0.5 + 0.5 * free));

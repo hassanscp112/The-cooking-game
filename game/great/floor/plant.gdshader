@@ -114,10 +114,7 @@ void fragment() {
 	if (roof > 0.5) {
 		col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.66) * vec3(1.0, 0.92, 0.97);
 	}
-	if (through > 0.85 && roof < 0.5) {
-		col *= mix(0.55, 1.0, smoothstep(0.6, 1.3, wood_up.g));                           // the eye sees little green when the light goes
-	}
-	col = wetted(col, gives > 1.5 ? 0.9 : 0.25);
+	col = wetted(by_dark(col), gives > 1.5 ? 0.9 : 0.25);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
 	float free = COLOR.r;
 	float open = sky_at(at);

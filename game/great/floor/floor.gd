@@ -14,32 +14,22 @@ const CHANGE := 1.5                                          # over so many metr
 const NEAR_LOADS := 52.0                                     # a tile's own floor and plants are there before one is so near, and go at FORGET more
 const FAR_LOADS := 210.0                                     # and its trees and plain ground
 const FORGET := 14.0
-const NORTH := 46.7                                          # degrees: where the land lies in world 8
-const LEANS := 12.0                                          # how high the sun stands over the equator on 21 August: up at 5.1, down at 18.9 (weather-at-the-camp.json)
-## one row an hour: the sky's light from above and from below, the sun, the air and its glow, how far one sees, mist near the ground and its height, beams
-const HOURS := [
-	{at = 0.0, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.62, 0.84, 1.20], air = [0.055, 0.100, 0.170], glow = [.02, .03, .05], far = 62., mist = .16, top = 1.1, beams = .10},
-	{at = 3.0, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.45, 0.60, 0.85], air = [0.055, 0.100, 0.170], glow = [.01, .02, .03], far = 58., mist = .25, top = 1.3, beams = .08},
-	{at = 3.9, up = [0.806, 0.941, 1.142], down = [0.470, 0.482, 0.526], sun = [0., 0., 0.], air = [0.110, 0.150, 0.210], glow = [0., 0., 0.], far = 54., mist = .36, top = 1.6, beams = 0.},
-	{at = 4.9, up = [1.064, 1.142, 1.176], down = [0.582, 0.538, 0.493], sun = [0., 0., 0.], air = [.22, .25, .28], glow = [.22, .12, .06], far = 50., mist = .45, top = 2.0, beams = 0.},
-	{at = 6.4, up = [0.98, 1.06, 1.05], down = [0.49, 0.44, 0.37], sun = [3.6, 2.2, 1.1], air = [.36, .40, .37], glow = [.40, .23, .10], far = 48., mist = .50, top = 2.8, beams = .34},
-	{at = 9.0, up = [1.36, 1.47, 1.36], down = [0.68, 0.62, 0.47], sun = [3.9, 3.1, 2.0], air = [.31, .38, .30], glow = [.17, .14, .07], far = 74., mist = .10, top = 2.0, beams = .13},
-	{at = 12.0, up = [1.52, 1.66, 1.46], down = [0.77, 0.71, 0.50], sun = [3.8, 3.35, 2.45], air = [.31, .39, .28], glow = [.06, .06, .03], far = 88., mist = .0, top = 2., beams = .05},
-	{at = 15.5, up = [1.38, 1.46, 1.24], down = [0.74, 0.64, 0.43], sun = [4.0, 3.1, 1.85], air = [.32, .36, .24], glow = [.14, .11, .04], far = 80., mist = .0, top = 2., beams = .08},
-	{at = 18.0, up = [1.03, 0.98, 0.84], down = [0.58, 0.46, 0.32], sun = [4.6, 2.4, .90], air = [.33, .27, .17], glow = [.42, .20, .05], far = 66., mist = .04, top = 2., beams = .24},
-	{at = 18.8, up = [1.29, 1.20, 1.13], down = [0.80, 0.63, 0.46], sun = [1.5, .62, .24], air = [0.320, 0.270, 0.210], glow = [0.520, 0.230, 0.060], far = 64., mist = .06, top = 1.6, beams = .12},
-	{at = 19.5, up = [1.34, 1.30, 1.37], down = [0.86, 0.70, 0.59], sun = [0., 0., 0.], air = [.26, .225, .215], glow = [0.500, 0.200, 0.060], far = 62., mist = .10, top = 1.4, beams = 0.},
-	{at = 20.3, up = [1.03, 1.16, 1.43], down = [0.62, 0.61, 0.66], sun = [0., 0., 0.], air = [0.100, 0.130, 0.190], glow = [0.060, 0.030, 0.020], far = 62., mist = .13, top = 1.2, beams = 0.},
-	{at = 21.3, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.58, 0.79, 1.13], air = [0.055, 0.100, 0.170], glow = [.02, .03, .05], far = 62., mist = .15, top = 1.1, beams = .10},
-	{at = 24.0, up = [0.690, 0.897, 1.242], down = [0.414, 0.471, 0.575], sun = [0.62, 0.84, 1.20], air = [0.055, 0.100, 0.170], glow = [.02, .03, .05], far = 62., mist = .16, top = 1.1, beams = .10},
-]
-var hour := 9.5
-var wet := 0.0
-var rain := 0.0
-var wind := 0.5
-var open_ := 0.5                                             # how open the roof is, .5: a closed wood in September
+var air := ForestAir.new()                                   # sun, sky, mist, weather: great/air/
+var hour: float:
+	get: return air.hour
+	set(h): air.hour = h
+var wet: float:
+	get: return air.wet
+	set(w): air.wet = w
+var rain: float:                                             # how hard it rains now, 0 to 1. Setting it holds it there, whatever the year says
+	get: return float(air.now.get("rain", 0.0))
+	set(r): air.hold.rain = r
+var wind: float:
+	get: return float(air.now.get("wind", 2.0)) / 7.0
+	set(w): air.hold.wind = w * 7.0
 var told := {}                                               # what all.bin says of the whole land
-var sun := DirectionalLight3D.new()
+var sun: DirectionalLight3D:
+	get: return air.sun
 var trees := ForestTrees.new()
 var budget := 2500                                            # microseconds a picture for handing things to the engine
 var paints := {}
@@ -55,10 +45,7 @@ var _overview := {}                                          # the pictures ever
 var _things := {}
 var _green := {}
 var _handfuls := []
-var _mean := PackedVector3Array()
 var _grids := {}
-var _beams := ShaderMaterial.new()
-var _time := 0.0
 
 
 static func picture(name: String) -> Texture2D:
@@ -123,15 +110,11 @@ func _ready() -> void:
 	var table := func(k: String, n: int, f: Image.Format) -> ImageTexture: return ImageTexture.create_from_image(Image.create_from_data(n, n, false, f, taken(all, told[k])))
 	_over = Image.create_from_data(int(told.high_n), int(told.high_n), false, Image.FORMAT_RGH, taken(all, told.high))
 	_overview = {high_map = ImageTexture.create_from_image(_over), spot = table.call("spot", int(told.n), Image.FORMAT_RGBA8), gaps = picture("gaps")}
+	_open = Image.create_from_data(int(told.n), int(told.n), false, Image.FORMAT_RGBA8, taken(all, told.spot))
+	add_child(air)
+	air.over(_overview, Vector3(told.x, told.z, told.wide), high, func(p: Vector2) -> float: return _open.get_pixel(clampi(int((p.x - told.x) / told.wide * told.n), 0, int(told.n) - 1), clampi(int((p.y - told.z) / told.wide * told.n), 0, int(told.n) - 1)).r)
 	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5"])
-	for i in 6:
-		var c := tiles_.get_layer_data(i)
-		c.clear_mipmaps()
-		c.convert(Image.FORMAT_RGBA8)
-		c.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
-		var p := c.get_pixel(0, 0).srgb_to_linear()
-		_mean.append(Vector3(p.r, p.g, p.b))
-	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n"]), mean = _mean}
+	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n"])}
 	_paint("ground_far", _ground.merged({layers = table.call("layers", int(told.n), Image.FORMAT_RGBA8), starts = GROUND}), "ground_far")
 	var w := _paint("water", {waves = picture("waves"), run_map = table.call("run", int(told.n), Image.FORMAT_RG8)}, "water")
 	w.render_priority = 10
@@ -173,44 +156,19 @@ func _ready() -> void:
 		_grids[Vector2(g[0], g[1])] = _grid(g[0], g[1])
 	add_child(trees)
 	trees.make(_paint, _coat)
-	_sheet("sky", -100)
-	_rain()
-	_beams = _sheet("beams", 120)
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 46.0
-	sun.directional_shadow_split_1 = 0.08
-	sun.directional_shadow_split_2 = 0.22
-	sun.directional_shadow_split_3 = 0.5
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.0
-	sun.light_energy = 1.0
-	add_child(sun)
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_energy = 0.0
-	e.fog_enabled = true                                     # the shaders work it out themselves (FOG)
-	e.fog_density = 0.0
-	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	var we := WorldEnvironment.new()
-	we.environment = e
-	add_child(we)
 	for t: Array in told.tiles:
 		tiles[Vector2i(int(t[0]), int(t[1]))] = {walked = t[2] > 0, far = 0, near = 0, far_nodes = [], near_nodes = []}      # 0 not there, 1 on its way, 2 there
-	show_hour()
 
 
 const GROUND := Vector2(17.0, 21.0)                          # here the fine floor turns into the plain one
 var _over: Image
+var _open: Image
 var _ground := {}
 var _coat: Texture2D
 
 
-func _process(d: float) -> void:
-	_time += d
+func _process(_d: float) -> void:
 	var g := RenderingServer
-	g.global_shader_parameter_set("wood_wet", Vector4(wet, rain, wind, _time))
 	for i in 4:
 		g.global_shader_parameter_set("wood_foot_%d" % i, feet[i] if i < feet.size() else Vector4.ZERO)
 
@@ -221,6 +179,7 @@ var took := [0, 0, 0, 0]                                      # microseconds of 
 ## the eye is here now. whole: waits until all that belongs to this place is there (the first picture, a leap to somewhere else)
 func see(cam: Camera3D, whole := false) -> void:
 	var p := cam.global_position
+	air.see(cam)
 	var t0 := Time.get_ticks_usec()
 	var size := cam.get_viewport().get_visible_rect().size
 	trees.look(p, -cam.global_basis.z, atan(tan(deg_to_rad(cam.fov) * 0.5) * size.x / size.y))
@@ -569,65 +528,8 @@ func _look_up(p: Vector2) -> Color:
 	return _over.get_pixel(clampi(int(q.x), 0, n - 1), clampi(int(q.y), 0, n - 1))
 
 
-## towards the sun at an hour of 21 August, sun time: at 12 it stands highest, in the south (+z). leans: the moon has its own
-static func to_sun(h: float, leans := LEANS) -> Vector3:
-	var a := (h - 12.0) * PI / 12.0
-	var n := deg_to_rad(NORTH)
-	var s := deg_to_rad(leans)
-	return Vector3(-cos(s) * sin(a), sin(n) * sin(s) + cos(n) * cos(s) * cos(a), sin(n) * cos(s) * cos(a) - cos(n) * sin(s)).normalized()
-
-
 func show_hour() -> void:
-	var i := 0
-	while i < HOURS.size() - 2 and HOURS[i + 1].at <= hour:
-		i += 1
-	var a: Dictionary = HOURS[i]
-	var b: Dictionary = HOURS[i + 1]
-	var t := clampf(inverse_lerp(a.at, b.at, hour), 0.0, 1.0)
-	var v := func(k: String) -> Vector3: return Vector3(a[k][0], a[k][1], a[k][2]).lerp(Vector3(b[k][0], b[k][1], b[k][2]), t)
-	var f := func(k: String) -> float: return lerpf(a[k], b[k], t)
-	var night := hour > 20.3 or hour < 3.9                     # then the moon throws the shade: three days before it is full, highest at half past ten
-	var to := to_sun(hour - 10.5, 2.0) if night else to_sun(hour)
-	var dull := 1.0 - 0.94 * smoothstep(0.0, 0.25, rain)      # no sun while it rains
-	var g := RenderingServer
-	g.global_shader_parameter_set("wood_sun_to", to)
-	g.global_shader_parameter_set("wood_sun", v.call("sun") * smoothstep(0.0, 0.08, to.y) * dull)
-	g.global_shader_parameter_set("wood_up", v.call("up") * lerpf(0.78, 1.0, dull))
-	g.global_shader_parameter_set("wood_down", v.call("down") * lerpf(0.8, 1.0, dull))
-	g.global_shader_parameter_set("wood_air", v.call("air") * lerpf(0.9, 1.0, dull))
-	g.global_shader_parameter_set("wood_glow", v.call("glow") * dull)
-	g.global_shader_parameter_set("wood_haze", Vector4(f.call("far") * lerpf(0.75, 1.0, dull), f.call("mist"), f.call("top"), open_))
-	_beams.set_shader_parameter("strong", f.call("beams") * dull)
-	sun.visible = to.y > 0.02
-	if to.y > 0.02:
-		sun.look_at_from_position(Vector3.ZERO, -to, Vector3.FORWARD if absf(to.y) > 0.95 else Vector3.UP)
-
-
-## Rain in streaks, and long after it the drops that the leaves let go, one here, one there. The box of them goes along with the eye.
-func _rain() -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	var q := QuadMesh.new()
-	q.size = Vector2(1, 1)
-	mm.mesh = q
-	mm.instance_count = 1400
-	var r := RandomNumberGenerator.new()
-	r.seed = 5
-	for i in 1400:
-		mm.set_instance_transform(i, Transform3D.IDENTITY)
-		mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), float(i) / 1400.0))
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://great/floor/rain.gdshader")
-	m.render_priority = 105
-	for k: String in _overview:
-		m.set_shader_parameter(k, _overview[k])
-	n.material_override = m
-	n.extra_cull_margin = 16384.0
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
+	air.show_hour()
 
 
 ## how high the ground is at a place
@@ -688,20 +590,6 @@ func _level(kind: String, level: int, whole := false) -> ShaderMaterial:
 			m = _paint("plant", _green[kind], name)
 		_limits(m, kind, level, whole)
 	return paints[name]
-
-
-func _sheet(shader: String, when: int) -> ShaderMaterial:
-	var n := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(2, 2)
-	n.mesh = q
-	var m := _paint(shader, {}, shader)
-	m.render_priority = when
-	n.material_override = m
-	n.extra_cull_margin = 16384.0
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
-	return m
 
 
 ## everything that is drawn now, sorted by what paints it: to find out what costs how much

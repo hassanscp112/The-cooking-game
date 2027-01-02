@@ -85,6 +85,7 @@ void fragment() {
 	float free = mix(0.35, 1.0, free_);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + vec3(0.0, 0.3, 0.0)));
 	gate = under_crowns(at, CAMERA_POSITION_WORLD) * mix(0.35, 1.0, up);
+	col = by_dark(col);
 	ALBEDO = col;
 	EMISSION = col * free * from_sky(face, sky_at(at));
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
