@@ -965,6 +965,8 @@ func _round(t: Traveler, list: Array, all: Array, half: float, ways := false) ->
 		r = minf((r + MORE_ROOM) * _squeeze(t, o), from.distance_to(q) - 0.01)
 		if _seated(t, to) or to.y < Traveler.BEFORE + BACK + 0.01 and absf(to.x) <= ENDS:      # (there it was asked already who stands beside it)
 			r = minf(r, to.distance_to(q) - 0.01)
+		elif kin(t, o) and to.distance_to(q) > KIN - 0.05:    # beside its own it stops as near as they hold hands, also between two of them
+			r = minf(r, to.distance_to(q) - 0.01)
 		if r > 0.05:
 			discs.append(Vector3(q.x, q.y, r))
 		if trip == null:

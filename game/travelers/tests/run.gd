@@ -46,7 +46,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _a_family, _hand_in_hand, _a_family_and_a_friend, _the_crowd, _seat_not_free_yet, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _a_family, _hand_in_hand, _who_is_first, _a_family_and_a_friend, _the_crowd, _seat_not_free_yet, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -1478,6 +1478,38 @@ func _a_family() -> void:
 	check("side by side", t.kids.all(func(c: Traveler) -> bool: return c.spot.distance_to(t.spot) < 0.8), t.kids.map(func(c: Traveler) -> float: return c.spot.distance_to(t.spot)))
 	await empty()
 	e.free()
+
+
+## Home together. They all set off at once, but not from the same place, so one of them is at the road first, and there the others still find
+## room beside it, or between two of them
+func _who_is_first() -> void:
+	var kids := Figure.kids()
+	var bigs := Figure.travelers()
+	var far := [Vector3(-0.7, 0, 1.2), Vector3(0.1, 0, 1.2), Vector3(0.9, 0, 1.2)]      # before the counter
+	for i in bigs.size():
+		for first in ["nobody", "the children", "the parent", "one child"]:
+			g.next_kind = bigs[i]
+			g.next_kids = [kids[i % kids.size()], kids[(i + 1) % kids.size()]]
+			var t: Traveler = g.who[g.call_one()]
+			g.next_kind = ""
+			g.next_kids = []
+			var near: Array = {"nobody": [t] + t.here(), "the children": t.here(), "the parent": [t], "one child": [t.here()[0]]}[first]
+			var all := g.family(t)
+			for c: Traveler in all:
+				c.new_run()                                      # (it doesn't come any more)
+				c.stop()
+				c.stand_at(c.seat_spot.stand if c in near else far[all.find(c)], c.seat_spot.face if c in near else 0.0)
+				c.state = "resting"
+			await wait(0.3)
+			for c: Traveler in all:
+				c.leave(Paths.way_out())
+			var since := g.berth.clock
+			var went: bool = await until(func() -> bool: return t.sets_off, 40.0)
+			var took := g.berth.clock - since
+			await wait(1.5)
+			var held := t.here().filter(func(c: Little) -> bool: return not c._free).size()
+			check("%s with two children, first at the road: %s. Off they go" % [bigs[i], first], went and took < 13.0 and held == 2, "after %.1f s, %d at its hand" % [took, held])
+			await empty()
 
 
 ## how far a child's hand is from its parent's: 10 cm from wrist to wrist is the grip itself, each holds the other's palm
