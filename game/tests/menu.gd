@@ -20,6 +20,8 @@ func _ready() -> void:
 	await wait(0.2)
 	Settings.keep = false
 	Net.pals = load("res://tests/pals_stand_in.gd").new()
+	await wait(1.0)
+	await _credits()
 	await _start()
 	await _pause()
 	await _heard()
@@ -265,6 +267,48 @@ func _pause() -> void:
 	check("nothing jumps: it flies again", main.title.flying())
 	await wait(1.6)
 	check("cooking again", main.cooking and not main.title.on)
+
+
+## the credits can be read to their end, and the licence texts that have to come along are really there
+func _credits() -> void:
+	var b := main.hud.board
+	b.show_page("settings", main.title_cam)
+	await wait(0.4)
+	check("credits stand on the settings at the start", _line("Credits") != null)
+	_line("Credits").pressed.emit()
+	await wait(0.2)
+	var r: LongText = b._lines[1]
+	var all := " ".join(r.rows.map(func(q: Dictionary) -> String: return q.text))
+	check("the credits are there", b.page == "credits" and "Hassan" in all and "freesound.org" in all and "Jacquard" in all, all.left(80))
+	check("nothing is wider than the slate", r.rows.all(func(q: Dictionary) -> bool: return Chalk.FONT.get_string_size(q.text.strip_edges(), HORIZONTAL_ALIGNMENT_LEFT, -1, q.letters).x <= r.size.x - 20.0))
+	await _key("down")
+	await wait(0.5)
+	check("down goes down", r.at > 50.0 and r.has_focus(), r.at)
+	await _key("end")
+	await wait(0.8)
+	check("End: the last line", absf(r.at - r.end()) < 2.0, [r.at, r.end()])
+	var window := Vector2(get_window().size) / main.hud.size
+	await _mouse(r.get_global_rect().get_center() * window)
+	await _button(true)
+	await _mouse((r.get_global_rect().get_center() + Vector2(0, 90)) * window)
+	check("dragging moves it", r.end() - r.at > 50.0, r.end() - r.at)
+	await _button(false)
+	await wait(1.5)
+	for i in 3:
+		r.go(9999.0)
+		await wait(0.3)
+	await _key("down")
+	check("and on to the line below", _line("Licence texts") != null and _line("Licence texts").has_focus())
+	await _key("accept")
+	await wait(0.3)
+	r = b._lines[1]
+	all = " ".join(r.rows.map(func(q: Dictionary) -> String: return q.text))
+	for word: String in ["Juan Linietsky", "GP Garcia", "Delano Lourenco", "SIL OPEN FONT LICENSE", "Apache License", "FreeType"]:
+		check("the licences have " + word, b.page == "licences" and all.containsn(word))
+	await _key("cancel")
+	check("back to the credits", b.page == "credits", b.page)
+	b.put_away()
+	await wait(0.4)
 
 
 func _line(text: String) -> Chalk:

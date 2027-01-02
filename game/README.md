@@ -431,6 +431,8 @@ First `bash tests/paints.sh` (a minute, needs xvfb, libegl1, libgles2 and libegl
 
 Pictures and shapes are packed as hard as it goes while they are imported (`[compression]` in `project.godot`, only for the editor; the running game packs quickly as before). What was imported before that setting stays as large as it was: delete `game/.godot/imported` once and run `godot --headless --import` (a minute) before a build. How to keep a new shape or picture small: "Small files" in `tools/art/village/BUILDINGS.md`.
 
+`licences/CREDITS.txt` and `licences/LICENCES.txt` are packed into every build (`include_filter`; Godot leaves .txt files out otherwise) and can be read at the start under SETTINGS, Credits (`ui/long_text.gd`). The fonts, the engine and the add-ons may only be sold with these texts. Put `LICENCES.txt` beside the exe in the zip as well. Who brings a new font, library, scan or recording writes it into them, see `licences.md` in the project's notes.
+
 Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
 
 ## Pictures and models

@@ -897,12 +897,37 @@ func _page_settings() -> void:
 		rows.append(func(y: float) -> void: _press(y, "clock", "Speed check", func() -> void:
 			put_away()
 			start_check.emit()).hint = "%d seconds" % SpeedCheck.LONG)
+	else:
+		rows.append(func(y: float) -> void: _press(y, "heart", "Credits", func() -> void: show_page("credits", _cam, false)))
 	var high := 52.0 if rows.size() < 10 else 50.0
 	_big.y = PAD.y * 2 + 66 + rows.size() * high
 	var y := _head("Settings")
 	for r in rows:
 		r.call(y)
 		y += high
+
+
+# -------- whose work is in the game. Both texts lie in licences/ and go along with every build
+
+func _page_credits() -> void:
+	_big = Vector2(900, 620)
+	var y := _head("Credits")
+	_read(y, "res://licences/CREDITS.txt", 32, _big.y - PAD.y - 56.0 - y)
+	_press(_big.y - PAD.y - 50.0, "slip", "Licence texts", func() -> void: show_page("licences", _cam, false))
+
+
+func _page_licences() -> void:
+	_big = Vector2(900, 620)
+	var y := _head("Licence texts")
+	_read(y, "res://licences/LICENCES.txt", 28, _big.y - PAD.y - y)
+
+
+func _read(y: float, file: String, letters: int, high: float) -> void:
+	var r := LongText.new(file, letters, _big.x - PAD.x * 2)
+	r.position = Vector2(PAD.x, y)
+	r.size = Vector2(_big.x - PAD.x * 2, high)
+	_sheet.add_child(r)
+	_lines.append(r)
 
 
 ## what makes it easier for one and would bother another
