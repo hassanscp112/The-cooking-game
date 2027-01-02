@@ -57,6 +57,8 @@ var _hard := {}                  # vessel id -> seconds that cream in it has boi
 var _boiled := {}                # vessel id -> seconds a broth has boiled hard since nothing in it had anything left to give
 var _giving := {}                # vessel id -> true: something still has
 var _next := {}                  # vessel id -> seconds until the next piece in it can fall apart
+const COOKS := 68.0              # degrees: from here on it has been cooked, see Brew.cooked()
+
 var _told := {}                  # what the others know of `stuck`
 var l: Liquids
 var steams := true               # tests that count every millilitre turn it off
@@ -87,6 +89,8 @@ func step(dt: float) -> void:
 			continue
 		var b: Brew = l.brews.get(v.id)
 		if b and b.amount() >= 1.0 and not v.card.has("pool"):
+			if b.heat > COOKS and b.cooked() < 0.97:
+				l.turn(v, "", Brew.COOKED, b.amount() - float(b.melted.get(Brew.COOKED, 0.0)))
 			_swell(v, b, dt)
 			_split(v, b, dt)
 			_eggs(v, b, dt)
@@ -105,7 +109,7 @@ static func name_of(o: Item) -> String:
 func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 	var b: Brew = l.brews[home]
 	var strong := Larder.boils(b.heat)
-	if strong <= 0.0 or o is SoftEgg:                          # an egg keeps its own
+	if strong <= 0.0 or o is SoftEgg or o is Curd or o is Egg:              # an egg keeps its own
 		return
 	var food := name_of(o)
 	var had: float = l._given.get(o.id, 0.0)
@@ -118,7 +122,12 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 		var most := o.mass * Liquids.JUICE
 		var juice := Broths.juice(o.kind)
 		var ml := minf(1.0 - had, dt / secs * strong * Nature.lets_out(o, done)) * most
-		_tell(home, o.id, juice, ml)
+		if o is Clump:                                         # a meatball gives what its meat and its onion give
+			var of_ := _from((o as Clump).made.mix)
+			for k: String in of_:
+				_tell(home, o.id, k, ml * float(of_[k]))
+		else:
+			_tell(home, o.id, juice, ml)
 		if Broths.line(juice).white > 0.0:
 			_giving[home] = true
 		var tan := all.of(o).brown if all else 0.0
@@ -126,6 +135,25 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 			l.turn(l.kitchen.thing(home), "broth", "glaze", ml * ROASTED * Broths.rich(juice) * smoothstep(0.2, Browning.BROWN, tan))
 	elif MUSH.has(food) and done > had:
 		_tell(home, o.id, "mush", (minf(done, 2.0) - had) * o.mass * float(MUSH[food]))
+
+
+## the juices of a mix, the two that count most of it, and their shares
+static func _from(mix: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in mix:
+		if k in ["egg_white", "egg_yolk", "flour", "bread", "salt", "water", "oil"]:
+			continue
+		var j := Broths.juice(k)
+		out[j] = float(out.get(j, 0.0)) + float(mix[k])
+	var by := out.keys()
+	by.sort_custom(func(a: String, b: String) -> bool: return out[a] > out[b])
+	var sum := 0.0
+	for k: String in by.slice(0, 2):
+		sum += float(out[k])
+	var best := {}
+	for k: String in by.slice(0, 2):
+		best[k] = float(out[k]) / maxf(sum, 0.01)
+	return best if best else {food = 1.0}
 
 
 func _tell(home: int, id: int, kind: String, ml: float) -> void:
@@ -156,7 +184,8 @@ func _dissolve(o: Item, home: int, all: Morsels, dt: float) -> void:
 		return
 	var f: Flow = l.flows.get(home)
 	var more := minf(most - m.melted, dt / DISSOLVES * smoothstep(from - 0.05, from + 0.6, m.done) * (1.0 + 2.0 * (f.wild if f else 0.0)))
-	_tell(home, o.id, "mush", more * o.mass * float(MUSH.get(name_of(o), 50.0)))
+	if not n.clean:
+		_tell(home, o.id, "mush", more * o.mass * float(MUSH.get(name_of(o), 50.0)))
 	all.tell(o, {melted = m.melted + more})
 
 
@@ -183,8 +212,8 @@ func _heaps() -> void:
 static func swims(lot: Lot, b: Brew) -> bool:
 	var kind := lot.kind()
 	var share := (lot.heap.ml + b.swim_ml()) / maxf(b.liquid(), 1.0)
-	if kind in ["flour", "lump"]:
-		return share < 0.6
+	if kind in ["flour", "lump"]:                            # with more of it that is no batter any more but a dough
+		return share < 1.7
 	if share > (FEW_RICE if kind == "rice" else FEW_CHICKPEAS if kind == "chickpeas" else FEW):
 		return false
 	return not b.loose.is_empty() or b.heat > 60.0 or b.cloud() > 0.3      # in cold water they only soak, or get washed
@@ -301,7 +330,7 @@ func _split(v: Item, b: Brew, dt: float) -> void:
 
 ## A raw egg in hot soup sets at once. What was stirred in becomes ribbons; one that nobody touched stays whole, see SoftEgg
 func _eggs(v: Item, b: Brew, dt: float) -> void:
-	if b.heat < SETS:
+	if b.heat < SETS or Clumps.could_set(b):                # so much of it that it sets as one piece, see Clumps
 		return
 	for k: String in ["egg_white", "egg_yolk"]:
 		if b.parts.has(k):
@@ -386,18 +415,21 @@ func _fade(v: Item, b: Brew, dt: float) -> void:
 ## the water goes, all else stays. What there is of broth goes with it, but leaves its best behind
 func _steam(v: Item, b: Brew, dt: float) -> void:
 	var hard := l.boils(v)
-	var water: float = b.parts.get("water", 0.0)
-	var broth: float = b.parts.get("broth", 0.0)
-	if not steams or hard <= 0.01 or water + broth < 1.0:
+	var wet := 0.0                                           # everything that is mostly water boils down, and leaves behind what was in it
+	var gives := 0.0
+	for k: String in b.parts:
+		if k == "water" or PanStew.LEAVES.has(k):
+			wet += float(b.parts[k])
+			gives += float(b.parts[k]) * (1.0 - float(PanStew.LEAVES[k][1]) if PanStew.LEAVES.has(k) else 1.0)
+	if not steams or hard <= 0.01 or wet < 1.0:
 		return
 	var h := Hollow.of(v)
 	var r := h.at(h.level(b.amount(), 0.0))
 	var ml := PI * r * r * STEAM * hard * clampf(b.amount() / (h.room * DEEP), 0.25, 1.0) * dt
-	ml = minf(ml, minf(h.room * SHARE * hard * dt, (water + broth * (1.0 - LEFT)) * 0.5))
-	var of_broth := ml * broth / (water + broth)
-	l.steam_off(v, "water", ml - of_broth)
-	l.steam_off(v, "broth", of_broth)
-	l.turn(v, "broth", "glaze", of_broth * LEFT / (1.0 - LEFT))
+	ml = minf(ml, minf(h.room * SHARE * hard * dt, gives * 0.5))
+	for k: String in b.parts.keys():
+		if k == "water" or PanStew.LEAVES.has(k):
+			PanStew.leaves(v, k, ml * float(b.parts[k]) / wet, l)
 
 
 ## Thick soup sits still at the bottom and burns there. Stirring in time brings it back, later the ladle scrapes black flakes off

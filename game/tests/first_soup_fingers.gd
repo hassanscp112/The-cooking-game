@@ -105,8 +105,8 @@ func _a_soup() -> void:
 		all += 1
 		if taps > TAPS:
 			break
-		if key == "away":                                        # the arrow stands over the small button
-			check("with the bucket in the hand the button for it is there", main.hud.can_put_away())
+		if key in ["away", "full"]:                                        # the arrow stands over the small button
+			check("with something in the hand the button for it is there", main.hud.can_put_away())
 			await tap(main.hud.away_at())
 			await _arrives()
 			continue

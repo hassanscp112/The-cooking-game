@@ -15,6 +15,10 @@ var wide := 0.1                  # metres to the wall, where the top is now
 var whirls := 1.0                # see whirl_in
 var high := 0.0                  # height of the top, world
 var swarm: Swarm                 # rice or lentils in it, as soon as there are any
+var dancing := {}                # {food, done, n}: so many grains of what lies on the bottom are thrown about by the boiling, see Swarm.dance(). Whoever owns the heap says it every frame
+var own_steam := false           # somebody else shows the steam over this vessel, see Grains
+var slow := 0.0                  # 0..1: bubbles have to push their way through what lies in there: they are fewer, and fat
+var bed := 0.0                   # metres: so much higher than the top stands what lies in there. Bubbles come up through it
 var rises := 0.0                 # seconds: some fell in and went under, so nobody sees them all at once
 var _said := {}                  # what the shader was told: the swarm wants to know the same
 var lip := 0.3                   # wall left above it, in `wide`
@@ -115,7 +119,7 @@ func _both(what: String, v: Variant) -> void:
 func _swims(b: Brew, dt: float) -> void:
 	rises -= dt
 	if swarm == null:
-		if b.loose.is_empty():
+		if b.loose.is_empty() and dancing.is_empty():
 			return
 		swarm = Swarm.new(Swarm.corner(flow.dots) if flow else 0, flow.dots if flow else 1)
 		add_child(swarm)
@@ -124,7 +128,10 @@ func _swims(b: Brew, dt: float) -> void:
 		if flow:
 			flow.swarm = swarm
 	swarm.slowly = rises > 0.0
-	swarm.show_brew(b, wide, flow, boil, dt)
+	if b.loose.is_empty() and flow and (dancing or swarm.visible):
+		swarm.dance(dancing.get("food", "rice"), dancing.get("done", 0.0), dancing.get("n", 0.0), bed, boil, dt)
+	else:
+		swarm.show_brew(b, wide, flow, boil, dt)
 
 
 func ring(p: Vector2, strength: float) -> void:

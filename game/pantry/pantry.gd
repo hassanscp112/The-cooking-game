@@ -42,7 +42,9 @@ const MORNING := ["carrot", "onion", "salt", "spoon"]      # what a new cart beg
 ##      dill = {by = "back_left", at = Vector3(1.3, 0.2, 0), under = 3},     the same beside a table of core/places.gd: `at` is by its middle and turn, and moves with it
 ##      lamb = {at = ..., floor = 0.94, needs = "Manqal", without = {by = "end_right", at = Vector3(1.31, 0.22, 0), under = 3}}    its shelf belongs to that
 ##                                                                      piece of the kitchen: as long as the cooks don't have it, it stands somewhere else
-## `floor`: how high it stands, the counter if there is nothing. `own`: a script that extends Pantry.Crate and makes its body and its look itself in build(), like the reed basket of the carp
+## `half`: a crate of another size, half of it each way. `stays`: it belongs to a station and stands there on a journey too, not among the crates of the cart.
+## `floor`: how high it stands, the counter if there is nothing. `own`: a script that extends Pantry.Crate and makes its body and its look itself in build(), like the reed basket of the carp.
+## Such a crate may also give something that is no whole food, see makes(), made of something else that is in the pantry, see `of`: slices of a block of cheese
 const CRATES := [
 	["carrot", Vector2(0, 3), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
 	["onion", Vector2(1, 3), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
@@ -93,6 +95,36 @@ class Crate:
 	var heap: CrateHeap                      # where each of them lies. null: each has a place of its own, as in the reed basket of the carp
 	var painted: MultiMesh                   # all but the one on top
 	var ground: CollisionShape3D             # the heap, for what falls on it
+	var of := ""                             # on a journey one whole of this kind in the pantry makes so many of it, and without that it stays empty
+	var gets_of := 1
+	var some := 0                            # so many are still made of the last one
+
+	## what comes up in it
+	func makes(id: int, at: Transform3D) -> Item:
+		return kitchen.make(kind, id, at)
+
+	## one of its own that nobody has changed: it may go back into it
+	func accepts(it: Item) -> bool:
+		return it is Food and it.kind == kind and it.cuts == 0 and it.root == it.id
+
+	## where a hand lets go of that one, if it points here
+	func takes_back(it: Item, p: Vector3) -> Transform3D:
+		var room_ := Vector2(half.x, half.z) * 0.45
+		return global_transform * Transform3D(Basis(Vector3.UP, it.global_basis.get_euler().y), Vector3(clampf(p.x, -room_.x, room_.x), minf(0.17, half.y * 2.0 + 0.06), clampf(p.z, -room_.y, room_.y)))
+
+	## what accepts() is asked about
+	func likes() -> String:
+		return kind
+
+	## is there something for the next one?
+	func supplied(store: Pantry) -> bool:
+		if of == "" or not Stock.counts or some > 0 or not Worth.comes_again(of):
+			return true
+		if store.left(of) <= 0:
+			return false
+		store.gets(of, -1)
+		some = gets_of
+		return true
 
 	## so many more go in
 	func room() -> int:
@@ -147,7 +179,7 @@ static func lines() -> Dictionary:
 					_lines[kind] = more[kind]
 		for kind: String in _lines.keys():
 			var l: Dictionary = _lines[kind].duplicate()
-			if l.has("thing") and not Cards.all.has(l.thing) or not l.has("thing") and not Foods.has(kind):
+			if l.has("thing") and not Cards.all.has(l.thing) or not l.has("thing") and not Foods.has(kind) and not (l.has("own") and Cards.all.has(l.get("card", kind))):
 				_lines.erase(kind)                           # nobody has made it yet
 				continue
 			if l.has("without"):
@@ -345,7 +377,7 @@ func _set_up(kinds: PackedStringArray) -> void:
 ## a crate, and not only a cruet that has its place on the counter
 static func takes_room(kind: String) -> bool:
 	var l: Dictionary = lines()[kind]
-	return not l.has("thing") or not l.has("at") and not l.has("counter")
+	return not l.has("stays") and (not l.has("thing") or not l.has("at") and not l.has("counter"))
 
 
 ## where and how it stands, here and now
@@ -481,7 +513,7 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 	b.name = "Crate_" + kind
 	b.kitchen = kitchen
 	b.kind = kind
-	b.half = SMALL if l.has("rack") and not l.get("big", false) else HALF
+	b.half = l.get("half", SMALL if l.has("rack") and not l.get("big", false) else HALF)
 	b.collision_layer = 1
 	b.collision_mask = 0
 	b.transform = l.stands
@@ -496,7 +528,7 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 		on_top = heap.top
 	if not l.has("rack") and not l.has("own") and not l.has("bare"):                                    # on the rack they are one piece with it
 		var m := MeshInstance3D.new()
-		m.mesh = _box() if not l.has("under") else _pile(l.under)
+		m.mesh = _pile(l.under) if l.has("under") else _box(b.half)
 		m.material_override = _wood
 		b.add_child(m)
 	if l.has("under"):
@@ -546,8 +578,9 @@ func _physics_process(dt: float) -> void:
 				c.gone[i] = 0.0
 				continue
 			c.gone[i] += dt * ASKS
-			if c.gone[i] > SOON and (not on_road.is_valid() or c.position.distance_to(line_of(c.kind).stands.origin) < 0.01):      # not while it rolls away on a cart
+			if c.gone[i] > SOON and c.supplied(self) and (not on_road.is_valid() or c.position.distance_to(line_of(c.kind).stands.origin) < 0.01):      # not while it rolls away on a cart
 				c.gone[i] = 0.0
+				c.some -= 1
 				if _friends():
 					_say_stock.rpc(c.kind, i, _number())
 				else:
@@ -667,20 +700,19 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 		for o in crates:
 			if hit.collider.id in o.ids:
 				c = o
-	if c == null or c.kind != it.kind or not it is Food or it.cuts > 0 or it.root != it.id or c.room() <= 0:
+	if c == null or not c.accepts(it) or c.room() <= 0:
 		return null
-	var q := c.global_transform.affine_inverse() * (hit.position as Vector3)
-	var room := (Vector2(c.half.x, c.half.z) * 0.45)
-	return c.global_transform * Transform3D(Basis(Vector3.UP, it.global_basis.get_euler().y), Vector3(clampf(q.x, -room.x, room.x), 0.17, clampf(q.z, -room.y, room.y)))
+	return c.takes_back(it, c.global_transform.affine_inverse() * (hit.position as Vector3))
 
 
 ## a whole one that was laid back
 func _take_back(c: Crate) -> void:
-	for it: Item in kitchen.of(c.kind):
-		if it is Food and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
-				and it.cuts == 0 and it.root == it.id and it.quiet > 0.3 and c.over(it.global_position):
+	for it: Item in kitchen.of(c.likes()):
+		if not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
+				and c.accepts(it) and it.quiet > 0.3 and c.over(it.global_position):
 			kitchen.vanish(it, not c.counted)
 			gets(c.kind, 1)
+			c.some += 1
 			return
 
 
@@ -692,7 +724,7 @@ func _say_stock(kind: String, i: int, id: int) -> void:
 
 
 func _put(c: Crate, i: int, id: int, rises: bool) -> void:
-	var it := kitchen.make(c.kind, id, c.places[i])
+	var it := c.makes(id, c.places[i])
 	it.shelve(true)
 	c.ids[i] = id
 	if rises:
@@ -885,7 +917,7 @@ static func _own_heap(kind: String, half: Vector3, bare: Array) -> Dictionary:
 	return {many = many, turn = 180.0 if round_ else 9.0, tip = 14.0 if round_ else 4.0, yaw = yaw, lift = -box.position.y, high = 0.014 + up * layers, top = top}
 
 
-static var _boxes: ArrayMesh
+static var _boxes := {}                      # half its size -> the mesh
 
 
 ## a crate on top of so many empty ones, none of them quite straight
@@ -914,15 +946,15 @@ func _ground(b: Crate, high: float) -> void:
 	b.tree_exiting.connect(func() -> void: kitchen.blocks.erase(b.block))
 
 
-static func _box() -> ArrayMesh:
-	if _boxes == null:
+static func _box(half := HALF) -> ArrayMesh:
+	if not _boxes.has(half):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var r := RandomNumberGenerator.new()
 		r.seed = 7
-		_crate(st, r, HALF, Transform3D())
-		_boxes = st.commit()
-	return _boxes
+		_crate(st, r, half, Transform3D())
+		_boxes[half] = st.commit()
+	return _boxes[half]
 
 
 ## the rack with its crates, all one piece of wood for the picture. Made again when a crate is brought

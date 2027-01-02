@@ -18,6 +18,7 @@ var ridge := []                          # how high the skin is along the last c
 var middle := Vector2.ZERO
 var area := 0.0                          # square metres
 var sauce := 0.0                         # millilitres
+var poured := {}                         # what it is, see pizza.gd
 
 
 var _todo: Array[Callable] = []
@@ -37,6 +38,7 @@ static func of(p: Pizza, there := []) -> PizzaPiece:
 	for s in Pizza.SPOKES:
 		o.rim.append(Vector2.from_angle(TAU * s / Pizza.SPOKES) * p._far[s])
 	o.sauce = p.sauce_ml()
+	o.poured = p.poured
 	o._measure()
 	return o
 
@@ -158,7 +160,7 @@ func _take_underside() -> void:
 
 
 ## Everything that lies on it, without the things: [kind, is it a food, its skin (v, n, uv, t), where its middle is, how done it was, what it is to
-## eat, seat, highest point, spot, how brown and molten it was there, its paint if it is no food]
+## eat, seat, highest point, spot, how brown and molten it was there, its paint if it is no food, and that in words]
 static func take_along(p: Pizza) -> Array:
 	var out := []
 	var all := Morsels.at(p.dough.kitchen)
@@ -168,12 +170,43 @@ static func take_along(p: Pizza) -> Array:
 		if not is_instance_valid(o) or o.skin.mesh == null:
 			continue
 		var src: Array = o.skin.mesh.surface_get_arrays(0)
+		if o is Egg:                                         # its own shape is made by its paint, no knife can go through that
+			var body_: Array = (o as Egg).solid()
+			src[Mesh.ARRAY_VERTEX] = body_[0]
+			src[Mesh.ARRAY_NORMAL] = body_[1]
+			src[Mesh.ARRAY_TEX_UV] = body_[2]
+			src[Mesh.ARRAY_INDEX] = body_[3]
 		var b := all.bite(o).duplicate(true) if all else {kind = o.kind, grams = o.mass * 1000.0, size = o.wide() * 2.0, done = 0.0, brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0, fine = 0.0, how = "", tastes = {}, soaked = {}, mix = {}, heat = 20.0}
-		out.append([o.kind, o is Food, [src[Mesh.ARRAY_VERTEX], src[Mesh.ARRAY_NORMAL], src[Mesh.ARRAY_TEX_UV], src[Mesh.ARRAY_INDEX]], (o as Food).mid if o is Food else Vector3.ZERO, p._done(o), b, l[1], l[2], l[3], l[4], null if o is Food else o.skin.material_override])
+		var plain := o is Food and not o is Turnover
+		out.append([o.kind, plain, [src[Mesh.ARRAY_VERTEX], src[Mesh.ARRAY_NORMAL], src[Mesh.ARRAY_TEX_UV], src[Mesh.ARRAY_INDEX]], (o as Food).mid if plain else Vector3.ZERO, p._done(o), b, l[1], l[2], l[3], l[4], null if plain else _egg_paint() if o is Egg else o.skin.material_override, {"egg": 1} if o is Egg else _told(o.skin.material_override) if o is Turnover else {}])
 	return out
 
 
-static func _paint_of(kind: String, food: bool) -> Material:
+## a paint in words, for a friend who comes later
+static func _told(m: ShaderMaterial) -> Dictionary:
+	var out := {}
+	for u in m.shader.get_shader_uniform_list():
+		var v: Variant = m.get_shader_parameter(u.name)
+		if v != null and not v is Object:
+			out[u.name] = v
+	return out
+
+
+static func _egg_paint() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://pizza/egg_cut.gdshader")
+	return m
+
+
+static func _paint_of(kind: String, food: bool, told := {}) -> Material:
+	if told.has("egg"):
+		return _egg_paint()
+	if told:
+		var m := ShaderMaterial.new()
+		m.shader = Turnover.LOOKS
+		for k: String in told:
+			m.set_shader_parameter(k, told[k])
+		return m
 	if food:
 		return Foods.look(kind, true)
 	var card: Dictionary = Cards.all.get(kind, {})
@@ -182,7 +215,7 @@ static func _paint_of(kind: String, food: bool) -> Material:
 
 func _take_laid(p: Pizza, see: Sight, there: Array) -> void:
 	for th: Array in there:
-		var paint: Material = th[10] if th[10] else _paint_of(th[0], th[1])
+		var paint: Material = th[10] if th[10] else _paint_of(th[0], th[1], th[11] if th.size() > 11 else {})
 		var look := p._look_like(paint, th[0] if th[1] else "")
 		if look == "":
 			look = "own|" + str(th[0])
@@ -322,6 +355,8 @@ func split(dir: Vector2, d: float) -> Array:
 	b._measure()
 	a.sauce = sauce * a.area / (a.area + b.area)
 	b.sauce = sauce - a.sauce
+	a.poured = poured
+	b.poured = poured
 	return [a, b]
 
 

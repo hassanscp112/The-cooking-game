@@ -60,7 +60,7 @@ func _ready() -> void:
 	i.multimesh = _mm
 	i.material_override = m
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	i.custom_aabb = AABB(Vector3(-6, -0.2, -6), Vector3(12, 4, 12))
+	i.custom_aabb = Around.WORLD
 	add_child(i)
 
 

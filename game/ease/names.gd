@@ -14,10 +14,10 @@ const OTHER := {
 	armful = "Firewood", wood = "Firewood", trug = "Basket", veg_basket = "Vegetable basket", barrow = "Wheelbarrow",
 	rod = "Fishing rod", giant_front = "Giant fish", giant_tail = "Giant fish", catch_big = "Big fish", catch_giant = "Giant fish",
 	catch_grand = "Great fish", catch_middle = "Fish", catch_old = "Old fish", catch_small = "Small fish", used_cauldron = "Old cauldron",
-	used_helmet = "Old helmet", used_hood = "Old hood", patty = "Burger", ribbons = "Noodles", shaped_dough = "Dough", soft_egg = "Egg",
+	used_helmet = "Old helmet", used_hood = "Old hood", patty = "Patty", cheese_block = "Cheese", ribbons = "Noodles", shaped_dough = "Dough", soft_egg = "Egg",
 	spit_wheel = "Spit wheel", tower_wheel = "Spit wheel", tannour_cushion = "Bread cushion", tannour_hook = "Bread hook",
 	pan_turner = "Turner", pepper_bowl = "Black pepper", turmeric_bowl = "Turmeric", sumac_bowl = "Sumac",
-	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Cloth", dish = "Dish", tray = "Tray", mince = "Minced meat",
+	sauce_pot = "Masgouf sauce", sauce_crock = "Tomato sauce", sauce_jug = "Dolma sauce", smasher = "Press", cloth_lid = "Pot lid", dish = "Dish", tray = "Tray", mince = "Minced meat",
 	pepper = "Pepper", sheep = "Lamb", falafel_mould = "Falafel mould", stone_mortar = "Mortar", stone_pestle = "Pestle", small_rice_sack = "Rice sack",
 	sack_scoop = "Scoop", kebab = "Kebab", saffron_cup = "Saffron", pomegranate_rind = "Rind", meat = "Beef",
 }
@@ -31,7 +31,7 @@ const GIFTS := {
 	masgouf = "Fish grill", roast = "Roasting spit", oven = "Pizza oven", bigpot = "Big copper pot", shawarma = "Shawarma spit", ramen = "Noodle bowls", burger = "Burger iron",
 	sheep = "Meat cart",
 	bread = "Bread", blades = "Kitchen knives", tray = "Carrying tray", jug = "Jug and two bowls", coals = "Pot with coals", baskets = "Gathering baskets", cream = "Jug of cream",
-	second_board = "Table with a board", second_pot = "Table with a pot", rods = "Fishing rods", saws = "Saws", barrow = "Wheelbarrow", catdish = "Cats' dish", saddle = "Saddle with baskets",
+	second_board = "Table with a board", second_pot = "Table with a pot", rods = "Fishing rods", saws = "Saws", barrow = "Wheelbarrow", catdish = "Cats' dish", plates = "Six plates", saddle = "Saddle with baskets",
 }
 
 
@@ -42,13 +42,33 @@ static func of(it: Item) -> String:
 		return it.holds_what
 	if it.kind == "jug":                                     # two that look alike, and one can pour anything into them
 		return _jug(it)
+	if it is Dough and Pizzas.word(it):
+		return Pizzas.word(it)
+	if it.has_method("idea"):                                # made by hand out of anything, see Spoken
+		var made := Spoken.piece(it)
+		if made:
+			return made
 	var own: Variant = it.card.get("called")
 	return own if own is String else said(it.kind)
+
+
+## The same when nothing is done to it, one only looks: a plate is called after the food on it, a pot after the soup in it. See Spoken
+static func served(it: Item) -> String:
+	if it and it.holds_what == "" and it.kitchen and not it.card.get("food", false) and OneDish.holds(it) and not (it.kind == "jug" and of(it) != "Jug"):
+		var says := Spoken.on(it.kitchen, it)
+		if says:
+			return says
+	return of(it)
 
 
 ## how far meat and fish are inside, as soon as a fire has seen them: "raw inside", "pink inside", "done" ... Else nobody can know before the first cut.
 ## Of a whole animal that hasn't been taken apart: the part that needs longest
 static func inside(it: Item) -> String:
+	if it and it.kitchen:                                    # rice in its pot, and what one smells through a lid: Grains and DolmaStation know
+		for p in it.kitchen.parts:
+			var t: String = p.tells(it) if p.has_method("tells") else ""
+			if t:
+				return t
 	var m := Morsels.at(it.kitchen) if it and it.kitchen else null
 	if m == null:
 		return ""
@@ -58,6 +78,8 @@ static func inside(it: Item) -> String:
 			if least == null or m.of(l).done < m.of(least).done:
 				least = l
 		return inside(least) if least else ""
+	if it is Patty:
+		return (it as Patty).word()
 	if it is not Food or not Steaks.has_inside(it.kind):
 		return ""
 	var o := m.of(it)

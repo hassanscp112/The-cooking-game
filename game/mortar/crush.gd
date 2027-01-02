@@ -97,6 +97,9 @@ static func has(kind: String) -> bool:
 	if KINDS.has(kind):
 		return true
 	var food := "chili" if kind == "chili_fresh" else kind
+	if not Foods.has(food) and Grain.ALL.has(food) and Grain.ALL[food].what == 0 and Larder.has(food):
+		KINDS[kind] = _of_grain(food)
+		return true
 	if not Foods.has(food) or not Larder.has(food):
 		return false
 	var c: Color = Foods.ALL[food].get("out", Color(0.62, 0.46, 0.30))
@@ -104,6 +107,19 @@ static func has(kind: String) -> bool:
 	KINDS[kind] = {shape = "lump", size = Vector2(0.0090, 0.0065), skin = 0, colour = c.darkened(0.12), inside = c.lerp(Color.WHITE, 0.12), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]],
 		hop = 0.1, flat = 0.6, water = clampf(float(l.wet) * 0.0115, 0.1, 0.88), oil = clampf(float(l.fat) * 0.01, 0.0, 0.6), dense = 1.0, one = 1.2}
 	return true
+
+
+## flour, rice, lentils: what comes as a heap of grains. Flour is powder at once, the others lie in small clusters
+static func _of_grain(kind: String) -> Dictionary:
+	var g: Dictionary = Grain.ALL[kind]
+	var l := Larder.line(kind)
+	var powder: bool = g.look == 2
+	return {shape = "lump" if powder else "seed" if g.look == 0 else "pea", size = Vector2(0.004, 0.003) if powder else Vector2(0.0062, 0.0021) if g.look == 0 else Vector2(0.0036, 0.0030) * float(g.size), skin = 0, colour = g.raw if powder else g.done, inside = (g.raw if powder else g.done as Color).lightened(0.10),
+		hard = 0.1 if powder else 0.5, into = [], hop = 0.05, water = 0.04 if powder else clampf(float(l.wet) * 0.0115, 0.1, 0.88), oil = clampf(float(l.fat) * 0.01, 0.0, 0.6), dense = 0.9 if powder else 1.0, one = 0.9 if powder else 0.45}
+
+
+static func powder(kind: String) -> bool:
+	return Grain.ALL.has(kind) and Grain.ALL[kind].look == 2
 
 
 ## a food from the table, under the name it has in here

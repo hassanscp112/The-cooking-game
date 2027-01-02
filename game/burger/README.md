@@ -14,6 +14,19 @@ A ball of minced meat out of the kebab's basin, pressed flat on hot iron, cheese
 | `../input/jobs/burger_*.gd` | the hands: another handful, smash, put on the pile, take from it |
 | `../tools/art/burger.py` | makes the models and the pictures |
 
+## The way of a burger
+Hassan, 2027-01-01: "I don't know how to get the patty out of its place after I finish. So improve and polish the burger making flow". Every step is one click, and the word
+under the dot says what it does. All of it lies round the plate, in reach of one place to stand:
+1. Buns (crate, `bun_bottom`), cut cheese (board, `cheese_slices`, filled from the block in the pantry) and a bowl of salted mince (`mince_bowl`). They come with the burger gift and
+   move along when somebody moves the stoves. `stays = true`: these crates stay where they are when the pantry is put in order.
+2. "Take a handful", "Lay on the iron", "Press flat" (holding once is enough).
+3. The turner: "Patty, raw below" and "Patty, pale below" while there is nothing to do, "Flip, brown below", then "Take off, done". It stays brown for a quarter of a minute
+   (`STAYS_BROWN` in `pan/skillet.gd`), then the word warns with "getting dark". A bare hand takes it off as well. Cheese on it comes along.
+4. "Lay in bun": with something in the hand over a closed bun the left hand lifts the lid, and it comes down by itself (`Layer.open`). With the lid off or for a second burger on top: "Lay on".
+5. A pile with its lid on is a "Burger" (or "Sandwich"), is taken whole, and lies on a plate as one dish: `Burgers.meant()`, `Dish._whole()`, and `travelers/ware.gd` for eating it bite by bite.
+
+Picking up a pile never throws anything down (`Tower.calm`), shaking it does.
+
 ## What others may use
 - **Fry on the plate**: it is a pan like any other for `Frying` (`fries = true` on its card). What browns by itself asks `Frying.iron_at(place)`, 0 to 1.
 - **Cheese that melts**: any slice of a food named in `MELTS` in `burgers.gd`, once it lies on hot meat or on other melted cheese. It goes soft by the warmth of what is under it.
@@ -37,4 +50,4 @@ tosses or tips a pan throws something out of it. The turner waits before a patty
 lifts, moving pushes.
 
 ## Tests
-See the list in `../README.md`. Playing by itself and taking pictures: `tests/burger_play.tscn`, its words stand at the top of `burger_play.gd`.
+See the list in `../README.md`. `tests/burger_flow.tscn` plays the steps above, `tests/burger_journey.tscn` on a cart that has nothing but this gift, `tests/burger_flow_two.sh` with three cooks. Playing by itself and taking pictures: `tests/burger_play.tscn`, its words stand at the top of `burger_play.gd`.

@@ -84,14 +84,30 @@ func _hear_go(mould: int, id: int, place: Vector3, yaw: float) -> void:
 
 
 func _let_go(it: Mould, id: int, place: Vector3, yaw: float, who: int) -> void:
-	var o := kitchen.make(Falafel.KIND, id, Transform3D(Basis(Vector3.UP, yaw), place)) as Falafel
-	o.set_boss(who)
-	o.made_of(it.mix, Falafel.GRAMS)
+	var here := Transform3D(Basis(Vector3.UP, yaw), place)
+	var o: Food
+	var w := _other(it)
+	if w:                                                    # it shapes any mix: without chickpeas that isn't a falafel, see dough/clump.gd
+		o = Clumps.at(kitchen).put_down(id, here, w, who) as Food
+	else:
+		o = kitchen.make(Falafel.KIND, id, here) as Falafel
+		o.set_boss(who)
+		(o as Falafel).made_of(it.mix, Falafel.GRAMS)
 	it.count -= 1
 	o.reset_physics_interpolation()
 	if who == kitchen.me():
 		o.fly(Vector3.DOWN * 0.35, Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)))
 	fry.sounds.shot("press", place, 0.45, _rng.randf_range(0.95, 1.08))
+
+
+## what is in the cup for Clumps, if it is anything else than falafel, or {}
+func _other(it: Mould) -> Dictionary:
+	var all := 0.0
+	for k: String in it.mix.mix:
+		all += float(it.mix.mix[k]) if k != "salt" else 0.0
+	if Clumps.at(kitchen) == null or float(it.mix.mix.get("chickpeas", 0.0)) > all * 0.3 or float(it.mix.holds) < Falafel.LIKES:
+		return {}
+	return Clumps.at(kitchen).of_mix(it.mix.mix, Falafel.GRAMS, it.mix.fine)
 
 
 # ---------------------------------------------------------------- in the oil

@@ -99,6 +99,11 @@ func more() -> String:
 	return ""
 
 
+## the same while one is at it, where a word helps to stop in time: how much water is in the rice by now
+func tells() -> String:
+	return ""
+
+
 ## a ring that fills up while you keep holding, or {}: {what, word, part 0..1, knocks, grey, busy}, see Hud.ring(). For what must not begin by accident
 func ring() -> Dictionary:
 	return {}
@@ -174,8 +179,8 @@ func glass() -> String:
 
 
 const BY_HAND := ["stir big", "knead", "mix", "roll", "pull off", "shake up", "stretch", "turn", "coins", "pet", "cut", "tend", "wind", "saw", "hold on", "press", "unhood"]
-const CLICKS := ["take", "put", "give", "lift", "feed", "lay", "lay over", "embers", "boil", "stand", "bait", "pack", "fill", "sit", "eat", "cheers", "drink", "taste", "dip", "dip out",
-		"empty", "pay", "hot", "stack", "more", "press in", "pile", "claim", "fire"]      # one press is all there is to them
+const CLICKS := ["take", "put", "give", "plate", "dish up", "lift", "feed", "lay", "lay over", "embers", "boil", "stand", "bait", "pack", "fill", "sit", "eat", "cheers", "drink", "taste", "dip", "dip out",
+		"empty", "pay", "hot", "stack", "lay in", "more", "press in", "pile", "handful", "claim", "fire"]      # one press is all there is to them
 const UPWARDS := ["toss", "turn over", "fold", "stove door", "raise"]
 const POURS_DOWN := ["pour", "tip", "draw"]
 

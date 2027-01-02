@@ -10,6 +10,8 @@ var hit := func(_p: Vector3, _d: Dictionary) -> void: pass
 var _drops := []                 # [place, speed, size, colour, age]
 var _spots := []                 # [place, size, colour, wet]
 var _mm := MultiMesh.new()
+var _fly: GeometryInstance3D      # draws the drops
+var _lie: GeometryInstance3D      # and the spots they leave
 var _sm := MultiMesh.new()
 var _rng := RandomNumberGenerator.new()
 
@@ -23,13 +25,14 @@ func _init() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://liquid/drop.gdshader")
 	m.render_priority = 111
-	_make(_mm, ball, m, MANY).layers = Item.IN_A_POT         # the coals under a pot shone through it on to them: they looked like popcorn
+	_fly = _make(_mm, ball, m, MANY)
+	_fly.layers = Item.IN_A_POT         # the coals under a pot shone through it on to them: they looked like popcorn
 	var quad := PlaneMesh.new()
 	quad.size = Vector2(2, 2)
 	var s := ShaderMaterial.new()
 	s.shader = preload("res://liquid/spot.gdshader")
 	s.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
-	_make(_sm, quad, s, SPOTS)
+	_lie = _make(_sm, quad, s, SPOTS)
 
 
 func _make(mm: MultiMesh, mesh: Mesh, m: Material, n: int) -> MultiMeshInstance3D:
@@ -43,7 +46,6 @@ func _make(mm: MultiMesh, mesh: Mesh, m: Material, n: int) -> MultiMeshInstance3
 	i.material_override = m
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	i.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	i.custom_aabb = AABB(Vector3(-4, -0.1, -4), Vector3(8, 4, 8))
 	add_child(i)
 	return i
 
@@ -154,6 +156,16 @@ func dry() -> void:
 		p[4] = 0.0
 
 
+## where all of them are right now
+static func _round(n: GeometryInstance3D, them: Array, spare: float) -> void:
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	for d: Array in them:
+		low = low.min(d[0])
+		high = high.max(d[0])
+	Around.box(n, low, high, spare)
+
+
 func frame(dt: float) -> void:
 	var left := []
 	for d in _drops:
@@ -173,6 +185,7 @@ func frame(dt: float) -> void:
 			left.append(d)
 	_drops = left
 	_mm.visible_instance_count = _drops.size()
+	_round(_fly, _drops, 0.2)
 	for i in _drops.size():
 		var d: Array = _drops[i]
 		var v: Vector3 = d[1]
@@ -194,6 +207,7 @@ func frame(dt: float) -> void:
 			p[0].material_override.set_shader_parameter("size", p[2] / WIDE)
 			p[0].material_override.set_shader_parameter("own", Vector4(c.r, c.g, c.b, p[4]))
 	_sm.visible_instance_count = _spots.size()
+	_round(_lie, _spots, 0.3)
 	for i in _spots.size():
 		var s: Array = _spots[i]
 		_sm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s[1], 1, s[1])), s[0]))

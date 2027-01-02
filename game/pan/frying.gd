@@ -157,7 +157,7 @@ func eats(thing: Item) -> Dictionary:
 		return {}
 	if thing is Egg or thing is Curd:                        # served by itself, with all that has set in it
 		return {what = "fried", how = "pan", bites = [all.bite(thing)] + holds.bites(thing)}
-	if not pans.has(thing.id) or pans[thing.id].bits.is_empty() or irons[thing.id].open:
+	if not pans.has(thing.id) or irons[thing.id].open:
 		return {}
 	var bites := []
 	for b: Tumble.Bit in pans[thing.id].bits:
@@ -166,14 +166,9 @@ func eats(thing: Item) -> Dictionary:
 			bites.append_array(holds.bites(kitchen.thing(b.id)))
 	var said := {what = "fried", how = "pan", bites = bites}
 	var i: Skillet = irons[thing.id]
-	if i.brew and i.pulp() > 0.5:                              # and the sauce it lies in, without the fat that stays in the pan
-		var b := Brew.new({}, i.brew.heat)
-		var what := i.brew.everything()
-		for k: String in Skillet.FAT:
-			what.erase(k)
-		b.add(what, i.brew.heat)
-		said.brew = b
-	return said
+	if i.brew and i.brew.amount() - i.fat() > 0.5:           # and the sauce it lies in, without the fat that stays in the pan
+		said.brew = OneDish.lean(i.brew)
+	return said if bites or said.has("brew") else {}
 
 
 func seat(v: Item, at: Vector3) -> Vector3:
@@ -344,7 +339,7 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 	o.ride(null)
 	o.inside = pan
 	o.afloat = true                                        # somebody else moves it, everywhere alike
-	o.by_spoon = not irons[pan.id].open                    # hot: a hand means the pan, not what is in it. From a grate one takes it by its bone
+	o.by_spoon = not by_hand(pan)                          # hot: a hand means the pan, not what is in it
 	o.settle()
 	_shaded(o, not irons[pan.id].open)
 	if not sears.has(o.id):
@@ -355,7 +350,7 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 			sears[o.id].brown.fill(m.all[o.id].brown)
 			sears[o.id].gone = m.all[o.id].gone
 			sears[o.id].melted = m.all[o.id].melted
-			sears[o.id].gave = m.all[o.id].gone * o.mass * 1000.0 * float(Larder.line(o.kind).wet) / 100.0 * 0.28
+			sears[o.id].gave = m.all[o.id].gone * o.mass * 1000.0 * float(Larder.line(o.larder() if o is Curd else o.kind).wet) / 100.0 * 0.28
 			sears[o.id].ran = Nature.fat(o.kind) * o.mass * 10.0 * maxf(m.all[o.id].ran, smoothstep(0.15, 1.35, m.all[o.id].done))
 	_told[pan.id] = false
 
@@ -368,6 +363,11 @@ static func _shaded(o: Item, yes: bool) -> void:
 			g.layers = Item.IN_A_POT | 4
 		elif not yes and g.layers == Item.IN_A_POT | 4:
 			g.layers = 1
+
+
+## An iron that stays where it is, a grate or the burgers' plate: nobody lifts that, so a hand there means what lies on it, and takes it
+static func by_hand(pan: Item) -> bool:
+	return pan.card.get("hangs", false)
 
 
 func _free(t: Tumble, id: int) -> void:
@@ -504,6 +504,17 @@ func _under(p: Vector3, pan: Item) -> Item:
 	return best
 
 
+## This one goes out of the pan in a ladle
+func spoon_up(pan: Item, o: Item, ladle: Item) -> void:
+	_free(pans[pan.id], o.id)
+	_told[pan.id] = false
+	o.set_boss(kitchen.me())
+	o.global_position = ladle.global_position
+	kitchen._still[o.id] = false
+	if _others():
+		_hear_out.rpc(pan.id, o.id, o.global_transform, Vector3.ZERO)
+
+
 @rpc("any_peer", "reliable", "call_remote", 6)
 func _hear_out(pan_id: int, id: int, at: Transform3D, v: Vector3) -> void:
 	var o := kitchen.thing(id)
@@ -563,7 +574,10 @@ func _process(dt: float) -> void:
 		_hang_down()
 	if tell and kitchen.host():
 		_report()
-		_find_batter()
+	_looked += dt
+	if _looked > 0.2 and kitchen.host():
+		_find_batter(_looked)
+		_looked = 0.0
 	_steam.frame(hot, dt)
 	_smoke.frame(smoky, dt)
 	sounds.frame(dt)
@@ -898,7 +912,7 @@ func toss(pan: Item, on: bool) -> void:
 var _blades := {}                # number of the turner -> [where its blade was, how fast it goes]
 
 func _find_blades(dt: float) -> void:
-	for it: Item in kitchen.having("flips"):
+	for it: Item in kitchen.having("flips") + kitchen.having("stirs"):
 		var at := it.drawn()
 		var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
 		var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
@@ -929,6 +943,11 @@ func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
 	sounds.keep("scrape", pan.id, pan.global_position, clampf(v.length() * 0.8, 0.08, 0.42), clampf(1.15 + v.length() * 0.25, 1.1, 1.5))
 	var l: Vector3 = i.t.now.affine_inverse() * (k[0] as Transform3D).origin
 	i.scrape(l, 0.040, v.length() * dt * 0.10)
+	if pan.mine():                                            # rice and whatever else lies loose in there is stirred as well
+		var g := Grains.at(kitchen)
+		if g and g.ml(pan) > 1.0:
+			var way := i.t.now.basis.inverse() * v * dt
+			g.stir(pan, Vector2(l.x, l.z), 0.050, clampf(v.length() * dt * 14.0, 0.05, 0.55), Vector2(way.x, way.z))
 	for b in i.t.bits:
 		if (b.at.origin - (k[0] as Transform3D).origin).length() < b.flat + 0.045:
 			chips.stir(b.id, v.length() * dt)
@@ -962,7 +981,7 @@ func _mash(i: Skillet, b: Tumble.Bit, much: float) -> void:
 
 ## The turner has gone through it: it is soft lumps from now on. Whoever has the pan says into which
 func _scramble(pan: Item, b: Tumble.Bit, e: Egg) -> void:
-	var n := clampi(roundi((e.white + e.yolk) / 6.5), 5, 14)
+	var n := clampi(roundi(Batter.room(e) / lerpf(6.5, 11.0, Batter.floury(e))), 5, 18)
 	var ids := PackedInt32Array()
 	var places := PackedVector2Array()
 	var c := i_at(pan, b)
@@ -1000,6 +1019,11 @@ func _scramble_now(pan_id: int, egg: int, ids: PackedInt32Array, places: PackedV
 	var t: Tumble = pans[pan_id]
 	var e := kitchen.thing(egg) as Egg
 	var was: Skillet.Sear = sears.get(egg, _raw)
+	var all := Morsels.at(kitchen)
+	var had := {tastes = {}, soaked = {}}
+	if all:
+		Flavour.add(had.tastes, all.of(e).tastes, 1.0 / ids.size())
+		Flavour.add(had.soaked, all.of(e).soaked, 1.0 / ids.size())
 	holds.open(egg, pan)
 	t.drop(egg)
 	e.afloat = false
@@ -1011,9 +1035,10 @@ func _scramble_now(pan_id: int, egg: int, ids: PackedInt32Array, places: PackedV
 		var c := kitchen.make("curd", ids[k], at) as Curd
 		c.set_boss(who)
 		c.yellow = clampf(0.30 + 0.36 * e.beaten + 0.14 * sin(k * 2.1), 0.2, 0.85)
-		c.white = e.white / ids.size()
-		c.yolk = e.yolk / ids.size()
-		c.mass = (c.white + c.yolk) * 0.001
+		c.out_of(e, 1.0 / ids.size())
+		if all and kitchen.host():                           # and the salt, and the milk
+			all.season(c, had.tastes)
+			all.soak(c, had.soaked)
 		c.reset_physics_interpolation()
 		_take_in(pan, c, t.speed, Vector3.ZERO)
 		var s: Skillet.Sear = sears[c.id]
@@ -1148,9 +1173,10 @@ func _hear_lay(turner_id: int, ids: PackedInt32Array, places: Array[Transform3D]
 
 ## it knocked on the rim
 func crack(egg: EggShell, v: Item) -> void:
-	_crack_now(egg, v.card.get("sound", "clay"))
+	var on: String = v.card.get("sound", "clay") if not v is Dough else "wood"      # of the table beside it
+	_crack_now(egg, on)
 	if _others():
-		_hear_crack.rpc(egg.id, v.card.get("sound", "clay"))
+		_hear_crack.rpc(egg.id, on)
 
 
 @rpc("any_peer", "reliable", "call_remote", 6)
@@ -1167,7 +1193,7 @@ func _crack_now(egg: EggShell, on: String) -> void:
 
 ## It is open, and what was in it falls into this vessel. The shells fly aside. `broken`: the yolk too
 func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
-	var id := kitchen.new_id() if pans.has(v.id) else -1
+	var id := kitchen.new_id() if pans.has(v.id) or v is Dough else -1
 	var yaw := _rng.randf() * TAU
 	if pans.has(v.id):
 		_mine(v)
@@ -1184,7 +1210,7 @@ func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
 @rpc("any_peer", "reliable", "call_remote", 6)
 func _hear_open(shell: int, vessel: int, id: int, at: Vector3, yaw: float, broken: bool) -> void:
 	var s := kitchen.thing(shell)                            # the shell is thrown away in the same breath, and that news goes another way: it can be here first
-	if at.is_finite() and is_finite(yaw) and (s == null or s is EggShell) and kitchen.thing(vessel) and (id < 0 or pans.has(vessel) and kitchen.thing(id) == null):
+	if at.is_finite() and is_finite(yaw) and (s == null or s is EggShell) and kitchen.thing(vessel) and (id < 0 or (pans.has(vessel) or kitchen.thing(vessel) is Dough) and kitchen.thing(id) == null):
 		_open_now(shell, vessel, id, at, yaw, broken, multiplayer.get_remote_sender_id())
 
 
@@ -1202,6 +1228,11 @@ func _open_now(shell: int, vessel: int, id: int, at: Vector3, yaw: float, broken
 	var pan := kitchen.thing(vessel)
 	var e := _new_egg(id, Transform3D(Basis(Vector3.UP, yaw), at), who)
 	e.broken = broken
+	if pan is Dough:                                         # an egg on a pizza, it bakes with it
+		e.pours_out()
+		(kitchen.get_node("Pizzas") as Pizzas).opened_on(pan, e)
+		sounds.shot("plop", at, 0.4)
+		return
 	_take_in(pan, e, Vector3.DOWN * 0.3, Vector3.ZERO)
 
 
@@ -1380,54 +1411,94 @@ func _puddle(pan: Item, i: Skillet, x: Array, some: Array, push: Vector3, dt: fl
 	b.half = Vector3(b.flat, 0.0042, b.flat)
 
 
-## Beaten eggs that somebody poured into a pan are an omelette. The host finds them, twice a second
-func _find_batter() -> void:
+var _looked := 0.0
+var _stood := {}                 # number of a pan -> what stood in it when the host last looked
+
+## Beaten eggs that somebody poured into a pan are an omelette, batter is a pancake: what sets at all, and how, says Batter. The host finds them, twice a second
+func _find_batter(dt: float) -> void:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	if soups == null:
 		return
 	for id: int in pans:
-		var b: Brew = irons[id].brew
-		if b == null:
-			continue
-		var w: float = b.parts.get("egg_white", 0.0)
-		var y: float = b.parts.get("egg_yolk", 0.0)
-		if w + y < 5.0:
-			continue
+		var i: Skillet = irons[id]
 		var pan := kitchen.thing(id)
-		soups.steam_off(pan, "egg_white", w)
-		soups.steam_off(pan, "egg_yolk", y)
-		var to := -1
-		for x: Tumble.Bit in pans[id].bits:
-			var e := kitchen.thing(x.id) as Egg
-			if e and e.beaten > 0.9 and e.wet and e.edge() < 0.6:
-				to = e.id
-		if to < 0:
-			to = kitchen.new_id()
-		_batter_now(id, to, w, y)
-		if _others():
-			_hear_batter.rpc(id, to, w, y)
+		var b: Brew = i.brew
+		if b == null or i.open:
+			_stood.erase(id)
+			continue
+		var now := b.everything()
+		var was: Dictionary = _stood.get(id, {})
+		var new := {}
+		for k: String in now:
+			if float(now[k]) - float(was.get(k, 0.0)) > 0.02:
+				new[k] = float(now[k]) - float(was.get(k, 0.0))
+		var at := _fell_in(pan, soups)
+		var to := _wet_one(pan, at)
+		var what := Batter.of(new, to != null)               # somebody mixed it in a bowl and pours it out
+		if what.is_empty() and Brew.amount_of(new) < 0.5 and not soups.streams_into(id):      # or right here in the pan, and has done with it
+			what = Batter.of(now) if Batter.flour_in(now) > i.fat() * 1.4 or Batter.egg_in(now) > 3.0 else {}      # flour in so much fat is a roux, and a sauce with what comes to it
+			at = Vector2.ZERO
+		if what:
+			soups.out_of(pan, what)
+			for k: String in what:
+				now[k] = maxf(0.0, float(now[k]) - float(what[k]))
+			var got := Batter.told(what)
+			var e := to.id if to else kitchen.new_id()
+			_batter_now(id, e, got, at)
+			if _others():
+				_hear_batter.rpc(id, e, got, at)
+			var all := Morsels.at(kitchen)
+			if all and kitchen.thing(e):
+				var tastes := {}
+				var with := {}
+				for k: String in got.with:
+					if k.begins_with("~"):
+						tastes[k.substr(1)] = got.with[k]
+					else:
+						with[k] = got.with[k]
+				all.season(kitchen.thing(e), tastes)
+				all.soak(kitchen.thing(e), with)
+		else:
+			PanStew.step(self, pan, i, soups, dt)
+			now = b.everything()
+		_stood[id] = now
+
+
+## where in the pan the last stream came down
+func _fell_in(pan: Item, soups: Liquids) -> Vector2:
+	if not soups.fell_at().has(pan.id):
+		return Vector2.ZERO
+	var p: Vector3 = (pans[pan.id].now as Transform3D).affine_inverse() * (soups.fell_at()[pan.id] as Vector3)
+	return Vector2(p.x, p.z).limit_length(maxf(0.0, pans[pan.id].plain - 0.045))
+
+
+## a puddle near there that is still wet enough to take more
+func _wet_one(pan: Item, at: Vector2) -> Egg:
+	for x: Tumble.Bit in pans[pan.id].bits:
+		var e := kitchen.thing(x.id) as Egg
+		if e and e.beaten > 0.9 and e.wet and e.edge() < 0.6 and i_at(pan, x).distance_to(at) < e.broad() + 0.022:
+			return e
+	return null
 
 
 @rpc("authority", "reliable", "call_remote", 6)
-func _hear_batter(pan_id: int, id: int, w: float, y: float) -> void:
-	if pans.has(pan_id) and is_finite(w) and is_finite(y):
-		_batter_now(pan_id, id, w, y)
+func _hear_batter(pan_id: int, id: int, got: Dictionary, at: Vector2) -> void:
+	if pans.has(pan_id) and at.is_finite() and got.get("tone") is Color and ["white", "yolk", "flour", "more", "plain"].all(func(k: String) -> bool: return got.get(k) is float and is_finite(got[k]) and got[k] >= 0.0 and got[k] < 5000.0):
+		_batter_now(pan_id, id, got, at)
 
 
-func _batter_now(pan_id: int, id: int, w: float, y: float) -> void:
+func _batter_now(pan_id: int, id: int, got: Dictionary, at: Vector2) -> void:
 	var pan := kitchen.thing(pan_id)
 	var e := kitchen.thing(id) as Egg
 	if e == null:
 		if kitchen.thing(id):
 			return
-		e = _new_egg(id, pan.global_transform * Transform3D(Basis(), Vector3(0, 0.012, 0)), pan.boss)
+		e = _new_egg(id, pan.global_transform * Transform3D(Basis(), Vector3(at.x, 0.012, at.y)), pan.boss)
 		e.white = 0.0
 		e.yolk = 0.0
 		e.beaten = 1.0
 		_take_in(pan, e, Vector3.ZERO, Vector3.ZERO)
-	e.white += w
-	e.yolk += y
-	e.mass = (e.white + e.yolk) * 0.001
+	e.pour_in(got)
 
 
 var _limp := 0.0
@@ -1499,7 +1570,7 @@ func _melt(i: Skillet, dt: float) -> void:
 func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 	var b := i.brew
 	_settle_sauce(pan, i, dt)
-	var ml := i.fat() + i.free_water()
+	var ml := i.fat() - Skillet.bound(b) + i.free_water()
 	i.pool.frame(pan.drawn(), ml, (i.t.speed - was) / maxf(dt, 0.001) * (0.55 if tossing.has(pan.id) else 0.25), dt)
 	if i.pool.visible:
 		var wet := i.free_water() / maxf(ml, 0.01)
@@ -1543,7 +1614,7 @@ func _settle_sauce(pan: Item, i: Skillet, dt: float) -> void:
 			var l := inv * i.t.place(b)
 			wells.append(Vector4(l.origin.x, l.origin.z, e.broad(), l.origin.y - i.t.ground(Vector2(l.origin.x, l.origin.z).length()).x + e.on_sauce))
 	i.thick.wells(wells)
-	i.thick.frame(i.t.now, i.sauce, i.runny, -lean, smoothstep(0.24, 0.42, i.heat) * (0.35 + 0.65 * i.runny), i.sauce_is, i.scorch, clampf(i.fat() / 14.0, 0.0, 1.0), dt)
+	i.thick.frame(i.t.now, i.sauce, i.runny, -lean, smoothstep(0.24, 0.42, i.heat) * (0.35 + 0.65 * i.runny), i.sauce_is, i.scorch, clampf((i.fat() - Skillet.bound(i.brew)) / 14.0, 0.0, 1.0), i.smooth, dt)
 
 
 var _threw := {}                 # number of a pan -> how fast it went up
@@ -1690,10 +1761,7 @@ func _report() -> void:
 		var pan := kitchen.thing(id)
 		var off := i.steamed()
 		if soups and off > 0.0 and i.brew:
-			for k: String in i.brew.parts.keys():
-				if Skillet.sort(k) == Skillet.WATERY:
-					soups.steam_off(pan, k, off)
-					break
+			PanStew.steams_off(pan, i, soups, off)
 		if soups and i.due and i.brew:                          # what came out of the food is in the pan for everybody: it can be poured out, and eaten
 			var what := i.due.duplicate()
 			i.due.clear()
@@ -1714,7 +1782,8 @@ func _report() -> void:
 			var s: Skillet.Sear = sears.get(b.id)
 			if o == null or s == null or o is ButterLump:
 				continue
-			var drinks := 0.0 if o is Egg or o is Curd and o.kind == "curd" else all.thirst(o, 0.5) * greedy
+			s.crust = Crusts.hides(all.of(o), o)
+			var drinks := 0.0 if o is Egg or o is Curd and o.kind == "curd" else (all.thirst(o, 0.5) + all.crusts.thirst(o, 0.5)) * greedy
 			if drinks > 0.05 and i.fat() > 1.0 and i.pool.depth(0, 0) >= 0.0:
 				all.soak(o, soups.soak(pan, minf(drinks, i.fat() * 0.2)))
 			var now := s.done + s.average() * 3.0 + s.black() + s.melted + s.gone * 0.5

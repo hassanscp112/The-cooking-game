@@ -39,7 +39,11 @@ func _burgers() -> Burgers:
 
 
 func title() -> String:
-	return "smash"
+	return "press flat"
+
+
+func says() -> String:
+	return "Press flat" if _p == null or not is_instance_valid(_p) or not _p.flat() else "Press again"
 
 
 func motion() -> String:
@@ -156,7 +160,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_y += _v * dt
 		_over = _y > _p.high + REACH * 0.8
 		return _pose()
-	_goal = clampf(_goal - drag.y * MOUSE - dt * 0.10, -0.12, _start + REACH + 0.05)
+	_goal = clampf(_goal - drag.y * MOUSE - dt * (0.20 if helped() else 0.10), -0.12, _start + REACH + 0.05)
 	if _comes:                                               # what you pull in the meantime isn't lost: it comes down all the harder
 		_comes = _t < 0.35 and _away() > 0.03
 		return _pose()

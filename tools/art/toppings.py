@@ -1,4 +1,5 @@
-"""What is strewn on a pizza by the handful: olives in rings, corn, basil, torn mozzarella, and the shelf behind the table with all that goes on a pizza.
+"""What is strewn on a pizza by the handful: olives in rings, corn, basil, torn mozzarella, cloudberries from the far north (game/rare), and the shelf
+behind the table with all that goes on a pizza.
    python3 tools/art/toppings.py SCANS_DIR game/pizza
 toppings.glb, toppings.png. One picture for all of them. Metres; every shape lies flat on its underside at y = 0, as it comes to lie on a pizza."""
 import os
@@ -19,7 +20,7 @@ mat = glb.material('toppings')
 # where things are on the picture, in dots: x, y, wide, high
 SKIN = {'Black': (0, 0, 32, 20), 'Green': (32, 0, 32, 20)}
 FLESH = {'Black': (0, 20, 32, 32), 'Green': (32, 20, 32, 32)}
-CORN, LEAF, MOZZ, WOOD = (64, 0, 24, 24), (0, 56, 64, 40), (64, 28, 60, 60), (128, 0, 128, 128)
+CORN, LEAF, MOZZ, WOOD, BERRY = (64, 0, 24, 24), (0, 56, 64, 40), (64, 28, 60, 60), (128, 0, 128, 128), (88, 0, 36, 26)
 img = np.zeros((H, W, 3))
 
 
@@ -159,6 +160,33 @@ def lump():
 lump()
 
 
+# ---------------------------------------------------------------- a cloudberry: few, large, round drops grown together, like a raspberry of amber
+def cloudberry():
+    T, V, r = [], [], .0100
+    # where the drops sit: five below, five above between them, one on top. Five of them, never four
+    at = [(r * .62 * np.cos(a), .0044, r * .62 * np.sin(a), .0047) for a in np.arange(5) * 2 * np.pi / 5] + \
+         [(r * .46 * np.cos(a + .63), .0098, r * .46 * np.sin(a + .63), .0044) for a in np.arange(5) * 2 * np.pi / 5] + [(.0003, .0134, .0002, .0038)]
+    for k, (x, y, z, q) in enumerate(at):
+        c, n = np.array([x, y, z]), 5
+        out = np.array([x, max(y - .0062, 0) * 1.2 + (.0008 if y < .006 else .002), z])
+        out /= np.linalg.norm(out)
+        side = np.cross(out, [.3, .9, .2])
+        side /= np.linalg.norm(side)
+        up = np.cross(side, out)
+        P = np.array([[c + out * q * h + (side * np.cos(a) + up * np.sin(a)) * q * w for a in np.arange(n) / n * 2 * np.pi + k] for h, w in ((1.0, .0), (.55, .80), (-.35, .95))])
+        P[..., 1] = np.maximum(P[..., 1], 0)
+        u0 = (k % 3) / 3
+        U = np.stack([put(BERRY, u0 + np.linspace(.02, .31, n + 1), np.full(n + 1, v)) for v in (.03, .48, .97)])
+        t, v = quads(P, U)
+        t, v = flipped(t, v, lambda m: m - c)
+        T += t
+        V += v
+    add('Cloudberry', T, V, crease=.0)
+
+
+cloudberry()
+
+
 # ---------------------------------------------------------------- the shelf behind the table: the bowls, the cheese and the sauce stand on it
 def shelf():
     """its zero is the middle of the table top, +z goes away from the cook. The planks are 10 cm higher, on two legs of its own"""
@@ -246,11 +274,15 @@ img[at] = (mix(np.array([.150, .300, .060]), np.array([.195, .365, .078]), swell
 at, u, v = region(MOZZ)
 fold = N.fbm(np.stack([u * 5, v * 5, 0 * u], -1), 1., 4)
 img[at] = mix(np.array([.84, .77, .61]), np.array([.96, .92, .80]), np.clip(fold, 0, 1)) * grain(milk, u * .5, v * .5, .30)
+at, u, v = region(BERRY)                                                                                     # clear as amber: light above, deep and red where the drops meet, a pale seed in some
+c = mix(np.array([1., .64, .17]), np.array([.95, .40, .05]), np.clip(v * 1.5, 0, 1))
+c = mix(c, np.array([.66, .22, .04]), np.clip((v - .62) / .36, 0, 1))
+img[at] = mix(c, np.array([1., .88, .58]), np.exp(-(np.hypot((u * 3) % 1 - .42, (v - .16) * 1.3) / .11) ** 2) * .7) * grain(milk, u * .3, v * .3, .3)
 at, u, v = region(WOOD)
 img[at] = wood.at(v * .30 + .35, u * .85) * np.array([1., .90, 1.07, .94])[(v * 3.999).astype(int)][..., None]                   # four planks, along u
 rim = np.minimum((v * 4) % 1, 1 - (v * 4) % 1)
 img[at] *= (1 - .34 * np.clip((.14 - rim) / .14, 0, 1))[..., None]
-for i, c in enumerate([(.075, .045, .055), (.13, .125, .035), (.42, .26, .035), (.040, .095, .020), (.50, .45, .35)]):          # the shade deep in a heap of each
+for i, c in enumerate([(.075, .045, .055), (.13, .125, .035), (.42, .26, .035), (.040, .095, .020), (.50, .45, .35), (.42, .15, .03)]):          # the shade deep in a heap of each
     img[100:108, i * 8:i * 8 + 8] = c
 picture(os.path.join(OUT, 'toppings.png'), np.clip(img, 0, 1))
 glb.save(os.path.join(OUT, 'toppings.glb'))

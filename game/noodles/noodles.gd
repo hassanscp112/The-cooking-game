@@ -445,14 +445,14 @@ func keeps(on: Item, what: String) -> bool:
 
 func eats(thing: Item) -> Dictionary:
 	var b := thing as NoodleBundle if thing is NoodleBundle else in_it(thing)
-	if b == null or b != thing and thing.round_part() > Toppings.WIDEST:
+	if b == null or b != thing and thing.round_part() > Toppings.WIDEST and not Plates.is_one(thing):
 		return {}
 	var all := Morsels.at(kitchen)
 	var own := all.bite(b)
 	own.tastes = (own.tastes as Dictionary).duplicate()
 	own.tastes.salt = float(own.tastes.get("salt", 0.0)) + b.salt
 	var bites := [own]
-	var out := {what = "noodles", how = "pot", bites = bites, chewy = smoothstep(0.55, 0.85, b.cooked) * (1.0 - smoothstep(1.05, 1.5, b.cooked)), pulled = b.count > 1 and b.wide_ < 1.5}
+	var out := {what = "noodles", how = "pan" if own.get("how", "") == "pan" else "pot", bites = bites, chewy = smoothstep(0.55, 0.85, b.cooked) * (1.0 - smoothstep(1.05, 1.5, b.cooked)), pulled = b.count > 1 and b.wide_ < 1.5}
 	if b == thing:
 		return out
 	for o in toppings.on(thing):

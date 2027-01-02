@@ -20,7 +20,7 @@ void vertex() {
 	w.x += sin(life * 4.0 + a) * 0.05 * life + life * life * 0.05;
 	w.z += cos(life * 3.0 + a * 2.0) * 0.04 * life;
 	w.y += 0.02 + life * (0.22 + 0.30 * strong) * (1.0 + 0.5 * smoke);
-	float size = mix(0.045, 0.15, sqrt(life)) * (0.6 + wide * 3.0);
+	float size = strong > 0.001 ? mix(0.045, 0.15, sqrt(life)) * (0.6 + wide * 3.0) : 0.0;
 	vec4 q = VIEW_MATRIX * vec4(w, 1.0);
 	q.xy += VERTEX.xy * vec2(size, size * 1.5);
 	POSITION = PROJECTION_MATRIX * q;

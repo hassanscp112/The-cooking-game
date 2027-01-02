@@ -81,21 +81,21 @@ func _lay() -> void:
 		["wash_bowl", on.call(0.195, 0.225)],
 		["filling_bowl", on.call(-0.170, 0.040)],              # behind the board at your right, so the arm that goes for it doesn't stand before the leaf
 		["water_jar", on.call(0.520, 0.280, 60)],
-		["veg_basket", on.call(0.720, 0.010)],
-		["pot_weight", on.call(0.765, -0.295, 30, PLATE_UP * 3.0 + 0.0225)],         # on the wooden plates: it is used before they are
-		["rib_dish", on.call(-0.690, -0.030)],
+		["veg_basket", on.call(0.650, 0.000)],
+		["pot_weight", on.call(0.765, -0.290, 30)],
+		["rib_dish", on.call(-0.635, 0.020)],
 		["roll_board", on.call(0.046, -0.275, 180)],
 		["leaf_dish", on.call(0.430, -0.285)],
 		["sauce_jug", on.call(0.850, 0.290, 50)],
 		["saffron_cup", on.call(0.410, -0.030)],
 		["wide_pot", on.call(-0.355, -0.285, 40)],
-		["cloth_lid", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.012, BENCH.y))],         # on the tray: so the pot stands open
+		["cloth_lid", on.call(-0.855, -0.265)],                 # beside the stove: there it is needed, and nobody has to walk round the table for it
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", on.call(-0.455, 0.030, 0)],               # behind the pot, and free when that has gone to the fire: only then it is used
-		["plate", on.call(0.765, -0.285, 40)],
-		["plate", on.call(0.765, -0.285, 170, PLATE_UP)],
-		["plate", on.call(0.765, -0.285, -80, PLATE_UP * 2.0)],
-		["plate", on.call(0.765, -0.285, 95, PLATE_UP * 3.0)],
+		["turner", on.call(-0.415, 0.030, 0)],               # behind the pot, and free when that has gone to the fire: only then it is used
+		["plate", on.call(0.930, 0.065, 40)],
+		["plate", on.call(0.930, 0.065, 170, PLATE_UP)],
+		["plate", on.call(0.930, 0.065, -80, PLATE_UP * 2.0)],
+		["plate", on.call(0.930, 0.065, 95, PLATE_UP * 3.0)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], FIRST + i, plan[i][1])
@@ -125,6 +125,7 @@ func _build_stove() -> void:
 	root.add_child(bed)
 	_light.light_color = Color("ff6a24")
 	_light.omni_range = 0.9
+	_light.light_cull_mask = 1                               # it is under the pot: what swims in there doesn't see it
 	_light.omni_attenuation = 1.3
 	_light.position = Vector3(0, 0.22, 0.20)
 	root.add_child(_light)
@@ -199,6 +200,22 @@ func heat_under(v: Item) -> float:
 	if absf(d.y) > 0.05 or Vector2(d.x, d.z).length() > 0.10:
 		return 0.0
 	return lerpf(0.0, 1.2, smoothstep(0.02, 1.0, fire)) if fire > 0.05 else 0.03
+
+
+## Who stands at the stove and looks into the pot on it bends over it: from up there it is a small thing on the ground, from here one sees the grains
+## dance (see input/flat_hands.gd). Not with something large in the hands, that needs the room
+func peeks(c: Cook, hit: Dictionary, already: bool) -> Dictionary:
+	var at := Vector3(STOVE.x, SEAT, STOVE.y)
+	var d: Vector3 = hit.position - at
+	var more := 0.03 if already else 0.0
+	if Vector2(d.x, d.z).length() > 0.19 + more or d.y < 0.015 - more or d.y > 0.34 or c.place.distance_to(STOVE) > 1.05 + more * 4.0:
+		return {}
+	if not hit.collider is Item or not hit.collider.holders.is_empty() or c.hands.any(func(h: Hand) -> bool: return h.held != null and h.held.card.has("two")):
+		return {}
+	return {at = at + Vector3.UP * 0.10, near = PEEK.x, low = PEEK.y}
+
+
+const PEEK := Vector2(0.34, 0.16)        # so near one bends over the pot, and so much lower
 
 
 ## a pot goes right onto the fire, not a hand's width beside it
@@ -619,7 +636,6 @@ func bite(food: PackView, place: Vector2, _wide: float) -> void:
 
 var _cook := 0.0
 var _truth := 0.0
-var _rattle := {}                # pot id -> seconds until its lid knocks again
 
 
 func _cooks(dt: float) -> void:
@@ -685,22 +701,83 @@ func _weight(v: Item) -> Item:
 
 ## the lid of a pot that boils hard dances
 func _lids(dt: float) -> void:
-	for id: int in packs:
-		var v := kitchen.thing(id)
-		var lid := lid_on(v) if v else null
-		if lid == null or lid.skin == null:
+	var g := Grains.at(kitchen)
+	if g == null:
+		return
+	var open := _under_lid.duplicate()
+	for lid: Item in _of_mine().covers:
+		var v := pot_under(lid) if lid.skin else null
+		if v == null:
 			continue
-		var b: float = packs[id].boil
-		var g := Grains.at(kitchen)
-		lid.skin.position.y = 0.0035 * b * absf(sin(_t * 17.0 + sin(_t * 5.3) * 2.0))
-		lid.skin.rotation = Vector3(sin(_t * 23.0), 0, cos(_t * 19.0)) * 0.010 * b
-		if b > 0.05:
-			_rattle[id] = float(_rattle.get(id, 0.0)) - dt * (0.5 + b)
-			if _rattle[id] <= 0.0:
-				_rattle[id] = randf_range(0.10, 0.34)
-				Sfx.hit("copper", "soft", lid.global_position, 0.10 + 0.22 * b, 0.3)
-			if g:
-				g.steams_there(lid.global_transform * Vector3(cos(_t * 0.7) * 0.15, 0.01, sin(_t * 0.7) * 0.15), 0.05, b)
+		open.erase(v.id)
+		var l := g.lot(v)
+		var p: Pack = packs.get(v.id)
+		var on := g.fire_under(v)
+		var heat := 0.0
+		if p and not p.empty():
+			heat = p.heat
+			talk.frame(lid, v, _rim(v), p.boil, 0.8 * DolmaCooking.steams(p), smoothstep(0.08, 0.35, p.crust) * smoothstep(0.03, 0.2, on), smoothstep(0.86, 1.15, p.crust) if on > 0.05 else 0.0, dt, g)
+		elif l and not l.empty():
+			var b: Brew = g._soup.brews.get(v.id) if g._soup else null
+			var water := b.amount() if b else 0.0
+			heat = l.heat
+			var push: float = g._soup.boils(v) if water > GrainCooking.DRY else 0.55 * smoothstep(90.0, 99.0, l.heat) * smoothstep(0.05, 0.3, on) * (1.0 - smoothstep(0.84, 0.97, l.done))
+			talk.frame(lid, v, _rim(v), push, 0.85 * smoothstep(60.0, 96.0, l.heat), smoothstep(0.08, 0.35, l.crust) * smoothstep(0.03, 0.2, on), GrainCooking.smokes(l) if on > 0.05 else 0.0, dt, g)
+		_under_lid[v.id] = heat
+	talk.rest()
+	for id: int in open:                                     # the lid came off: all the steam that was under it goes up at once
+		_under_lid.erase(id)
+		if open[id] > 62.0:
+			_cloud[id] = [CLOUD, smoothstep(50.0, 96.0, open[id])]
+	for id: int in _cloud.keys():
+		var c: Array = _cloud[id]
+		c[0] -= dt
+		var v := kitchen.thing(id)
+		if c[0] <= 0.0 or v == null:
+			_cloud.erase(id)
+			continue
+		g.steams_there(v.global_transform * Vector3(0, _rim(v) * 0.6, 0), v.round_part() * 0.9, 2.3 * c[1] * smoothstep(0.0, CLOUD * 0.8, c[0]), 9)
+
+
+const CLOUD := 2.2               # seconds
+var talk := LidTalk.new()
+var _under_lid := {}             # pot id -> how hot it is in there, as long as a lid is on it
+var _cloud := {}                 # pot id -> [seconds left, how much]
+
+
+## what this lid lies on, or null
+func pot_under(lid: Item) -> Item:
+	if lid.holders and lid.inside == null:
+		return null
+	for v: Item in _of_mine().packs:
+		if v.kind == lid.card.covers and lid_on(v) == lid:
+			return v
+	return null
+
+
+## what one can tell about a closed pot: only what comes out at its edge
+func tells(it: Item) -> String:
+	if not it.card.has("covers"):
+		return ""
+	var v := pot_under(it)
+	if v == null:
+		return ""
+	var p: Pack = packs.get(v.id)
+	if p and not p.empty():
+		return "" if p.heat < 60.0 else "smells burnt" if p.crust > 1.0 else "burning" if p.crust > 0.84 else "smells done" if p.done() > 0.93 else "still boiling" if p.boil > 0.2 else ""
+	var g := Grains.at(kitchen)
+	var l := g.lot(v) if g else null
+	if l == null or l.heat < 60.0:
+		return ""
+	var b: Brew = g._soup.brews.get(v.id) if g._soup else null
+	match GrainCooking.says(l, b.amount() if b else 0.0, true):
+		"burnt at the bottom": return "smells burnt"
+		"burning": return "burning"
+		"golden crust": return "smells toasted"
+		"done", "very soft": return "smells done"
+		"needs more water": return "dry and still hard"
+		"still hard", "nearly done": return "still boiling" if b and b.amount() > GrainCooking.DRY else "nearly done"
+	return ""
 
 
 # ----------------------------------------------------------------

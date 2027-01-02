@@ -2,20 +2,21 @@
 # Two players at one pot, no screen: one pours cream in, drops beetroot in and ladles soup into a bowl, the other comes later, throws an onion in and
 # pours cream. Both cut something up and cook it. The first fetches a bucket of water from the stream and pours some of it into the
 # big pot, and ladles some of the cut pieces into a bowl. The other empties the jug on the ground and dips it into the big pot, and empties half of that again. The first pours lentils into the pot. Both season it, and the host lets something drink from it. A third looks in at the end. Then all three must have the same
-# in every vessel and the same pieces, equally done and swimming in the same one.      tests/soup_two.sh      (about 45 seconds, needs the port for itself)
+# in every vessel and the same pieces, equally done and swimming in the same one.      tests/soup_two.sh      (about 80 seconds, needs the port for itself. KEEP=DIR: keeps what they said when it goes wrong)
 # The second comes when the first has put the jug down: before that the first would hand it to them, for that is where they stand.
 cd "$(dirname "$0")/.."
 export OLD_CAMP=${OLD_CAMP:-1}      # the places in here are those of the camp until 0.16, see tests/on_table.gd
 export OLD_TABLE=1             # this is about liquids, not about where things stand now
 T=$(mktemp -d)
-END=$(($(date +%s) + 60))
-play() { timeout 95 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; broth; season jug#1 water 3000; ladle; go 0 -1.05; on jug#1 .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .3; to -.2 1 .45 .3; click; wait .5; meet poured 2; until 2; wait .5; drop mushroom 6; drop beetroot 4; season pot ~sweet 12; heap pot lentils 150 1; wait .3; on ladle .3 0 .25 .237; click; wait .6; on pot .3 0 .14 0; down; wait .4; stir 2 1.5; up; wait .6; on bowl#1 .3 0 .05 0; down; wait .4; drag 0 .5 .6; wait 2.2; up; print A; to -.35 .93 -.3 .3; click; wait .5; go -1.45 -9.35; on bucket .5 0 .1 0; wait .2; click; wait .9; to -1.95 .3 -10.1 .5; wait .2; click; wait 3; go 0 3.0; wait .4; on cauldron .5 0 .3 0; wait .3; down; wait .5; drag 0 .28 .5; wait .5; drag 0 -.6 .3; up; soak pot 400; soup $END; wait 1.5" a &
+END=$(($(date +%s) + 76))      # everybody says at this moment what is in their pots. Who is late has boiled it longer
+play() { timeout 115 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play "start; broth; season jug#1 water 3000; ladle; go 0 -1.05; on jug#1 .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .3; to -.2 1 .45 .3; click; wait .5; meet poured 2; until 2; wait .5; drop mushroom 6; drop beetroot 4; season pot ~sweet 12; heap pot lentils 150 1; wait .3; on ladle .3 0 .25 .237; click; wait .6; on pot .3 0 .14 0; down; wait .4; stir 2 1.5; up; wait .6; on bowl#1 .3 0 .05 0; down; wait .4; drag 0 .5 .6; wait 2.2; up; print A; to -.35 .93 -.3 .3; click; wait .5; go -1.45 -9.35; on bucket .5 0 .1 0; wait .2; click; wait .9; where BUCKET; to -1.95 .3 -10.1 .5; wait .2; click; wait 3; go 0 3.0; wait .4; on cauldron .5 0 .3 0; wait .3; down; wait .5; drag 0 .28 .5; wait .5; drag 0 -.6 .3; up; soak pot 400; soup $END; wait 1.5" a &
 sleep 1
 play "meet poured 2; join 127.0.0.1; until 2; wait 1.5; on onion#1 .3; click; wait .6; on pot .3 0 .14 0; click; wait .4; on jug .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .5; wait 3; drop meat 4; season pot ~salt 40; go 2.6 1.4; wait .3; to 3.2 .05 1.9 .3; wait .2; down; wait 3.4; up; brews; go -.7 3.2; wait .4; on cauldron .3 0 .3 0; wait .2; click; wait 3.4; brews; go -2.6 1.4; wait .3; to -3.2 .05 1.9 .3; wait .2; down; wait 1.5; up; soup $END; wait .5" b &
 sleep 0.5
 play "wait 39; join 127.0.0.1; until 3; wait 1; soup $END; wait .3" c &
 wait
+grep -H LATE "$T"/?
 grep -hE -B1 "SCRIPT ERROR|rpc" "$T"/? | sort | uniq -c | sort -rn | head -12
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
 import sys
@@ -48,7 +49,8 @@ jug = [float(x[3]) for x in jug if x[1] == jug[0][1]]
 print("the other's jug, emptied and dipped into the big pot:", jug)
 all_in = all_in and len(jug) == 2 and jug[0] < 5 and jug[1] > 2000
 names = ("cream", "beetroot", "%lentils", "%lentils.w", "onion", "meat14", "mushroom7", "~salt", "~sweet")
+if not all_in: print(next((x.strip() for x in open(sys.argv[1]) if x.startswith("WHERE BUCKET")), ""), "(should have the bucket by then)")
 if not all_in: print("missing:", [n for n in names if not any(k.startswith(n) for k in pot)], "full bowls", len(full), "water in the big one", big.get("water", 0))
 sys.exit(0 if far < 15 and all_in else "The soups are different, or something never went in.")
 P
-r=$?; rm -r "$T"; exit $r
+r=$?; [ $r = 0 ] || [ -z "$KEEP" ] || cp -r "$T" "$KEEP"; rm -r "$T"; exit $r

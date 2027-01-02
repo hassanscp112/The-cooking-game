@@ -5,7 +5,7 @@ extends Node
 
 const FAR := 30.0                # from farther away nothing flies home: it is put down where you are
 ## with something in them these are a meal, or on the way to be one: they stay with the cook
-const MEALS := ["bowl", "deep_bowl", "noodle_bowl", "plate", "flat_plate", "glass", "pot", "wide_pot", "bigpot", "cauldron", "pan", "frypan",
+const MEALS := ["bowl", "deep_bowl", "noodle_bowl", "plate", "flat_plate", "dinner_plate", "glass", "pot", "wide_pot", "bigpot", "cauldron", "pan", "frypan",
 	"kettle", "roast_pan", "tray", "big_tray", "mixing_bowl", "wash_bowl", "rib_dish", "fish_tray", "leaf_dish"]
 
 var kitchen: Kitchen
@@ -37,6 +37,8 @@ static func place(it: Item, from: Vector3, outline: Array) -> Variant:
 		return null
 	if ToolRest.belongs(it):
 		to = ToolRest.home_of(it)
+	elif it.kind == "dinner_plate" and Plates.at(k):
+		to = Plates.at(k).next_home(it)
 	elif it is Food:
 		if it.cuts > 0 or it.root != it.id or not Morsels.at(k).of(it).fresh():
 			return null
@@ -53,6 +55,11 @@ static func place(it: Item, from: Vector3, outline: Array) -> Variant:
 	return to if room(it, to, outline) else null
 
 
+## plates stand in each other, whichever comes first
+static func _one_pile(it: Item, o: Item) -> bool:
+	return it.kind == "dinner_plate" and o.kind == it.kind and Plates.at(it.kitchen) != null and Plates.at(it.kitchen).piled(o)
+
+
 static func room(it: Item, to: Transform3D, outline: Array) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = Item.LAYER
@@ -62,7 +69,7 @@ static func room(it: Item, to: Transform3D, outline: Array) -> bool:
 		q.transform = Transform3D(to.basis, to.origin + Vector3.UP * 0.004) * (f[1] as Transform3D)
 		for hit in it.get_world_3d().direct_space_state.intersect_shape(q, 4):
 			var o := hit.collider as Item
-			if o and not o.holders and not o.shelved and o.global_position.distance_to(o.home.origin) > 0.04:      # its old neighbours made room for it before
+			if o and not o.holders and not o.shelved and o.global_position.distance_to(o.home.origin) > 0.04 and not _one_pile(it, o):      # its old neighbours made room for it before
 				return false
 	return true
 
@@ -76,6 +83,11 @@ func everything() -> int:
 		var to: Variant = _astray(it)
 		if to != null:
 			homes[it] = to
+	var plates := 0
+	for it: Item in homes:                                   # one on the other, not all on the same place
+		if it.kind == "dinner_plate" and Plates.at(kitchen):
+			homes[it] = Plates.at(kitchen).next_home(it, plates)
+			plates += 1
 	var held := {}                                           # what lies in a vessel or on a tray -> all it lies in
 	for v in kitchen.items:
 		if (v.card.solid[0].has("wall") or v.card.has("tray") or v.kind in BOARDS) and not v.card.has("dips"):
@@ -205,7 +217,7 @@ func _taken(it: Item, to: Transform3D, homes: Dictionary, all := false) -> bool:
 			var o := hit.collider as Item
 			if all and o == null:
 				return true
-			if o and not o.holders and not o.shelved and not homes.has(o) and (all or o.global_position.distance_to(o.home.origin) > 0.04):
+			if o and not o.holders and not o.shelved and not homes.has(o) and not _one_pile(it, o) and (all or o.global_position.distance_to(o.home.origin) > 0.04):
 				return true
 	return false
 

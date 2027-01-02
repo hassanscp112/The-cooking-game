@@ -15,12 +15,15 @@ var crust := 0.0                 # how brown it is on the hot floor, see Brownin
 var toast := 0.0                 # and how brown all the rest: dry grains in a hot pan, once somebody stirs them
 var heat := 15.0
 var stands := 0.0                # turned over in one piece: 1 stands like a cake, 0 it is a heap like any other
+var clings := 0.0                # what it lies on is meant for lifting it: cooked rice stands at least so steep on it
 var sunk := 0.0                  # 1: water stands over it, there it lies flat
 var whole := 0.0                 # 1: turned over and nobody has touched it, a smooth round cake
 var round := 0.13                # and so wide, from its middle
 var rested := 0.0               # seconds off the fire since it was done: then it comes out of the pot in one piece
 var secs := 0.0                  # how long it has been standing undisturbed over a fire
 var boiled := false              # it was cooked right here and lies as it was
+var with := {}                   # what it drank that is not water: {tomato = millilitres, broth = ...}. All of it is counted in `drunk`, too
+var eggs := 1.0                  # raw egg that ran between the grains: 0 raw .. 1 it has set
 
 
 func _init(walls: Array) -> void:
@@ -51,6 +54,15 @@ func grains() -> float:
 		if Grain.ALL.has(k) and Grain.ALL[k].drinks > 0.0:
 			g += parts[k]
 	return g
+
+
+## the room it would take with no air in it, millilitres
+func solid() -> float:
+	var v := drunk
+	for k: String in parts:
+		if not k.begins_with("~"):
+			v += parts[k] / (1.42 if Grain.line(k).get("drinks", 0.0) > 0.0 else 1.05)
+	return v
 
 
 ## what it could still drink until it is done, grams
@@ -84,6 +96,11 @@ static func volume_of(what: Dictionary, water: float, is_loose := 0.0) -> float:
 ## it takes the room it needs now
 func fit() -> void:
 	heap.swell(volume_of(parts, drunk, loose))
+
+
+## cooked and still one block: nobody has loosened it yet
+func set_hard() -> bool:
+	return done > 0.5 and loose < 0.60 * loosest()
 
 
 ## what the four shares and colours of this mix are
@@ -121,11 +138,57 @@ func put(h: Dictionary, at: Vector2, wide: float) -> void:
 		crust = 0.0
 	for k: String in h.parts:
 		parts[k] = parts.get(k, 0.0) + h.parts[k]
+	var egg := egg_in(h.parts)
+	if egg > 0.0:
+		eggs = lerpf(eggs, h.get("eggs", 1.0), egg / maxf(egg_in(parts), 0.001))
 	drunk += h.get("drunk", 0.0)
 	oil += h.get("oil", 0.0)
+	_more(with, h.get("with", {}), 1.0)
 	heap.steep = steep()
 	whole = 0.0
 	heap.add(h.ml, at, wide, h.share, h.tint)
+
+
+static func egg_in(what: Dictionary) -> float:
+	return float(what.get("egg_white", 0.0)) + float(what.get("egg_yolk", 0.0))
+
+
+static func _more(to: Dictionary, what: Dictionary, times: float) -> void:
+	for k: String in what:
+		to[k] = float(to.get(k, 0.0)) + float(what[k]) * times
+		if to[k] < 0.005:
+			to.erase(k)
+
+
+## it drinks this, a liquid of whatever kind
+func drinks(what: String, ml: float) -> void:
+	drunk += ml
+	if what != "water":
+		_more(with, {what: ml}, 1.0)
+
+
+## the four colours a grain can take on (see Grain.dye) for a liquid that somebody poured over it
+static func dye_of(what: String) -> Color:
+	var k: Dictionary = Brew.KINDS.get(what, {})
+	return dye(k.colour, k.tint) if k else Color(0, 0, 0, 0)
+
+
+## and for a sauce of several: broth in yogurt is white, it makes no yellow spot
+static func dye_of_mix(what: Dictionary) -> Color:
+	var all := 0.0
+	var tints := 0.0
+	for k: String in what:
+		if Brew.KINDS.has(k):
+			all += float(what[k])
+			tints += float(what[k]) * float(Brew.KINDS[k].tint)
+	return dye(Brew.new(what.duplicate()).pure(), tints / all) if all > 0.0 else Color(0, 0, 0, 0)
+
+
+static func dye(c: Color, tint: float) -> Color:
+	if tint < 0.8:
+		return Color(0, 0, 0, 0)
+	var red := smoothstep(0.12, 0.55, c.r - c.g) * c.s
+	return Color(smoothstep(0.10, 0.55, minf(c.r, c.g) - c.b) * (1.0 - 0.6 * red), red, smoothstep(0.70, 0.25, c.v), 0.0) * clampf(tint / 8.0, 0.25, 1.0)
 
 
 ## A handful of this and that, as put() wants it
@@ -150,8 +213,9 @@ static func part_of(h: Dictionary, f: float) -> Dictionary:
 	for k: String in ["ml", "drunk", "oil"]:
 		if o.has(k):
 			o[k] *= f
-	for k: String in o.parts:
-		o.parts[k] *= f
+	for of_: String in ["parts", "with"]:
+		for k: String in o.get(of_, {}):
+			o[of_][k] *= f
 	return o
 
 
@@ -176,7 +240,7 @@ func _with(got: Dictionary, before: float, mid: Array) -> Dictionary:
 	var f := clampf(got.ml / maxf(before, 0.001), 0.0, 1.0)
 	if f > 0.985:
 		f = 1.0
-	var h := {parts = {}, ml = got.ml, share = got.share, tint = got.tint, done = done, starch = starch, loose = loose, broken = broken, heat = heat, crust = got.tint.a, toast = toast}
+	var h := {parts = {}, ml = got.ml, share = got.share, tint = got.tint, done = done, starch = starch, loose = loose, broken = broken, heat = heat, crust = got.tint.a, toast = toast, eggs = eggs, with = {}}
 	var s: Color = got.share
 	var m: Color = mid[0]
 	for k: String in parts.keys():
@@ -194,6 +258,8 @@ func _with(got: Dictionary, before: float, mid: Array) -> Dictionary:
 			parts.erase(k)
 	h.drunk = drunk * f
 	h.oil = oil * f
+	_more(h.with, with, f)
+	_more(with, h.with, -1.0)
 	drunk -= h.drunk
 	oil -= h.oil
 	if f >= 1.0 or heap.ml < 1.0:
@@ -204,6 +270,8 @@ func _with(got: Dictionary, before: float, mid: Array) -> Dictionary:
 func clear() -> void:
 	heap.clear()
 	parts.clear()
+	with.clear()
+	eggs = 1.0
 	drunk = 0.0
 	oil = 0.0
 	done = 0.0
@@ -258,6 +326,11 @@ func mixes_toast(len: float) -> void:
 	crust = lerpf(crust, all, q)
 
 
+## so loose it can get at most: unwashed rice never quite does
+func loosest() -> float:
+	return 1.0 - 0.55 * starch * smoothstep(0.3, 1.0, starch)
+
+
 ## Dry rice runs like sand. Washed and cooked well it is loose again once it has been turned; unwashed it sticks; mush sinks flat
 func steep() -> float:
 	var l := look_of(parts)[0] as Color
@@ -265,24 +338,26 @@ func steep() -> float:
 	s = lerpf(s, 0.80 + 0.90 * starch - 0.36 * loose, smoothstep(0.25, 0.9, done))
 	s = lerpf(s, 1.7, clampf(l.g * 1.9, 0.0, 1.0) * (1.0 - 0.4 * smoothstep(0.3, 1.0, done)))      # minced meat holds together
 	s = lerpf(s, 0.35, smoothstep(1.35, 1.9, done))
-	s = lerpf(s, 0.10, sunk)
+	s = maxf(s, clings * smoothstep(0.4, 0.7, done))
+	s = lerpf(s, 0.015, sunk)                                # in water it lies flat
 	return lerpf(s, 14.0, stands * stands)
 
 
-const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands", "rested", "whole", "round", "toast"]
+const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands", "rested", "whole", "round", "toast", "eggs"]
 
 
 func pack() -> Array:
 	var p := parts.duplicate()
 	for k: String in p:
 		p[k] = snappedf(p[k], 0.01)
-	return [p, PackedFloat32Array(KEEP.map(func(k: String) -> float: return get(k))), heap.pack()]
+	return [p, PackedFloat32Array(KEEP.map(func(k: String) -> float: return get(k))), heap.pack(), with.duplicate()]
 
 
 func unpack(w: Array) -> void:
 	parts = w[0].duplicate()
 	for i in mini(KEEP.size(), w[1].size()):
 		set(KEEP[i], w[1][i])
+	with = w[3].duplicate() if w.size() > 3 else {}
 	heap.steep = steep()
 	heap.unpack(w[2])
 	heap.skin = stands > 0.0

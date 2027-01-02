@@ -56,6 +56,42 @@ func count() -> void:
 	_dirty = true
 
 
+static var _drop: ArrayMesh
+
+
+## strands of cheese in the heat from above: each becomes a flat drop, and those run into each other
+func melts(much: float) -> void:
+	if much < 0.3:
+		return
+	if _drop == null:
+		var uv: PackedVector2Array = Strewn.shape(food.kind).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		_drop = _flat_drop(uv[uv.size() / 2] if uv else Vector2(0.5, 0.5))
+	multimesh.mesh = _drop
+	size = lerpf(0.55, 1.15, smoothstep(0.3, 1.0, much))
+	flat = lerpf(1.6, 1.0, smoothstep(0.3, 1.0, much))
+	_dirty = true
+
+
+static func _flat_drop(paint_at: Vector2) -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	s.set_smooth_group(0)
+	s.set_color(Color.WHITE)
+	var rings := [[0.0, 0.0024], [0.0050, 0.0021], [0.0090, 0.0012], [0.0112, 0.0]]
+	var at_ := func(i: int, k: int) -> Vector3:
+		var a := TAU * k / 11.0
+		var r: float = rings[i][0] * (1.0 + 0.16 * sin(2.0 * a + 0.7) + 0.11 * sin(3.0 * a))
+		return Vector3(cos(a) * r, rings[i][1], sin(a) * r)
+	for i in rings.size() - 1:
+		for k in 11:
+			for c: Array in [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]:
+				s.set_uv(paint_at)
+				s.add_vertex(at_.call(c[0], c[1]))
+	s.index()
+	s.generate_normals()
+	return s.commit()
+
+
 ## how high the vessel's inside is so far from its middle
 func _floor(r: float) -> float:
 	if _walls.is_empty():
@@ -129,8 +165,13 @@ func _lay(space: Transform3D, at: Vector3) -> void:
 		if p.length() > rim:
 			p = p.limit_length(rim)
 		var low := mid.y - 0.003 if not _walls else _floor(p.length())
+		var steep := 0.0                                     # on the wall of a bowl it lies against it, flat it would stick out behind
+		if _walls and fly <= 0.0:
+			steep = atan((_floor(p.length() + 0.004) - _floor(maxf(0.0, p.length() - 0.004))) / 0.008)
 		if swims:                                            # half of it looks out, and it bobs
-			low = maxf(low, _top - thick * 0.45 * half + 0.0012 * sin(stirred * 20.0 + _rnd[q] * 40.0))
+			if _top - thick * 0.45 * half > low:
+				low = _top - thick * 0.45 * half + 0.0012 * sin(stirred * 20.0 + _rnd[q] * 40.0)
+				steep = 0.0
 		var heap := (1.0 - out_ * out_) * 0.018 * (1.0 - a)
 		var over := thick * 0.75 * float(_rnd[q + 4] > 0.80) * (1.0 - smoothstep(0.75, 1.0, out_))      # here and there one lies on two others
 		var y := low + heap + over * half
@@ -138,6 +179,8 @@ func _lay(space: Transform3D, at: Vector3) -> void:
 			y = maxf(y, lerpf(y, mid.y + (_rnd[q + 5] - 0.35) * 0.16, smoothstep(0.0, 0.25, fly)))
 		var lean := 0.30 if over > 0.0 else 0.10
 		var b := Basis.from_euler(Vector3((_rnd[q + 3] - 0.5) * lean + fly * 21.0 * (_rnd[q + 1] - 0.5), _rnd[q + 2] * TAU + stirred * (_rnd[q + 5] - 0.5) * 2.0, (_rnd[q + 4] - 0.5) * lean + fly * 17.0 * (_rnd[q] - 0.5)))
+		if steep > 0.1 and p.length() > 0.001:
+			b = Basis(Vector3(p.y, 0.0, -p.x).normalized(), -steep) * b
 		var big := half * (0.88 + 0.24 * _rnd[q + 1])
 		multimesh.set_instance_transform(i, Transform3D(space.basis.orthonormalized() * b * Basis.from_scale(Vector3(big, big * flat, big)), space * Vector3(p.x, y, p.y) - at))
 	global_transform = Transform3D(Basis(), at)

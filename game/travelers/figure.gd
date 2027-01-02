@@ -19,6 +19,12 @@ const KINDS := {
 	"soldier": {file = "soldier", kid = "kid_pot", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.12, bottom = 0.10, carries = false},
 	"beekeeper": {file = "beekeeper", kid = "kid_bee", behind = 0.14, arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.145, bottom = 0.105},
 	"hatter": {file = "hatter", side = 0.38, behind = 0.18, tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.165, bottom = 0.105},
+	# those who come from far away, once the cart is well known: see fame/specials.gd (tools/travelers/far/)
+	"dune": {file = "dune", far = true, side = 0.38, ahead = 0.62, carries = false, face = SLIM, face_wide = 0.160, arms = 0.13, back = 0.18, skirt = 0.21, thigh = 0.12, lap = 0.13, bottom = 0.1, pace = 0.86, tired = 0.3, stoop = 0.05},
+	"cliff": {file = "cliff", far = true, side = 0.38, ahead = 0.62, carries = false, face = SLIM, face_wide = 0.164, arms = 0.13, back = 0.18, skirt = 0.19, thigh = 0.115, lap = 0.12, bottom = 0.1, pace = 1.05, tired = 0.1},
+	"diver": {file = "diver", far = true, carries = false, face = Transform3D(Basis(), Vector3(0, 0.117, -0.120)), face_wide = 0.176, arms = 0.16, back = 0.19, skirt = 0.22, thigh = 0.125, lap = 0.135, bottom = 0.105, pace = 0.70, tired = 0.4},
+	"frost": {file = "frost", far = true, side = 0.40, carries = false, face = Transform3D(Basis(Vector3(1, 0, 0), 0.05), Vector3(0, 0.118, -0.115)), face_wide = 0.180, arms = 0.16, back = 0.20, skirt = 0.25, thigh = 0.13, lap = 0.14, bottom = 0.105, pace = 0.80, tired = 0.2},
+	"leaf": {file = "leaf", far = true, side = 0.37, carries = false, face = SLIM, face_wide = 0.168, arms = 0.14, back = 0.18, skirt = 0.20, thigh = 0.115, lap = 0.12, bottom = 0.1, pace = 0.95, tired = 0.2},
 	# the travelers' children: they only come along with a grown-up, see little.gd (tools/travelers/hooded/kids.py)
 	"kid_egg": {file = "kid_egg", child = true, round = 0.30, side = 0.30, flies = 0.48, top = 0.38, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.095, -0.097)), face_wide = 0.150, arms = 0.13, back = 0.109, skirt = 0.121, thigh = 0.072, lap = 0.075, bottom = 0.063},
 	"kid_spoon": {file = "kid_spoon", child = true, round = 0.30, side = 0.30, flies = 0.48, top = 0.33, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.106, -0.108)), face_wide = 0.166, arms = 0.13, back = 0.122, skirt = 0.134, thigh = 0.080, lap = 0.083, bottom = 0.070},
@@ -78,9 +84,14 @@ static func of(kind: String, what: String) -> Variant:
 	return (KINDS.get(kind, {}) as Dictionary).get(what, USUAL.get(what))
 
 
-## every grown-up who can come along the road (not the cooks, not those who live in the village)
+## every grown-up who can come along the road (not the cooks, not those who live in the village, not those who only come to a cart they have heard of)
 static func travelers() -> Array:
-	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false) and not KINDS[k].get("child", false) and not KINDS[k].get("village", false))
+	return KINDS.keys().filter(func(k: String) -> bool: return not ["cook", "child", "village", "far"].any(func(other: String) -> bool: return KINDS[k].get(other, false)))
+
+
+## those from far away
+static func far() -> Array:
+	return KINDS.keys().filter(func(k: String) -> bool: return KINDS[k].get("far", false))
 
 
 static func kids() -> Array:

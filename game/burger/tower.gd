@@ -30,6 +30,9 @@ class Layer:
 	var over := PackedInt32Array()     # what lies on it, or on that, and so on
 	var fall := 0.0                    # so far above its place it still is: it is coming down
 	var speed := 0.0
+	var open := 0.0                    # a lid that somebody lifts on one side to lay something under it, 0 to 1
+	var way := Vector2.RIGHT           # the side that goes up
+	var kept := 0.0                    # seconds until it falls shut by itself
 
 ## how high and how low a piece reaches in each cell, seen from its middle. Empty cells: -INF and INF
 class Form:
@@ -92,6 +95,7 @@ var base := 0                    # number of the lowest piece
 var foot := Vector2(0.05, 0.05)  # half its size
 var foot_form: Form              # its top, as seen from where the pile begins
 var layers: Array[Layer] = []
+var counted := -1                # so many there were when it got its name
 var high := 0.0                  # of the whole pile
 var sway := Vector2.ZERO         # how far its top is out of the middle
 var sway_v := Vector2.ZERO
@@ -99,6 +103,8 @@ var bend := Vector2.ZERO         # and its belly the other way
 var bend_v := Vector2.ZERO
 var give := 0.0                  # how far it is pressed together right now, 0.1 is a tenth
 var give_v := 0.0
+var held := false                # by a cook
+var calm := 0.0                  # seconds: it is being picked up. How a hand does that is nobody's fault, so it hardly sways from it
 var _was := Vector3.INF
 var _v := Vector3.ZERO
 var _map := PackedFloat32Array()
@@ -236,8 +242,11 @@ func frame(at: Transform3D, dt: float) -> void:
 	_v = v
 	if push.length() > 4.0:                                    # it was put somewhere else, nobody carried it there
 		push = Vector3.ZERO
-	var own := at.basis.inverse() * push
+	var feels := 1.0 - 0.85 * smoothstep(0.0, 0.3, calm)
+	calm = maxf(0.0, calm - dt)
+	var own := at.basis.inverse() * push * feels
 	var pull := at.basis.inverse() * Vector3.DOWN * 9.8
+	pull *= Vector3(feels, 1.0, feels)
 	var tall := smoothstep(0.02, 0.30, high)
 	sway_v -= Vector2(own.x, own.z) * (0.35 + 0.65 * tall)
 	bend_v += Vector2(own.x, own.z) * 0.35 * tall
@@ -262,6 +271,11 @@ func frame(at: Transform3D, dt: float) -> void:
 		if l.fall > 0.0:
 			l.speed += 9.8 * dt
 			l.fall -= l.speed * dt
+	if layers and layers[-1].open > 0.0:
+		var lid := layers[-1]
+		lid.kept -= dt
+		if lid.kept <= 0.0:
+			lid.open = move_toward(lid.open, 0.0, dt * 5.5)
 
 
 ## where the weight of all of it is, seen from the middle of the lowest piece
@@ -290,7 +304,27 @@ func place(i: int) -> Transform3D:
 	var y := l.y * (1.0 - give * 0.8)
 	var s := shift(l.y)
 	var b := Basis(_tip(s[1] - l.lean * 0.9)) * l.turn
-	return Transform3D(b, Vector3(l.at.x + s[0].x, y + maxf(l.fall, 0.0), l.at.y + s[0].y) - b * l.mid)
+	var t := Transform3D(b, Vector3(l.at.x + s[0].x, y + maxf(l.fall, 0.0), l.at.y + s[0].y) - b * l.mid)
+	return _swung(l, t) if l.open > 0.0 else t
+
+
+const OPENS := 1.25              # radians, a lid that is quite open
+
+## a lid stands up on its far edge, and a little away from there
+func _swung(l: Layer, t: Transform3D) -> Transform3D:
+	var k := smoothstep(0.0, 1.0, l.open)
+	var out := Vector3(l.way.x, 0, l.way.y)
+	var edge := t * l.mid - out * l.half.x * 0.92 - Vector3.UP * l.half.y * 0.8
+	var turn := Basis(out.cross(Vector3.UP).normalized(), OPENS * k)
+	return Transform3D(turn, edge - turn * edge - out * 0.022 * k + Vector3.UP * 0.012 * k) * t
+
+
+## how high the pile is without its lid
+func under_lid() -> float:
+	if layers.is_empty():
+		return 0.0
+	var l := layers[-1]
+	return maxf(0.0, l.y - l.half.y * l.thick)
 
 
 ## leans so that up goes this way

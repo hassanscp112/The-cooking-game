@@ -239,12 +239,13 @@ func _slopping() -> void:
 
 func _whirling() -> void:
 	var bowl := thing("bowl", 1)
-	bowl.global_transform = Transform3D(Basis(), Vector3(0.08, 1.003, 0.32))      # on free wood: a bowl that leans on something is not brimful
-	bowl.linear_velocity = Vector3.ZERO
-	await wait(0.6)
-	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
 	await stand(0.0)
 	aside()
+	await wait(0.1)
+	bowl.global_transform = Transform3D(Basis(), Vector3(0.08, 1.003, 0.32))      # on free wood: a bowl that leans on something is not brimful
+	bowl.linear_velocity = Vector3.ZERO
+	await wait(0.3)
+	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
 	await pick(bowl, Vector3(0, 0.04, 0))
 	check("a full bowl in the hand", held() == bowl and ml(bowl) > 735.0, [held(), ml(bowl)])
 	var c := k.my_cook()
@@ -1271,6 +1272,7 @@ func _water_in_soup() -> void:
 ## a big gulp out of a pot, with what swims in there
 func _dipping_out() -> void:
 	thing("ladle").global_position += Vector3(0.55, 0.0, 0.95)       # out of the way of the bowl
+	thing("tasting_spoon").global_position = Vector3(-2.2, 0.05, 1.4)      # so near to the bowl that it may count as lying in it, and then the bowl pours
 	var big := thing("cauldron")
 	var pot := thing("pot")
 	for way: Array in [["bowl", pot], ["bucket", big], ["jug", big], ["pot", big]]:

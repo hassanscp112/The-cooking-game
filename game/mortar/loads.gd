@@ -209,13 +209,38 @@ func _empty(id: int) -> void:
 func let_go(it: Item, v: Item, at: Vector3) -> void:
 	if not has(it):
 		return
-	if v and not part.beds.has(v.id):
+	var w := sticky(it, v)
+	if w:                                                    # it holds together: it stays one lump, on dough, in a pan, in a soup
+		Clumps.at(kitchen).drop(w, at + Vector3.UP * 0.035)
+		_empty(it.id)
+		if _friends():
+			_hear_gone.rpc(it.id)
+		return
+	if v and v.is_vessel() and not part.beds.has(v.id):
 		into_soup(v, of(it).what, of(it).pieces)
 	_fall(it.id, v, at)
 	if v and part.beds.has(v.id):
 		part.worked(v)
 	if _friends():
 		_hear_fall.rpc(it.id, v.id if v else -1, at)
+
+
+## what is on the spoon as one lump for Clumps, if it stays one over there, or {}. In a liquid only what really sticks does
+func sticky(it: Item, v: Item) -> Dictionary:
+	var l := of(it)
+	var c := Clumps.at(kitchen)
+	if l == null or c == null or l.kind != "mixing_spoon" or v and part.beds.has(v.id) or l.what.is_empty():
+		return {}
+	var w := c.of_load(l)
+	if w.is_empty() or w.holds < Clumps.HOLDS:
+		return {}
+	return w if v == null or not v.is_vessel() or w.holds > 0.7 and w.stick > 0.6 else {}
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_gone(id: int) -> void:
+	if loads.has(id):
+		_empty(id)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -294,6 +319,8 @@ static func soup_of(food: Dictionary, wets := {}) -> Dictionary:
 	for k: String in food:
 		if k == "salt":
 			out["~salt"] = float(out.get("~salt", 0.0)) + float(food[k])
+		elif k == "flour":                                   # of this the liquids hold all, not only its juice
+			out[k] = float(out.get(k, 0.0)) + float(food[k]) / Brew.DENSE
 		elif Brew.KINDS.has(k):
 			out[k] = float(out.get(k, 0.0)) + float(food[k]) / maxf(Larder.grams_in(k), 0.01)
 		else:                                                # the liquids don't know it: only its taste
@@ -389,6 +416,8 @@ func rain(mix: Dictionary, colour: Color, mill: float, from: Vector3, at: Vector
 		elif mine and o.card.get("food", false):
 			var m := Morsels.at(kitchen)
 			if m:
+				if kitchen.host():
+					some = m.crusts.strew(o, some)               # flour, sesame, crumbs stay on it
 				m.season(o, tastes_of(some))
 		elif mine and o.is_vessel():
 			into_soup(o, {mix = some, raw = {}, wets = {}})

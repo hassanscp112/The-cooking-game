@@ -1,7 +1,7 @@
 class_name Meal
 ## What makes a dish the same dish: how it was made and which foods are in it. More salt isn't a new one, another food is.
 
-const NOT_FOOD := ["water", "broth", "salt", "oil", "burnt", "food"]
+const NOT_FOOD := ["water", "broth", "salt", "oil", "burnt", "food", "mush"]
 const ENOUGH := 0.03                                         # less of it nobody would name
 
 
@@ -84,10 +84,19 @@ static func _share(d: Dictionary, kind: String) -> float:
 	return s
 
 
+## "Fried rice with egg and carrot": what it is, without any name. Pages from before that time only know what was in it
+static func plain(d: Dictionary) -> String:
+	return d.plain if d.get("plain") is String and d.plain.length() < 120 else Spoken.of(d)
+
+
 ## what the notebook, a slip and the save need to know of a dish
 static func short(d: Dictionary) -> Dictionary:
 	var out := {}
 	for k: String in ["what", "how", "colour", "thick", "cloud", "biggest", "minced", "word"]:
+		if d.has(k):
+			out[k] = d[k]
+	out.plain = plain(d)
+	for k: String in ["also", "solid"]:                      # a drawing wants to know if it is more of a soup
 		if d.has(k):
 			out[k] = d[k]
 	out.kinds = {}
@@ -129,7 +138,7 @@ static func name_for(d: Dictionary, taken: Array = []) -> String:
 	return "%s %d" % [WISH.get(d.get("what", "soup"), "Dish"), taken.size() + 1]
 
 
-const WISH := {soup = "Soup", tea = "Tea", bread = "Bread", cold = "Cold Plate", noodles = "Noodles", fried = "Pan", kebab = "Kebab", rice = "Rice", dolma = "Dolma", masgouf = "Fish", roast = "Roast", pizza = "Pizza"}
+const WISH := {soup = "Soup", tea = "Tea", bread = "Bread", cold = "Cold Plate", noodles = "Noodles", fried = "Pan", kebab = "Kebab", rice = "Rice", dolma = "Dolma", masgouf = "Fish", roast = "Roast", pizza = "Pizza", steamed = "Steam", boiled = "Boil", warm = "Warm Plate", drink = "Glass"}
 const FIRST := {
 	red = ["Red", "Lost Scarf", "Rosehip", "Warm Red", "Autumn"], orange = ["Orange", "Copper", "Last Leaf", "Lantern", "Low Sun"],
 	yellow = ["Golden", "Straw", "Yellow", "Early", "Honey"], green = ["Green", "Moss", "Deep Forest", "Fern", "Wet Meadow"],
@@ -139,5 +148,5 @@ const FIRST := {
 const SECOND := {
 	soup = ["Sunset", "Evening", "Bowl", "Road", "Blanket", "Pond"], tea = ["Glass", "Hour", "Leaf"], bread = ["Loaf", "Crust", "Pillow"], cold = ["Plate", "Morning", "Shade"],
 	noodles = ["Strings", "Tangle", "Rope"], fried = ["Pan", "Morning", "Sizzle"], kebab = ["Skewer", "Smoke", "Fire"], rice = ["Hill", "Heap", "Rain"], dolma = ["Bundle", "Parcel", "Quilt"],
-	masgouf = ["Fish", "Pond", "Fire"], roast = ["Roast", "Turn", "Feast"], pizza = ["Wheel", "Moon", "Round"],
+	masgouf = ["Fish", "Pond", "Fire"], roast = ["Roast", "Turn", "Feast"], pizza = ["Wheel", "Moon", "Round"], steamed = ["Cloud", "Fog", "Breath"], boiled = ["Plate", "Evening", "Kettle"], warm = ["Plate", "Evening", "Hearth"], drink = ["Glass", "Sip", "Shade"],
 }

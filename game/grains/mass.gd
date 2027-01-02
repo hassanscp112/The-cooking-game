@@ -10,6 +10,7 @@ extends RefCounted
 const N := 22                    # columns from side to side
 const GROUND := 0.006            # so thick is the layer that turns golden on a hot floor
 const LEAST := 0.0004            # metres: less than this is nothing
+const FLOWS := 520.0              # millilitres a second that run over a lip, when there is not much more in it
 
 var wall := []                   # inside of the vessel [radius, height] from its floor to its rim
 var rim := Vector2.ONE
@@ -233,6 +234,8 @@ func run(up: Vector3, dt: float) -> bool:
 	var most := lerpf(2.2, 0.75, smoothstep(0.15, 0.6, up.y)) * dt                                    # metres of column that can leave one place in this step
 	var sx := up.x * cell                                    # a step to the side goes up by this much already
 	var sz := up.z * cell
+	var lets := maxf(FLOWS, ml * 1.3) * dt / per             # metres of column that may go over the lip in this step: a stream, not one lump
+	var sill := lets / 14.0                                  # and over one place of it
 	var gone := 0.0
 	var gone_at := Vector2.ZERO
 	var gone_share := Color(0, 0, 0, 0)
@@ -292,6 +295,9 @@ func run(up: Vector3, dt: float) -> bool:
 					h[from] += q
 					moved -= q
 					continue
+				if q > sill:
+					h[from] += q - sill
+					q = sill
 				gone += q
 				gone_at += Vector2(_px[to % N], _px[to / N]) * q
 				if not plain:
@@ -306,6 +312,11 @@ func run(up: Vector3, dt: float) -> bool:
 	if uy < 0.6 and not shut:                                # tipped so far, whatever stands out of it doesn't hang there like a sack: it falls
 		var side_ := Vector2(-up.x, -up.z).normalized() * rim.x
 		var part := 1.0 - exp(-dt * lerpf(26.0, 6.0, smoothstep(0.15, 0.6, uy)))
+		var out_of := 0.0
+		for i in N * N:
+			if _inside[i] == 1 and h[i] > rim.y:
+				out_of += minf(h[i] - rim.y, h[i] - low[i]) * part
+		part *= clampf((lets - gone) / maxf(out_of, 1e-6), 0.0, 1.0)
 		for i in N * N:
 			if _inside[i] == 1 and h[i] > rim.y:
 				var q := minf(h[i] - rim.y, h[i] - low[i]) * part
@@ -410,6 +421,42 @@ func blend(at: Vector2, wide: float, much: float, pushes := Vector2.ZERO) -> voi
 				h[j] += q
 	changed = true
 	awake = maxf(awake, 0.5)
+
+
+var _flat := 0.0
+
+
+## Grains under water sink down flat, as if somebody shook the bowl. `part` 0..1: how far, this time
+func level(part: float) -> void:
+	if ml < 0.5:
+		return
+	var all := 0.0
+	for i in N * N:
+		if _inside[i] == 1:
+			all += h[i] - low[i]
+	for step in 4:                                           # the height where all of it has room, a little nearer every time
+		var has := 0.0
+		var n := 0
+		for i in N * N:
+			if _inside[i] == 1 and low[i] < _flat:
+				has += _flat - low[i]
+				n += 1
+		if n < 4:
+			_flat = low[N * N / 2 + N / 2] + cell
+		else:
+			_flat += (all - has) / n
+			if absf(all - has) < 0.0005 * n:
+				break
+	var off := 0.0
+	for i in N * N:
+		if _inside[i] == 1:
+			off = maxf(off, absf(maxf(_flat, low[i]) - h[i]))
+	if off < 0.0008:
+		return
+	for i in N * N:
+		if _inside[i] == 1:
+			h[i] = lerpf(h[i], maxf(_flat, low[i]), part)
+	changed = true
 
 
 ## all of it mixed: 1 the same everywhere, 0 layers

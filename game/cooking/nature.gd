@@ -8,6 +8,8 @@ class_name Nature
 ##   melts    what part of it turns into sauce all by itself. A tomato does
 ##   mashes   and what part when somebody works it with a spoon or a turner
 ##   runs     cheese: it flows apart, 1 wide and thin, 0.3 only a little
+##   slow     and so many times longer than cheese it takes: berries do
+##   clean    what melts of it is gone with its juice and leaves no mush: the honey of a comb
 ##   renders  millilitres of fat that run out of 100 g until it is well done
 ##   skin     "splits": it tears and rolls up (tomato). "blisters": it lifts off, wrinkles and blackens in spots (pepper). "crisps": a bird's
 ##   curls    a slice of it bends up like a saucer, 0 to 1
@@ -17,7 +19,7 @@ class_name Nature
 ##
 ## Whoever cooks says what it has been through (Morsels), and calls wear(). The rest is looks and belongs to cutting/food.gd and its shader.
 
-const WORDS := {limp = -1.0, melts = 0.0, mashes = -1.0, runs = 0.0, renders = -1.0, skin = "", curls = -1.0, clear = 0.0, rings = false, toasts = 0.0}
+const WORDS := {limp = -1.0, melts = 0.0, mashes = -1.0, runs = 0.0, slow = 1.0, clean = false, renders = -1.0, skin = "", curls = -1.0, clear = 0.0, rings = false, toasts = 0.0}
 
 const TAN := preload("res://cooking/tan.gdshader")
 
@@ -93,7 +95,7 @@ static func drained(kind: String, done: float, how: String) -> float:
 	var n := of(kind)
 	if n.wet <= 0.0:
 		return 0.0
-	if how == "pot":
+	if how in ["pot", "steam"]:
 		return (0.55 if n.leaf else 0.45 if n.meat else 0.15) * smoothstep(0.0, 1.0, done)
 	return clampf(done * (0.62 if n.leaf or how == "pan" else 0.34), 0.0, 1.0)
 
@@ -107,8 +109,8 @@ static func damp(kind: String, gone: float) -> float:
 
 
 ## seconds until a cheese this thick (metres) has run apart, in a good hot pan
-static func runs_in(thick: float) -> float:
-	return 9.0 * clampf(thick / 0.008, 0.5, 9.0)
+static func runs_in(thick: float, kind := "") -> float:
+	return 9.0 * clampf(thick / 0.008, 0.5, 9.0) * (float(of(kind).slow) if kind else 1.0)
 
 
 ## How it has changed its shape: x how wide, y how high, 1 as it was cut, z: how ragged its outline is.
@@ -164,7 +166,10 @@ static func wear(it: Item, m: Morsel = null) -> void:
 		if all == null or not all.all.has(it.id):
 			return
 		m = all.of(it)
-	it.call("wear", soaked(it.kind, m, it.mass) if of(it.kind).sponge else m.done, m.gone, m.melted, m.how == "pot")
+	if m.how == "oven" and it.has_method("slump") and of(it.kind).runs > 0.0:
+		it.call("slump", m.melted)
+		return
+	it.call("wear", soaked(it.kind, m, it.mass) if of(it.kind).sponge else m.done, m.gone, m.melted, m.how in ["pot", "steam"])
 
 
 ## how full of soup it is, 0 to 1. Oil doesn't make bread soggy, it fries it

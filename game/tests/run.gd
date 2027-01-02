@@ -399,7 +399,7 @@ func _in_and_out() -> void:
 	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
 	await pick(ladle, Vector3(0, 0.265, 0.248))
-	await put(0.5, 0.0)                                      # beside the pot, not behind it: what swims in there looks over its rim, and then you point at that
+	await put(0.48, -0.62)                                   # at the edge before you: over the pan it would pour out the soup it has brought along
 	check("and comes out again", not inside(ladle, pot) and held() == null, ladle.global_position)
 	var lid := thing("lid")
 	await pick(lid, Vector3(0, 0.08, 0))

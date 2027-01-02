@@ -420,7 +420,7 @@ func _process(dt: float) -> void:
 			continue
 		if n.left and n.t > PEEK:                                    # a thumb that rests there is about to walk. If it isn't on something
 			_see(n.from)
-			if flat._touched == null and (flat._job == null or flat._job.title() in LONG) and not flat.job in ["take", "give"]:
+			if flat._touched == null and (flat._job == null or flat._job.title() in LONG) and not flat.job in ["take", "give", "plate"]:
 				flat.by_finger = false
 				if n.t > HOLD:
 					_begin_walk(n, n.from)

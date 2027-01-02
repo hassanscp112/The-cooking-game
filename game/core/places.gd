@@ -88,6 +88,7 @@ const COUNTER := {
 	jug = Vector3(0.135, -0.330, 125),
 	rest = Vector3(0.490, -0.460, 0), board = Vector3(0.900, -0.520, 90),
 	basket = Vector3(1.460, -0.280, 0),
+	plates = Vector3(0.490, -0.088, 0),      # six in a pile, between the knives and the bowls, see plates/
 	bowl_1 = Vector3(0.810, -0.230, 30), bowl_2 = Vector3(1.040, -0.230, 80), bowl_3 = Vector3(0.810, -0.230, 10), bowl_4 = Vector3(1.040, -0.230, 140),      # three and four stand in one and two
 	jar = Vector3(-1.330, -0.055, 17), slate = Vector3(-1.55, 0.0, -90),
 
@@ -99,7 +100,7 @@ const COUNTER := {
 	sticks = ["stoves", Vector3(-0.810, 0.215, 177)],
 	pot_2 = ["stoves", Vector3(-0.560, -0.090, 8)], jug_2 = ["stoves", Vector3(-0.660, 0.235, 123)], irons = ["stoves", Vector3(-0.390, 0.198, 0)],
 	pan = ["stoves", Vector3(-0.130, 0.040, 0)], turner = ["stoves", Vector3(0.120, -0.120, 0)],
-	burgers = ["stoves", Vector3(0.560, -0.120, 0)], eggs = ["stoves", Vector3(0.420, 0.200, 29)], falafel = ["stoves", Vector3(0.250, 0.190, 132)],
+	burgers = ["stoves", Vector3(0.560, -0.120, 0)], mince = ["stoves", Vector3(0.905, 0.022, 25)], eggs = ["stoves", Vector3(0.420, 0.200, 29)], falafel = ["stoves", Vector3(0.250, 0.190, 132)],
 }
 const TRAY_FLOOR := 0.010                    # so much higher stands what is on the tray
 ## raked embers for the skin of a fish and for a kettle

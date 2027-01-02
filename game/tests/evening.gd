@@ -179,6 +179,9 @@ func point(p: Vector3) -> void:
 func ladle_in(bowl: Item) -> void:
 	var pot := thing("pot")
 	var ladle := thing("ladle")
+	if held() != ladle and Vector2(ladle.global_position.x - LADLE.x, ladle.global_position.z - LADLE.z).length() > 0.2:
+		OnTable.ladle(k)                                         # it rolled off the press and lies under the edge of the iron plate
+		await wait(0.5)
 	await stand(ladle.global_position.x)
 	for i in 3:
 		if held() != ladle:

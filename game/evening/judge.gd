@@ -73,17 +73,17 @@ const GROUPS := {
 	green = ["spinach", "parsley", "mint", "dill", "sorrel", "wild_garlic", "peas", "vine_leaf", "basil", "scallion"],
 	grain = ["rice", "lentils", "chickpeas", "bulgur", "bread", "flatbread", "dough", "noodles", "flour", "corn"],
 	bread = ["bread", "flatbread"],
-	fish = ["carp", "shrimp"],
+	fish = ["carp", "shrimp", "red_prawn"],
 	nut = ["walnut", "sesame"],
 	red = ["beetroot", "tomato", "tomato_paste", "tomato_sauce", "chili", "pomegranate"],
 	egg = ["egg", "egg_white", "egg_yolk", "soft_egg", "fried_egg", "boiled_egg"],
-	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
-	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt", "lemon_juice", "pickles", "onion_sumac", "amba"],
+	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "desert_truffle"],
+	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt", "lemon_juice", "pickles", "onion_sumac", "amba", "cloudberry"],
 	hot = ["chili", "dried_chili", "black_pepper"],
-	sweet = ["honey", "sugar", "pumpkin"],
-	scent = ["parsley", "mint", "dill", "thyme", "cardamom", "cumin", "truffle", "wild_garlic", "saffron", "cinnamon", "basil", "coriander_seed"],
+	sweet = ["honey", "sugar", "pumpkin", "honeycomb", "cloudberry"],
+	scent = ["parsley", "mint", "dill", "thyme", "cardamom", "cumin", "truffle", "desert_truffle", "vanilla", "wild_garlic", "saffron", "cinnamon", "basil", "coriander_seed"],
 	thickens = ["bread", "flour", "lentils", "potato", "pumpkin", "rice"],
-	sunny = ["carrot", "pumpkin", "turmeric"],
+	sunny = ["carrot", "pumpkin", "turmeric", "cloudberry"],
 	dark = ["walnut", "tamarind", "dried_lime"],
 }
 
@@ -120,7 +120,7 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 		wrong = "minds"
 	out.asked = miss == "" or loved
 	out.good = wrong == ""
-	var full := Worth.price(dish.get("what", ""))
+	var full := Worth.price(dish.get("what", "")) + Worth.work(dish)
 	if kid:
 		full = Kids.pays(full)
 	if out.asked and out.good:
@@ -136,6 +136,9 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 			out.exact = off == 0
 			out.coins += 0 if off else Worth.ORDER_LONG if order.of.size() >= 4 else Worth.ORDER
 			out.line = _pick(AND_MORE, dish) % Orders.word(is_it.extra[0]) if off else _pick(EXACT, dish)
+		if wish.has("far"):                                  # that is what it has walked for, see fame/specials.gd
+			out.coins += Worth.FAR
+			out.line = _pick(wish.yes, dish)
 		if dish.get("heat", 50.0) > Worth.HOT:
 			out.face = "hot"
 			out.line = _pick(Kids.HOT if kid else HOT, dish)
@@ -171,7 +174,7 @@ static func fault(d: Dictionary, want := {}) -> String:
 	var t: Dictionary = d.get("taste", {})
 	if d.has("kinds") and Meal.foods(d).is_empty() and not (d.get("what", "") == "tea" and d.get("seen", {}).keys().any(func(k: String) -> bool: return k not in Meal.NOT_FOOD)):      # of dried limes alone one can make tea
 		return "water"
-	if d.get("grams", 999.0) < Worth.FEW and d.get("what", "") not in ["tea", "bread"]:
+	if d.get("grams", 999.0) < Worth.FEW and d.get("what", "") not in ["tea", "drink", "bread"]:
 		return "little"
 	if d.get("burnt", 0.0) > Worth.BURNT:
 		return "black"
@@ -186,12 +189,12 @@ static func fault(d: Dictionary, want := {}) -> String:
 		return "cold"
 	if d.get("muddy", 0.0) > Worth.MUDDY:
 		return "muddy"
-	if t.has("salt") and Flavour.needs_salt(t) and d.get("what", "") not in ["tea", "bread"]:
+	if t.has("salt") and Flavour.needs_salt(t) and d.get("what", "") not in ["tea", "drink", "bread"]:
 		return "bland"
 	if d.get("over", 0.0) > Worth.MUSH:                      # too long in water, or too long over a fire
 		return "dry" if d.get("how", "pot") in FIRES else "mush"
 	var word: String = d.get("word", "good")                 # one taste shouts everything else down
-	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word and not (want.has("order") and Orders.brings(want.order, word)):
+	if word in LOUD and not (d.get("what", "") in ["tea", "drink"] and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word and not (want.has("order") and Orders.brings(want.order, word)):
 		return word
 	return ""
 

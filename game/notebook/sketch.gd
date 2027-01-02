@@ -30,6 +30,8 @@ const FOODS := {
 	vine_leaf = ["leaf", Color(0.40, 0.46, 0.18), Color(0.58, 0.62, 0.32)], pomegranate = ["beads", Color(0.70, 0.10, 0.16), Color(0.88, 0.34, 0.34)],
 	chanterelle = ["trumpet", Color(0.90, 0.62, 0.18), Color(0.96, 0.76, 0.38)], penny_bun = ["mushroom", Color(0.50, 0.30, 0.16), Color(0.90, 0.82, 0.64)],
 	oyster_mushroom = ["trumpet", Color(0.70, 0.66, 0.60), Color(0.86, 0.82, 0.74)], truffle = ["lump", Color(0.24, 0.18, 0.15), Color(0.40, 0.32, 0.26)],
+	desert_truffle = ["lump", Color(0.88, 0.76, 0.54), Color(0.97, 0.91, 0.76)], honeycomb = ["comb", Color(0.90, 0.56, 0.12), Color(0.97, 0.84, 0.52)],      # see rare/
+	red_prawn = ["bow", Color(0.78, 0.18, 0.10), Color(0.94, 0.44, 0.28)], cloudberry = ["beads", Color(0.93, 0.56, 0.14), Color(0.99, 0.82, 0.44)], vanilla = ["pod", Color(0.26, 0.15, 0.09), Color(0.44, 0.28, 0.17)],
 	mint = ["leaf", Color(0.34, 0.54, 0.30), Color(0.52, 0.70, 0.42)], dill = ["sprig", Color(0.42, 0.56, 0.24), Color(0.56, 0.68, 0.34)],
 	thyme = ["sprig", Color(0.42, 0.46, 0.30), Color(0.56, 0.58, 0.42)], wild_garlic = ["leaf", Color(0.38, 0.55, 0.22), Color(0.56, 0.70, 0.36)],
 	sorrel = ["leaf", Color(0.44, 0.52, 0.20), Color(0.64, 0.42, 0.24)],
@@ -403,6 +405,14 @@ static func _piece(p: Page, kind: String, at: Vector2, r: float, turn := 0.0, li
 				var q := at + Vector2.from_angle(i * TAU / 3.0 + turn) * r * 0.50
 				var a := p.round_(q, Vector2(r, r) * 0.46, c)
 				p.round_(q - Vector2(r, r) * 0.13, Vector2(r, r) * 0.17, d, 0.0, false, a)
+		"comb":                                              # three cells of wax with honey in them
+			for i in 3:
+				var q := at + Vector2.from_angle(i * TAU / 3.0 - PI / 2.0) * r * 0.55
+				var six := []
+				for n in 6:
+					six.append(q + Vector2.from_angle(n * TAU / 6.0 + PI / 6.0) * r * 0.56)
+				var a := p.shape(six, d)
+				p.round_(q, Vector2(r, r) * 0.32, c, 0.0, false, a)
 		"heap":
 			p.fill(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), func(q: Vector2) -> bool:
 				var v := (q - at) / r
@@ -479,7 +489,7 @@ static func draw(d: Dictionary) -> Image:
 	var p := Page.new(W, H, hash(Meal.key(d)))
 	var c := _pigment(d.get("colour", CLAY))
 	match d.get("what", "soup"):
-		"tea": _glass(p, d, c)
+		"tea", "drink": _glass(p, d, c)
 		"bread": _bread(p, d, c, foods)
 		"noodles": _noodles(p, d, c, foods)
 		"rice": _rice(p, d, c, foods)
@@ -489,10 +499,18 @@ static func draw(d: Dictionary) -> Image:
 		"masgouf", "carp": _fish(p, d, c, foods)
 		"burger": _pile(p, d, c, foods)
 		"shawarma", "wrap": _rolled(p, d, c, foods)
-		"roast": _roast(p, d, c, foods)
+		"roast":
+			if foods and (Larder.SAME.get(foods[0], foods[0]) in Judge.GROUPS.meat or foods[0] in Judge.GROUPS.meat) and not SHAPED.has(d.get("form", "")):
+				_roast(p, d, c, foods)
+			else:                                            # aubergines under cheese, buns: no joint of meat
+				_plate(p, d, c, foods)
 		"grilled", "steak", "ribs", "barbecue": _board(p, d, c, foods)
 		"pizza": _pizza(p, d, c, foods)
-		"cold": _plate(p, d, c, foods)
+		"cold", "warm", "boiled", "steamed":
+			if "soup" in d.get("also", []) and d.get("solid", 1.0) < 0.5:
+				_soup(p, d, c, foods)
+			else:
+				_plate(p, d, c, foods)
 		_: _soup(p, d, c, foods)
 	return p.picture()
 
@@ -504,7 +522,7 @@ static func _pigment(c: Color) -> Color:
 
 
 ## pieces on a round place, none on top of another; the most of what there is the most of
-static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vector2, wide: Vector2, r: float, most := 9) -> void:
+static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vector2, wide: Vector2, r: float, most := 9, least := 1) -> void:
 	var solid := []
 	for k in foods:
 		if look_of(k)[0] not in FLAT:
@@ -515,6 +533,8 @@ static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vect
 		for n in clampi(roundi(share * 9.0), 1, 4 if solid.size() > 1 else 7):
 			list.append([n + i * 0.1, solid[i]])                 # first one of each, then the second ...
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	while list and list.size() < least:
+		list.append(list[list.size() % solid.size()])
 	var spots: Array[Vector2] = []
 	var n_ := mini(list.size(), most)
 	var spread := 1.0 if n_ > 4 else 0.72                    # a few of them stay near the middle
@@ -534,6 +554,96 @@ static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vect
 	order.sort_custom(func(a: int, b: int) -> bool: return spots[a].y < spots[b].y)      # the nearer ones over the farther ones
 	for i: int in order:
 		_piece(p, list[i][1], mid + spots[i] * (wide - Vector2(r, r) * 0.9), r, p.rng.randf_range(-0.7, 0.7))
+
+
+## ------ what somebody made with their hands lies there as what it is: nobody sees the meat in a dumpling
+const SHAPED := {"dumpling": 5, "filled pastry": 5, "filled roll": 4, "roll": 4, "piece of dough": 5, "bun": 3, "stuffed bun": 3, "ball": 6, "meatball": 5, "patty": 3, "pancake": 1, "flatbread": 1, "omelette": 1, "custard": 1, "cake": 1, "loaf": 1}
+const DOUGHY := ["dumpling", "filled pastry", "filled roll", "piece of dough", "bun", "stuffed bun"]
+
+
+static func _lone(d: Dictionary) -> bool:
+	return SHAPED.get(d.get("form", ""), 0) == 1
+
+
+## gives back what else lies there, for _scatter()
+static func _shaped(p: Page, d: Dictionary, foods: PackedStringArray, mid: Vector2, wide: Vector2, r: float) -> PackedStringArray:
+	var form: String = d.get("form", "")
+	if not SHAPED.has(form):
+		return foods
+	var dry: bool = d.get("how", "") in ["pan", "oven", "coals", "grill", "fireside", "spit", "stick"]
+	var c := Color(0.87, 0.64, 0.32) if dry else Color(0.94, 0.87, 0.71)
+	var rest := PackedStringArray()
+	var main := ""
+	for k in foods:
+		if k in ["flour", "dough", "bread"] or k.begins_with("egg") or k == "fried_egg":
+			continue
+		if main == "":
+			main = k
+		if d.get("what", "") in ["rice", "noodles"] and k not in Judge.GROUPS.meat or form == "omelette":
+			rest.append(k)
+	if form in ["meatball", "patty", "ball", "roll", "loaf", "cake"] and main:
+		c = look_of(main)[1]
+		if dry and c.v > 0.7:
+			c = c.lerp(Color(0.72, 0.44, 0.20), 0.45)
+	elif form == "omelette" or form == "custard":
+		c = Color(0.95, 0.78, 0.32)
+	var n: int = SHAPED[form]
+	if n == 1:
+		var q := Vector2(minf(wide.x, 21.0), minf(wide.y, 10.5))
+		match form:
+			"pancake":
+				for i in 3:
+					var a := p.round_(mid + Vector2([0.0, 1.5, -1.0][i], 2.5 - i * 2.6), q, c.darkened(0.10 - 0.05 * i))
+					p.round_(mid + Vector2([0.0, 1.5, -1.0][i], 2.5 - i * 2.6), q * 0.72, c.lightened(0.12), 0.0, false, a)
+			"omelette":
+				var a := p.fill(Rect2(mid - q * 1.2, q * 2.4), func(v: Vector2) -> bool: return ((v - mid) / q).length() <= 1.0 and v.y > mid.y - q.y * 0.35 + (v.x - mid.x) * 0.12, c)
+				p.round_(mid + Vector2(-4, 2), q * Vector2(0.45, 0.24), c.lightened(0.22), 0.1, false, a)
+			_:
+				var a := p.round_(mid, q, c)
+				p.round_(mid + Vector2(-5, -3), q * Vector2(0.42, 0.26), c.lightened(0.24), -0.15, false, a)
+				if form != "custard":
+					for k: float in [-9.0, 0.0, 9.0]:
+						p.bow(mid + Vector2(k, 0.5), Vector2(2.4, q.y * 0.62), -1.1, 1.1)
+		return rest
+	var spots: Array[Vector2] = []
+	for i in n:
+		var t := p.rng.randf_range(-0.25, 0.25) + i * 2.39996 - 2.0
+		spots.append(Vector2.from_angle(t) * sqrt((i + 0.15) / n) * 0.92)
+	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
+	for s in spots:
+		_form(p, form, mid + s * (wide - Vector2(r, r * 0.7) * 0.8), r, c, p.rng.randf_range(-0.35, 0.35))
+	return rest
+
+
+static func _form(p: Page, form: String, at: Vector2, r: float, c: Color, turn: float) -> void:
+	match form:
+		"dumpling", "filled pastry":                         # a half moon, with the folds along its edge
+			var a := p.fill(Rect2(at - Vector2(r, r) * 1.2, Vector2(r, r) * 2.4), func(q: Vector2) -> bool:
+				var v := (q - at).rotated(-turn) / r
+				return Vector2(v.x, (v.y - 0.45) / 1.25).length() <= 1.0 and v.y < 0.45 + 0.10 * (1.0 - v.x * v.x), c)
+			p.round_(at + Vector2(-0.15, 0.10).rotated(turn) * r, Vector2(r * 0.52, r * 0.26), c.lightened(0.18), turn, false, a)
+			for i in 5:
+				var t := lerpf(-2.55, -0.59, i / 4.0)
+				var edge := at + (Vector2(0.0, 0.45) + Vector2(cos(t), sin(t) * 1.25)).rotated(turn) * r
+				p.ink([edge, edge.lerp(at + Vector2(0.0, 0.3).rotated(turn) * r, 0.30)])
+		"bun", "stuffed bun":
+			var a := p.fill(Rect2(at - Vector2(r, r) * 1.3, Vector2(r, r) * 2.6), func(q: Vector2) -> bool:
+				var v := (q - at) / (r * 1.15)
+				return v.length() <= 1.0 and v.y < 0.55, c)
+			p.round_(at + Vector2(-0.30, -0.35) * r, Vector2(r * 0.5, r * 0.3), c.lightened(0.20), -0.3, false, a)
+			for k: float in [-0.9, 0.0, 0.9]:                # the folds meet at the top
+				p.ink([at + Vector2(k * 0.16, -0.72) * r, at + Vector2(k * 0.50, -0.34) * r])
+		"filled roll", "roll":
+			var way := Vector2.from_angle(turn) * r
+			var a := p.roll(at - way * 0.85, at + way * 0.85, r * 0.42, c)
+			p.roll(at - way * 0.6 - Vector2(0, r * 0.16), at + way * 0.4 - Vector2(0, r * 0.16), r * 0.12, c.lightened(0.22), false, a)
+		"patty":
+			p.round_(at + Vector2(0, r * 0.16), Vector2(r, r * 0.66), c.darkened(0.18))
+			p.round_(at, Vector2(r, r * 0.60), c)
+		_:                                                   # a ball
+			var q := Vector2(r, r * 0.92) * (0.72 if form != "piece of dough" else 0.86)
+			var a := p.round_(at, q, c)
+			p.round_(at - q * 0.32, q * 0.34, c.lightened(0.26), 0.0, false, a)
 
 
 ## spices and what was poured in: specks and streaks on what is already there
@@ -588,7 +698,7 @@ static func _soup(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) ->
 		p.bow(m + Vector2(3, 2), Vector2(18, 7), 0.4, 2.6)
 		p.bow(m + Vector2(3, 1), Vector2(11, 4), 0.2, 2.2)
 	_streaks(p, foods, top, m, wide - Vector2(5, 4))
-	_scatter(p, foods, d, m + Vector2(0, 1), wide - Vector2(5, 3), 4.6)
+	_scatter(p, _shaped(p, d, foods, m + Vector2(0, 1), wide - Vector2(4, 3), 5.4), d, m + Vector2(0, 1), wide - Vector2(5, 3), 4.6, 9, 5)      # two in a round soup look like a snout from afar, three like a face
 	_hatch(p, [m + Vector2(24, 9), m + Vector2(21, 12), m + Vector2(18, 15), m + Vector2(14.5, 17.5)], Vector2(3.0, 3.0))
 	_shadow(p, m + Vector2(6, 25), Vector2(28, 3.5))
 	if d.get("heat", 60.0) > 35.0:
@@ -616,7 +726,8 @@ static func _glass(p: Page, d: Dictionary, c: Color) -> void:
 			_piece(p, k, Vector2(9 + n * 5, 48 - n * 9), 4.0, -0.3)
 			n += 1
 	_shadow(p, Vector2(x + 4, 53), Vector2(22, 2.5))
-	_steam(p, x, 10.5)
+	if d.get("heat", 60.0) > 35.0:
+		_steam(p, x, 10.5)
 
 
 static func _bread(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -> void:
@@ -661,8 +772,15 @@ static func _plate(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -
 		a = p.round_(m + Vector2(0, -1), Vector2(24, 12), c)
 		p.bow(m + Vector2(1, -1), Vector2(16, 7.5), 0.2, 4.4)
 		p.bow(m + Vector2(1, -1), Vector2(8, 3.6), 0.6, 4.0)
-	_streaks(p, foods, a, m + Vector2(0, -1), Vector2(22, 10))
-	_scatter(p, foods, d, m + Vector2(0, -2), Vector2(24, 11.5), 5.0, 11)
+	var big := _lone(d)
+	if not big:
+		_streaks(p, foods, a, m + Vector2(0, -1), Vector2(22, 10))
+	var rest := _shaped(p, d, foods, m + Vector2(0, -2), Vector2(24, 11.5), 7.0)
+	_scatter(p, rest, d, m + Vector2(0, -2), Vector2(24, 11.5), 5.0, 11)
+	if big:
+		_streaks(p, foods, p.next, m + Vector2(0, -3), Vector2(17, 7))
+	if d.get("what", "") != "cold" and d.get("heat", 0.0) > 35.0:
+		_steam(p, m.x, 12.0)
 
 
 static func _noodles(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -> void:
@@ -683,7 +801,7 @@ static func _noodles(p: Page, d: Dictionary, c: Color, foods: PackedStringArray)
 	for k in foods:
 		if k not in ["noodles", "flour", "dough"]:
 			rest.append(k)
-	_scatter(p, rest, d, m + Vector2(0, -7), Vector2(17, 7), 4.0, 6)
+	_scatter(p, _shaped(p, d, rest, m + Vector2(0, -7), Vector2(18, 7), 5.0), d, m + Vector2(0, -7), Vector2(17, 7), 4.0, 6)
 	if d.get("heat", 60.0) > 35.0:
 		_steam(p, m.x, 12.0)
 
@@ -703,7 +821,7 @@ static func _rice(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) ->
 	for k in foods:
 		if k != "rice":
 			rest.append(k)
-	_scatter(p, rest, d, m + Vector2(0, -9), Vector2(17, 9), 4.4, 7)
+	_scatter(p, _shaped(p, d, rest, m + Vector2(0, -9), Vector2(18, 9), 5.2), d, m + Vector2(0, -9), Vector2(17, 9), 4.4, 7)
 	if d.get("heat", 60.0) > 35.0:
 		_steam(p, m.x, 12.0)
 
@@ -761,8 +879,12 @@ static func _pan(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -> 
 	p.round_(m + Vector2(0, 3.5), Vector2(27, 17), IRON.darkened(0.1))
 	p.round_(m, Vector2(27, 17), IRON.lightened(0.10))
 	var a := p.round_(m + Vector2(0, 1), Vector2(23.5, 13.8), IRON.lerp(c, 0.35))
-	_streaks(p, foods, a, m, Vector2(20, 11))
-	_scatter(p, foods, d, m + Vector2(0, 0.5), Vector2(21, 11.5), 5.0, 10)
+	var big := _lone(d)
+	if not big:
+		_streaks(p, foods, a, m, Vector2(20, 11))
+	_scatter(p, _shaped(p, d, foods, m + Vector2(0, 0.5), Vector2(21, 11.5), 6.6), d, m + Vector2(0, 0.5), Vector2(21, 11.5), 5.0, 10)
+	if big:
+		_streaks(p, foods, p.next, m + Vector2(0, -1), Vector2(15, 7))
 	_shadow(p, m + Vector2(4, 20), Vector2(24, 3.5))
 	_steam(p, m.x, 12.0)
 

@@ -242,7 +242,7 @@ func _point() -> void:
 
 
 func _on_button() -> bool:
-	return _sheet.get("key", "") == "away" and hud.touch and hud.can_put_away()
+	return _sheet.get("key", "") in ["away", "full"] and hud.touch and hud.can_put_away()
 
 
 ## over the thing, or over the place

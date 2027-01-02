@@ -165,6 +165,7 @@ func set_boss(who: int) -> void:
 
 func hold_changed() -> void:
 	laid = false
+	_heard_since = 0
 	_eased = -1
 	if holders.is_empty() and mine() and card.get("dips", false):
 		for o in kitchen.items:                              # let go in a pot: a hand holds it a little into the wall, and it would jump out
@@ -221,9 +222,15 @@ func sits(v: Item) -> void:
 	seat = seat.interpolate_with(v._goal.affine_inverse() * _goal, 0.35)
 
 
+var _led := false                 # in a hand, or carried along with something
+
 ## loose and yours: the physics moves it. Everything else is moved by somebody
 func settle() -> void:
 	var led := not holders.is_empty() or inside != null or carrier != null
+	if led != _led:
+		_led = led
+		if led:
+			wake_round()
 	shelved = shelved and not led
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
@@ -256,6 +263,24 @@ func _dozes() -> bool:
 	return false
 
 
+## I am taken away: what lay on me or leaned on me has to fall. The engine lets it sleep on, and it hung in the air
+func wake_round() -> void:
+	if not is_inside_tree():
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = LAYER
+	q.exclude = [get_rid()]
+	q.margin = 0.006
+	for c: CollisionShape3D in bedding():
+		if not c.shape:
+			continue
+		q.shape = c.shape
+		q.transform = global_transform * c.transform
+		for hit in get_world_3d().direct_space_state.intersect_shape(q, 32):
+			if hit.collider is Item and hit.collider.sleeping and not hit.collider.freeze:
+				hit.collider.sleeping = false
+
+
 ## the shapes it lies on, see Food.bedding()
 func bedding() -> Array:
 	return get_children().filter(func(c: Node) -> bool: return c is CollisionShape3D)
@@ -278,7 +303,11 @@ func fly(v: Vector3, spin: Vector3) -> void:
 
 ## how fast it goes, also when a friend threw it
 func pace() -> Vector3:
-	return linear_velocity if mine() else _goal_v
+	return linear_velocity if mine() else _goal_v if _heard_since > 1 else Vector3.ZERO
+
+
+var _heard_since := 9            # so often we heard from it since a friend took it or let it go. The first may still tell how fast the hand was: what a friend
+                                 # lays on the iron beside you is nothing that flies past you, and your hand doesn't catch it
 
 
 ## news from the boss
@@ -286,6 +315,7 @@ func hear(at: Transform3D, v: Vector3) -> void:
 	_goal = at
 	_goal_v = v
 	_goal_age = 0.0
+	_heard_since += 1
 
 
 func _physics_process(dt: float) -> void:

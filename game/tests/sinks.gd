@@ -2,7 +2,7 @@ extends Node
 ## Nothing may sink into what it lies on. Every thing of the kitchen, one beside the other on a floor of its own far above the camp, and after
 ## three seconds its body has to lie on the wood, not in it, and so has what you see of a raw food. Ends with an error when one of them doesn't. A new food is asked here by itself.
 ##   godot --headless --fixed-fps 60 res://tests/sinks.tscn                    all of it, about a minute
-##   godot --headless --fixed-fps 60 res://tests/sinks.tscn -- pan boards      only these: lay thrown pan pot burnt boards calm
+##   godot --headless --fixed-fps 60 res://tests/sinks.tscn -- pan boards      only these: lay thrown pan pot burnt boards calm taken
 ##   godot --headless --fixed-fps 60 res://tests/sinks.tscn -- thrown egg bun_top       only these kinds
 ## SEED=2: other throws. Version 0.29 fails: a third of the cooked foods was up to 3 cm deep in the table
 
@@ -11,7 +11,7 @@ const LOOK := 0.015              # and what you see of it may reach so much deep
 const HIGH := 40.0
 const STEP := 1.4
 const ALONG := 20                # so many in a row
-const CASES := ["lay", "thrown", "pan", "pot", "burnt", "boards", "calm"]
+const CASES := ["lay", "thrown", "pan", "pot", "burnt", "boards", "calm", "taken"]
 
 var main := Main.new()
 var k: Kitchen
@@ -39,6 +39,8 @@ func _ready() -> void:
 		if said.size() == only.size() or what in said:
 			if what == "calm":
 				await _calm()
+			elif what == "taken":
+				await _taken()
 			else:
 				await _case(what)
 	print("sinks: ", "all of it lies on the wood" if bad == 0 else "%d FAILED" % bad)
@@ -180,6 +182,39 @@ func _calm() -> void:
 	for it in heap:
 		if is_instance_valid(it):
 			k.remove_item(it.id)
+
+
+## what lay on a thing that is taken away comes down: a body that sleeps hung in the air
+func _taken() -> void:
+	var hangs: Array = []
+	for by_hand: bool in [true, false]:
+		var two: Array = []
+		for one: Array in [["potato", "pot"], ["pestle", "pot"], ["onion", "bowl"], ["mortar", "board"], ["board", "carrot"]]:
+			if by_hand and one[0] == "board":                    # it comes along on the board
+				continue
+			var at := Vector3(two.size() * 2.0, 0, 0)
+			two.append([_put(one[0], at + Vector3.UP * 0.01), one[1], at])
+		await wait(1.0)
+		for t: Array in two:
+			t.append(_put(t[1], t[2] + Vector3(0.06, 0.30 if t[0].kind == "mortar" else 0.10, 0)))
+		await wait(4.0)
+		for t: Array in two:
+			var under: Item = t[0]
+			if by_hand:
+				var h := k.flat.hand()
+				k.grab(h, under, under.easy_grip(h.side, Vector3.ZERO, Vector3.BACK))
+			k.remove_item(under.id)
+		await wait(2.0)
+		for t: Array in two:
+			var low := INF
+			for c in t[3].get_children():
+				if c is CollisionShape3D:
+					low = minf(low, -ShapeMath.reach(c.shape, t[3].global_transform * c.transform, Vector3.DOWN))
+			if low > HIGH + 0.005 or t[3].is_vessel() and t[3].global_basis.y.y < 0.99:
+				hangs.append("%s %.0f mm, %.0f degrees askew" % [t[1], (low - HIGH) * 1000.0, rad_to_deg(t[3].global_basis.y.angle_to(Vector3.UP))])
+			k.remove_item(t[3].id)
+		await wait(0.1)
+	_say(hangs.is_empty(), "taken: %d hang in the air or stand askew after what they lay on was taken away %s" % [hangs.size(), hangs])
 
 
 func _say(good: bool, what: String) -> void:

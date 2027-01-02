@@ -44,6 +44,7 @@ var _glass := Control.new()      # the buttons of a phone
 var _aim := Control.new()
 var _names := Control.new()
 var orders := OrderFan.new()     # every slip at once, see evening/order_fan.gd
+var fame := FameBar.new()        # how well known the cart is, see ui/fame_bar.gd
 var guide := GuidePage.new()     # somebody shows you how to cook, see guide/
 var smell: Smell
 var _burns := Control.new()      # where it burns while you look elsewhere
@@ -125,6 +126,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	orders.kitchen = kitchen
+	fame.kitchen = kitchen
 	signs.kitchen = kitchen
 	signs.view = view
 	signs.hud = self
@@ -133,6 +135,7 @@ func _ready() -> void:
 		c.set_anchors_preset(PRESET_FULL_RECT)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
+	_glass.add_sibling(fame)
 	_aim.draw.connect(_draw_aim)
 	_row.draw.connect(_draw_row)
 	_glass.draw.connect(_draw_glass)
@@ -1316,6 +1319,13 @@ func _ring_time(dt: float) -> void:
 		_row.queue_redraw()
 
 
+## in the corner at the top; with all the slips before one's eyes under those
+func _place_fame() -> void:
+	fame.held = orders.on
+	fame.away = not _aim.visible
+	fame.position = (Vector2(_safe.position.x + 18.0, _safe.position.y + 14.0) if not orders.visible else Vector2((size.x - FameBar.SIZE.x) * 0.5, orders.bottom() + 10.0)).round()
+
+
 # ------------------------------------------------------------ messages
 
 ## `light`: the slate tells it better, so it isn't written across it
@@ -1333,7 +1343,7 @@ func _toast_aside(dt: float) -> void:
 	if paper > 0.0 and (size.x - wide) * 0.5 < paper + 24.0:
 		to = Vector2(paper + 24.0, -(size.x - (show_at() if can_show() else orders_at()).x + MENU * _size() + 24.0) if touch else -24.0)
 	_toast_off = _toast_off.lerp(to, 1.0 - exp(-dt * 12.0)) if _toast_off.distance_to(to) > 0.5 else to
-	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_off != Vector2.ZERO else TextServer.AUTOWRAP_OFF
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _toast_off != Vector2.ZERO or wide > size.x - 48.0 else TextServer.AUTOWRAP_OFF
 	_toast.offset_left = _toast_off.x
 	_toast.offset_right = _toast_off.y
 
@@ -1354,6 +1364,7 @@ func _process(dt: float) -> void:
 		_order_t -= dt
 		_glass.queue_redraw()
 	_ring_time(dt)
+	_place_fame()
 	if _taps:
 		for t: Array in _taps:
 			t[1] += dt
@@ -1383,8 +1394,9 @@ func _process(dt: float) -> void:
 		_glass.queue_redraw()
 	_calling(dt)
 	if _toast_t > 0.0:
-		_toast_t -= dt
-		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1) if not (_toast_light and board.open()) else 0.0
+		if not orders.on:                                                # all orders hang where it is written: it waits
+			_toast_t -= dt
+		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1) if not (_toast_light and board.open() or orders.on) else 0.0
 		_toast_aside(dt)
 	if _note_t > 0.0:
 		_note_t -= dt

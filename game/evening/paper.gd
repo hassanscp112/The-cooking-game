@@ -9,6 +9,7 @@ extends Control
 ## The little one in the rail (`small`) is seen from two steps away and is no larger than a thumbnail there. No hand can be read at that size, so it
 ## shows no words: the dish or the drawing, and whose it is, as large as they fit. A thick line under it: answered. Looking at it brings the words.
 ## A cook who has taken it on has a ribbon at it, in the colour of the own sleeves, with the own hood and name; on the little one only the hood.
+## Who has walked very far (fame/specials.gd) has a star on its slip, on the little one as well.
 ## Children write with a finger, every letter as it comes, or they only draw what they want; then the drawing makes room for their answer.
 
 const SIZE := Vector2(256, 180)
@@ -36,6 +37,7 @@ static var _hands := {}                                      # kept, or their le
 static var _paper: Texture2D
 static var _hoods: Texture2D
 static var _kids: Texture2D
+static var _far: Texture2D                                    # the hoods of those from far away: fame/hoods.png
 
 var by := "other"
 var say := ""
@@ -51,6 +53,7 @@ var written := 1.0                                           # how much of the a
 var _fit := {}
 var _top := LIST                                             # from here down: what has to be in it
 var _hood := 5                                               # which of the little hoods is theirs
+var _star := false                                           # it has walked very far: its hood is one of `_far`
 var _drawn := Control.new()                                  # the drawing has dots, the words have none
 var _ribbon := Control.new()                                 # over both
 
@@ -70,17 +73,20 @@ func _init() -> void:
 	_drawn.draw.connect(_remember)
 	add_child(_drawn)
 	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ribbon.draw.connect(_shines)
 	_ribbon.draw.connect(_cooks)
 	add_child(_ribbon)
 	if _paper == null:
 		_paper = load(DIR + "paper.png")
 		_hoods = load(DIR + "hoods.png")
 		_kids = load(DIR + "kid_drawings.png")
+		_far = load("res://fame/hoods.png")
 
 
 func put(kind: String, words: String, answer := "", part := 1.0, remembered := {}, drawing := "", side_ := -1, order_ := {}, right_ := []) -> void:
 	by = kind if kind in KINDS else "kid" if Kids.is_one(kind) else "other"
-	_hood = KINDS.find(by) if by in KINDS else KINDS.size() + 1 + Kids.KINDS.find(kind)      # the plain one lies between them and the children
+	_star = Specials.is_one(kind)
+	_hood = Specials.ALL.keys().find(kind) if _star else KINDS.find(by) if by in KINDS else KINDS.size() + 1 + Kids.KINDS.find(kind)      # the plain one lies between them and the children
 	if words != say or answer != line or remembered.is_empty() != dish.is_empty() or drawing != draws or order_.is_empty() != order.is_empty():
 		_fit.clear()
 	order = order_
@@ -101,6 +107,18 @@ func sign_it(who: Dictionary) -> void:
 		cook = who
 		queue_redraw()
 		_ribbon.queue_redraw()
+
+
+## in the upper right corner, half over the edge
+func _shines() -> void:
+	if not _star:
+		return
+	var s := size.x / SIZE.x
+	var dot := maxf(s * (6.0 if small else 2.5), 0.5)
+	var at := Vector2(214, 42) * s if small else Vector2(240, 14) * s
+	for o: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+		Marks.draw(_ribbon, "star", at + o * dot, dot, INK)
+	Marks.draw(_ribbon, "star", at, dot, Color(0.93, 0.60, 0.16))
 
 
 ## the ribbon hangs over the lower edge, where nothing is written
@@ -186,7 +204,7 @@ func _draw() -> void:
 	var pic := Rect2(Vector2(190, 118) * s, Vector2(56, 56) * s)
 	if order and line == "":                                 # below its dish, so that every food has room for its whole name
 		pic = Rect2(Vector2(10, 132) * s, Vector2(42, 42) * s)
-	draw_texture_rect_region(_hoods, pic, Rect2(_hood * side, 0, side, side), INK)
+	draw_texture_rect_region(_far if _star else _hoods, pic, Rect2(_hood * side, 0, side, side), INK)
 	_words(f, say, Vector2(14, 12) * s, 230 * s, _fit.say * s, INK, -1)
 	if order and line == "":
 		_list(f, s)
@@ -202,7 +220,7 @@ func _little(s: float) -> void:
 	var shown := draws != "" or dish != {}
 	var pic := Rect2(Vector2(178, 88) * s, Vector2(72, 72) * s) if shown else Rect2(Vector2(10, 18) * s, Vector2(132, 132) * s)
 	for o: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(0, 3), Vector2(3, 3)]:      # twice as bold, or its thin lines are lost from there
-		draw_texture_rect_region(_hoods, Rect2(pic.position + o * s, pic.size), Rect2(_hood * side, 0, side, side), INK)
+		draw_texture_rect_region(_far if _star else _hoods, Rect2(pic.position + o * s, pic.size), Rect2(_hood * side, 0, side, side), INK)
 	for i in 0 if shown or cook else 4:
 		var y := 46.0 + 27.0 * i
 		draw_line(Vector2(152, y) * s, Vector2([238, 226, 240, 196][i], y + 1.0) * s, INK, 9.0 * s)

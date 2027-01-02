@@ -2,7 +2,9 @@ class_name Worth
 ## Every number of the evening in one place: what a meal pays, what things cost, how many come. Change them here and nowhere else.
 
 ## coins for one dish that is what they asked for and delicious. Only how it was made counts, see "what" in cooking/dish.gd
-const PRICE := {tea = 3, soup = 5, bread = 5, cold = 5, noodles = 6, fried = 6, kebab = 8, rice = 8, dolma = 8, masgouf = 9, roast = 9, pizza = 10}
+const PRICE := {drink = 3, tea = 3, soup = 5, bread = 5, cold = 5, warm = 5, boiled = 6, noodles = 6, fried = 6, steamed = 7, kebab = 8, rice = 8, dolma = 8, masgouf = 9, roast = 9, pizza = 10}
+const WORKED := ["soup", "cold", "warm", "boiled", "noodles", "fried", "steamed", "rice", "roast", "grilled"]
+const MOST_WORK := 3
 const USUAL := 5                          # and for what nobody has written down yet
 const SIDE := 2                           # extra from everybody who takes a cup out of the pot over the campfire, if it is good; a child pays half
 const SIDE_CUP := 220.0                   # millilitres in such a cup
@@ -11,6 +13,7 @@ const SIDE_REST := 7.0                    # seconds a cook must have left it alo
 const NEW_DISH := 3                       # extra, the first time somebody loves a dish
 const ORDER := 2                          # extra for exactly what somebody has ordered, see orders.gd
 const ORDER_LONG := 3                     # and when that were four foods or more
+const FAR := 8                            # and extra from those who have walked very far for one meal, see fame/specials.gd
 const NEARLY := 0.75                      # of the price, when one thing of it is missing and the rest is right
 
 ## how many come, and when: travelers/crowd.gd
@@ -253,6 +256,19 @@ static func for_sale(shop := "") -> Array:
 
 static func price(what: String) -> int:
 	return PRICE.get(what, dishes().get(what, {}).get("coins", USUAL))
+
+
+## What a dish is worth on top of that because somebody took trouble over it, whatever it is: 0 to MOST_WORK coins. Burgers, pizzas and dolma are paid for it already
+static func work(d: Dictionary) -> int:
+	if d.get("what", "") not in WORKED:
+		return 0
+	var many := Meal.foods(d).size()
+	var w := int(many >= 4) + int(many >= 6)
+	w += int(d.get("crisp", 0.0) > 0.35) + int(d.get("also", []).size() + maxi(0, d.get("parts", []).size() - 1) > 0)      # a crust, or two ways of cooking in one dish
+	var form: String = d.get("form", "")
+	if form:
+		w += 0 if form in ["omelette", "custard", "piece of dough"] else 1 if form in ["pancake", "patty", "ball", "meatball", "loaf", "cake"] else 2
+	return mini(w, MOST_WORK)
 
 
 ## What other folders can cook that isn't in here, in their part.gd. `what` is the word their eats() gives:

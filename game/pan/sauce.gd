@@ -173,7 +173,7 @@ func plough(at: Transform2D, way: Vector2, half: Vector2, much := 0.85) -> void:
 
 
 ## `want`: millilitres there are. `runny`: 1 like soup, 0 like a paste. `lean`: which way is down, metres a metre. `boil`: how hard it bubbles
-func frame(pan: Transform3D, want: float, runny: float, lean: Vector2, boil: float, colour: Color, dark: float, oil: float, dt: float) -> void:
+func frame(pan: Transform3D, want: float, runny: float, lean: Vector2, boil: float, colour: Color, dark: float, oil: float, smooth: float, dt: float) -> void:
 	if want < 0.3:
 		if ml > 0.0:
 			empty_out()
@@ -183,6 +183,7 @@ func frame(pan: Transform3D, want: float, runny: float, lean: Vector2, boil: flo
 	var there := 0.0
 	if absf(want - ml) > 0.02 * maxf(1.0, want * 0.05) or ml <= 0.0:
 		_give(want)
+	runny = maxf(runny, smooth * 0.75)                        # thick cream and caramel still find their level
 	if lean.length() > 0.10 + 0.25 * (1.0 - runny):
 		_still = 0.0
 	_still += dt
@@ -199,6 +200,7 @@ func frame(pan: Transform3D, want: float, runny: float, lean: Vector2, boil: flo
 	mat.set_shader_parameter("tint", colour)
 	mat.set_shader_parameter("dark", dark)
 	mat.set_shader_parameter("oil", oil)
+	mat.set_shader_parameter("smooth_", smooth)
 
 
 ## so much of it there is now. What is new lies where the food melted; what is gone has boiled away, everywhere alike
@@ -238,13 +240,18 @@ func _give(want: float) -> void:
 	_still = 0.0
 
 
+var _askew := false
+
 func _creep(runny: float, lean: Vector2, fast: float) -> void:
 	var stands := lerpf(0.30, 0.030, smoothstep(0.0, 0.5, runny)) * _cell      # a slope it can keep for ever. On the pan's wall it always comes down
 	var go := lerpf(0.10, 0.24, runny) * minf(fast, 1.0)
 	var most := 0.0
 	var slope := lean * _cell
-	for d: int in [1, N]:
-		var tip := slope.x if d == 1 else slope.y
+	_askew = not _askew                                      # one time straight, one time across: else a puddle of cream gets four corners
+	if _askew:
+		stands *= 1.4142
+	for d: int in [N + 1, N - 1] if _askew else [1, N]:
+		var tip := slope.x if d == 1 else slope.y if d == N else slope.y + slope.x if d == N + 1 else slope.y - slope.x
 		for k in _in:
 			var a := _h[k]
 			var b := _h[k + d]

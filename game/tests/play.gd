@@ -281,6 +281,10 @@ func _do(c: String) -> void:
 		"net":
 			print("NET %s hosting %s online %s code %s reaching %s cooks %d here %s note '%s' ways %s" % [w[1], Net.hosting, Net.online, Net.code, Net.reaching, main.kitchen.cooks.size(), main.cooking, main.hud._note.text,
 				Net._doors.doors.map(func(d: Doors.Door) -> String: return ("far" if d.far else "near") + str(d.who.size())) if Net._doors else []])
+		"meet":                                             # meet N NAME: goes on when N players have come to this word, all in the same moment
+			FileAccess.open(out.path_join("met_%s_%d" % [w[2], OS.get_process_id()]), FileAccess.WRITE).close()
+			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("met_%s_" % w[2])).size() < int(w[1]):
+				await get_tree().process_frame
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
@@ -369,6 +373,59 @@ func _do(c: String) -> void:
 				Stations.bring_post(main.kitchen)
 			else:
 				main.kitchen.bring_table(w[1])
+		"fame":                                              # fame N: so much of it. fame +N: a meal has just brought that much
+			var fame: Fame = main.kitchen.get_node("Fame")
+			if w[1].begins_with("+"):
+				fame._earned(-1, fame.points + int(w[1]), int(w[1]))
+				fame._show(-1)
+			else:
+				fame._is(int(w[1]))
+		"far":                                               # far KIND [MEAL]: somebody who has walked very far comes, with a gift, and wants this; nobody else does
+			var fame: Fame = main.kitchen.get_node("Fame")
+			var folk: Guests = main.kitchen.get_node("Guests")
+			main.kitchen.get_node("Evening").on = true
+			folk.coming = false
+			fame.next_meal = w[2] if w.size() > 2 else ""
+			folk.next_kind = w[1]
+			folk.next_kids = []
+			folk.call_one()
+			folk.next_kind = ""
+		"bundle":                                            # bundle [open]: waits until one of them stands at the counter with what it brought, or until that lies open
+			var gifts: Bundles = (main.kitchen.get_node("Fame") as Fame).gifts
+			while not gifts.all.values().any(func(b: Dictionary) -> bool: return b.open or w.size() < 2 and b.node.visible):
+				await get_tree().process_frame
+		"served":                                            # served BOWL WHAT=ML ...: a soup of that, with all the prawns and meat on their cloth in it, all of it done, stands before their slip. served tasted | pays | gone: waits for that
+			var eve: Evening = main.kitchen.get_node("Evening")
+			var gifts: Bundles = (main.kitchen.get_node("Fame") as Fame).gifts
+			var n: int = eve.slips.keys().filter(func(i: int) -> bool: return str(eve.slips[i].get("far", "")) != "").back()
+			if w[1] == "tasted":
+				while not eve.slips.get(n, {}).has("verdict"):
+					await get_tree().process_frame
+				return
+			if w[1] == "pays":
+				var it_is: Traveler = (main.kitchen.get_node("Guests") as Guests).who[n]
+				while it_is.state != "paying":
+					await get_tree().process_frame
+				return
+			if w[1] == "gone":
+				while gifts.all.has(n):
+					await get_tree().process_frame
+				return
+			await _do("lay %s %f %f %f" % [w[1], Evening.SPOTS[eve.slips[n].spot] + 0.02, Kitchen.TOP + 0.002, Places.front("bowls")])
+			await _do("fill " + " ".join(w.slice(1)))
+			(main.kitchen.get_node("Liquids") as Liquids).brews[thing(w[1]).id].heat = 66.0
+			for it in main.kitchen.items.duplicate():
+				if it is Shrimp and it.global_position.distance_to(gifts.all[n].at.origin) < 0.3:
+					Morsels.at(main.kitchen).tell(it, {done = 1.1, heat = 66.0, how = "pot"})
+					(main.kitchen.get_node("Liquids") as Liquids)._go(it.id, thing(w[1]).id)
+		"farsay":                                            # farsay LABEL: fame, what lies open and with what on it, and who has it, for two to compare
+			var fame: Fame = main.kitchen.get_node("Fame")
+			var lie := []
+			for it in main.kitchen.items:
+				if Specials.rare(it.kind):
+					lie.append([it.kind, it.id, [] if it.holders else [snappedf(it.global_position.x, 0.05), snappedf(it.global_position.z, 0.05)], it.holders.size()])
+			lie.sort()
+			print("FAR ", w[1], " ", JSON.stringify({fame = fame.points, shown = fame.shown, met = fame.met.keys(), gifts = fame.gifts.all.values().map(func(b: Dictionary) -> Array: return [b.kind, b.meal, b.open, b.node.visible]), lie = lie, star = main.kitchen.get_node("Evening").slips.values().map(func(q: Dictionary) -> Array: return [q.by, q.say]), toast = main.hud._toast.text}))
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
 		"hour":                                             # hour H [DAY]: the clock is put there
@@ -463,9 +520,9 @@ func _do(c: String) -> void:
 					q.flame = 0.35
 					q.embers = 0.35
 					q.wood.clear()
-		"own":                                              # own NAME: it is in my hand
+		"own":                                              # own NAME [other]: it is in my hand, or in the other one
 			var it := thing(w[1])
-			var h := f.hand()
+			var h := f.other() if w.size() > 2 else f.hand()
 			it.shelve(false)
 			main.kitchen.grab(h, it, it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK))
 		"seen":                                             # seen NAME S: how high it flies in that time

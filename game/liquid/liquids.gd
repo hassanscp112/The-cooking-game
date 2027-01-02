@@ -36,6 +36,7 @@ var drops := Drops.new()
 var steam := Wisps.new()
 var slop := Slop.new()
 var stew := Stew.new(self)
+var fritters := Fritters.new(self)
 var iron := HotIron.new(self)
 var bits := Bits.new()
 var embers: Embers
@@ -382,6 +383,30 @@ func soak(vessel: Item, ml: float) -> Dictionary:
 	var what := b.drain(ml)
 	_send(vessel.id, GONE, what, b.heat)
 	return what
+
+
+## This share of all that stands in there is gone, flour and crumbs that swim in it too: a hand took it out. Only the host is asked
+func scoop_out(vessel: Item, share: float) -> void:
+	if kitchen.host() and brews.has(vessel.id):
+		var b: Brew = brews[vessel.id]
+		_send(vessel.id, GONE, b.take(b.amount() * clampf(share, 0.0, 1.0)), b.heat)
+
+
+## where in the world the last stream hit each vessel, by its number
+func fell_at() -> Dictionary:
+	return _fell_at
+
+
+## something is on its way into this one
+func streams_into(vessel: int) -> bool:
+	return _falling.any(func(f: Array) -> bool: return f[1] == vessel)
+
+
+## so much of this and that is no longer in there, because it has become something else that lies in the same pan. Only the host is asked
+func out_of(vessel: Item, what: Dictionary) -> void:
+	if kitchen.host() and brews.has(vessel.id):
+		brews[vessel.id].add(what, brews[vessel.id].heat, -1.0)
+		_send(vessel.id, GONE, what, brews[vessel.id].heat)
 
 
 ## so much of one liquid in there becomes another: water becomes tea, tea becomes stewed. Only the host is asked, everybody sees it.
@@ -751,8 +776,24 @@ func _arrive(to: int, what: Dictionary, degrees: float) -> void:
 	var b: Brew = brews[to]
 	var first := b.amount() < 6.0
 	b.add(what, degrees)
+	if kitchen.host():
+		fritters.came(to, what)
 	if first and flows.has(to):
 		flows[to].begin(b.colour())
+
+
+## batter that fell into hot oil or boiling water is lumps of its own from now on, see Fritters
+func _lumps_now(vessel: int, ids: PackedInt32Array, places: PackedVector3Array, got: Dictionary) -> void:
+	Fritters.make(kitchen, ids, places, got)
+	if kitchen.thing(vessel):
+		_sizzle(places[0], 0.8)
+
+
+@rpc("authority", "reliable", "call_remote", 5)
+func _hear_lumps(vessel: int, ids: PackedInt32Array, places: PackedVector3Array, got: Dictionary) -> void:
+	if ids.size() == places.size() and ids.size() in range(1, Fritters.MOST + 1) and Array(places).all(func(p: Vector3) -> bool: return p.is_finite()) \
+			and got.get("tone") is Color and got.get("with") is Dictionary and ["white", "yolk", "flour", "more", "plain"].all(func(k: String) -> bool: return got.get(k) is float and is_finite(got[k]) and got[k] >= 0.0 and got[k] < 5000.0):
+		_lumps_now(vessel, ids, places, got)
 
 
 # ---------------------------------------------------------------- every frame
@@ -772,6 +813,8 @@ func _process(dt: float) -> void:
 			_dip(v, dt)
 		if v.holders or _runs_off.has(v.id) or _under.has(v.id):
 			_fetch(v, dt)
+	for it: Item in kitchen.having("stirs"):
+		_goes_round(it, dt)
 	if kitchen.host():
 		_refill(dt)
 	var hot := []
@@ -894,6 +937,7 @@ func top_of(v: Item) -> Surface:
 		var big := Hollow.of(v).brim.x > 0.06
 		var s := Surface.new(big)
 		s.mat.set_shader_parameter("pot", LOOK.get(v.kind, v.card.get("look", LOOK.bowl)))
+		s.mat.set_shader_parameter("wall", 0.12 if v.kind == "pot" else 0.26 if big else 0.16)      # bright tin, dark iron, wood
 		if v.card.has("own_top"):                            # a glass looks different from a bowl of soup
 			s.mat.shader = load(v.card.own_top)
 			s.visibility_range_end = 3.2                         # small, and seen through the side anyway
@@ -946,18 +990,22 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 	else:
 		top.light(dt + slept)
 	var f := top.flow
-	var boil := boils(v) if f and ml > 200.0 else 0.0
+	var boil := boils(v) if f and (ml > 200.0 or ml > 20.0 and stands > ml + 200.0) else 0.0      # between rice and noodles it boils to the last spoonful
 	if f and HotIron.dry_part(b) < ml * 0.1:                 # hot oil only bubbles round what fries in it
 		boil = iron.in_oil(v)
 	elif f:
 		boil = maxf(boil, iron.wild(v))
+	var lid: bool = (boil > 0.01 or b.heat > 45.0) and kitchen.ask("shuts", v)
 	if boil > 0.01:
 		var slow := smoothstep(0.35, 0.8, b.thick())         # thick soup plops
-		sounds.keep("simmer", v.id, top.global_position, (0.25 + 0.5 * boil) * (1.0 - 0.8 * slow), 0.92 + 0.12 * boil)
-		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil * (1.0 - slow), 0.95)
-		sounds.keep("glop", v.id, top.global_position, 0.7 * boil * slow, 0.8)
-	if b.heat > 45.0:
+		var loud := 0.55 if lid else 1.0                     # under a lid it only mumbles
+		sounds.keep("simmer", v.id, top.global_position, (0.25 + 0.5 * boil) * (1.0 - 0.8 * slow) * loud, (0.92 + 0.12 * boil) * (0.84 if lid else 1.0))
+		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil * (1.0 - slow) * loud, 0.80 if lid else 0.95)
+		sounds.keep("glop", v.id, top.global_position, 0.7 * boil * slow * loud, 0.8)
+	if b.heat > 45.0 and not lid and not top.own_steam:      # a lid lets it out at its edge, see dolma/lid_talk.gd
 		var strong := smoothstep(45.0, 100.0, b.heat)
+		if f:                                                  # a pot that only stands there hot gives off a thin thread, rolling soup a cloud, resting oil next to nothing
+			strong *= lerpf(0.42 if HotIron.dry_part(b) >= ml * 0.1 else 0.10, 1.0, smoothstep(0.0, 0.4, boil))
 		if h.spout != Vector3.INF:                             # it comes out of the spout
 			hot.append([v.global_transform * h.spout, 0.012, strong * 0.8])
 		else:
@@ -979,8 +1027,8 @@ func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 		top.alive = clampf(f.busy * 0.5 + boil * 0.8, 0.0, 1.0)
 	owed = minf(owed, 0.12)                                  # back in sight: it goes on from where it was
 	if f and (boil > 0.01 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0):
-		_bubbles_of(v).frame(top, f, boil, f.shown, f.thick, owed)
-	top.boil = boil
+		_bubbles_of(v).frame(top, f, shows(boil), f.shown, maxf(f.thick, top.slow), owed)
+	top.boil = shows(boil)
 	top.show_brew(b, owed)
 	bits.swim(v, b, owed, boil)
 
@@ -1034,7 +1082,7 @@ func ladles_in(v: Item) -> Array:
 				var grip: Dictionary = l.card.grips[0]
 				var from := l.global_transform * (grip.get("bar", Vector3.ZERO) as Vector3) - v.global_position
 				var to := l.global_transform * (grip.get("to", Vector3.UP) as Vector3) - v.global_position
-				out.append([l.global_position - v.global_position, from, from.direction_to(to), Hollow.of(l).brim.x * 0.8])
+				out.append([l.global_position - v.global_position, from, from.direction_to(to), (Hollow.of(l).brim.x if Hollow.of(l) else 0.026) * 0.8])
 	return out
 
 
@@ -1081,10 +1129,12 @@ func _bubbles_of(v: Item) -> Bubbles:
 func _roll(f: Flow, boil: float, dt: float) -> void:
 	for i in Flow.WELLS - 1:
 		var w := f.wells[i]
-		w.z = move_toward(w.z, 0.0, dt * 0.9)
-		if w.z <= 0.01 and boil > 0.05 and _rng.randf() < dt * 3.0 * boil:
+		var calm := 1.0 - smoothstep(0.45, 0.8, boil)         # a gentle boil goes on and on in the same place, a hard one is here and there
+		w.z = move_toward(w.z, 0.0, dt * lerpf(0.9, 0.10, calm))
+		if w.z <= lerpf(0.01, 0.35 * boil, calm) and boil > 0.05 and _rng.randf() < dt * lerpf(3.0 * boil, 2.5, calm):
 			var p := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * 0.72
-			w = Vector4(p.x, p.y, _rng.randf_range(0.9, 2.2) * boil, _rng.randf_range(0.16, 0.30))
+			p = p.lerp(Vector2.from_angle(i * 2.4 + 0.7) * (0.50 + 0.10 * i), 0.8 * calm)
+			w = Vector4(p.x, p.y, _rng.randf_range(0.9, lerpf(2.2, 1.5, calm)) * boil, _rng.randf_range(0.16, 0.30))
 		f.wells[i] = w
 	var l := f.wells[Flow.WELLS - 1]                       # the last one is where a stream goes in
 	l.z = move_toward(l.z, 0.0, dt * 9.0)
@@ -1110,12 +1160,39 @@ func fire_under(v: Item) -> float:
 	var fire := embers.under(v)
 	for f in _fires:
 		fire = maxf(fire, f.heat_under(v))
+	if fire > 0.0:
+		var round_it := stands_in(v)
+		if round_it and not round_it.has_meta("shut"):       # a bowl in a pot gets no fire, only what the pot has: see Steaming. The small pot on the kettle is its lid, Tea warms it
+			return 0.0 if brews.has(round_it.id) and brews[round_it.id].liquid() > 30.0 else fire * 0.6
 	return fire
+
+
+## the bigger vessel this one stands in, if it does
+func stands_in(v: Item) -> Item:
+	for w in _vessels:
+		if is_instance_valid(w) and w != v and _stands_within(v, w):
+			return w
+	return null
+
+
+## Asked for every pot and everything beside it in every picture, so what is far apart is told apart first
+static func _stands_within(v: Item, w: Item) -> bool:
+	var to := v.global_position - w.global_position
+	if to.y <= 0.004 or to.y > 0.6 or absf(to.x) > 0.5 or absf(to.z) > 0.5 or w.card.has("dips"):
+		return false
+	var h := Hollow.of(v)
+	var g := Hollow.of(w)
+	return h != null and g != null and to.y < g.brim.y and g.brim.x > h.brim.x and Vector2(to.x, to.z).length() < g.brim.x - h.brim.x * 0.4
 
 
 ## how hard it boils, 0..1: hot enough, and fire under it
 func boils(v: Item) -> float:
 	return smoothstep(84.0, 99.0, brews[v.id].heat) * float(_rolls.get(v.id, 0.0)) if brews.has(v.id) else 0.0
+
+
+## a soup that only simmers is no dead one: there is more to see of a gentle boil than there is of it
+static func shows(boil: float) -> float:
+	return pow(boil, 0.55)
 
 
 func _warm(v: Item, b: Brew, dt: float) -> void:
@@ -1220,6 +1297,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var across: Vector3 = edge[2]
 	s.folds = b.folds()
 	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds), tops[v.id].murk if tops.has(v.id) else 340.0)      # tea lets the light through
+	s.mat.set_shader_parameter("chalk", smoothstep(0.72, 0.84, b.pure().b) * smoothstep(0.12, 0.42, b.cloud()))
 	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
 	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
 	var balls := _mostly_balls(b)
@@ -1557,6 +1635,8 @@ func _dip(l: Item, dt: float) -> void:
 			if d < Hollow.of(o).brim.x and p.y > o.global_position.y - 0.01 and p.y - (0.045 if _scrapes(l, o) else 0.018) < tops[o.id].high:
 				v = o
 				top = tops[o.id]
+		elif o != l and o.card.has("pool") and brews[o.id].amount() > 20.0 and (_dipped.has(l.id) or brews[l.id].amount() < 20.0 and bits.of_things(l.id).is_empty()) and Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < Hollow.of(o).brim.x - 0.02 and _scrapes(l, o):      # the sauce in a pan is drawn in another way
+			v = o
 	# it takes the soup along
 	var was: Array = _spoon.get(l.id, [p, Vector3.ZERO, null])
 	var vel := ((p - (was[0] as Vector3)) / maxf(dt, 0.001)).limit_length(3.0)
@@ -1572,10 +1652,11 @@ func _dip(l: Item, dt: float) -> void:
 			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.8) * (1.0 - stiff), clampf(0.78 + quick * 0.28, 0.75, 1.15) * float(l.card.get("deep", 1.0)))
 			sounds.keep("mush", v.id, p, clampf(quick * 0.9, 0.0, 0.7) * stiff, clampf(0.8 + quick * 0.2, 0.8, 1.1) * float(l.card.get("deep", 1.0)))
 	# under: it gives back what it had. Out again: it comes up full
-	var in_soup: bool = v != null and (p.y + 0.010 < top.high or _scrapes(l, v))
+	var in_soup: bool = v != null and (top != null and p.y + 0.010 < top.high or _scrapes(l, v))
 	if in_soup and not _dipped.has(l.id):
 		_dipped[l.id] = v.id
-		top.ring(top.spot(p), 0.08)
+		if top:
+			top.ring(top.spot(p), 0.08)
 		sounds.shot("plop", p, 0.35, 0.8)
 		var real := bits.of_things(l.id)
 		if _mine(l) and (not brews[l.id].empty() or brews[l.id].bits or real):
@@ -1600,6 +1681,59 @@ func _dip(l: Item, dt: float) -> void:
 			for id in real:
 				what[_name(id)] = 1
 			_pass(from, l.id, what, b.heat)
+			if kitchen.thing(from).card.has("pool"):
+				_up_from_pan(kitchen.thing(from), l, b.heat)
+
+
+## The small pieces that lie in the sauce where the ladle goes through come along. Whoever holds the ladle says so
+func _up_from_pan(pan: Item, l: Item, degrees: float) -> void:
+	var fry := kitchen.get_node_or_null("Frying") as Frying
+	if fry == null or not fry.pans.has(pan.id):
+		return
+	var some: Array[Item] = []
+	for b: Tumble.Bit in fry.pans[pan.id].bits:
+		var o := kitchen.thing(b.id)
+		if o is Food and o.wide() < Hollow.of(l).brim.x and Vector2(b.at.origin.x - l.global_position.x, b.at.origin.z - l.global_position.z).length() < 0.085:
+			some.append(o)
+	some.sort_custom(func(a: Item, b: Item) -> bool: return a.global_position.distance_squared_to(l.global_position) < b.global_position.distance_squared_to(l.global_position))
+	var space: float = Hollow.of(l).room * 1.3 - brews[l.id].amount()
+	for o in some.slice(0, 6):
+		var big := (o as Food).volume() * 1e6
+		if big > space:
+			continue
+		space -= big
+		fry.spoon_up(pan, o, l)
+		_go(o.id, l.id)
+		_send(HAND, l.id, {_name(o.id): 1}, degrees)
+
+
+## a spoon that takes nothing out: what it goes through it only stirs. Everybody sees that from where it is
+func _goes_round(l: Item, dt: float) -> void:
+	var was: Array = _spoon.get(l.id, [])
+	if l.holders.is_empty():
+		if was:
+			if was[2] and is_instance_valid(was[2]) and flows.has(was[2].id):
+				flows[was[2].id].leave(l.id)
+			_spoon.erase(l.id)
+		return
+	var p := l.global_position
+	var v: Item = null
+	for o in _vessels:
+		if tops.has(o.id) and tops[o.id].visible and not o.card.has("dips") and absf(o.global_position.x - p.x) < 0.5:
+			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < Hollow.of(o).brim.x and p.y > o.global_position.y - 0.01 and p.y - 0.006 < tops[o.id].high:
+				v = o
+	var vel := ((p - (was[0] as Vector3)) / maxf(dt, 0.001)).limit_length(3.0) if was else Vector3.ZERO
+	vel = (was[1] as Vector3).lerp(vel, 1.0 - exp(-24.0 * dt)) if was else vel
+	if was and was[2] and was[2] != v and is_instance_valid(was[2]) and flows.has(was[2].id):
+		flows[was[2].id].leave(l.id)
+	_spoon[l.id] = [p, vel, v]
+	if v and flows.has(v.id):
+		flows[v.id].push(tops[v.id].spot(p), Vector2(vel.x, vel.z) / tops[v.id].wide, dt, l.id)
+		var quick := Vector2(vel.x, vel.z).length()
+		if quick > 0.04:
+			var stiff := smoothstep(0.3, 0.7, brews[v.id].thick())
+			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.7) * (1.0 - stiff), clampf(0.9 + quick * 0.28, 0.85, 1.25))
+			sounds.keep("mush", v.id, p, clampf(quick * 0.9, 0.0, 0.6) * stiff, clampf(0.9 + quick * 0.2, 0.9, 1.2))
 
 
 # ---------------------------------------------------------------- water from the stream
@@ -1877,8 +2011,14 @@ func _who_swims() -> void:
 			for kz in range(from.y, to.y + 1):
 				if loose.has(Vector2i(kx, kz)):
 					near.append_array(loose[Vector2i(kx, kz)])
+		var bowls: Array[Item] = []                          # that stand in this pot
+		for w in _vessels if near and not dry else []:
+			if is_instance_valid(w) and w != v and w.holders.is_empty() and _stands_within(w, v):
+				bowls.append(w)
 		for o in near:
 			var p := o.global_position
+			if bowls.any(func(w: Item) -> bool: return kitchen._lies_in(w, o)):      # it lies in a bowl that stands in this pot
+				continue
 			if (dry or p.y > top.high) and o is Food and not _slipping.has(o.id) and Vector2(p.x - mid.x, p.z - mid.y).length() < v.round_part():      # it must not end up dry on the ladle that stands in there
 				var lies := _on_ladle(o)
 				if lies or not dry:
@@ -1895,6 +2035,9 @@ func _who_swims() -> void:
 				_plop(o, v.id)
 				_go(o.id, v.id)
 				_send(HAND, v.id, {_name(o.id): 1}, 20.0)
+				continue
+			if o is Dough and o.mine() and not (o as Dough).taken() and brews[v.id].heat > 75.0 and brews[v.id].amount() > 50.0:      # from then on it is a food that boils or fries, see Turnovers
+				(kitchen.get_node("Bakery/Turnovers") as Turnovers).let_in(o)
 				continue
 			now[o.id] = v.id
 			if not _bobs.has(o.id):
@@ -2025,6 +2168,7 @@ func _float(o: Item, v: Item, dt: float) -> void:
 ## food in hot soup gives its colour away, bit by bit. Only the host works it out
 func _cook(dt: float) -> void:
 	stew.step(dt)
+	fritters.step(dt)
 
 
 ## the juice alone doesn't say how well done it is: Morsels does, where there is one

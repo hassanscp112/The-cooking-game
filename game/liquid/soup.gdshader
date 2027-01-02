@@ -27,6 +27,7 @@ uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float shine = 1.0;               // how much of the lantern or the fire is mirrored in it
 uniform float warmth = 0.0;              // what the camp fire gives it. No lamp does that, see look/evening.gdshaderinc
 uniform float simmer = 0.0;              // how hard it boils: small bubbles come up
+uniform float wall = 0.26;               // how dark its vessel is inside: that is mirrored in it
 uniform float foam = 0.0;                // and how much of them has gathered, that stays for a while
 uniform vec3 poured = vec3(0.0);         // something was poured in here: x, y, and how many bubbles lie there
 uniform float spun = 0.0;                // how far all that lies on it has gone round by now, radians
@@ -36,6 +37,7 @@ uniform float spun = 0.0;                // how far all that lies on it has gone
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
+varying float chalky;
 varying float veil;                      // `cloud` where its colour has arrived, and clear water where it has not
 
 // sauce and porridge are no mirror: soft lumps lie in them, about a centimetre wide
@@ -211,6 +213,15 @@ void fragment() {
 	}
 	vec4 m = mirror(n, v, 1.0 - 0.6 * stiff);
 	m.x = mix(m.x, smoothstep(0.86, 1.0, m.y), 0.85 * (1.0 - clear));      // in what is not clear its light is soft: with a hard edge it looked like a torn piece of paper
+	// the pot's wall is mirrored in it, and over that the open air: the line between the two lies in every real pot and shakes with the soup
+	vec3 back = reflect(-v, normalize(vec3(up.x * 0.45 + n.x * 0.15, 1.0, up.z * 0.45 + n.z * 0.15)));
+	vec2 run = back.xz / max(back.y, 0.08);
+	float a_ = max(dot(run, run), 1e-4);
+	float b_ = dot(p, run);
+	float hits = (-b_ + sqrt(max(b_ * b_ + a_ * (1.0 - min(dot(p, p), 0.999)), 0.0))) / a_;      // so high over the top the line of sight meets the wall, in radii
+	float open = smoothstep(lip * 0.82, lip * 1.18 + 0.03, hits);
+	float air = open * (1.0 - clear) * (1.0 - stiff) * (1.0 - smoothstep(0.96, 1.0, r));
+	col *= 1.0 - wall * (1.0 - open) * (1.0 - clear) * (1.0 - stiff);
 	float sky = 0.0;
 	if (clear < 0.99) {                                         // a small warm light lies in every bowl, and the far side of it is a little brighter: without them a still soup was nothing but paint
 		vec2 away = normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4));
@@ -256,7 +267,7 @@ void fragment() {
 	}
 	float patchy = lump(round_ * 34.0 + 9.0);
 	float rim_ = smoothstep(1.0 - (0.05 + 0.16 * foam * patchy) * clamp(0.14 / wide, 0.4, 1.0), 0.985, r);
-	float many = max(simmer * (0.10 + well * 0.85), max(rim_ * foam * 1.25, smoothstep(0.1, 0.5, beside) * foam * 0.9));
+	float many = max(simmer * (0.10 + well * 0.85 / pow(max(simmer, 0.2), 0.8)), max(rim_ * foam * 1.25, smoothstep(0.1, 0.5, beside) * foam * 0.9));
 	vec2 in_ = (p - poured.xy) * wide;
 	many = max(many, poured.z * exp(-dot(in_, in_) / (0.00022 + 0.0011 * poured.z * poured.z) * giant));
 	float white_ = 0.0;
@@ -281,18 +292,20 @@ void fragment() {
 	edge_ *= 1.0 - smoothstep(1.5, 4.0, way / max(fwidth(way), 1e-5));      // only a line: what is thin all over, as in a bowl that is nearly empty, was as white as milk
 	ALPHA = clamp(full, 0.0, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = full * mix(vec3(0.42, 0.30, 0.20), vec3(1.0), dim) * clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
+	chalky = smoothstep(0.72, 0.84, pure.b) * (1.0 - clear);    // milky water from washing rice: white over brown came out mauve, and it must be the whitest thing there
+	ALBEDO = full * mix(vec3(0.42, 0.30, 0.20), vec3(1.0), dim) * clamp(mix(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), max(col, pure * 0.9) * vec3(0.98, 1.0, 0.99), chalky), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
 	// a bowl is so small and still that this light fills all of it, and a golden broth would be as pale as milk: there it is as golden as the broth
 	vec3 soft_light = mix(vec3(1.0), col * 0.85, (1.0 - clear) * (1.0 - smoothstep(0.065, 0.12, wide)));
-	EMISSION = (0.25 + 0.75 * dim) * (mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + soft_light * (sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10)) + sky * vec3(0.034, 0.082, 0.096) + lamp * (wink * 0.055 + edge_ * 0.05 + touches * (0.020 + 0.11 * shine * smoothstep(-0.2, 0.9, dot(climbs, normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4))))) + spark * 0.16 + shiny * (0.06 + 0.10 * shine)) + vec3(1.0, 0.80, 0.52) * glint * (0.10 + 0.20 * shine) + full * col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth));
+	EMISSION = (0.25 + 0.75 * dim) * (mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + soft_light * (sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10)) + sky * vec3(0.034, 0.082, 0.096) + lamp * (wink * 0.055 + edge_ * 0.05 + touches * (0.020 + 0.11 * shine * smoothstep(-0.2, 0.9, dot(climbs, normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4))))) + spark * 0.16 + shiny * (0.06 + 0.10 * shine)) + vec3(1.0, 0.80, 0.52) * glint * (0.10 + 0.20 * shine) + full * col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth * mix(1.0, 0.45, smoothstep(0.1, 1.0, r) * smoothstep(0.05, 0.45, lip)))
+			+ air * (0.010 + 0.55 * m.z * m.z + 0.10 * m.z) * (lamp * 0.35 + col * 0.8));
 }
 
 void light() {
 	float d = dot(NORMAL, LIGHT);
 	// light goes into soup and comes out again: no hard dark side
 	// by lamplight alone every brown broth was as red as wine: what is in it keeps some of its own colour. A yellow one needs the lamp, or it is olive
-	float own = 0.42 * smoothstep(0.12, 0.30, veil) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01)));
+	float own = mix(0.42 * smoothstep(0.12, 0.30, veil) * (1.0 - 0.6 * smoothstep(0.62, 0.74, ALBEDO.g / max(ALBEDO.r, 0.01))), 0.55, chalky);
 	vec3 lamp_is = mix(LIGHT_COLOR, vec3(dot(LIGHT_COLOR, vec3(0.42, 0.50, 0.08))), own);
 	DIFFUSE_LIGHT += lamp_is * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);

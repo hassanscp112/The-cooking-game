@@ -85,6 +85,9 @@ var _ends := Vector2(0.13, 0.13)
 var taut := 0.0                  # 1: two hands hold it stretched between them, it hardly hangs. Whoever lets it go or takes it anew: 0
 var _taut := 0.0
 var _asked := 0.0                # seconds since somebody hung it over something
+var dish: Item                   # the plate it lies on: there it sags in the middle, and its edge lies on the rim
+var _dish_was := Vector3.INF     # where it was when it last felt for one
+var _feels := 0.0
 
 
 func _dress() -> void:
@@ -438,6 +441,7 @@ func hold_changed() -> void:
 
 func _process(dt: float) -> void:
 	_light_up()
+	_feel_plate(dt)
 	if holders:
 		_awake = maxf(_awake, 0.3)
 	if _awake <= 0.0:
@@ -487,6 +491,33 @@ func _process(dt: float) -> void:
 		_mat.set_shader_parameter("down", _down())
 
 
+func _feel_plate(dt: float) -> void:
+	_feels -= dt
+	if _feels > 0.0 or holders.is_empty() and inside == null and global_position.distance_squared_to(_dish_was) < 1e-6:
+		return
+	_feels = 0.2
+	_dish_was = global_position
+	var on: Item = null
+	if how == "flat" and holders.is_empty() and global_basis.y.y > 0.85 and bends.y == 0.0:
+		on = inside if inside else kitchen.vessel_at(global_position, self)
+		if not Plates.is_one(on) or global_position.y > kitchen.rim_of(on) + 0.03 or Vector2(global_position.x - on.global_position.x, global_position.z - on.global_position.z).length() > 0.05:
+			on = null
+	if on == dish:
+		return
+	dish = on
+	_fit()
+	bends.x = Plates.sag(dish, _sag) if dish else 0.0
+	_awake = maxf(_awake, 0.6)
+	if not inside:
+		sleeping = false
+
+
+## how high the cushion's shape lifts it, so far from its middle
+static func _sag(s: float) -> float:
+	var u := minf(s / 0.153, 1.0)
+	return 0.052 * (1.0 - cos(PI * 0.5 * u * (0.728 + 0.272 * pow(u, 3.2))))
+
+
 ## a soft thing in a hand that moves: it hangs lower when it is lifted, flies up when it is lowered, and swings out
 func _swing(dt: float) -> void:
 	var at := drawn().origin
@@ -523,7 +554,7 @@ func _light_up() -> void:
 # ---------------------------------------------------------------- its simple shape, for hands and tables
 
 func _fit() -> void:
-	var now := "roll %d %d %d" % [roundi(roll.z * 200.0), roundi(roll.x * 50.0), int(tube.x > 0.8) * roundi((tube.y + tube.z) * 100.0)] if how == "wrap" and maxf(roll.w, tube.x) > 0.45 else "flat"
+	var now := "roll %d %d %d" % [roundi(roll.z * 200.0), roundi(roll.x * 50.0), int(tube.x > 0.8) * roundi((tube.y + tube.z) * 100.0)] if how == "wrap" and maxf(roll.w, tube.x) > 0.45 else "dish" if is_instance_valid(dish) else "flat"
 	if now == _body:
 		return
 	_body = now
@@ -531,7 +562,7 @@ func _fit() -> void:
 		if c is CollisionShape3D:
 			remove_child(c)
 			c.queue_free()
-	if now == "flat":
+	if now in ["flat", "dish"]:
 		card.solid = [{box = Vector3(0, -thick * 0.5, 0), half = Vector3(half.x * 0.94, thick * 0.5 + 0.001, half.y * 0.94), base = -thick}]
 		card.grips = [{edge = Vector2(half.x * 0.93, half.y * 0.93), y = -thick * 0.5}]
 	else:
@@ -541,13 +572,13 @@ func _fit() -> void:
 		if tube.x > 0.8:
 			card.solid = [{box = Vector3(0, y + thick * 0.7, (tube.z - tube.y) * 0.5), half = Vector3(roll.y * 0.5 + thick * 1.3, roll.z * 0.5 + thick * 1.3, (tube.y + tube.z) * 0.5), base = -thick * 0.74}]
 		card.grips = [{bar = Vector3(0, y, 0.10), to = Vector3(0, y, -0.02), r = r, back = Vector3(0, 1, 0.0), diag = 60.0, any = true}]
-	if now != "flat":
+	if not now in ["flat", "dish"]:
 		ShapeMath.add_bodies(card.solid, self)
 		return
 	var pts := PackedVector3Array()                          # it has its own outline, or its corners would lie on the rim of the iron
 	for i in 14:
 		var u := Vector2.from_angle(TAU * i / 14.0)
-		u *= _rim_at(u) * 0.95
+		u *= minf(_rim_at(u) * 0.95, Plates.well(dish) if now == "dish" else 1.0)      # soft as it is it lies on the bottom of the plate, not across its rim
 		pts.append(Vector3(u.x, 0.001, u.y))
 		pts.append(Vector3(u.x, -thick - 0.0005, u.y))
 	var h := ConvexPolygonShape3D.new()
@@ -558,7 +589,7 @@ func _fit() -> void:
 
 
 func shapes_middle() -> Vector3:
-	return Vector3(0, roll.z * 0.5 if _body != "flat" else 0.0, 0)
+	return Vector3(0, roll.z * 0.5 if not _body in ["flat", "dish"] else 0.0, 0)
 
 
 # ---------------------------------------------------------------- how it looks

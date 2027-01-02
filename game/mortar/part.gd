@@ -15,7 +15,7 @@ var cards := {
 	stone_pestle = {model = "Pestle", file = FILE, mass = 0.5, sound = "wood",
 		solid = [{bar = Vector3(0, 0, 0.030), to = Vector3(0, 0, 0.034), r = 0.030}, {bar = Vector3(0, 0, 0.060), to = Vector3(0, 0, 0.222), r = 0.0155}],
 		grips = [{bar = Vector3(0, 0, 0.140), to = Vector3(0, 0, 0.200), r = 0.0145, back = Vector3(1, 0, -0.1), diag = -12.0}], carry = Vector3(-62, 0, 0)},
-	mixing_spoon = {model = "Spoon", file = FILE, mass = 0.12, sound = "wood",
+	mixing_spoon = {model = "Spoon", file = FILE, mass = 0.12, sound = "wood", stirs = true,
 		solid = [{box = Vector3(0, 0.006, 0), half = Vector3(0.028, 0.008, 0.040)}, {bar = Vector3(0, 0.014, 0.055), to = Vector3(0, 0.044, 0.250), r = 0.0085}],
 		grips = [{bar = Vector3(0, 0.030, 0.155), to = Vector3(0, 0.039, 0.215), r = 0.0095, back = Vector3(1, 0.1, 0), diag = -14.0}], carry = Vector3(30, 0, 0), points = 0.2},
 	mixing_bowl = {model = "Mixing_Bowl", file = FILE, mass = 0.9, sound = "wood", own = SERVED, eaten = {how = "scoop", high = 0.050, wide = 0.110},
