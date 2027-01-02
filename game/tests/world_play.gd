@@ -1807,3 +1807,152 @@ func d_couscous() -> void:
 		print("      grains x1 done %.2f drunk %.0f of %.0f at %.0f" % [g.lot(b).done, g.lot(b).drunk, g.lot(b).thirst(), g.lot(b).heat])
 	await say(b, "couscous_1")
 
+
+
+## Lebanon: a salad that is more parsley than wheat
+func d_tabbouleh() -> void:
+	var v := clean_one("mixing_bowl")
+	Grains.at(main.kitchen).give(v, Lot.handful({bulgur = 60.0}, {done = 1.0, drunk = 75.0, heat = 20.0}), Vector2.ZERO, 0.05)
+	await put("parsley", "chopped", 60, v)
+	await put("mint", "chopped", 20, v)
+	await put("tomato", "chopped", 24, v)
+	await put("onion", "chopped", 12, v)
+	soups().fill(v, {lemon_juice = 18.0, oil = 22.0}, 18.0)
+	salt(v, 5.0)
+	await wait(0.8)
+	await say(v, "tabbouleh_0")
+	var to := await plate()
+	await use(v, to)
+	await let()
+	await say(to, "tabbouleh_1")
+
+
+## Iraq, Syria: minced lamb and soaked wheat in one dough, in the hand, into the oil
+func d_kibbeh() -> void:
+	var v := await mixing()
+	Grains.at(main.kitchen).give(v, Lot.handful({bulgur = 50.0}, {done = 1.0, drunk = 55.0, heat = 20.0}), Vector2.ZERO, 0.05)
+	await in_bowl(v, {lamb = 110.0, onion = 16.0})
+	told(v)
+	await close(v, "kibbeh_0")
+	var all := await shaped(v, 3, 1.1, Vector2.ZERO, "kibbeh")
+	told(v)
+	await fry_them(all, "kibbeh")
+	await say(pan(), "kibbeh_2")
+
+
+## China, Vietnam: noodles in a bowl, broth over them, thin slices of beef and green on top
+func d_noodle_soup() -> void:
+	heat(0.75)
+	oil(12)
+	await put("meat", "sliced", 5)
+	await fry(16, true, 0.75)
+	var to := clean_one("noodle_bowl")
+	var n := Noodles.make(main.kitchen, Transform3D(Basis(), to.global_position + Vector3.UP * 0.2), {grams = 180.0})
+	n.set_cooked(1.0)
+	on_.all.tell(n, {done = 1.0, how = "pot"})
+	on_._drop(n, to.global_position + Vector3.UP * 0.1)
+	await wait(1.5)
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"broth": 1200.0, "~salt": 9.0, "~fragrant": 3.0}, 96.0)
+	var l := thing("ladle")
+	for i in 2:
+		soups()._pass(v.id, l.id, soups().brews[v.id].take(190.0), 90.0)
+		await use(l, to)
+		await let()
+	await say(to, "noodle_soup_0")
+	await use(pan(), to)
+	await let()
+	await put("parsley", "chopped", 14, to)
+	await say(to, "noodle_soup_1")
+
+
+## Jordan: flatbread, rice on it, lamb on the rice, a warm yogurt sauce over everything
+func d_mansaf() -> void:
+	var to := clean_one("big_tray")
+	on_._drop(on_.pieces("flatbread", "whole", 1)[0], to.global_position + Vector3.UP * 0.06)
+	await wait(0.8)
+	var b := clean_one("bowl")
+	await rice(b, 260.0)
+	await use(b, to)
+	await let()
+	await say(to, "mansaf_0")
+	heat(0.7)
+	oil(12)
+	await put("lamb", "chopped", 10)
+	await fry(25, true, 0.7)
+	await use(pan(), to)
+	await let()
+	for it in main.kitchen.items:
+		if it.kind == "lamb" and it.global_position.distance_to(to.global_position) < 0.8:
+			print("      lamb x1 %s inside %s within %s mid %s" % [it.global_position - to.global_position, it.inside, main.kitchen._within(to, it), it.skin.position])
+	await say(to, "mansaf_1")
+	var sauce := clean_one("bowl", 0.1)
+	soups().fill(sauce, {yogurt = 120.0, broth = 60.0}, 65.0)
+	salt(sauce, 2.5)
+	print("      sauce x1 %s" % soups().brews[sauce.id].parts)
+	await use(sauce, to)
+	await let()
+	await say(to, "mansaf_2")
+
+
+## Spain, Balkans: cold, with cucumber in it that is as raw as it should be
+func d_cold_soup() -> void:
+	var v := clean_one("bowl")
+	soups().fill(v, {yogurt = 140.0, water = 60.0}, 12.0)
+	salt(v, 2.0)
+	await put("cucumber", "chopped", 5, v)
+	await put("garlic", "sliced", 1, v)
+	await put("dill", "chopped", 8, v)
+	await wait(0.8)
+	await say(v, "cold_soup_0")
+
+
+## Mexico, Greece: fried meat, raw onion and tomato, a sauce, in a flatbread on a plate
+func d_taco() -> void:
+	var to := await plate()
+	on_._drop(on_.pieces("flatbread", "whole", 1)[0], to.global_position + Vector3.UP * 0.05)
+	await wait(0.8)
+	await say(to, "taco_bread")
+	heat(0.75)
+	oil(12)
+	await put("meat", "chopped", 6)
+	await put("chili", "sliced", 3)
+	await fry(28, true, 0.75)
+	salt(pan(), 2.0)
+	await use(pan(), to)
+	await let()
+	for it in main.kitchen.items:
+		if it.card.get("food", false) and it.global_position.distance_to(to.global_position) < 0.4:
+			print("      near x1 %s %s inside %s within %s lies %s" % [it.kind, it.global_position - to.global_position, it.inside, main.kitchen._within(to, it), main.kitchen._lies_in(to, it)])
+	await say(to, "taco_0")
+	await put("tomato", "chopped", 3, to)
+	await put("onion", "chopped", 2, to)
+	var b := clean_one("bowl")
+	soups().fill(b, {yogurt = 40.0, lemon_juice = 5.0}, 15.0)
+	await use(b, to)
+	await let()
+	await say(to, "taco_1")
+
+
+## England: fish in batter and potatoes, both out of deep oil, on one plate
+func d_fish_and_chips() -> void:
+	var v := hot_oil()
+	await put("potato", "sliced", 8, v)
+	await deep(40)
+	await say(v, "chips_0")
+	var to := await plate()
+	for it in main.kitchen.items.duplicate():
+		if it.kind == "potato" and it.card.get("food", false) and it.global_position.distance_to(v.global_position) < 0.2:
+			main.kitchen.vanish(it, false)
+	await put("potato", "sliced", 6, to)
+	for it in main.kitchen.items:
+		if it.kind == "potato" and it.global_position.distance_to(to.global_position) < 0.2:
+			on_.all.tell(it, {done = 1.0, brown = 0.4, how = "pan", heat = 80.0})
+	for o in on_.pieces("carp_open", "sliced", 2):
+		on_.all.tell(o, {done = 1.0, brown = 0.4, how = "pan", heat = 80.0})
+		on_._drop(o, to.global_position + Vector3(0.03, 0.06, 0.02))
+		await wait(0.3)
+	var l := on_.pieces("lemon", "sliced", 1)
+	on_._drop(l[0], to.global_position + Vector3(-0.05, 0.07, 0.02))
+	await wait(0.6)
+	await say(to, "fish_and_chips_0")

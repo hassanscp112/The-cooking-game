@@ -163,7 +163,7 @@ static func sum(said: Dictionary) -> Dictionary:
 		var is_done := "right"
 		if l.secs > 0.0 or b.mix:
 			var pink := Steaks.may_be_pink(b)                    # seared outside and pink inside: that is what a steak is
-			if b.done < DONE and not pink and not (l.fresh and brew == null):      # what one can eat raw may be half done, too, but not in a hot soup
+			if b.done < DONE and not pink and not (l.fresh and (brew == null or brew.heat < 45.0 and b.how != "pot")):      # what one can eat raw may be half done, too, and have lemon and oil over it, but not in a hot soup
 				is_done = "raw"
 			elif b.done > OVER and _spoils(l, brew != null or b.how == "pot" and not Grain.ALL.has(b.kind)):      # rice that nobody took off the fire is no soup
 				is_done = "over"

@@ -45,9 +45,19 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
 	if v == null or v == held or v.holders or v.round_part() < held.round_part() * 1.2 or _g.ml(v) < 25.0:
 		return null
+	if _has_a_meal(held):                                     # meat in the pan, stew in the bowl: that goes over the rice, nobody digs in it with those
+		return null
 	if held.card.get("turns", false) and _sets(_g, v):        # rice that has set is loosened first, see grain_turn.gd
 		return null
 	return v if _g.ml(held) < _full(held, v) * 0.30 else null
+
+
+func _has_a_meal(held: Item) -> bool:
+	var k := f.cook.kitchen
+	var fry := k.get_node_or_null("Frying") as Frying
+	var soups := k.get_node_or_null("Liquids") as Liquids
+	return fry and fry.pans.has(held.id) and not fry.pans[held.id].bits.is_empty() or soups and soups.brews.has(held.id) and soups.brews[held.id].amount() > 60.0 \
+			or held.cargo.any(func(o: Item) -> bool: return is_instance_valid(o) and o is Food)
 
 
 func _full(held: Item, v: Item) -> float:
