@@ -239,9 +239,12 @@ func _slopping() -> void:
 
 func _whirling() -> void:
 	var bowl := thing("bowl", 1)
-	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
 	await stand(0.0)
 	aside()
+	await wait(0.1)
+	bowl.global_transform = bowl.home                        # on this old table the ladle's home reaches under the bowl: tidied up together the bowl leans on it
+	await wait(0.3)
+	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
 	await pick(bowl, Vector3(0, 0.04, 0))
 	check("a full bowl in the hand", held() == bowl and ml(bowl) > 735.0, [held(), ml(bowl)])
 	var c := k.my_cook()

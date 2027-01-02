@@ -86,7 +86,7 @@ func slices(at_: Vector2, many := 3) -> Array:
 		p.freeze = false
 		Morsels.at(k).tell(p, {done = 0.95, how = "pot"})
 		p.set_cooked(0.95)
-		p.global_transform = Transform3D(Basis(), Vector3(at_.x + i * 0.11, k.top_at(at_) + b[0].y + 0.001, at_.y)) * (b[1] as Transform3D)
+		p.global_transform = Transform3D(Basis(), Vector3(at_.x + i * 0.139, k.top_at(at_) + b[0].y + 0.001, at_.y)) * (b[1] as Transform3D)
 		p.linear_velocity = Vector3.ZERO
 		p.reset_physics_interpolation()
 	return out

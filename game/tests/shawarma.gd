@@ -12,7 +12,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _one_dense_piece, _without_moving, _the_fire, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _carried_off, _come_and_go]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _one_dense_piece, _without_moving, _the_fire, _turning, _tower, _making_room, _by_finger, _fire_by_finger, _friends_get_it, _what_it_costs, _carried_off, _come_and_go]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn. While it just takes hold, both turn into each other: then its grip says where it is
@@ -854,6 +854,46 @@ func _by_finger() -> void:
 	_finger(0, p, -1)
 	await wait(1.2)
 	check("a finger along the meat shaves", had - s.roll.grams() > 30.0, had - s.roll.grams())
+	main.hud.touch = false
+
+
+## the iron in the embers: a tap is a notch, a finger that rests there moves it, and a swipe over it only looks around
+func _fire_by_finger() -> void:
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var t := part().seats[0].on
+	t.stir(0.0)
+	await wait(0.3)
+	await stand(SPIT.x, SPIT.y, t.iron.global_position)
+	await wait(0.4)
+	for want: float in [0.5, 1.0, 0.0]:
+		var p := _on_glass(t.iron.global_position)
+		_finger(0, p, 1)
+		await wait(0.08)
+		_finger(0, p, -1)
+		await wait(1.4)
+		check("a tap on the iron: the fire is at %.1f" % want, absf(t.fire - want) < 0.01, t.fire)
+	var high := main.view.size.y
+	var p := _on_glass(t.iron.global_position)
+	_finger(0, p, 1)
+	await wait(0.35)
+	await _drag(0, p, p - Vector2(0, high * 0.22), 0.5)
+	_finger(0, p, -1)
+	await wait(0.6)
+	check("rest on it and push up: more", t.fire > 0.4, t.fire)
+	var was := t.fire
+	await take_knife(0, SPIT)
+	f.look_to(t.iron.global_position)
+	await wait(0.6)
+	var yaw := k.my_cook().yaw
+	p = _on_glass(t.iron.global_position)
+	_finger(0, p, 1)
+	await _drag(0, p, p + Vector2(high * 0.3, 0), 0.25)
+	_finger(0, p, -1)
+	await wait(0.6)
+	check("a swipe over it with the knife in the hand looks around", absf(angle_difference(yaw, k.my_cook().yaw)) > 0.15 and absf(t.fire - was) < 0.02, [rad_to_deg(angle_difference(yaw, k.my_cook().yaw)), was, t.fire])
+	f.back = true
+	await wait(1.2)
 	main.hud.touch = false
 
 

@@ -3,7 +3,7 @@ extends Item
 ## The flour in the hollow at the end of the big trough (game/stations): endless, and nobody carries it away. For Grains it is a round vessel with
 ## loose flour in it like any other; what one sees is one skin from wall to wall over both.
 
-const HALF := Vector2(0.150, 0.283)
+const HALF := Vector2(0.150, 0.240)
 const SPOKES := 48
 const ROUNDS := [0.0, 0.022, 0.044, 0.064, 0.082, 0.098, 0.112, 0.124, 0.137]      # then on to the walls
 

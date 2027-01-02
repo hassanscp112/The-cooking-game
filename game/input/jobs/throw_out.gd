@@ -49,6 +49,8 @@ func work_at() -> Vector3:
 func end(moved: float, seconds: float) -> void:
 	if seconds > 0.25 or moved > 0.05:
 		return
+	if f.empty.back != Vector3.INF:                          # where it stood before
+		_spot = f.empty.back
 	if not f.hand().held is Bucket:
 		f.lay_at = _spot
 		return

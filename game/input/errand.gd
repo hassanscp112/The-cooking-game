@@ -101,6 +101,10 @@ func point() -> Vector3:
 	return _goal
 
 
+func for_thing() -> bool:
+	return _had
+
+
 ## and where else one could touch it: from here something else may be before the place that was tapped
 func points() -> Array[Vector3]:
 	var out: Array[Vector3] = [_goal]

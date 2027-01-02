@@ -36,6 +36,7 @@ var on_at := Transform3D()        # and where I sit there
 var _paint: ShaderMaterial
 var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
+var _bulk := false                # a whole one whose simple shape is much slimmer than its look, see _juts()
 var _pts := PackedVector3Array()  # its outermost points
 var _half := Vector3.ONE * 0.02  # half size of the box around it
 var _seen := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)      # how it lay when somebody last asked for its outline
@@ -117,8 +118,25 @@ func turn_into(k: String) -> void:
 			_paint.set_shader_parameter(n, was.get_shader_parameter(n))
 
 
+const CREEPS := 0.15              # m/s: slower than this nothing round rolls on over wood
+const HELD := 25.0
+var _creeping := 0.0              # so many seconds already
+var _rolls := -1.0                # how hard it was to roll before it was held, -1: it isn't
+
 func _ready() -> void:
 	angular_damp = _calm()
+
+
+## A carrot on a board that leans a little would roll off it, slowly and without an end. So what only creeps any more is held
+func _stop_creeping(dt: float) -> void:
+	_creeping = _creeping + dt if linear_velocity.length_squared() < CREEPS * CREEPS else 0.0
+	if (_creeping > 0.2) != (_rolls >= 0.0):
+		if _rolls < 0.0:
+			_rolls = angular_damp
+			angular_damp = maxf(HELD, _rolls)
+		else:
+			angular_damp = _rolls
+			_rolls = -1.0
 
 
 ## a long thing or a piece rolls a little and then lies still. A round slice never gets as far as the edge of the table
@@ -140,6 +158,10 @@ func keep_still() -> void:
 func lie(bed: Item) -> void:
 	lies = true
 	_bed = bed
+	if bed and bed.card.has("tray"):
+		var into: float = bed.global_position.y + bed.card.tray.y - _lowest()
+		if into > 0.0 and into < 0.04:                          # the others had pressed it into the wood
+			global_position.y += into
 	_bed_seat = bed.global_transform.affine_inverse() * global_transform if bed else global_transform
 	_lain = 0.0
 	_heard = _left
@@ -292,6 +314,8 @@ func settle() -> void:
 		lies = false
 		_left += 1
 	super.settle()
+	if _bulk:
+		_count(_lies_free())
 	if worn != _bodied and not afloat and dice == null and _hull:       # it was cooked in a pan or a pot and is a thing of its own again
 		_body_worn()
 	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
@@ -320,6 +344,8 @@ func _physics_process(dt: float) -> void:
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		settle()
 	super._physics_process(dt)
+	if not sleeping and not freeze and mine():
+		_stop_creeping(dt)
 	if lies and carrier == null:
 		_lain += dt
 		quiet = maxf(0.0, _lain)                                # nothing to tell the others, as long as it lies there
@@ -472,22 +498,115 @@ func _body_worn() -> void:
 	if mine_:
 		low = _lowest_of(_grown_pts, _bodied)
 	_bodied = worn
-	for c in _smooth:
-		if c.get_parent():
-			remove_child(c)
-	var h := ConvexPolygonShape3D.new()
-	h.points = _pts
-	h.margin = 0.0008
-	_hull.shape = h
-	if _hull.get_parent() == null:
-		add_child(_hull)
+	_bulk = false
+	_hull.shape = _solid(_pts, _turn, traits.get("leaves", false))
+	_count(true)
 	card = _piece_card()
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = heart()
 	angular_damp = 6.0
+	_rolls = -1.0
 	if mine_:                                                # its underside stays where it was
 		global_position.y += low - _lowest()
 		reset_physics_interpolation()
+
+
+const FLAT := 0.0015              # a side that bulges by less than this is flat for the engine,
+const BED := 0.004                # and by less than this the two sides a thing lies down on. A bundle of leaves lies down on all its tips, see _solid()
+
+## The body of something cooked. The engine holds it only by the one face that looks most straight down. A side made of a few faces that are almost
+## in line gives it a small one at the rim, now here, now there: a flat thing then wobbles itself down into the table. So such a side is one face.
+## Fresh pieces don't get it: they lie tight beside each other on the board, and there a millimetre more pushes the row apart
+static func _solid(pts: PackedVector3Array, turn: Basis, leaves := false) -> ConvexPolygonShape3D:
+	var p := pts.duplicate()
+	var wide := Vector3.ZERO
+	for i in 3:
+		var lo := INF
+		var hi := -INF
+		for q in p:
+			lo = minf(lo, q.dot(turn[i]))
+			hi = maxf(hi, q.dot(turn[i]))
+		wide[i] = hi - lo
+	var thin := wide.min_axis_index()
+	var bed := wide[thin] * 0.4 if leaves else minf(BED, wide[thin] * 0.25)
+	for i in 6:
+		var n := i % 3
+		var a := turn[n] * (1.0 if i < 3 else -1.0)
+		var far := -INF
+		for q in p:
+			far = maxf(far, q.dot(a))
+		var from := far - (bed if n == thin else minf(FLAT, wide[n] * 0.1))
+		for j in p.size():
+			var d := p[j].dot(a)
+			if d > from:
+				p[j] += a * (far - d)
+	var h := ConvexPolygonShape3D.new()
+	h.points = p
+	h.margin = 0.0008
+	return h
+
+
+## Which shapes are its body: its simple ones, or its edges. Only those that count are children: the hands look at all of them
+func _count(edges: bool) -> void:
+	for yes: bool in [true, false]:                          # first what comes, then what goes: it never is without a body
+		for c: CollisionShape3D in _smooth + [_hull]:
+			var counts := edges == (c == _hull)
+			if yes and counts and c.get_parent() == null:
+				add_child(c)
+			elif not yes and not counts and c.get_parent():
+				remove_child(c)
+
+
+## Nothing has to hold it up in a hand, on a hook or in a pot: there it is as slim as its simple shape, and doesn't cover what is beside it
+func _lies_free() -> bool:
+	return holders.is_empty() and inside == null and carrier == null and on_body == null and not shelved
+
+
+## what it will lie on once the hand lets go of it
+func bedding() -> Array:
+	return [_hull] if _bulk else super.bedding()
+
+
+## The side it is laid down on is a seat, or a neck that stands on the one lowest point of its edge falls over and rolls off the table
+static func _seated(pts: PackedVector3Array) -> PackedVector3Array:
+	var p := pts.duplicate()
+	var lo := INF
+	var hi := -INF
+	for q in p:
+		lo = minf(lo, q.y)
+		hi = maxf(hi, q.y)
+	for i in p.size():
+		if p[i].y < lo + minf(SEAT, (hi - lo) * 0.2):
+			p[i].y = lo
+	return p
+
+
+const SEAT := 0.018
+const JUTS := 0.0135
+static var _jutting := {}
+
+## The simple shape of a leg, a neck or a fish is much slimmer than what you see: it lay with its shank in the wood. Whoever reaches so far out of
+## it on a side it can lie on has the body of its look, and whoever has a part that lies far outside, askew. A long one doesn't stand on its ends,
+## and an onion rolls, stalk or not
+func _juts() -> bool:
+	if not _jutting.has(kind):
+		var solid: Array = Cards.all[kind].solid
+		var most := 0.0
+		if not traits.get("leaves", false) and not solid.any(func(s: Dictionary) -> bool: return s.has("egg")):
+			var long := _half.max_axis_index()
+			var next := maxf(_half[(long + 1) % 3], _half[(long + 2) % 3])
+			for i in 6:
+				if i % 3 == long and _half[long] > next * 1.6:
+					continue
+				var a := _turn[i % 3] * (1.0 if i < 3 else -1.0)
+				var far := -INF
+				for p in _pts:
+					far = maxf(far, p.dot(a))
+				most = maxf(most, far - ShapeMath.far(solid, a))
+			if Array(_pts).any(func(p: Vector3) -> bool: return ShapeMath.distance(solid, p) > 0.02):
+				most = 1.0
+		_jutting[kind] = most > JUTS
+	return _jutting[kind]
 
 
 func _lowest_of(pts: PackedVector3Array, as_: Vector3) -> float:
@@ -637,24 +756,18 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		for i in _pts.size():
 			_pts[i] = form * _pts[i]
 	_new_shape()
-	if is_whole:
-		if _hull.get_parent():
-			remove_child(_hull)
-	else:
+	_measure(_pts)
+	_bulk = is_whole and _juts()
+	if not is_whole:
 		var h := ConvexPolygonShape3D.new()
 		h.points = _pts
 		h.margin = 0.0008
 		_hull.shape = h
-		if _hull.get_parent() == null:
-			add_child(_hull)
-	for c in _smooth:                                        # only shapes that count are children: the hands look at all of them
-		if is_whole and c.get_parent() == null:
-			add_child(c)
-		elif not is_whole and c.get_parent():
-			remove_child(c)
+	elif _bulk:
+		_hull.shape = _solid(_seated(_pts), _turn)
+	_count(not is_whole or _bulk and _lies_free())
 	_core = Vector3.INF
 	mass = maxf(0.002, l.volume * density)
-	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
 	if is_whole:                                             # it stays where it lies instead of rolling to its heavy side
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
@@ -662,6 +775,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 		center_of_mass = heart()
 	angular_damp = _calm()
+	_rolls = -1.0
 	quiet = 0.0
 	if worn.x != 1.0 or worn.y != 1.0 or limp > 0.0:          # it was cooked before it was cut
 		_look_worn()

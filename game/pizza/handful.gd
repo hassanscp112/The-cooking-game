@@ -11,6 +11,11 @@ var ran := 0.0                   # millilitres that have run out of it and that 
 var _had := -1.0                 # millilitres, before the fire got at it
 
 
+## nothing was done to it yet, it can go back among the others
+func fresh() -> bool:
+	return _had < 0.0 and _tan == null
+
+
 func full() -> float:
 	return Strewn.KINDS[kind].full
 

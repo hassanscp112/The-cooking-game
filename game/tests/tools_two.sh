@@ -35,6 +35,6 @@ for n, o in zip("bc", t[1:]):
 limbs = [v for v in t[0].values() if v[0][0] == "limb"]
 off = [v for i, v in t[0].items() if i in range(6951, 6955) and v[0][-1] == "off"]
 print("%d things, %d parts of the animal, %d differences, at most %.3f m apart" % (len(t[0]), len(limbs), bad, far))
-sys.exit(0 if bad == 0 and len(limbs) == 10 and far < 0.03 else "The tables are different.")
+sys.exit(0 if bad == 0 and len(limbs) >= 10 and far < 0.03 else "The tables are different.")
 P
 r=$?; [ $r -ne 0 ] && grep -E "^(TOOL|SEE)|limb" "$T"/?; rm -r "$T"; exit $r

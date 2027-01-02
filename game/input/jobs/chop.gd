@@ -23,6 +23,7 @@ const SCRAPE := 0.055            # and what lies this close is taken in when the
 const STEEP := 0.50              # a heap is so much higher than half its width
 const HIGH := 0.038              # but no higher than this: a big one gets wider
 const WIDEST := 0.100
+const TALL := 0.040              # on a heap as high as this nothing more is laid: it goes beside it
 const LAYERS := 0.62             # slices lie on each other: they need only so much of their own area
 const SLAB := 0.039               # a slice up to this thick is chopped as well
 const THICK := 0.013             # thicker ones lie side by side
@@ -67,6 +68,8 @@ var _spot := Vector3.INF                 # the last chop
 var _halved := {}                        # number -> how often a big piece fell in two here
 var _slicer: HandJob                     # cut.gd, if it came from there without letting go
 var _thick: Food                         # what that has to slice first
+var _point := Vector3.ZERO               # where you are yourself: the knife stays over its heap, you may go further
+var _passed := {}                        # and what you have gone right across by now, numbers
 var _waiting := []                       # [which, from which side, where]: big pieces under the blade that fall in two in the next pictures. All at once a phone would stop
 var _rng := RandomNumberGenerator.new()
 
@@ -192,15 +195,15 @@ func _coarser() -> Food:
 	return best
 
 
-## You came here without letting go, and a thick piece of the same food was left over: that is sliced first, and then it goes on with all of them.
-## Who pressed on the slices means only those, and keeps the other half
+## You came here without letting go, and a thick piece of the same food was left over, or you have gone right across another one that is still
+## whole: that is sliced first, and then it goes on with all of them. Who pressed on the slices means only those, and keeps the other half
 func _left_over() -> Food:
 	if _slicer == null:
 		return null
 	var best: Food = null
 	var board := _board()
 	for o: Food in f.cook.kitchen.every(Food):
-		if _flat(o.global_position - _mid).length() < 0.60 and not o in _pile and o.cuts + int(o.root != o.id) > 0 and _mine(o) and takes(o) and not _belongs(o, true) and o.holders.is_empty() and o.inside == null and o.carrier == null and o.on_body == null \
+		if _flat(o.global_position - _mid).length() < 0.60 and not o in _pile and (o.cuts + int(o.root != o.id) > 0 and _mine(o) or _passed.has(o.id)) and takes(o) and not _belongs(o, true) and o.holders.is_empty() and o.inside == null and o.carrier == null and o.on_body == null \
 				and _level_with(o) and _wood(o) == board and (best == null or o.volume() > best.volume()):
 			best = o
 	return best
@@ -320,15 +323,23 @@ func _heap_up() -> void:
 		var z: Dictionary = sizes[k]
 		var p := spots[k]
 		var h: Vector2 = z.half
-		var y := PackedFloat32Array()
-		for d: Vector2 in [Vector2.ZERO, Vector2(h.x, 0), Vector2(-h.x, 0), Vector2(0, h.y), Vector2(0, -h.y), h * 0.55, -h * 0.55, Vector2(h.x, -h.y) * 0.55, Vector2(-h.x, h.y) * 0.55]:
-			y.append(map[_cell(p + d * 0.75)])
-		var most := 0.0
-		var sum := 0.0
-		for v in y:
-			most = maxf(most, v)
-			sum += v
-		var at := lerpf(sum / y.size(), most, 0.85 if _slab(z) else 0.10 if z.heap or z.high > THICK else 0.55)
+		var y := _heights(map, p, h)
+		var at := _lies_at(y, z)
+		if at > TALL:                                            # no towers: it goes beside them, where the heap is lowest
+			var least := at
+			for ring in 4:
+				for turn in 12:
+					var q := Vector2.from_angle(TAU * (turn + ring * 0.5) / 12.0) * (ring + 1) * 0.025
+					if q.length() > WIDEST - minf(h.x, h.y) * 0.6:
+						continue
+					var there := _heights(map, q, h)
+					var cost := _lies_at(there, z) + q.distance_to(p) * 0.15
+					if cost < least:
+						least = cost
+						spots[k] = q
+			p = spots[k]
+			y = _heights(map, p, h)
+			at = _lies_at(y, z)
 		var thick: float = z.high * (0.40 if z.heap else 0.92)
 		var size := Vector2i((h / CELL).ceil()) + Vector2i.ONE
 		var mid := Vector2i((p / CELL).floor()) + Vector2i.ONE * WIDE / 2
@@ -346,6 +357,24 @@ func _heap_up() -> void:
 			low = minf(low, (b * (q - z.c)).y)
 		_seat[z.i] = Transform3D(b, Vector3(p.x - z.off.x, at - low + 0.0005, p.y - z.off.y) - b * (z.c as Vector3))
 		_half[z.i] = h
+
+
+## how high the heap is so far, under something this big: in its middle, at its four sides and in between
+static func _heights(map: PackedFloat32Array, p: Vector2, h: Vector2) -> PackedFloat32Array:
+	var y := PackedFloat32Array()
+	for d: Vector2 in [Vector2.ZERO, Vector2(h.x, 0), Vector2(-h.x, 0), Vector2(0, h.y), Vector2(0, -h.y), h * 0.55, -h * 0.55, Vector2(h.x, -h.y) * 0.55, Vector2(-h.x, h.y) * 0.55]:
+		y.append(map[_cell(p + d * 0.75)])
+	return y
+
+
+## and how high it comes to lie on that
+static func _lies_at(y: PackedFloat32Array, z: Dictionary) -> float:
+	var most := 0.0
+	var sum := 0.0
+	for v in y:
+		most = maxf(most, v)
+		sum += v
+	return lerpf(sum / y.size(), most, 0.85 if _slab(z) else 0.10 if z.heap or z.high > THICK else 0.55)
 
 
 ## A slab still stands where it was sliced: the hands lay it down, and the knife gets at all of it
@@ -563,6 +592,8 @@ func _plan_heap() -> void:
 	var room := _room_on(base, rim)
 	_mid = _keep_on(_beside(_keep_on(_mid, room), rim, base, room), room)
 	_mid.y = _floor
+	if base:
+		_keep_each_on(base)
 	var now := Vector2(INF, -INF)
 	var then := Vector2(INF, -INF)
 	for i in _pile.size():
@@ -573,6 +604,20 @@ func _plan_heap() -> void:
 		now = Vector2(minf(now.x, a - half), maxf(now.y, a + half))
 		then = Vector2(minf(then.x, b - half), maxf(then.y, b + half))
 	_walls = [minf(now.x, then.x) - 0.010, then.x, maxf(now.y, then.y) + 0.010, then.y]
+
+
+## A heap that has no room anywhere hangs over the edge a little. But each piece of it lies with its middle on the wood, or it would fall, and a
+## long one looks over it by no more than two fingers
+func _keep_each_on(board: Item) -> void:
+	var half := Vector2(board.card.tray.x, board.card.tray.z) - Vector2.ONE * 0.006
+	var back := board.global_transform.affine_inverse()
+	for i in _pile.size():
+		var q: Vector3 = back * (_seat[i] * _pile[i].heart() + _mid)
+		var x := (board.global_basis.x * Vector3(_half[i].x, 0, _half[i].y)).abs()
+		var z := (board.global_basis.z * Vector3(_half[i].x, 0, _half[i].y)).abs()
+		var in_ := Vector2(maxf(0.0, half.x - maxf(0.0, x.x + x.z - 0.030)), maxf(0.0, half.y - maxf(0.0, z.x + z.z - 0.030)))
+		var to := Vector3(clampf(q.x, -in_.x, in_.x), q.y, clampf(q.z, -in_.y, in_.y))
+		_seat[i].origin += board.global_basis * (to - q)
 
 
 ## the blade as the wall on the right: here it stands, from 0 to 1
@@ -721,6 +766,8 @@ func begin(on: Item, at: Vector3, coming := false) -> void:
 	_lay = {}
 	_slicer = null
 	_thick = null
+	_passed.clear()
+	_point = at
 	_start_pile()
 
 
@@ -898,7 +945,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if not _pressed:
 		go = Vector3.ZERO
 	_down = _phase >= 0.2 and _phase <= 0.8
-	var first := _leaving(go, dt, PUSH * 1.15, 1.8, false)         # one hard push along the blade and not to and fro: away with all of it
+	var first := _leaving(go, dt, FLICK if f.by_finger else PUSH * 1.15, 1.8, false)         # one hard push along the blade and not to and fro: away with all of it. A finger goes up and down to chop
 	if first:
 		return _away_with(first, dt)
 	_rate = lerpf(_rate, go.length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
@@ -910,6 +957,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_ahead_now = _blade
 		_measure()
 		_s = clampf(_s, _lo, _hi)
+	_go_across(go)
 	_run(dt)
 	if _thick:
 		_cuts().lie(_pile, _board())
@@ -917,6 +965,25 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_thick = null
 		return _slicer.frame(dt, drag)
 	return _pose()
+
+
+func _go_across(go: Vector3) -> void:
+	var board := _board() if _slicer and go != Vector3.ZERO else null
+	if board == null:
+		return
+	var n := _blade.cross(Vector3.UP)
+	var was := _point
+	var q := board.global_transform.affine_inverse() * (_point + go)
+	q.x = clampf(q.x, -board.card.tray.x, board.card.tray.x)
+	q.z = clampf(q.z, -board.card.tray.z, board.card.tray.z)
+	_point = board.global_transform * q
+	for o in _around():
+		var c := (o.global_transform * o.heart()).dot(n)
+		if (c - was.dot(n)) * (c - _point.dot(n)) < 0.0 and o.cuts == 0 and o.root == o.id and not o in _pile:
+			var over := o.span(_blade)
+			var b := _point.dot(_blade)
+			if over.y > b - heelward - 0.03 and over.x < b + tipward + 0.03:
+				_passed[o.id] = true
 
 
 func _run(dt: float) -> void:

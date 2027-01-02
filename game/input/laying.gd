@@ -82,11 +82,17 @@ func frame(dt: float) -> void:
 			_next = _t + maxf(EVERY, (Time.get_ticks_usec() - was) * 1e-6 * COSTS)
 	if f.state == FlatHands.PUTTING and _mark and _mark.visible and _it == int(_for.get("of", 0)):      # on its way there
 		_show(1.0 - smoothstep(f._long * 0.4, f._long, f._t), dt)
-	elif shown and f._place_ok:
+	elif shown and f._place_ok and not _in_a_pot():
 		_draw(it)
 		_show(move_toward(_mark.clear, 1.0, dt * 9.0), dt)
 	elif _mark:
 		_show(move_toward(_mark.clear, 0.0, dt * 9.0), dt, false)
+
+
+## back into the pot it hung in, like a ladle: a line in there is only seen through the iron, as if it lay in the flames
+func _in_a_pot() -> bool:
+	var at := f._place.origin
+	return f.cook.kitchen.of("cauldron").any(func(v: Item) -> bool: return Vector2(at.x - v.global_position.x, at.z - v.global_position.z).length() < v.round_part() and at.y < f.cook.kitchen.rim_of(v))
 
 
 ## The button is pressed and the line is there: that is where it goes. The head moves a little while one presses, and the next free place may be another one

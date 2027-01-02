@@ -7,17 +7,17 @@ cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 100 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 ONE="on roll_board .2; wait .1; click; wait 1.2; on roll_board .2; click; wait 1.2; on roll_board .2; click; wait 1.5; on roll_board .2; click; wait 1.4"
-play "start; pour wide_pot sour_red 600 20; until 2; wait 1; tgo 0.16 -0.72; $ONE; $ONE; $ONE; $ONE; see; tgo 0.70 -0.80; until 3; wait 7; meals; wait 1" a &
+play "start; pour wide_pot sour_red 600 20; until 2; wait 1; tgo 0.16 -0.81; $ONE; $ONE; $ONE; $ONE; see; tgo 0.85 -0.89; until 3; wait 7; meals; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -0.20 -0.78; ${ONE//.2;/.2 .15 .02 0;}; see; tgo -1.16 -0.75; door; wait .2; see; down; drag 0 -.25 .5; up; wait .3; tgo -0.50 -0.75; on scoop .3; click; wait .8; on rice_sack .3 0 .24 0; click; wait 1.4; wait 9; tgo 0.0 -0.74; on wash_bowl .3; wait .2; see; click; wait 2.8; see; until 3; wait 7; meals; wait 1" b &
+play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -0.20 -0.87; ${ONE//.2;/.2 .15 .02 0;}; see; tgo -1.49 -0.84; door; wait .2; see; down; drag 0 -.25 .5; up; wait .3; tgo -0.73 -0.84; on scoop .3; click; wait .8; on rice_sack .3 0 .24 0; click; wait 1.4; wait 9; tgo 0.08 -0.83; on wash_bowl .3; wait .2; see; click; wait 2.8; see; until 3; wait 7; meals; wait 1" b &
 sleep 0.5
 play "wait 29; join 127.0.0.1; until 3; wait 7; meals; wait 1" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T"/?; grep -H "^SEE" "$T"/?
 for n in a b c; do mv "$T/$n" "$T/${n}1"; done
-play "start; off cloth_lid; off pot_weight; hearth; pack 34 0.2 1; rest 30; until 2; wait 1; tgo 0.95 -0.75; on big_tray .4; wait .2; click; wait 1; tgo -1.16 -0.62; on wide_pot .4 0 .05 0; wait .2; click; wait 1.1; on wide_pot .3 0 .1 0; wait .2; down; till helped; wait .4; drag 0 -.45 .6; till turned; wait .3; up; wait 1; on wide_pot .3 0 .05 0; wait .3; down; drag 0 -.6 2.2; up; wait 1; see; tgo 0.95 -0.80; to -0.69 .72 -2.87 .3; click; wait 1; see; tgo 0.65 -0.72; on plate#3 .3; click; wait .9; tgo -1.0 -0.68; on big_tray .3 0 .05 0; wait 2; click; wait 2; until 3; wait 5; meals; wait 1" a &
+play "start; off cloth_lid; off pot_weight; hearth; pack 34 0.2 1; rest 30; until 2; wait 1; tgo 1.28 -0.84; on big_tray .4; wait .2; click; wait 1; tgo -1.49 -0.71; on wide_pot .4 0 .05 0; wait .2; click; wait 1.1; on wide_pot .3 0 .1 0; wait .2; down; till helped; wait .4; drag 0 -.45 .6; till turned; wait .3; up; wait 1; on wide_pot .3 0 .05 0; wait .3; down; drag 0 -.6 2.2; up; wait 1; see; tgo 1.28 -0.89; tto 1.35 .72 -.12; click; wait 1; see; tgo 0.79 -0.81; on plate#3 .3; click; wait .9; tgo -1.33 -0.77; on big_tray .3 0 .05 0; wait 2; click; wait 2; until 3; wait 5; meals; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -1.16 0.80; on wide_pot .3 0 .05 0; till gripped; wait .2; see; down; wait .8; see; till turned; till free; wait .3; up; wait 5; tgo 0.60 -0.72; on plate#2 .3; click; wait .9; tgo -1.45 -0.60; wait .5; on big_tray .3 0 .05 0; wait .3; see; click; wait 2; until 3; wait 5; meals; wait 1" b &
+play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -1.49 0.71; on wide_pot .3 0 .05 0; till gripped; wait .2; see; down; wait .8; see; till turned; till free; wait .3; up; wait 5; tgo 0.74 -0.81; on plate#2 .3; click; wait .9; tgo -1.78 -0.69; wait .5; on big_tray .3 0 .05 0; wait .3; see; click; wait 2; until 3; wait 5; meals; wait 1" b &
 sleep 0.5
 play "wait 22; join 127.0.0.1; until 3; wait 5; meals; wait 1" c &
 wait
