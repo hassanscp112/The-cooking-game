@@ -5,6 +5,7 @@ extends Item
 
 const HAND := Vector3(0, -0.045, -0.030)      # where a rope goes through a closed hand
 const ROPE := 0.50               # metres of rope the lump is rolled out to before it is lifted
+const NEST := {count = 30, long = 0.46, grams = 90.0, wide = 5.0}      # dry ones out of a box, flat as ribbons: 1.2 mm thick and 6 wide
 const PALMS := 0.62              # how far apart the hands lie on it, as a share of that
 
 enum { ROLLED, HELD, GIVEN }     # what a cook does with it: it lies under both hands, an end in each, both ends in the left
@@ -38,6 +39,11 @@ var _dressed := []
 
 func _dress() -> void:
 	card = Cards.all[kind]
+	if white():
+		count = NEST.count
+		long = NEST.long
+		grams = NEST.grams
+		wide_ = NEST.wide
 	ShapeMath.add_bodies(card.solid, self)
 	skin = MeshInstance3D.new()                              # nobody sees this one: it only says how big the bundle is
 	var c := CylinderMesh.new()
@@ -52,6 +58,10 @@ func _dress() -> void:
 		a[Mesh.ARRAY_VERTEX][i] += Vector3(0, 0.017, 0)
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	skin.mesh = m
+	if white():                                              # in a basket and in a shop it is a nest of one piece, see Gather.model
+		skin.free()
+		skin = Paint.part(card.file, card.model)
+		skin.material_override = Paint.mat(card.paint, 0.0)
 	skin.layers = 0
 	add_child(skin)
 	_wide = 0.062
@@ -110,6 +120,16 @@ func plump() -> float:
 ## for the cooking: thin ones are done sooner
 func thin() -> float:
 	return thick() * 3.2
+
+
+## those made of rice: dry ones out of a box
+func white() -> bool:
+	return kind == "rice_noodles"
+
+
+## as they come: dry and hard. One carries the whole nest, nothing of it hangs down. Water makes them soft
+func stiff() -> bool:
+	return white() and wet < 0.1 and cooked < 0.1
 
 
 func set_cooked(done: float) -> void:
@@ -185,6 +205,8 @@ func _now(how: String) -> void:
 	strands.bounce = 0.0
 	strands.stiff = 0.10
 	strands.air = 1.1
+	strands.layers = Item.IN_A_POT | 4 if how == "in" else 1      # the coals are under the pot: they made noodles in it yellow
+	_body.layers = strands.layers
 	_how = how
 	_t = 0.0
 
@@ -194,9 +216,9 @@ func _process(dt: float) -> void:
 	_body.visible = on != 0 and _how == "in" and count > 20 and _t > 0.35
 	if puller:
 		_between(dt)
-	elif holders:
+	elif holders and not stiff():
 		_hang(dt)
-	elif on == 0:
+	elif on == 0 or stiff() and holders:
 		_rest(dt)
 	else:
 		var it := kitchen.thing(on)
@@ -360,7 +382,7 @@ func _rest(dt: float) -> void:
 		_now("lies")
 		strands.widen(count)
 	strands.global_transform = drawn()
-	strands.shadow_on(drawn().origin.y)
+	strands.shadow_on(drawn().origin.y if holders.is_empty() else -INF)
 	if _t < 1.2:
 		strands.long = long
 		strands.lie(dt, _nest(), 0.002, _high(), 0.0, lerpf(6.0, 14.0, _t))
@@ -369,7 +391,7 @@ func _rest(dt: float) -> void:
 
 ## how far out it lies, and how high: by how much dough there is
 func _nest() -> Vector2:
-	return Vector2.ONE * clampf(0.074 * pow(grams / 150.0, 0.36), 0.05, 0.13)
+	return Vector2.ONE * clampf(0.074 * pow(grams / 150.0, 0.36), 0.05, 0.13) * (1.0 if not stiff() else 0.92)
 
 
 func _high() -> float:
@@ -559,15 +581,21 @@ func _look() -> void:
 	var raw := Color(0.80, 0.70, 0.52)
 	var done := Color(0.90, 0.70, 0.36)
 	var mush := Color(0.80, 0.70, 0.50)
+	if white():
+		raw = Color(0.77, 0.77, 0.73)
+		done = Color(0.78, 0.775, 0.745)
+		mush = Color(0.74, 0.73, 0.69)
 	var c := raw.lerp(done, smoothstep(0.1, 1.0, cooked)).lerp(mush, smoothstep(1.2, 2.0, cooked))
 	strands.tell("colour", c)
+	strands.tell("pale", 1.0 if white() else 0.0)
 	strands.tell("brown", brown if nested else Vector2.ONE * (brown.x + brown.y) * 0.5)
 	(_body.material_override as ShaderMaterial).set_shader_parameter("colour", c)
 	(_body.material_override as ShaderMaterial).set_shader_parameter("fine", maxf(plump(), 0.0022))
+	(_body.material_override as ShaderMaterial).set_shader_parameter("pale", 1.0 if white() else 0.0)
 	strands.tell("clear", smoothstep(0.2, 1.0, cooked) * (1.0 - smoothstep(0.1, 0.5, (brown.x + brown.y) * 0.5)))
 	strands.tell("lit", 0.35 if skin.material_overlay else 0.0)
 
 
 ## how far it hangs down from the hand
 func drops() -> float:
-	return 0.20
+	return 0.20 if not stiff() else 0.02

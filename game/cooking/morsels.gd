@@ -287,7 +287,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 		if fire <= 0.0 and was <= 0.0:
 			continue
 		var b: Brew = soups.brews[v.id]
-		if b.amount() - b.parts.get("oil", 0.0) - b.parts.get("dihn", 0.0) - b.parts.get("tail_fat", 0.0) > THIN:
+		if b.amount() - b.grease() - b.parts.get("tail_fat", 0.0) > THIN:
 			_iron[v.id] = minf(was, 0.30)                    # no hotter than boiling
 			continue
 		out[v.id] = true

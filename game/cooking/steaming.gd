@@ -19,7 +19,7 @@ static func pots(soups: Liquids) -> Array:
 		if not is_instance_valid(v) or not soups.brews.has(v.id) or v.card.get("dips", false) or v.global_basis.y.y < 0.9:
 			continue
 		var b: Brew = soups.brews[v.id]
-		if b.heat < 80.0 or b.liquid() - b.parts.get("oil", 0.0) - b.parts.get("dihn", 0.0) < WATER:
+		if b.heat < 80.0 or b.liquid() - b.grease() < WATER:
 			continue
 		var h := Hollow.of(v)
 		var s := smoothstep(84.0, 98.0, b.heat) * (0.25 + 0.75 * soups.boils(v))

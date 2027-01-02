@@ -28,6 +28,7 @@ class_name Places
 const TABLES := {
 	end_right = [Vector2(-5.10, -0.50), -90.0 * PI / 180.0],                         # the pantry
 	meats = [Vector2(-5.20, 2.76), -76.0 * PI / 180.0, Vector2(0.900, 0.430), "end_right"],       # the butcher's stall, the pantry's neighbour: three steps of stone with fifteen crates, see meats/
+	far = [Vector2(5.30, 3.10), 76.0 * PI / 180.0, Vector2(0.900, 0.430)],       # the stall with what comes from far away, across from the butcher's: three steps of bamboo, see east/
 	back_right = [Vector2(-5.19, -4.66), -90.0 * PI / 180.0, Vector2(1.050, 0.450)], # rice and dolma, with the clay stove at its outer end. 2.10 x 0.90 m (Hassan: "make the dolma place bigger", what one took off it was hard to put back)
 	stoves = [Vector2(-5.00, -8.90), -106.0 * PI / 180.0, Vector2(1.050, 0.360)],    # the second pot, pan and burger iron, each on its coals. 2.10 m long
 	cutting = [Vector2(5.10, -1.85), 90.0 * PI / 180.0, Vector2(0.900, 0.360)],      # more knives, a second board, the trays. 1.80 m long

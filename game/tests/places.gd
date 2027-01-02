@@ -123,7 +123,7 @@ func _ready() -> void:
 		for t in tables.slice(1):
 			var from := Vector2(x, -1.1)
 			var m := _way(from, Places.stand(t.spot), step)
-			_says(m < from.distance_to(Places.stand(t.spot)) * (1.22 if t.spot == "meats" else 1.15) + 0.1 and m < 10.8, "from the counter at x %.1f straight to %s: %.1f m, as the crow flies %.1f" % [x, t.spot, m, from.distance_to(Places.stand(t.spot))])
+			_says(m < from.distance_to(Places.stand(t.spot)) * (1.22 if t.spot in ["meats", "far"] else 1.15) + 0.1 and m < 10.8, "from the counter at x %.1f straight to %s: %.1f m, as the crow flies %.1f" % [x, t.spot, m, from.distance_to(Places.stand(t.spot))])
 	# what the cook sees: from every place at the counter to every seat and the fire
 	var hides := {}
 	for x: float in [-1.4, -0.7, 0.0, 0.5, 1.1]:

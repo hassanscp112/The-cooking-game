@@ -319,6 +319,8 @@ func d_chow_mein() -> void:
 	await fry(30, true, 0.7)
 	await say(pan(), "chow_mein_2")
 	var to := clean_one("noodle_bowl")
+	on_._drop(to, _board() + Vector3(0.0, 0.03, 0.0))
+	await wait(0.6)
 	await use(pan(), to)
 	print("      left x1 ", on_._in(pan()) if on_.has_method("_in") else main.kitchen.riders(pan()))
 	await let()
@@ -438,6 +440,8 @@ func t_tip_noodles() -> void:
 	on_._drop(n, pan().global_position + Vector3.UP * 0.1)
 	await wait(1.5)
 	var to := clean_one("noodle_bowl")
+	on_._drop(to, _board() + Vector3(0.0, 0.03, 0.0))
+	await wait(0.6)
 	var k := main.kitchen
 	k.left.connect(func(o: Item, from: Item, into: Item) -> void: print("   LEFT %s out of %s into %s, mine %s" % [o.kind, from.kind if from else "-", into.kind if into else "-", o.mine()]))
 	var t: Tumble = _fry().pans[pan().id]
@@ -1884,6 +1888,8 @@ func d_noodle_soup() -> void:
 	await put("meat", "sliced", 5)
 	await fry(16, true, 0.75)
 	var to := clean_one("noodle_bowl")
+	on_._drop(to, _board() + Vector3(0.0, 0.03, 0.0))
+	await wait(0.6)
 	var n := Noodles.make(main.kitchen, Transform3D(Basis(), to.global_position + Vector3.UP * 0.2), {grams = 180.0})
 	n.set_cooked(1.0)
 	on_.all.tell(n, {done = 1.0, how = "pot"})
@@ -1993,3 +1999,237 @@ func d_fish_and_chips() -> void:
 	on_._drop(l[0], to.global_position + Vector3(-0.05, 0.07, 0.02))
 	await wait(0.6)
 	await say(to, "fish_and_chips_0")
+
+
+# ---------------------------------------------------------------- with what stands on the stall from far away, see east/
+
+func nests(v: Item, n := 1) -> void:
+	for i in n:
+		on_._drop(main.kitchen.make("rice_noodles", main.kitchen.new_id(), Transform3D(Basis(), v.global_position + Vector3.UP * 0.2)), v.global_position + Vector3.UP * (0.12 + 0.05 * i))
+		await wait(0.5)
+	await wait(0.6)
+
+
+## China: cabbage torn in the pan with garlic and ginger, a little sesame oil at the end
+func d_cabbage_fry() -> void:
+	heat(0.8)
+	oil(18)
+	await put("garlic", "sliced", 3)
+	await put("ginger", "sliced", 4)
+	await fry(5, true, 0.6)
+	await put("cabbage", "sliced", 6)
+	await say(pan(), "cabbage_fry_0")
+	await fry(14, true, 0.8)
+	salt(pan(), 1.6)
+	soups().fill(pan(), {sesame_oil = 4.0}, 20.0)
+	await say(pan(), "cabbage_fry_1")
+	var to := await plate()
+	await use(pan(), to)
+	await let()
+	await say(to, "cabbage_fry_2")
+	var b: Brew = soups().brews[to.id]
+	print("      plate x1 brew %s cloud %.2f colour %s, %.0f ml" % [b.everything(), b.cloud(), b.colour(), b.amount()])
+	for w in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+		if w.is_visible_in_tree() and w.global_position.distance_to(to.global_position) < 0.04 and w.mesh:
+			print("      over x1 %s %s" % [w.get_path(), (w.material_override.shader.resource_path if w.material_override is ShaderMaterial else "")])
+
+
+## China: mapo tofu. Mince, chili, garlic, ginger, Sichuan pepper, broth bound with flour, and tofu that must not break
+func d_mapo_tofu() -> void:
+	heat(0.75)
+	oil(20)
+	await put("lamb", "chopped", 4)
+	await fry(18, true, 0.75)
+	await put("garlic", "chopped", 4)
+	await put("ginger", "chopped", 5)
+	await put("chili", "chopped", 7)
+	await fry(6, true, 0.55)
+	var b := clean_one("bowl")
+	soups().fill(b, {"broth": 220.0, "flour": 10.0, "~salt": 6.0, "~sichuan_pepper": 1.2}, 20.0)
+	await use(b, pan())
+	await let()
+	await put("tofu", "cubes", 6)
+	await say(pan(), "mapo_tofu_0")
+	await fry(20, true, 0.6)
+	await say(pan(), "mapo_tofu_1")
+	var to := await plate()
+	await rice(to, 80)
+	await use(pan(), to)
+	await let()
+	await say(to, "mapo_tofu_2")
+
+
+## tofu alone in hot oil: a golden skin, white inside
+func d_fried_tofu() -> void:
+	heat(0.8)
+	oil(30)
+	var some := await put("tofu", "sliced", 3)
+	await fry(12, false, 0.8)
+	turn_over(some)
+	await wait(1.0)
+	await say(pan(), "fried_tofu_0")
+	await fry(9, false, 0.8)
+	salt(pan(), 1.0)
+	var to := await plate()
+	await use(pan(), to)
+	await let()
+	await say(to, "fried_tofu_1")
+
+
+## Vietnam: a broth of bones with star anise, ginger and onion, rice noodles, beef, herbs
+func d_pho() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"broth": 1300.0, "~salt": 11.0}, 97.0)
+	await put("star_anise", "whole", 1, v)
+	await put("star_anise", "whole", 1, v)
+	await put("ginger", "sliced", 4, v)
+	await put("onion", "sliced", 3, v)
+	await simmer(30)
+	await nests(v, 1)
+	await say(v, "pho_0")
+	await simmer(9)
+	await say(v, "pho_1")
+	var n: NoodleBundle = Noodles.at(main.kitchen).in_it(v)
+	print("      noodles x1 cooked %.2f count %d grams %.0f kind %s" % [n.cooked, n.count, n.grams, n.kind])
+	var to := clean_one("noodle_bowl")
+	on_._drop(to, _board() + Vector3(0.0, 0.03, 0.0))
+	await wait(0.6)
+	Noodles.at(main.kitchen).say("into", [n.id, to.id])
+	await wait(1.0)
+	var l := thing("ladle")
+	for i in 2:
+		soups()._pass(v.id, l.id, soups().brews[v.id].take(190.0), 90.0)
+		await use(l, to)
+		await let()
+	heat(0.75)
+	oil(8)
+	await put("meat", "sliced", 4)
+	await fry(12, true, 0.75)
+	await say(to, "pho_2")
+	about(pan())
+	await use(pan(), to)
+	await let()
+	about(to)
+	await use(thing("scallions"), to)
+	await let()
+	await put("mint", "chopped", 5, to)
+	await say(to, "pho_3")
+
+
+## south China, Thailand: soft rice noodles fried with egg, shrimp and cabbage
+func d_rice_noodles() -> void:
+	heat(0.8)
+	oil(22)
+	await put("garlic", "sliced", 2)
+	await put("shrimp", "whole", 4)
+	await fry(12, true, 0.75)
+	await put("cabbage", "sliced", 3)
+	await fry(6, true, 0.8)
+	var n: NoodleBundle = main.kitchen.make("rice_noodles", main.kitchen.new_id(), Transform3D(Basis(), pan().global_position + Vector3.UP * 0.2))
+	n.set_cooked(0.9)
+	n.wet = 1.0
+	on_.all.tell(n, {done = 0.9, how = "pot"})
+	on_._drop(n, pan().global_position + Vector3.UP * 0.1)
+	await wait(1.5)
+	await say(pan(), "rice_noodles_0")
+	await eggs(pan(), 1)
+	await fry(24, true, 0.75)
+	salt(pan(), 2.0)
+	soups().fill(pan(), {sesame_oil = 3.0}, 20.0)
+	await say(pan(), "rice_noodles_1")
+	var to := await plate()
+	await use(pan(), to)
+	await let()
+	await say(to, "rice_noodles_2")
+
+
+## China: beef that stood on the fire for long, with star anise, ginger and a little sugar
+func d_red_beef() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"broth": 700.0, "~salt": 6.5, "~sweet": 8.0}, 96.0)
+	await put("beef_shank", "cubes", 4, v)
+	await put("star_anise", "whole", 1, v)
+	await put("star_anise", "whole", 1, v)
+	await put("ginger", "sliced", 4, v)
+	await simmer(110)
+	await put("carrot", "sliced", 5, v)
+	await say(v, "red_beef_0")
+	await simmer(50)
+	await say(v, "red_beef_1")
+
+
+## Korea, Japan: a clear soup with soft cabbage and tofu
+func d_tofu_soup() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"broth": 900.0, "~salt": 6.0}, 97.0)
+	await put("cabbage", "sliced", 5, v)
+	await put("mushroom", "sliced", 4, v)
+	await simmer(16)
+	await put("tofu", "cubes", 8, v)
+	await use(thing("scallions"), v)
+	await let()
+	await say(v, "tofu_soup_0")
+	await simmer(8)
+	soups().fill(v, {sesame_oil = 5.0}, 20.0)
+	await say(v, "tofu_soup_1")
+
+
+## dumplings with lamb, cabbage and ginger
+func d_cabbage_dumpling() -> void:
+	var d := await disc()
+	await lay_on(d, bit("lamb", 8.0) + bit("cabbage", 6.0) + bit("ginger", 1.5))
+	await close(d, "cabbage_dumpling_0")
+	var o := await shut(d, Vector2(0, 1), "cabbage_dumpling")
+	if o == null:
+		return
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"water": 1400.0, "~salt": 10.0}, 99.0)
+	on_._drop(o, v.global_position + Vector3.UP * 0.25)
+	await boil(70)
+	await say(v, "cabbage_dumpling_2")
+	await halved(o, "cabbage_dumpling_3")
+
+
+## cold: cucumber beaten and dressed with sesame oil, garlic, chili and Sichuan pepper
+func d_cucumber_salad() -> void:
+	var v := clean_one("bowl")
+	await put("cucumber", "chopped", 7, v)
+	await put("garlic", "chopped", 3, v)
+	await put("chili", "chopped", 3, v)
+	soups().fill(v, {sesame_oil = 8.0, lemon_juice = 5.0}, 15.0)
+	salt(v, 1.0)
+	soups().season(v, {"~sichuan_pepper": 0.3})
+	await wait(0.8)
+	await say(v, "cucumber_salad_0")
+
+
+## fish steamed with ginger and spring onion, hot sesame oil over it
+func d_ginger_fish() -> void:
+	var b := await steamer("dinner_plate")
+	for o in on_.pieces("carp", "sliced", 2) + on_.pieces("ginger", "sliced", 4):
+		on_._drop(o, b.global_position + Vector3(0.03 * randf(), 0.08, 0.03 * randf()))
+		await wait(0.3)
+	soups().brews[on_.pot().id].heat = 99.0
+	for n in 2:
+		await boil(20)
+	await use(thing("scallions"), b)
+	await let()
+	soups().fill(b, {sesame_oil = 8.0}, 120.0)
+	salt(b, 1.0)
+	about(b)
+	await say(b, "ginger_fish_0")
+
+
+## chicken and ginger on sticks over the coals would need hands: here in the pan, with a glaze of honey
+func d_ginger_chicken() -> void:
+	heat(0.75)
+	oil(15)
+	await put("chicken_fillet", "cubes", 6)
+	await fry(34, true, 0.6)
+	await put("ginger", "sliced", 4)
+	await put("garlic", "sliced", 2)
+	await fry(8, true, 0.65)
+	soups().fill(pan(), {honey = 14.0, sesame_oil = 4.0, water = 20.0}, 20.0)
+	salt(pan(), 2.0)
+	await fry(10, true, 0.65)
+	await say(pan(), "ginger_chicken_0")

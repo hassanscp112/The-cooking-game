@@ -2,6 +2,7 @@
    python tools/stations/make.py TILES_DIR            TILES_DIR: the cart's photo tiles, see tools/cart/photo/make_tiles.py
    python tools/stations/make.py TILES_DIR kitchen    the bodies of the big kitchen (kitchen.py) into kitchen.glb and kitchen.png instead
    python tools/stations/make.py TILES_DIR stall      the butcher's stall (meat_stall.py) into game/meats/art/stall.glb and stall.png
+   python tools/stations/make.py TILES_DIR far        the far trader's stall (far_stall.py) into game/east/art/stall.glb and stall.png
    python tools/stations/make.py TILES_DIR bench      the bakers' long bench and its step (bakers_bench.py) into game/pizza/art/bench.glb and bench.png
 Writes game/stations/stations.glb (one shape per station), stations.png (one picture for all of them) and ground.png (what lies on
 the ground round them). Shapes: shapes.py. The paint is the cart's own and photo scans; what depends on the place (flour, soot, mud,
@@ -21,17 +22,20 @@ from scipy import ndimage
 import bake
 import scene as S
 import bakers_bench
+import far_stall
 import kitchen
 import meat_stall
 import shapes
 import shop
 
 OUT = os.path.join(HERE, '..', '..', 'game', 'stations')
-NEW = any(w in sys.argv for w in ('kitchen', 'stall', 'bench'))            # another picture, for what came later
-SET = meat_stall if 'stall' in sys.argv else bakers_bench if 'bench' in sys.argv else kitchen if NEW else shapes
-FILE, FIRST, RES = ('stall', 8, 768) if SET is meat_stall else ('bench', 9, 1152) if SET is bakers_bench else ('kitchen', 5, 1280) if NEW else ('stations', 0, 1664)      # FIRST: `who` goes on counting where the first picture ends
+NEW = any(w in sys.argv for w in ('kitchen', 'stall', 'far', 'bench'))            # another picture, for what came later
+SET = meat_stall if 'stall' in sys.argv else far_stall if 'far' in sys.argv else bakers_bench if 'bench' in sys.argv else kitchen if NEW else shapes
+FILE, FIRST, RES = ('stall', 8, 768) if SET is meat_stall else ('stall', 11, 768) if SET is far_stall else ('bench', 9, 1152) if SET is bakers_bench else ('kitchen', 5, 1280) if NEW else ('stations', 0, 1664)      # FIRST: `who` goes on counting where the first picture ends
 if SET is meat_stall:
     OUT = os.path.join(HERE, '..', '..', 'game', 'meats', 'art')
+if SET is far_stall:
+    OUT = os.path.join(HERE, '..', '..', 'game', 'east', 'art')
 if SET is bakers_bench:
     OUT = os.path.join(HERE, '..', '..', 'game', 'pizza', 'art')
 TMP = os.environ.get('STATIONS_TMP') or tempfile.mkdtemp()
@@ -465,6 +469,22 @@ def weather(c, X, H, Z, N, who, kind):
     run = noise(U, V * .12, .030, 81) + .5 * b2
     k = ss(.05, .6, run + ss(.60, .86, H) - .55) * (N[..., 1] < .5)
     out = np.where((a & is_('ochre', 'dark'))[..., None], mix(out, out * np.array([.50, .42, .38]), .70 * k), out)
+    # the far trader's stall: canes that were green once and are yellow now, smooth, browner at their feet; mats woven in a small herringbone
+    a = station(12)
+    cane = a & is_('rod')
+    g_ = grey(out) / .16
+    f = mix(np.broadcast_to(hexed('7C6230'), c.shape), hexed('AE8F50'), ss(-.35, .45, b1 + .6 * b2)) * np.clip(.62 + .38 * g_, .55, 1.25)[..., None]
+    f = mix(f, hexed('7F8244'), .35 * ss(.05, .5, noise(U + 2, V, .30, 131)))
+    out = np.where(cane[..., None], mix(f, mud, .8 * ss(.17, .03, foot)), out)
+    mat_ = a & is_('straw')
+    row = np.floor(Z / .011) + np.floor(H / .011) * np.where(np.abs(N[..., 1]) > .6, 0, 1)
+    over = np.sign(np.sin((X + np.where(np.abs(N[..., 0]) > .6, Z, 0)) / .011 * math.pi + row * math.pi * .5))
+    f = hexed('8A6D3C') * (.90 + .10 * over + .10 * b2)[..., None] * (1 + .10 * b3)[..., None]
+    rolled = a & is_('straw') & (H < .34)
+    f = np.where(rolled[..., None], f * .86, f)
+    edge = mat_ & (N[..., 1] > .6) & (np.abs(X) > .872)
+    f = np.where(edge[..., None], hexed('3A2C20') * (1 + .2 * b3)[..., None], f)
+    out = np.where(mat_[..., None], f, out)
     # the joints between the boards one works on
     for n, joints in ((2, (-.098, .107)), (3, tuple(np.cumsum([-shapes.HD + .068, .198, .181, .205, .180]))), (4, (-.242, -.006, .230, .493)), (6, (-.125, .137)), (10, (-.084, .106)), (11, (.458,))):
         flat = station(n) & is_('pale', 'oak') & (N[..., 1] > .8) & (H > .85)
@@ -473,7 +493,7 @@ def weather(c, X, H, Z, N, who, kind):
     # lantern panes: bright low in the middle, brown towards the iron
     glass = is_('horn')
     mid = np.zeros(H.shape)
-    for n in range(1, 12):
+    for n in range(1, 13):
         at = glass & station(n)
         if at.any():
             lo, hi = np.percentile(H[at], 2), np.percentile(H[at], 98)

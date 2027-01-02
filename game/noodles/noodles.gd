@@ -76,7 +76,7 @@ func _physics_process(dt: float) -> void:
 	var step := _look_at
 	_look_at = 0.0
 	for b: NoodleBundle in kitchen.every(NoodleBundle):      # thrown in from afar: they lie in there like those somebody lowered
-		if b.on == 0 and b.mine() and b.puller == 0 and b.holders.is_empty() and not b.inside and not b.shelved and b.linear_velocity.length() < 0.6:
+		if b.on == 0 and b.mine() and b.puller == 0 and b.holders.is_empty() and (not b.inside or b.afloat and not b.inside.card.has("pool")) and not b.shelved and b.linear_velocity.length() < 0.6:      # the soup may have caught them first
 			for v in kitchen.items:
 				if v != b and v.is_vessel() and v.round_part() > 0.055 and v.card.solid[0].has("wall") and kitchen._lies_in(v, b):
 					say("into", [b.id, v.id])
@@ -332,6 +332,9 @@ func _let_go(b: NoodleBundle) -> void:
 ## it slides into a pot or a bowl. What is in there already gets more
 func _into(b: NoodleBundle, v: Item) -> void:
 	_let_go(b)
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups and b.on == 0 and b.afloat:                     # it swam there like a potato until now
+		soups.bits.let_go(b.id)
 	var old := in_it(v)
 	splash(v, clampf(b.grams / 400.0, 0.25, 1.0) * (0.6 if b.wet > 0.0 else 1.0))
 	if old and old != b:
@@ -381,7 +384,7 @@ func _lift(b: NoodleBundle, id: int, s: Item, grams: float, who: int) -> void:
 		b.settle()
 		return
 	var share := grams / b.grams
-	var n: NoodleBundle = kitchen.make("noodles", id, b.global_transform)
+	var n: NoodleBundle = kitchen.make(b.kind, id, b.global_transform)
 	var some := maxi(1, roundi(b.count * share))
 	n.set_boss(who)
 	n.unpack(var_to_bytes([some, b.long, grams, b.salt * share, 0.0, b.wide_, b.cooked, b.wet, 0, s.id, NoodleBundle.HELD]))
@@ -445,7 +448,7 @@ func keeps(on: Item, what: String) -> bool:
 
 func eats(thing: Item) -> Dictionary:
 	var b := thing as NoodleBundle if thing is NoodleBundle else in_it(thing)
-	if b == null or b != thing and thing.round_part() > Toppings.WIDEST and not Plates.is_one(thing):
+	if b == null:
 		return {}
 	var all := Morsels.at(kitchen)
 	var own := all.bite(b)
@@ -453,7 +456,7 @@ func eats(thing: Item) -> Dictionary:
 	own.tastes.salt = float(own.tastes.get("salt", 0.0)) + b.salt
 	var bites := [own]
 	var out := {what = "noodles", how = "pan" if own.get("how", "") == "pan" else "pot", bites = bites, chewy = smoothstep(0.55, 0.85, b.cooked) * (1.0 - smoothstep(1.05, 1.5, b.cooked)), pulled = b.count > 1 and b.wide_ < 1.5}
-	if b == thing:
+	if b == thing or thing.round_part() > Toppings.WIDEST and not Plates.is_one(thing):      # in a pot: what else is in there the soup says itself
 		return out
 	for o in toppings.on(thing):
 		bites.append(all.bite(o))

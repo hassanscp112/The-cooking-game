@@ -14,8 +14,8 @@ const CRISP := 0.35
 const KEEPS := 0.5               # seconds: as long a word stands under the dot before anybody looks again
 
 const LIGHT := ["garlic", "chili", "dried_chili", "parsley", "mint", "dill", "thyme", "basil", "scallion", "wild_garlic", "sorrel", "sesame", "lemon", "lemon_juice", "honey", "turmeric", "cumin", "coriander_seed",
-	"cardamom", "cinnamon", "sumac", "black_pepper", "saffron", "saffron_water", "dried_lime", "meat_rub", "tamarind", "pomegranate_molasses", "amba", "truffle", "sugar", "caramel"]
-const NEVER := ["flour", "dough", "starch", "oil", "dihn", "tail_fat", "bone", "glaze", "mush", "old_green", "stewed", "roux", "salt", "sour_red"]      # everybody takes them for granted
+	"ginger", "star_anise", "sichuan_pepper", "cardamom", "cinnamon", "sumac", "black_pepper", "saffron", "saffron_water", "dried_lime", "meat_rub", "tamarind", "pomegranate_molasses", "amba", "truffle", "sugar", "caramel"]
+const NEVER := ["flour", "dough", "starch", "oil", "dihn", "sesame_oil", "tail_fat", "bone", "glaze", "mush", "old_green", "stewed", "roux", "salt", "sour_red"]      # everybody takes them for granted
 const WORDS := {aubergine_flesh = "aubergine", tomato_sauce = "tomato", tomato_paste = "tomato", egg_white = "egg", egg_yolk = "egg", boiled_egg = "egg", soft_egg = "egg", fried_egg = "egg", marinated_beef = "beef", marinated_chicken = "chicken",
 	lemon_juice = "lemon", dried_chili = "chili", beef_shank = "beef", lamb_shank = "lamb", short_ribs = "beef ribs", lamb_ribs = "lamb ribs", brisket = "beef", thick_cream = "cream", sugar_grains = "sugar", coriander_seed = "coriander",
 	penny_bun = "mushroom", oyster_mushroom = "mushroom", chanterelle = "mushroom", patty = "meat", saffron_water = "saffron", melting_cheese = "cheese", mozzarella = "cheese", black_olives = "olives", green_olives = "olives", carp = "fish",
@@ -105,8 +105,12 @@ static func _said(d: Dictionary, most: int) -> String:
 	elif what == "steak":
 		head = _up(main) + " steak" if main and main != "beef" else "Steak"
 	elif what == "noodles" or what == "soup" and "noodles" in also:
-		head = "Noodle soup" if what == "soup" or "soup" in also and d.get("solid", 1.0) < 0.6 else "Fried noodles" if fried else "Noodles"
-		gone = ["noodles"]
+		var of_rice := "rice noodles" in foods and not "noodles" in foods
+		head = "noodle soup" if what == "soup" or "soup" in also and d.get("solid", 1.0) < 0.6 else "noodles"
+		if of_rice:
+			head = "rice " + head
+		head = "Fried " + head if fried and head.ends_with("noodles") else _up(head)
+		gone = ["noodles", "rice noodles"]
 	elif what == "rice":
 		var grain: String = foods.filter(func(f: String) -> bool: return f in ["rice", "bulgur", "lentils", "chickpeas"]).front() if foods.any(func(f: String) -> bool: return f in ["rice", "bulgur", "lentils", "chickpeas"]) else "rice"
 		head = "Fried " + grain if fried else _up(grain)
@@ -121,6 +125,8 @@ static func _said(d: Dictionary, most: int) -> String:
 			return _up(("" if what == "cold" else "warm ") + main + (" juice" if main in PRESSED else ""))
 		if _floury(d) > 0.2 and main in ["", "egg", "cream", "yogurt", "sugar", "honey"] and d.get("raw", 0.0) + float(what == "cold") > 0.5:
 			return "Batter"
+		if main in LIGHT and broth and float(_share(d, main)) < ENOUGH and d.get("taste", {}).get("savoury", 0.0) > 0.5:      # a broth with ginger in it is no ginger soup
+			main = ""
 		if main == "" and broth:
 			var of_ := broth.keys()
 			of_.sort_custom(func(a: String, b: String) -> bool: return broth[a] > broth[b])
@@ -211,6 +217,15 @@ static func _liquid(d: Dictionary) -> Dictionary:
 	return out
 
 
+## how much of all there is that is, under its ordinary name
+static func _share(d: Dictionary, name_: String) -> float:
+	var much := 0.0
+	for k: String in d.get("seen", {}):
+		if not k.begins_with("~") and word(k) == name_:
+			much += float(d.seen[k])
+	return much
+
+
 static func _floury(d: Dictionary) -> float:
 	var seen: Dictionary = d.get("seen", {})
 	var much := 0.0
@@ -270,7 +285,7 @@ static func _and(words: Array, last := " and ") -> String:
 
 
 static func _one(w: String) -> String:
-	return ONE.get(w, w)
+	return "rice noodle" if w == "rice noodles" else ONE.get(w, w)
 
 
 static func _many(w: String) -> String:

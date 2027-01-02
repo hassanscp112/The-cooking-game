@@ -18,7 +18,7 @@ const MOST := 0.38               # so much of the plate, and the plate is called
 const SOME := 0.13               # and so much of it at least has to be of each kind on a mixed board
 const FIRES := ["grill", "coals", "pan", "spit", "oven", "fireside"]
 const TOUGH := ["brisket", "short_ribs", "beef_shank", "lamb_shank", "patty", "cut_patty", "mince", "sausage", "sujuk"]      # these want their time
-const NO_SAUCE := ["water", "broth", "glaze", "oil", "dihn", "starch", "lemon_juice", "burnt", "mush"]
+const NO_SAUCE := ["water", "broth", "glaze", "oil", "dihn", "sesame_oil", "starch", "lemon_juice", "burnt", "mush"]
 
 
 static func is_ribs(kind: String) -> bool:

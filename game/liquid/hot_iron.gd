@@ -23,7 +23,7 @@ func _init(of: Liquids) -> void:
 
 
 static func dry_part(b: Brew) -> float:
-	return b.amount() - float(b.parts.get("oil", 0.0)) - float(b.parts.get("dihn", 0.0))
+	return b.amount() - b.grease()
 
 
 ## how wildly it boils right after somebody poured something in, 0..1

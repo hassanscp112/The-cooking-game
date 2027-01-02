@@ -13,7 +13,7 @@ const BOILS := 0.33
 const SMOKES := 0.80
 const QUICK := 3.0               # hot iron and hot fat are so much quicker than boiling soup
 const DROPS := 0.0075            # so much colder a millilitre of water makes it
-const FAT := ["oil", "dihn"]
+const FAT := Brew.FATS
 const CRUSTS := 8
 const QUICK_TO_BURN := {garlic = 1.9, chili = 1.5}
 const STAYS_BROWN := {patty = 0.4}      # once it has its crust it goes on so much slower: fat and water keep coming up under it. Time enough to lay the press away and find the turner

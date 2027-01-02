@@ -492,7 +492,8 @@ void fragment() {
 			shine = max(shine, 0.75 * nature.x);
 		}
 		if (nature.w > 0.0) {                                // wilted: dark, wet, lying on itself
-			c = mix(c, c * mix(vec3(0.50, 0.66, 0.34), vec3(0.72, 0.82, 0.45), smoothstep(0.1, 0.5, c.g)), nature.w);
+			float white_ = smoothstep(0.30, 0.62, c.b / max(c.g, 0.02)) * smoothstep(0.12, 0.40, c.g);      // the pale part of a cabbage turns glassy, not greener
+			c = mix(c, c * mix(mix(vec3(0.50, 0.66, 0.34), vec3(0.72, 0.82, 0.45), smoothstep(0.1, 0.5, c.g)), vec3(0.74, 0.75, 0.66), white_), nature.w);
 			shine = max(shine, 0.60 * nature.w);
 		}
 		if (UV.x > -0.5 && nature.y > 0.0) {                 // blisters: pale thin skin over nothing, with wrinkles between them
@@ -762,7 +763,7 @@ void fragment() {
 #endif
 #endif
 	if (leafy > 0.0) {                                       // leaves in a soup are so small that half of them is ink line: what is left has to be green
-		c = mix(c, c * vec3(1.9, 2.5, 1.2) + vec3(0.010, 0.030, 0.0), leafy);
+		c = mix(c, mix(c * vec3(1.9, 2.5, 1.2) + vec3(0.010, 0.030, 0.0), c * vec3(1.18, 1.36, 1.00), smoothstep(0.10, 0.26, c.g)), leafy);      // a cabbage is pale enough as it is
 	}
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
 	EMISSION += c * vec3(1.0, 0.84, 0.58) * 0.10 * max(nature.x, 0.0) * (1.0 - smoothstep(0.3, 0.8, dot(brown_from + brown_to, vec3(0.1667))));      // light goes through what is glassy: no dark walls between its rings

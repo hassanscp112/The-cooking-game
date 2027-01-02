@@ -100,7 +100,7 @@ const FIRST := {
 const KINDS := {
 	pan = "pan", frypan = "pan", iron_plate = "pan", skewer = "coals", kebab = "coals", quri = "tea", tea_leaves = "tea", bone = "bones", chicken_bone = "bones", potato = "potato", tomato = "tomato",
 	beetroot = "beetroot", pumpkin = "pumpkin", garlic = "garlic", chili = "chili", dried_chili = "chili", lemon = "lemon", mushroom = "mushroom", lentils = "lentils", rice = "rice", flour = "flour", bread = "bread",
-	cream = "cream", honey = "honey", oil = "oil", dihn = "oil", black_pepper = "pepper", noodles = "noodles", egg = "egg",
+	cream = "cream", honey = "honey", oil = "oil", dihn = "oil", sesame_oil = "oil", black_pepper = "pepper", noodles = "noodles", rice_noodles = "noodles", egg = "egg",
 }
 
 ## thirteen dots by thirteen, in the colours of Savour and a few more. Look at them for crosses before you add one

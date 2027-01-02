@@ -16,6 +16,7 @@ uniform float speck = 0.0;
 uniform float strings = 0.0;                                 // soft long strings in it, burnt aubergine
 uniform vec3 film : source_color = vec3(0.7, 0.5, 0.1);       // what lies on top of it, oil or lemon juice
 uniform float veil = 0.5;                                    // and how much it hides
+uniform float clear_ = 0.0;                                  // 1: nothing but oil on a pale plate. One sees the plate through it
 #include "res://liquid/wet.gdshaderinc"
 varying vec3 at;
 varying mat3 turn;
@@ -144,10 +145,10 @@ void fragment() {
 	float deep_ = dot(up, vec4(0.25)) * 0.001 / (w * 2.0 * reach);
 	c *= clamp(1.0 - 1.15 * deep_ - 0.25 * low, 0.52, 1.20);    // hollows are darker, ridges lighter
 	c *= 1.0 - speck * step(skin(p * 1.7 + 0.37, vec2(1.0, 1.0)), 0.77);
-	c = mix(c, vec3(0.62, 0.52, 0.38), bare);
+	c = mix(c, mix(vec3(0.62, 0.52, 0.38), vec3(0.84, 0.74, 0.56), clear_), bare);
 	float o = max(smoothstep(0.0002, 0.0009, pool), bare);       // the edge of a pool, and what is below it shows through
 	vec3 deep = film * mix(1.0, 0.62, smoothstep(0.001, 0.009, pool));
-	vec3 seen = c * pow(min(film * 1.12, vec3(1.0)), vec3(0.45 + pool * 130.0));          // the deeper, the more gold
+	vec3 seen = c * pow(min(film * 1.12, vec3(1.0)), vec3(mix(0.45 + pool * 130.0, 0.10 + pool * 60.0, clear_ * bare)));          // the deeper, the more gold
 	c = mix(c, mix(seen, deep, clamp(veil * (0.25 + pool * 110.0), 0.0, 0.92)), o);
 	vec3 dx = dFdx(at);
 	vec3 dy = dFdy(at);

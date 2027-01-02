@@ -133,7 +133,7 @@ static func _sum(d: Dictionary) -> float:
 
 ## millilitres of oil, and of everything else, that were worked in
 func oil() -> float:
-	return float(wets.get("oil", 0.0))
+	return Brew.fat_in(wets)
 
 
 func water() -> float:
@@ -1212,10 +1212,10 @@ func _take_pool(x: float, z: float, r: float, much: float) -> void:
 		var part := float(over[k]) * ml / there
 		_more(over, {k: -part})
 		_more(wets, {k: part})
-		if k == "oil" and float(fine.get("garlic", 0.0)) > 0.35 * _sum(fine):
-			split = minf(1.0, split + part / had * 2.4 * smoothstep(0.13, 0.42, float(over.get("oil", 0.0)) / had))      # how much stands on it at once is what counts
+		if k in Brew.FATS and float(fine.get("garlic", 0.0)) > 0.35 * _sum(fine):
+			split = minf(1.0, split + part / had * 2.4 * smoothstep(0.13, 0.42, Brew.fat_in(over) / had))      # how much stands on it at once is what counts
 			_tone(Color("cdbd82") if split > 0.35 else Color("f1ecdc"), part / had * 1.6)
-		elif k != "oil":
+		elif k not in Brew.FATS:
 			split = maxf(0.0, split - part / had * 1.5)      # a little lemon juice brings a parted sauce together again
 			if float(fine.get("tahini", 0.0)) > 0.4 * _sum(fine):
 				_tone(Color("ece3cf"), part / had * 1.1)
@@ -1590,9 +1590,10 @@ func _show() -> void:
 			_mat.set_shader_parameter("strings", _strings())
 			if over:
 				var b := Brew.new(over)
-				var oily := float(over.get("oil", 0.0)) / maxf(_sum(over), 0.001)       # green gold, and one sees the food through it
+				var oily := Brew.fat_in(over) / maxf(_sum(over), 0.001)       # green gold, and one sees the food through it
 				_mat.set_shader_parameter("film", b.colour().lerp(Color(0.80, 0.60, 0.11), oily))
 				_mat.set_shader_parameter("veil", lerpf(0.35 + 0.65 * b.cloud(), 0.34, oily))
+				_mat.set_shader_parameter("clear_", smoothstep(0.6, 0.95, oily) if _brim <= 0.05 else 0.0)
 			_mat.set_shader_parameter("coarse", clampf(1.0 - mill + (0.5 if raw else 0.0) + 0.75 * stiff + 0.6 * split, 0.0, 1.0))
 			_mat.set_shader_parameter("greasy", clampf((oil() + _oil_of()) / maxf(_sum(fine), 1.0) * 2.0 * (1.0 - stiff) * (1.0 - 0.7 * whipped()), 0.0, 1.0))
 	if _dyed and visible:

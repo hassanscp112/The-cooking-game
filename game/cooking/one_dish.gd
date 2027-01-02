@@ -4,6 +4,7 @@ class_name OneDish
 ## there is most of, and what else is true of it stands in `also` ("rice", and fried, too). See Dish.of()
 
 const OWN := ["dolma", "tea", "pizza", "burger", "kebab", "shawarma", "wrap", "bread", "masgouf"]      # made by hand as one thing: it stays that, whatever lies beside it
+const FRIES := 90.0              # degrees: cooler fat is a dressing
 const NOODLES := 0.16            # of the weight: from here on one calls it after them
 const RICES := ["rice", "bulgur"]
 const RICE := 0.28               # and after rice, bulgur, lentils
@@ -77,7 +78,7 @@ static func of(kitchen: Kitchen, thing: Item, seen := {}) -> Dictionary:
 	if not out.has("brew") and soups and not thing.card.has("pool"):      # what stands in a frying pan the pan has told already
 		var b: Brew = soups.brews.get(thing.id)
 		if b and not b.empty():
-			if out.bites and in_oil(b):
+			if out.bites and in_oil(b) and (b.heat > FRIES or out.bites.any(func(o: Dictionary) -> bool: return o.how == "pan")):      # oil over a salad fries nothing
 				out.merge({what = "fried", how = "pan"})
 			elif b.amount() <= A_LITTLE and (out.bites or sides):
 				out.brew = lean(b)
@@ -177,7 +178,7 @@ static func _name(said: Dictionary, was: String, glass := false) -> void:
 	for o: Dictionary in said.bites:
 		var g: float = o.grams + Brew.amount_of(o.soaked)
 		all += g
-		if o.kind == "noodles":
+		if o.kind in Larder.NOODLES:
 			part.noodles += g
 		elif Grain.ALL.has(o.kind) and float(Grain.ALL[o.kind].drinks) > 0.3 and o.kind != "flour" and o.how != "" and float(o.fine) < 0.5:      # a salad with bulgur and a paste of chickpeas are neither
 			if o.kind in RICES:

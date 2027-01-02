@@ -30,7 +30,7 @@ const SLOW := 0.045
 const AGAIN := 75.0              # seconds until the same thing is said again
 const TIMES := 3                 # and so often in all, as long as the game runs
 const BLADES := ["knife", "cleaver", "long_knife"]
-const VEGETABLES := ["carrot", "onion", "potato", "pumpkin", "mushroom", "zucchini", "pepper", "beetroot", "tomato", "garlic"]
+const VEGETABLES := ["carrot", "onion", "potato", "pumpkin", "mushroom", "zucchini", "pepper", "beetroot", "tomato", "garlic", "cabbage"]
 
 var kitchen: Kitchen
 var sheet := {}
@@ -326,7 +326,7 @@ static func _cut(o: Item) -> bool:
 static func _food_in(d: Dictionary) -> float:
 	var all := 0.0
 	for k: String in d.get("kinds", {}):
-		if k not in ["water", "broth", "oil", "glaze", "salt"]:
+		if k not in ["water", "broth", "oil", "sesame_oil", "glaze", "salt"]:
 			all += float(d.kinds[k])
 	return all
 

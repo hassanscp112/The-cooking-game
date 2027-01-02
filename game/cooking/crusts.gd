@@ -17,7 +17,7 @@ const OFF := 6.0                 # seconds until it has come off in hot water
 const BAKES := 9.0               # seconds until it is firm where it is hot
 const DRINKS := 0.45             # grams of fat in a gram of it
 ## how thick a layer of it stays where it ran off: millilitres on a square centimetre
-const CLINGS := {egg_white = 0.018, egg_yolk = 0.024, yogurt = 0.050, cream = 0.012, thick_cream = 0.045, honey = 0.035, tahini = 0.050, oil = 0.005, dihn = 0.005, water = 0.003, broth = 0.004,
+const CLINGS := {egg_white = 0.018, egg_yolk = 0.024, yogurt = 0.050, cream = 0.012, thick_cream = 0.045, honey = 0.035, tahini = 0.050, oil = 0.005, dihn = 0.005, sesame_oil = 0.005, water = 0.003, broth = 0.004,
 		tomato_sauce = 0.030, caramel = 0.045, sugar_grains = 0.03, roux = 0.10, flour = 0.20}
 const WORTH := 0.008             # thinner than this it is only wet
 const ROUGH := {flour = 0.30, bread = 1.0, flatbread = 1.0, sesame = 0.80, walnut = 1.0, rice = 0.9, bulgur = 0.95, lentils = 0.9, peas = 0.9, chickpeas = 1.0, sugar_grains = 0.5}
@@ -347,7 +347,7 @@ func thirst(it: Item, dt: float) -> float:
 	var m := all.of(it)
 	if m.crust.is_empty() or m.crust_set < 0.2:
 		return 0.0
-	return clampf(grams(m.crust) * DRINKS - float(m.soaked.get("oil", 0.0)) - float(m.soaked.get("dihn", 0.0)), 0.0, grams(m.crust) * DRINKS * dt / 12.0)
+	return clampf(grams(m.crust) * DRINKS - Brew.fat_in(m.soaked), 0.0, grams(m.crust) * DRINKS * dt / 12.0)
 
 
 # ---------------------------------------------------------------- how it looks

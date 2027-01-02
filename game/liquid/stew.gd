@@ -141,7 +141,7 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 static func _from(mix: Dictionary) -> Dictionary:
 	var out := {}
 	for k: String in mix:
-		if k in ["egg_white", "egg_yolk", "flour", "bread", "salt", "water", "oil"]:
+		if k in ["egg_white", "egg_yolk", "flour", "bread", "salt", "water", "oil", "sesame_oil"]:
 			continue
 		var j := Broths.juice(k)
 		out[j] = float(out.get(j, 0.0)) + float(mix[k])

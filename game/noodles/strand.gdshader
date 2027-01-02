@@ -19,6 +19,7 @@ uniform float gone = 0.0;              // eaten from the ends
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_enable;      // what dough looks like, for the thick ones
 uniform float long_ = 1.0;             // metres
+uniform float pale = 0.0;              // 1: made of rice, white and smooth, no dough
 uniform float rolled = 0.0;            // how far it has been rolled over, radians
 
 varying vec3 side_;
@@ -86,7 +87,7 @@ void fragment() {
 	if (fat > 0.0) {                                          // thick enough to see that it is dough
 		vec4 p = texture(skin, vec2(run * long_, (asin(clamp(x, -1.0, 1.0)) + rolled) * max(stout, 0.004)) / 0.24 + seed);
 		vec3 b = dough_skin(p, 0.85, 0.25 + 0.60 * flour, smoothstep(0.0, 0.6, n.y));
-		c = mix(c, b * (1.0 - 0.18 * bulge), fat);
+		c = mix(c, mix(b * (1.0 - 0.18 * bulge), c * (0.90 + 0.20 * smoothstep(0.2, 0.8, p.r)), pale), fat);
 	}
 	c *= mix(0.40, 1.0, shade);
 	float rim = (1.0 - abs(across)) * stout / max(thick * 0.5, 0.0001) * wide_px * 0.5;       // small pixels from its edge

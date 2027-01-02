@@ -27,6 +27,8 @@ const FOODS := {
 	lemon = ["half", Color(0.90, 0.77, 0.22), Color(0.96, 0.90, 0.56)], aubergine = ["coin", Color(0.34, 0.18, 0.32), Color(0.86, 0.80, 0.62)],
 	aubergine_flesh = ["lump", Color(0.66, 0.55, 0.34), Color(0.84, 0.76, 0.54)],
 	zucchini = ["coin", Color(0.40, 0.52, 0.22), Color(0.86, 0.86, 0.60)], cucumber = ["coin", Color(0.32, 0.48, 0.20), Color(0.82, 0.88, 0.62)],
+	ginger = ["coin", Color(0.66, 0.50, 0.28), Color(0.93, 0.82, 0.50)], cabbage = ["leaf", Color(0.64, 0.70, 0.36), Color(0.93, 0.93, 0.78)], tofu = ["dice", Color(0.92, 0.88, 0.76), Color(0.99, 0.97, 0.90)],      # see east/
+	star_anise = ["nut", Color(0.44, 0.24, 0.13), Color(0.66, 0.42, 0.24)], sichuan_pepper = ["heap", Color(0.52, 0.22, 0.14), Color(0.70, 0.40, 0.28)],
 	vine_leaf = ["leaf", Color(0.40, 0.46, 0.18), Color(0.58, 0.62, 0.32)], pomegranate = ["beads", Color(0.70, 0.10, 0.16), Color(0.88, 0.34, 0.34)],
 	chanterelle = ["trumpet", Color(0.90, 0.62, 0.18), Color(0.96, 0.76, 0.38)], penny_bun = ["mushroom", Color(0.50, 0.30, 0.16), Color(0.90, 0.82, 0.64)],
 	oyster_mushroom = ["trumpet", Color(0.70, 0.66, 0.60), Color(0.86, 0.82, 0.74)], truffle = ["lump", Color(0.24, 0.18, 0.15), Color(0.40, 0.32, 0.26)],
@@ -51,12 +53,12 @@ const FOODS := {
 	chickpeas = ["beads", Color(0.86, 0.70, 0.40), Color(0.95, 0.84, 0.58)], flour = ["heap", Color(0.95, 0.92, 0.84), Color(0.99, 0.97, 0.92)],
 	bread = ["slice", Color(0.72, 0.46, 0.22), Color(0.92, 0.78, 0.52)], flatbread = ["round", Color(0.90, 0.74, 0.47), Color(0.64, 0.40, 0.20)],
 	dumpling = ["round", Color(0.90, 0.83, 0.68), Color(0.98, 0.94, 0.84)],
-	dough = ["lump", Color(0.93, 0.84, 0.66), Color(0.98, 0.93, 0.80)], noodles = ["nest", Color(0.93, 0.80, 0.50), Color(0.98, 0.90, 0.68)],
+	dough = ["lump", Color(0.93, 0.84, 0.66), Color(0.98, 0.93, 0.80)], noodles = ["nest", Color(0.93, 0.80, 0.50), Color(0.98, 0.90, 0.68)], rice_noodles = ["nest", Color(0.90, 0.89, 0.84), Color(0.98, 0.97, 0.94)],
 	walnut = ["nut", Color(0.62, 0.43, 0.25), Color(0.80, 0.62, 0.40)], sesame = ["grains", Color(0.92, 0.84, 0.62), Color(0.98, 0.93, 0.78)],
 	cream = ["poured", Color(0.96, 0.92, 0.80), Color.WHITE], yogurt = ["poured", Color(0.95, 0.94, 0.88), Color.WHITE], tahini = ["poured", Color(0.86, 0.73, 0.50), Color(0.95, 0.86, 0.68)],
 	honey = ["poured", Color(0.86, 0.56, 0.12), Color(0.97, 0.80, 0.38)], tamarind = ["poured", Color(0.38, 0.20, 0.12), Color(0.58, 0.36, 0.22)],
 	tomato_paste = ["poured", Color(0.72, 0.16, 0.08), Color(0.90, 0.40, 0.24)], pomegranate_molasses = ["poured", Color(0.40, 0.08, 0.12), Color(0.66, 0.24, 0.24)],
-	dihn = ["poured", Color(0.92, 0.78, 0.34), Color(0.98, 0.90, 0.58)],
+	sesame_oil = ["poured", Color(0.62, 0.36, 0.12), Color(0.82, 0.58, 0.28)], dihn = ["poured", Color(0.92, 0.78, 0.34), Color(0.98, 0.90, 0.58)],
 	sugar = ["dice", Color(0.93, 0.92, 0.88), Color.WHITE], black_pepper = ["heap", Color(0.30, 0.26, 0.23), Color(0.48, 0.42, 0.38)],
 	turmeric = ["heap", Color(0.88, 0.62, 0.10), Color(0.96, 0.78, 0.30)], sumac = ["heap", Color(0.56, 0.14, 0.16), Color(0.72, 0.30, 0.28)],
 	cumin = ["heap", Color(0.60, 0.46, 0.26), Color(0.76, 0.62, 0.40)], coriander_seed = ["grains", Color(0.76, 0.62, 0.38), Color(0.88, 0.78, 0.54)],
@@ -786,7 +788,7 @@ static func _plate(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -
 static func _noodles(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -> void:
 	var m := Vector2(37, 34)
 	_dish(p, m, Vector2(33, 17), CLAY.lightened(0.12))
-	var strand := Color(0.93, 0.80, 0.50).lerp(c, 0.45)
+	var strand := (Color(0.93, 0.80, 0.50) if "rice_noodles" not in foods else Color(0.93, 0.92, 0.86)).lerp(c, 0.45)
 	for i in 15:                                                                                                # a nest of them, each one drawn for itself
 		var t := i / 14.0
 		var at := m + Vector2(p.rng.randf_range(-4, 4), lerpf(2.0, -9.0, t))
@@ -799,7 +801,7 @@ static func _noodles(p: Page, d: Dictionary, c: Color, foods: PackedStringArray)
 			_part(p, n, at + Vector2.from_angle(from + long * k / 14.0) * wide, at + Vector2.from_angle(from + long * (k + 1) / 14.0) * wide, 1.25, strand.darkened(0.10 * (i % 3)))
 	var rest := PackedStringArray()
 	for k in foods:
-		if k not in ["noodles", "flour", "dough"]:
+		if k not in ["noodles", "rice_noodles", "flour", "dough"]:
 			rest.append(k)
 	_scatter(p, _shaped(p, d, rest, m + Vector2(0, -7), Vector2(18, 7), 5.0), d, m + Vector2(0, -7), Vector2(17, 7), 4.0, 6)
 	if d.get("heat", 60.0) > 35.0:

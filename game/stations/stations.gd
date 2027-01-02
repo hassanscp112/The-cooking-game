@@ -44,6 +44,10 @@ const BODY := {
 		solid = [[Vector3(0, 0.70, 0), Vector3(0.93, 0.18, 0.43)], [Vector3(0, 0.945, 0.143), Vector3(0.90, 0.065, 0.287)], [Vector3(0, 1.075, 0.287), Vector3(0.90, 0.065, 0.143)],
 			[Vector3(0, 0.185, 0.03), Vector3(0.80, 0.018, 0.18)], [Vector3(-0.935, 1.47, 0.44), Vector3(0.026, 0.30, 0.03)], [Vector3(0.935, 1.47, 0.44), Vector3(0.026, 0.30, 0.03)], [Vector3(0, 1.786, 0.434), Vector3(0.97, 0.028, 0.033)]],
 		feet = [Rect2(-0.95, -0.44, 1.90, 0.91)]},
+	far = {mesh = "Far", lamp = Vector3(-0.822, 1.660, -0.082), file = "res://east/art/stall",      # three steps of bamboo and straw mats, see east/ and tools/stations/far_stall.py
+		solid = [[Vector3(0, 0.70, 0), Vector3(0.93, 0.18, 0.43)], [Vector3(0, 0.945, 0.143), Vector3(0.90, 0.065, 0.287)], [Vector3(0, 1.075, 0.287), Vector3(0.90, 0.065, 0.143)],
+			[Vector3(0, 0.185, 0.03), Vector3(0.80, 0.018, 0.18)], [Vector3(-0.935, 1.42, 0.44), Vector3(0.026, 0.28, 0.03)], [Vector3(0.935, 1.42, 0.44), Vector3(0.026, 0.28, 0.03)], [Vector3(0, 1.690, 0.434), Vector3(0.97, 0.026, 0.030)]],
+		feet = [Rect2(-0.95, -0.44, 1.90, 0.91)]},
 }
 const POST := Vector3(-0.185, 1.80, -0.085)                  # the bakers' lamp, from the foot of its post
 const COLOUR := Color("ffbd7c")                              # a little yellower than the cart's, or clay and wood look the same
@@ -54,7 +58,7 @@ const AFTER := 0.25                                          # and so long after
 const APART := 0.09                                          # each one so much later than the one before
 const DOTS := Vector2(512, 640)                              # ground.png, 80 dots to the metre
 const PART := Vector2(256, 160)                              # so much of it is one station's, and 3.2 x 2.0 m of ground
-const CELLS := {Stump = Vector2(0, 0), Bench = Vector2(256, 0), Hearth = Vector2(0, 480), Wagon = Vector2(256, 160), Post = Vector2(0, 320), Knives = Vector2(0, 0), Stoves = Vector2(0, 160), Stall = Vector2(0, 0)}
+const CELLS := {Stump = Vector2(0, 0), Bench = Vector2(256, 0), Hearth = Vector2(0, 480), Wagon = Vector2(256, 160), Post = Vector2(0, 320), Knives = Vector2(0, 0), Stoves = Vector2(0, 160), Stall = Vector2(0, 0), Far = Vector2(0, 0)}
 const LONG := {Hearth = Vector2(320, 160)}                   # who needs more of it
 
 var kitchen: Kitchen

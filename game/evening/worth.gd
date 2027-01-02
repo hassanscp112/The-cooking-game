@@ -171,6 +171,10 @@ const WARES := {
 	hen_wing = {shop = "trader", price = 2, lot = 4, meat = true, says = "Four chicken wings"}, venison = {shop = "trader", price = 4, lot = 1, meat = true, says = "A piece of venison"},
 	camel = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of camel"}, pastirma = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of pastirma"},
 	sujuk = {shop = "trader", price = 3, lot = 2, meat = true, says = "Two sujuk"},
+	# what stands on the stall from far away, see east/
+	ginger = {shop = "trader", price = 1, lot = 3, says = "A hand of ginger"}, cabbage = {shop = "trader", price = 1, lot = 1, says = "A Chinese cabbage"}, tofu = {shop = "trader", price = 2, lot = 2, says = "Two blocks of tofu"},
+	rice_noodles = {shop = "trader", price = 2, lot = 4, says = "A pack of rice noodles"}, sesame_oil = {shop = "trader", price = 4, lot = 240.0, says = "A bottle of sesame oil"},
+	star_anise = {shop = "trader", price = 2, lot = 12, says = "A bag of star anise"}, sichuan_pepper = {shop = "trader", price = 2, lot = 60.0, says = "A bag of Sichuan pepper"},
 }
 
 
@@ -250,10 +254,10 @@ static func ware(id: String) -> Dictionary:
 ## Where food runs out: what each way of cooking can't do without, one of every list. Names of foods, of groups (Judge.GROUPS), and of sacks and tins as they are
 ## in WARES. What isn't here can be made of whatever the forest and the pond give for nothing: soup always, and fish over the fire
 const NEEDS := {
-	tea = [["tea_tin"]], bread = [["flour", "dough"]], noodles = [["flour", "dough", "noodles"]], pizza = [["flour", "dough"]], rice = [["rice"]], dolma = [["rice"]],
+	tea = [["tea_tin"]], bread = [["flour", "dough"]], noodles = [["flour", "dough", "noodles", "rice_noodles"]], pizza = [["flour", "dough"]], rice = [["rice"]], dolma = [["rice"]],
 	burger = [["meat"], ["bread", "flour"]], shawarma = [["marinated_beef", "marinated_chicken"]], kebab = [["meat"]], roast = [["meat"]],
-	fried = [["egg", "meat", "fish", "root", "mushroom", "aubergine", "tomato", "pepper", "chickpeas"]], cold = [["cucumber", "tomato", "chickpeas", "yogurt", "tahini", "aubergine", "root", "green"]],
-	grilled = [["meat", "fish", "aubergine", "pepper", "mushroom"]], ribs = [["lamb_ribs", "short_ribs", "lamb_rack"]], steak = [["beef", "venison", "camel"]], barbecue = [["meat"]],
+	fried = [["egg", "meat", "fish", "root", "mushroom", "aubergine", "tomato", "pepper", "chickpeas", "cabbage", "tofu", "rice_noodles"]], cold = [["cucumber", "tomato", "chickpeas", "yogurt", "tahini", "aubergine", "root", "green"]],
+	grilled = [["meat", "fish", "aubergine", "pepper", "mushroom", "tofu"]], ribs = [["lamb_ribs", "short_ribs", "lamb_rack"]], steak = [["beef", "venison", "camel"]], barbecue = [["meat"]],
 }
 
 

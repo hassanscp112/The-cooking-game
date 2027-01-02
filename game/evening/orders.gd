@@ -138,6 +138,7 @@ const GROUPS := {
 	lamb = ["lamb", "lamb_ribs", "lamb_shank"],
 	chicken = ["chicken", "marinated_chicken"],
 	patty = ["patty"],
+	noodles = ["noodles", "rice_noodles"],
 	tea = ["tea", "stewed"],
 }
 ## how a group is drawn and written, when it isn't by its own name
@@ -152,7 +153,7 @@ const FROM := {
 const SWEET := [1.2, 99.0]                # sugar in a glass is gone, one only tastes it
 
 ## What may be in it though nobody has written it down: this is always fine, and this with such a dish
-const ALWAYS := ["water", "broth", "glaze", "mush", "starch", "salt", "sugar", "oil", "dihn", "burnt", "food", "garlic", "flour", "bone", "lemon", "lemon_juice", "old_green", "tahini", "scallion",
+const ALWAYS := ["water", "broth", "glaze", "mush", "starch", "salt", "sugar", "oil", "sesame_oil", "ginger", "star_anise", "sichuan_pepper", "dihn", "burnt", "food", "garlic", "flour", "bone", "lemon", "lemon_juice", "old_green", "tahini", "scallion",
 	"parsley", "mint", "dill", "thyme", "basil", "wild_garlic", "sorrel", "sesame", "black_pepper", "turmeric", "sumac", "cumin", "coriander_seed", "cardamom", "cinnamon", "saffron", "saffron_water", "dried_lime", "dried_chili"]
 const ON_A_BOARD := ["tail_fat", "flatbread", "bread", "pickles", "onion_sumac", "onion", "pepper", "tomato", "meat_rub"]
 const WITH := {

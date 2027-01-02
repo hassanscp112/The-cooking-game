@@ -496,7 +496,18 @@ func folds() -> float:
 
 ## millilitres of clear fat that lie on top of it
 func grease() -> float:
-	return float(parts.get("oil", 0.0)) + float(parts.get("dihn", 0.0))
+	return fat_in(parts)
+
+
+## every clear fat there is, and how much of it is in such a list
+const FATS := ["oil", "dihn", "sesame_oil"]
+
+
+static func fat_in(what: Dictionary) -> float:
+	var ml := 0.0
+	for k: String in FATS:
+		ml += float(what.get(k, 0.0))
+	return ml
 
 
 func empty() -> bool:

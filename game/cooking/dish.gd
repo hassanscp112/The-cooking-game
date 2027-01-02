@@ -225,7 +225,7 @@ static func sum(said: Dictionary) -> Dictionary:
 			warm += own_crust * float(b.heat)
 			crisp += (own_crust + g) * smoothstep(0.10, 0.30, b.crust_brown) * (1.0 - black) * smoothstep(0.02, 0.06, own_crust / maxf(g, 1.0)) * float(b.how != "pot")
 		_more(hows, b.how if b.how else "none", g)
-		if b.kind in ["noodles", "rice", "bulgur", "lentils"]:
+		if b.kind in Larder.NOODLES or b.kind in ["rice", "bulgur", "lentils"]:
 			grain.x += g
 			grain.y += g * float(b.get("tossed", b.how == "pan" and b.brown > TOSSED))
 		var col: Color = Browning.colour(Foods.ALL[b.kind].out if Foods.has(b.kind) else Color(0.6, 0.45, 0.28), b.brown)
@@ -248,7 +248,7 @@ static func sum(said: Dictionary) -> Dictionary:
 		how = _most(hows, "none")
 	var feels := Flavour.feel(tastes, grams)
 	var met := Flavour.together(feels)
-	var friends := kinds.keys().filter(func(k: String) -> bool: return k not in ["water", "broth", "oil"] and kinds[k] >= 0.01).size()
+	var friends := kinds.keys().filter(func(k: String) -> bool: return k not in ["water", "broth", "oil", "sesame_oil"] and kinds[k] >= 0.01).size()
 	var mud := Flavour.muddy(feels) * smoothstep(3.0, 6.0, friends)      # four things that belong together are a dish, however much each of them tastes
 	var out := {
 		what = "boiled" if how == "pot" and brew == null else BY_HOW.get(how, "cold"), how = how, grams = grams, heat = warm / grams, cool = false,

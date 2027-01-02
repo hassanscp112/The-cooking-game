@@ -26,6 +26,7 @@ class_name Larder
 ##
 ## Never in here: pork, alcohol, vinegar, cloves, nutmeg, anything from the sea but fish with scales and shrimp.
 
+const NOODLES := ["noodles", "rice_noodles"]
 const PLAIN := {tastes = {}, raw = {}, over = {}, secs = 0.0, lasts = 2.5, fat = 0.0, wet = 0.0, risky = false, fills = 1.0, soaks = 0.0, gives = 0.6, falls = 0.0, fresh = false, stews = "always", flows = false}
 
 const ALL := {
@@ -47,6 +48,10 @@ const ALL := {
 	aubergine_flesh = {tastes = {savoury = 2.5, smoky = 3.0, sweet = 1.0}, falls = 0.6, secs = 20.0, wet = 75.0, soaks = 30.0, limp = 1.0, mashes = 0.95},
 	zucchini = {tastes = {sweet = 1.5}, falls = 1.4, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0, limp = 0.80, clear = 0.5},
 	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
+	ginger = {tastes = {spicy = 9.0, fragrant = 16.0, sweet = 1.5}, raw = {spicy = 22.0, fragrant = 14.0}, secs = 35.0, lasts = 5.0, wet = 60.0, gives = 0.8, fresh = true, limp = 0.15},
+	cabbage = {tastes = {sweet = 3.0, savoury = 1.0}, raw = {sweet = 1.0, spicy = 0.6}, over = {bitter = 1.0}, secs = 22.0, lasts = 3.5, wet = 85.0, gives = 0.6, fresh = true},
+	star_anise = {tastes = {fragrant = 170.0, sweet = 22.0}, over = {bitter = 30.0}, secs = 60.0, lasts = 8.0, wet = 8.0, gives = 0.85, limp = 0.0},
+	tofu = {tastes = {savoury = 1.5, sweet = 0.4}, secs = 9.0, lasts = 20.0, fat = 5.0, wet = 74.0, fills = 2.0, soaks = 22.0, gives = 0.2, falls = 3.2, fresh = true, stews = "always", limp = 0.10, mashes = 0.80},
 	sujuk = {tastes = {savoury = 9.0, salt = 2.2, spicy = 3.5, fragrant = 3.0}, secs = 70.0, lasts = 3.0, fat = 30.0, wet = 45.0, fills = 2.2, fresh = true, stews = "soup", limp = 0.15, renders = 15.0, curls = 1.0},
 	black_olives = {tastes = {salt = 2.4, savoury = 4.0, bitter = 1.5, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 14.0, wet = 60.0, fresh = true},
 	green_olives = {tastes = {salt = 2.8, sour = 2.0, bitter = 2.0, savoury = 2.0}, secs = 40.0, lasts = 6.0, fat = 12.0, wet = 65.0, fresh = true},
@@ -118,6 +123,7 @@ const ALL := {
 	clump = {tastes = {savoury = 1.0}, secs = 55.0, lasts = 2.6, fat = 6.0, wet = 50.0, fills = 2.2, soaks = 12.0, gives = 0.25, stews = ""},      # a handful of some mix, shaped by hand: what is in it counts, see Clump
 	dumpling = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 30.0, lasts = 2.4, wet = 40.0, fills = 2.6, soaks = 25.0, gives = 0.3, stews = ""},      # what its dough was made of counts, see Dumpling.mix
 	noodles = {tastes = {sweet = 0.4}, raw = {bitter = 0.6}, secs = 35.0, lasts = 1.6, fills = 2.8, soaks = 80.0, stews = ""},
+	rice_noodles = {tastes = {sweet = 0.3}, secs = 32.0, lasts = 2.4, fills = 2.8, soaks = 120.0, stews = ""},      # thin as they are they need a third of it
 	# ---- nuts, seeds
 	walnut = {tastes = {bitter = 3.0, savoury = 2.0, fragrant = 1.0}, secs = 60.0, lasts = 20.0, fat = 62.0, fills = 2.5, gives = 0.4, toasts = 0.6},
 	sesame = {tastes = {fragrant = 4.0, bitter = 1.0}, secs = 30.0, lasts = 10.0, fat = 50.0, fills = 2.0},
@@ -131,6 +137,7 @@ const ALL := {
 	cream = {tastes = {sweet = 1.0}, fat = 26.0, fills = 1.5, wet = 65.0, gives = 1.0, flows = true},
 	yogurt = {tastes = {sour = 4.0}, fat = 5.0, fills = 1.2, wet = 85.0, gives = 1.0, flows = true},
 	oil = {tastes = {fragrant = 0.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
+	sesame_oil = {tastes = {fragrant = 9.0, savoury = 1.0, bitter = 0.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},      # pressed out of roasted seeds
 	dihn = {tastes = {savoury = 1.0, fragrant = 1.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
 	honeycomb = {tastes = {sweet = 40.0, fragrant = 12.0}, secs = 7.0, lasts = 99.0, wet = 10.0, gives = 1.0, fresh = true, limp = 0.5, melts = 0.94, clean = true},      # the wax gives way, and the honey runs out of it
 	honey = {tastes = {sweet = 45.0, fragrant = 3.0}, fills = 1.0, gives = 1.0, flows = true},
@@ -151,6 +158,7 @@ const ALL := {
 	caramel = {tastes = {sweet = 40.0, bitter = 3.0, fragrant = 5.0}, fills = 0.5, gives = 1.0},
 	roux = {tastes = {sweet = 0.3, savoury = 0.4}, fills = 2.5, gives = 1.0},
 	thick_cream = {tastes = {sweet = 1.8, savoury = 0.5}, fat = 45.0, fills = 2.4, gives = 1.0, flows = true},
+	sichuan_pepper = {tastes = {fragrant = 70.0, spicy = 26.0, sour = 5.0}, fills = 0.0, gives = 1.0},      # husks: it hums on the tongue more than it burns
 	black_pepper = {tastes = {spicy = 90.0, fragrant = 40.0}, fills = 0.0, gives = 1.0},
 	turmeric = {tastes = {bitter = 20.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
 	onion_sumac = {tastes = {sour = 6.0, spicy = 2.5, savoury = 2.0, fragrant = 5.0}, wet = 80.0, fills = 0.6, gives = 0.6, fresh = true},      # raw rings rubbed with sumac

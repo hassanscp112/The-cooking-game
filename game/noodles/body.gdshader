@@ -6,6 +6,7 @@ uniform vec3 colour : source_color = vec3(0.84, 0.76, 0.58);
 uniform vec3 dome = vec3(0.012, 0.05, 0.08);      // lowest, highest, how wide
 uniform float fine = 0.003;                       // metres: how thick one is
 uniform float turn = 0.0;
+uniform float pale = 0.0;                         // white ones throw light at each other: no black between them
 uniform int walls = 0;                            // what bears it: the same wall as in strand.gdshaderinc
 uniform vec2 wall[8];
 varying vec2 at;
@@ -50,7 +51,7 @@ float rings(vec2 q, out float k) {
 void fragment() {
 	float k;
 	float s = rings(at, k);
-	ALBEDO = colour * mix(0.16, 0.50 + 0.12 * k, smoothstep(0.10, 0.55, s));
+	ALBEDO = colour * mix(mix(0.16, 0.50 + 0.12 * k, smoothstep(0.10, 0.55, s)), mix(0.72, 0.84 + 0.05 * k, smoothstep(0.0, 0.90, s)), pale) * mix(vec3(1.0), vec3(1.02, 0.99, 0.94), pale);
 }
 
 void light() {

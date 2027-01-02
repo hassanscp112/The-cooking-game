@@ -379,7 +379,7 @@ func _set_up(kinds: PackedStringArray) -> void:
 ## a crate, and not only a cruet that has its place on the counter
 static func takes_room(kind: String) -> bool:
 	var l: Dictionary = lines()[kind]
-	return not l.has("stays") and (not l.has("thing") or not l.has("at") and not l.has("counter"))
+	return not l.has("stays") and (not l.has("thing") or l.has("by") or not l.has("at") and not l.has("counter"))
 
 
 ## where and how it stands, here and now

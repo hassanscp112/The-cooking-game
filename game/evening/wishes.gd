@@ -78,6 +78,11 @@ const ALL := {
 	hurry = {say = "Meat that was in no hurry. It has to come off the bone by itself.", want = {any = [{has = ["beef_shank"]}, {has = ["lamb_shank"]}, {has = ["short_ribs"]}], soft = true}, foods = ["beef_shank", "lamb_shank", "short_ribs"], from = 2},
 	sticky = {say = "Ribs. I want to be sticky up to the elbows.", want = {any = [{has = ["short_ribs"]}, {has = ["lamb_ribs"]}]}, foods = ["short_ribs", "lamb_ribs"]},
 	brisket = {say = "The piece of beef everybody else is too impatient for.", want = {has = ["brisket"]}, foods = ["brisket"], from = 3},
+	# what the stall from far away is for, see east/
+	ginger = {say = "Something that bites back, but means it well. Ginger.", want = {has = ["ginger"]}, foods = ["ginger"]},
+	tofu = {say = "Something soft that never walked anywhere. Tofu.", want = {has = ["tofu"]}, foods = ["tofu"], by = ["sleeper"]},
+	white_road = {say = "Long and white, like a road in winter.", want = {has = ["rice_noodles"]}, foods = ["rice_noodles"], from = 2},
+	tingle = {say = "The pepper that makes my tongue hum. I want to hum all the way home.", want = {has = ["sichuan_pepper"]}, foods = ["sichuan_pepper"], from = 2},
 	# with new ways to cook
 	tea = {say = "Tea. Dark, and very sweet.", want = {what = ["tea"], sweet = [1.5, 99]}, makes = ["tea"]},
 	tea_light = {say = "Light tea. I still have to walk.", want = {what = ["tea"], bitter = [0, 0.9]}, makes = ["tea"], by = ["lantern"]},

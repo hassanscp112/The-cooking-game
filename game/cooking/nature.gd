@@ -176,7 +176,7 @@ static func wear(it: Item, m: Morsel = null) -> void:
 static func soaked(kind: String, m: Morsel, kilos: float) -> float:
 	if m.soaked.is_empty():
 		return 0.0
-	var ml := Brew.amount_of(m.soaked) - float(m.soaked.get("oil", 0.0)) - float(m.soaked.get("dihn", 0.0))
+	var ml := Brew.amount_of(m.soaked) - Brew.fat_in(m.soaked)
 	return clampf(ml / maxf(kilos * 10.0 * float(Larder.line(kind).soaks), 0.1), 0.0, 1.0)
 
 

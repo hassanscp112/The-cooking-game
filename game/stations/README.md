@@ -10,6 +10,7 @@ The four tables round the cart used to be the same plain table. Each spot has a 
 | `end_right` | a small wagon with steps for shelves and a straw roof: the pantry | under the front of its roof |
 | `cutting` | a trunk split in two, flat side up: knives and boards. 1.00 m high | on a bent branch at the end of its far edge |
 | `stoves` | a hearth of field stones with three mouths: second pot, pan, burgers. 1.00 m high | the same, at the end of its far edge |
+| `far` | the stall with what comes from far away: three steps of bamboo under straw mats. Lowest step 0.88 m. Model and picture are in `east/art/` | on a bent cane at the cook's right |
 | `meats` | the butcher's stall: three steps of cold stone, a rail with hooks. Lowest step 0.88 m. Model and picture are in `meats/art/` | on a bent rod at the cook's left |
 | the trough | a hollow trunk full of water beside the tripod, `water_trough.gd`. Pots and buckets are filled there, it never runs dry. Its place is `trough` in `core/places.gd` | |
 | `Stations.bring_post(kitchen)` | a lantern on a post, for tannour and oven together. Its place is `lamp` in `core/places.gd` | |
