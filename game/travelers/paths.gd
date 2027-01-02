@@ -243,9 +243,10 @@ static func way(from: Vector3, to: Vector3) -> Array:
 	var i := 0
 	while i < steps.size():                              # straight on as far as one can see
 		var far := i
-		for k in range(i, steps.size()):
+		for k in range(steps.size() - 1, i, -1):
 			if _clear(here, steps[k]):
 				far = k
+				break
 		here = steps[far]
 		out.append(Vector3(here.x, 0, here.y))
 		i = far + 1
@@ -264,9 +265,29 @@ static func beside(p: Vector3, far: float, from: Vector3) -> Vector3:
 
 
 static func _clear(a: Vector2, b: Vector2) -> bool:
+	_read()
+	var room := ROOM - 0.03
+	var circles: Array[Vector3] = []                          # only what stands beside this line has to be looked at step by step
+	for c in _circles:
+		var m := Vector2(c.x, c.y)
+		if Geometry2D.get_closest_point_to_segment(m, a, b).distance_to(m) < c.z + room:
+			circles.append(c)
+	var bars := []
+	for bar: Array in _bars:
+		var two := Geometry2D.get_closest_points_between_segments(a, b, bar[0], bar[1])
+		if two[0].distance_to(two[1]) < bar[2] + room + 0.01:
+			bars.append(bar)
+	if circles.is_empty() and bars.is_empty():
+		return true
 	var n := maxi(2, ceili(a.distance_to(b) / 0.1))
 	for i in range(1, n):
 		var p := a.lerp(b, float(i) / n)
-		if not open(p, ROOM - 0.03) and p.distance_to(a) > 0.35 and p.distance_to(b) > 0.35:
-			return false
+		if p.distance_to(a) <= 0.35 or p.distance_to(b) <= 0.35:
+			continue
+		for c in circles:
+			if Vector2(c.x, c.y).distance_to(p) < c.z + room:
+				return false
+		for bar: Array in bars:
+			if Geometry2D.get_closest_point_to_segment(p, bar[0], bar[1]).distance_to(p) < bar[2] + room:
+				return false
 	return true
