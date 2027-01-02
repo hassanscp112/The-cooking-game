@@ -29,7 +29,9 @@ HIGHEST = (1.12, 250.)   # no ground stands higher than the unworn mountains aro
 CUT = 10.           # km: how long a dam a river of 1 m3/s has cut through by now; grows with the root of the water
 OPEN = 1.25         # open water gives off so many times what Oudin's formula says for plants
 UNEVEN = 10.         # m of wide swells and hollows in the bare ground when rivers begin
+BLOCKS = .05         # the same for every m the land is high: high land is broken into blocks that stand higher and lower, so that dry plateaus hold basins without a way out
 HILLS = .04          # m of hills and hollows smaller than a big cell for every m the land is high (under 700 m still less): high land is broken land, low land is river plain
+THIN_AIR = .21       # and so much more for every km of height, where the sun is strong and the air dry (Titicaca loses 1,650 mm a year where the formula says 910)
 HUMID = 60.         # mm a year that run off even the driest land on the average of millions of years: deserts were green again and again, and their dead valleys are from then
 LOW_SEA = -110.     # m: the sea in an ice age
 FLOOD = 60.         # root of the m3/s that put all of a flat cell of 20 km under water
@@ -68,7 +70,7 @@ def wetness(w):
     if w.has('runoff'): run = np.maximum(w.get('runoff').astype('f4').sum(0), 0)
     elif w.has('evap'): run = .5 * np.maximum(rain.sum(0) - np.nan_to_num(w.get('evap').astype('f4')).sum(0), 0) + .5 * water.bucket(rain, temp, lats(H))[0].sum(0)        # two guesses, each wrong somewhere else
     else: run = water.bucket(rain, temp, lats(H))[0].sum(0)
-    return run, OPEN * pet - rain.sum(0)
+    high = np.maximum(w.get('raw') if w.has('raw') else w.get('height'), 0) / 1000; return run, OPEN * (1 + THIN_AIR * high) * pet - rain.sum(0)
 
 
 def noise(shape, cell, seed, sizes, amp=1.):
@@ -130,7 +132,7 @@ def build(b, seed=1, plan=((1, 12, .45), (2, 9, .35), (4, 5, .2)), log=print, ri
     """Lets rivers work on the bag `b`. plan: (how much finer than grid f, steps, share of the time). rim: the piece ends in the middle of land. Gives the Ground in its finest grid."""
     raw, base, cell = b['raw'], b['base'], b['cell']; many = lambda a, k: np.repeat(np.repeat(a, k, 0), k, 1); t0 = time.time(); g = None
     start = np.where(raw > 0, np.clip(base + START * (raw - base), 1, None), raw); rising = np.maximum(raw - start, 0) / (YEARS * .75); tall = np.clip(gf(np.maximum(raw, 0), 2) / 1500, 0, 1)
-    z = start + noise(raw.shape, cell, seed, (400, 160, 60), UNEVEN) * (raw > 0); folds = np.where((b['rock'] == 2) | (b['rock'] == 0), .28, np.where(b['rock'] == 1, .08, .14)) * tall
+    z = start + noise(raw.shape, cell, seed, (400, 160, 60)) * (raw > 0) * (UNEVEN + BLOCKS * gf(np.maximum(raw, 0), 2)); folds = np.where((b['rock'] == 2) | (b['rock'] == 0), .28, np.where(b['rock'] == 1, .08, .14)) * tall
     from scipy.ndimage import maximum_filter; n = int(60 / cell) | 1; highest = gf(maximum_filter(np.maximum(raw, 0), n, mode=wrap), n / 3) * HIGHEST[0] + HIGHEST[1]
     for k, steps, share in plan:
         cm = cell * 1000 / k; yrs = YEARS * share / steps; rk = bigger(raw, k); band = carve.bands(rk, cm, seed + 7, wide=max(14e3, 2.5 * cm)) if k < 4 else bigger(band, 2)
@@ -139,7 +141,7 @@ def build(b, seed=1, plan=((1, 12, .45), (2, 9, .35), (4, 5, .2)), log=print, ri
         if g is not None: z = ragged(g, cell / k, seed + 3 * k); z += noise(rk.shape, cell / k, seed + k, (30, 12)) * np.clip(z / 20, 0, 1) * hills
         old = g; edge = None
         if rim: edge = np.zeros(rk.shape, bool); edge[:2] = edge[-2:] = True; edge[:, :2] = edge[:, -2:] = True
-        g = carve.Ground(z, bigger(rising + b['up'], k), KK, bigger(np.hypot(b['run'], HUMID), k) / 1000, bigger(b['dry'], k) / 1000, cm, np.repeat(b['ew'] * 1000 / k, k), steep=steepest(cm), cutk=CUT, seed=seed, rim=edge, top=bigger(highest, k),
+        g = carve.Ground(z, bigger(rising + b['up'], k), KK, bigger(b['run'], k) / 1000, bigger(b['dry'], k) / 1000, cm, np.repeat(b['ew'] * 1000 / k, k), steep=steepest(cm), humid=HUMID / 1000, cutk=CUT, seed=seed, rim=edge, top=bigger(highest, k),
                          wet=many(b['sea'], k) > 0 if old is None else many(old.wet.reshape(old.h, old.w), 2))
         if old is not None: g.years = old.years; g.laid = bigger(old.laid.reshape(old.h, old.w), 2).ravel()
         for i in range(steps):

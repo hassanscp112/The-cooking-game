@@ -188,13 +188,14 @@ def bands(z, cell, seed, wide=12e3, long=160e3, over=90e3):
 class Ground:
     """A piece of land under work. z, lift, K, run, thirst: arrays h x w (m, m/a, 1/a, m/a, m/a), ns m, ew m (one number or by row), rim: cells that never change (the rim of a cut-out piece).
     tough: m a year of runoff under which floods are too rare to cut much (dry lands keep their shape for long).
+    humid: m a year of runoff on the average of millions of years, even where it is dry today. It only helps to cut; which basins are closed is for the climate of `run` and `thirst` to say.
     top: how high ground can stand (m). Ridges that the crust lifts over it fall apart as fast as they rise: that is why all summits of a range are about equally high."""
-    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, wet=None, keep=.3, uneven=.35, shelf=(-25., 1.5e-3), tough=.05, top=None):
+    def __init__(s, z, lift, K, run, thirst, ns, ew, G=.7, steep=.6, cutk=10., zero=0., rim=None, seed=1, wet=None, keep=.3, uneven=.35, shelf=(-25., 1.5e-3), tough=.05, top=None, humid=0.):
         from s6_flow import steps_of
         s.h, s.w = z.shape; s.z = z.astype('f4').ravel().copy(); s.lift, s.K, s.run, s.thirst = (np.broadcast_to(np.asarray(x, 'f4'), z.shape).ravel() for x in (lift, K, run, thirst))
         s.ns, s.ew = float(ns), np.broadcast_to(np.asarray(ew, 'f8'), (s.h,)).copy(); s.far = steps_of(s.ns, s.ew); s.area = np.repeat(s.ns * s.ew, s.w)
         s.G, s.steep, s.cutk, s.zero, s.keep, s.uneven, s.shelf, s.tough = G, steep, cutk, zero, keep, uneven, shelf, tough; s.rim = None if rim is None else rim.ravel(); r = np.random.default_rng(seed); s.rough = r.random(s.h * s.w).astype('f4') ** 2 * 3 + .5
-        s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
+        s.humid = humid; s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
         s.room = np.zeros(len(s.z)); s.laid = np.zeros(len(s.z), 'f4'); s.years = 0.; s.gone = np.zeros(len(s.z), 'f4')
 
     def sea(s):
@@ -214,7 +215,7 @@ class Ground:
         if look: s.water(quick=True)
         before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
         h0 = s.z + np.where(s.sink > 0, 0, s.lift * years).astype('f4'); closed = (s.sink > 0) & (s.ends == 0); h0[closed] += s.lift[closed] * years
-        wet = np.maximum(s.q, 0) * 3.1557e7; F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')
+        wet = np.hypot(np.maximum(s.q, 0) * 3.1557e7, s.humid * wide); F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')
         h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w); lake_floors(h, h0, before, s.level, (s.ends > 0).astype('u1'), s.area, s.h)
         sea = (s.ends > 0) & (h <= s.zero) if s.rim is None else (s.ends > 0) & (h <= s.zero) & ~s.rim
         delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0]); s.load = load
