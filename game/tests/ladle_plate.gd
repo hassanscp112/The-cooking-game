@@ -10,7 +10,48 @@ func tests() -> Array[Callable]:
 	l = k.get_node("Liquids")
 	g = Grains.at(k)
 	k.get_node("Guests").coming = false
-	return [_flat, _deep, _with_meat, _out_of_the_pan]
+	return [_a_pile, _in_each_other, _flat, _deep, _with_meat, _out_of_the_pan]
+
+
+## a steak on the top one of the pile is one steak, whichever plate is asked, and asking takes no time
+func _a_pile() -> void:
+	var on := OnStation.new(k)
+	var all: Array = k.of("dinner_plate")
+	all.sort_custom(func(a: Item, b: Item) -> bool: return a.global_position.y < b.global_position.y)
+	var food: Item = on.pieces("meat", "chopped", 1)[0]
+	on.all.tell(food, {done = 1.0, how = "pan", heat = 60.0})
+	on._drop(food, all[-1].global_transform * Vector3(0, 0.02, 0))
+	await wait(0.8)
+	var top := Dish.of(k, all[-1])
+	check("a piece on the top plate", top.get("grams", 0.0) > 1.0, top)
+	var at := Time.get_ticks_usec()
+	var low := Dish.of(k, all[0])
+	var took := (Time.get_ticks_usec() - at) / 1000.0
+	check("the plate at the bottom knows of the same piece, once", low.is_empty() or absf(low.grams - top.grams) < 0.5, [low.get("grams"), top.get("grams")])
+	check("and says so at once", took < 15.0, took)
+	k.remove_item(food.id)
+
+
+## When a pile falls over, the first plate may lie in the second, that in the third, and the third in the first: each is asked once, and not for ever
+func _in_each_other() -> void:
+	var all: Array = k.of("dinner_plate").slice(0, 3)
+	var was := all.map(func(it: Item) -> Transform3D: return it.global_transform)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var ring := false
+	for n in 20000:
+		for it: Item in all:
+			it.global_transform = Transform3D(Basis.from_euler(Vector3(dice.randf_range(-1.2, 1.2), dice.randf() * TAU, dice.randf_range(-1.2, 1.2))), Vector3(0, 3, 0) + Vector3(dice.randf_range(-1, 1), dice.randf_range(-1, 1), dice.randf_range(-1, 1)) * 0.07)
+		if k._lies_in(all[0], all[1]) and k._lies_in(all[1], all[2]) and k._lies_in(all[2], all[0]):
+			ring = true
+			break
+	check("three plates can lie in each other in a ring", ring)
+	for it: Item in all:
+		check("nothing to eat in them, and the question comes to an end", Dish.of(k, it).is_empty())
+	for i in 3:
+		all[i].global_transform = was[i]
+		all[i].linear_velocity = Vector3.ZERO
+	await wait(0.5)
 
 
 func _flat() -> void:
