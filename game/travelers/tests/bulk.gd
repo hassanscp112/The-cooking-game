@@ -135,6 +135,14 @@ static func deep(a: Bulk, b: Bulk) -> Vector2:
 	return out
 
 
+## how far it reaches towards somebody else in that slice, and where that is for it: degrees to its right, 0 straight ahead
+func towards(o: Bulk, h: int) -> String:
+	var d := o.at - at
+	var i := int(round(d.angle() / TAU * DIRS + DIRS)) % DIRS
+	var right := rad_to_deg(wrapf(d.angle() - Vector2(-sin(t.yaw), -cos(t.yaw)).angle(), -PI, PI))
+	return "%.2f at %d" % [far[h][i] - at.dot(dirs()[i]) if not far[h].is_empty() else 0.0, roundi(right)]
+
+
 ## how far it reaches from its own middle to its right, left, front and back, over all heights from `low` to `high` metres
 func sides(low := 0.0, high := 9.0) -> Vector4:
 	var out := Vector4(0, 0, 0, 0)

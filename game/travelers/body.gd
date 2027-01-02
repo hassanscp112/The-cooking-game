@@ -170,8 +170,8 @@ func corners(points: Array) -> Array:
 	return list
 
 
-## with its corners rounded off, `soft` of the usual
-func rounded(list: Array, soft := 1.0) -> Curve3D:
+## With its corners rounded off, `soft` of the usual. `first`, `last`: this piece of it stays as straight as it is
+func rounded(list: Array, soft := 1.0, first := false, last := false) -> Curve3D:
 	var out := Curve3D.new()
 	out.bake_interval = 0.08
 	for i in list.size():
@@ -180,13 +180,21 @@ func rounded(list: Array, soft := 1.0) -> Curve3D:
 		var d := (after - before) * 0.5
 		var a := d.limit_length((list[i] - before).length()) * 0.36 * soft
 		var b := d.limit_length((after - list[i]).length()) * 0.36 * soft
+		if i == 1 and first:                                     # here it turns round
+			a = (list[i] - before) * 0.3
+			b = (after - list[i]).normalized() * minf(0.3, b.length())
+		if i == list.size() - 2 and last and not (i == 1 and first):
+			b = (after - list[i]) * 0.3
+			a = b.normalized() * minf(0.3, a.length())
 		out.add_point(list[i], -a, b)
 	return out
 
 
-## along this line, as rounded() makes it. null: it is there already
-func take_way(way: Curve3D, facing: float) -> void:
+## along this line, as rounded() makes it. null: it is there already. For so many metres, `backwards`, it goes on looking where it looks now
+func take_way(way: Curve3D, facing: float, backwards := 0.0) -> void:
 	_facing_after = facing
+	_backwards = backwards
+	_facing_back = want_yaw
 	var on := _way != null and speed > 0.1                       # goes on walking, only another way
 	_way = way
 	if way == null:
@@ -199,6 +207,9 @@ func take_way(way: Curve3D, facing: float) -> void:
 
 
 var _facing_after := INF
+var _backwards := 0.0
+var _facing_back := 0.0
+const TURN_ROOM := 0.3                         # metres in which somebody turns round who starts off in another direction
 
 
 func _done() -> void:
@@ -220,6 +231,7 @@ func stop() -> void:
 		for i in 9:
 			short.add_point(_way.sample_baked(lerpf(_gone, end, i / 8.0)))
 		_way = short
+		_backwards = maxf(0.0, _backwards - _gone)
 		_gone = 0.0
 		_facing_after = INF
 
@@ -229,6 +241,11 @@ func _heading(d: float) -> float:
 	var a := _way.sample_baked(clampf(d - 0.10, 0.0, l))
 	var b := _way.sample_baked(clampf(d + 0.10, 0.0, l))
 	return yaw_to(b - a) if a.distance_squared_to(b) > 1e-6 else yaw
+
+
+## the same, but it may be going backwards there
+func _looks(at: float, more: float) -> float:
+	return _facing_back if at < _backwards else _heading(at + more)
 
 
 func _home(s: int, a: float) -> Vector3:
@@ -248,18 +265,20 @@ func _at_most(fast: float) -> float:
 
 func _travel(dt: float) -> void:
 	if _way:
-		var left := left_to_go()
+		var left := _way.get_baked_length() - _gone              # (left_to_go() also counts what somebody still waits for, see Traveler)
 		var top := _at_most(led.call() if led.is_valid() else top_speed(left))
 		var want := minf(top, sqrt(maxf(0.0, 2.0 * 1.6 * left)) + 0.05)
+		if _gone < _backwards:
+			want = minf(want, sqrt(4.0 * (_backwards - _gone)) + 0.25)
 		speed = move_toward(speed, want, dt * (3.2 if want > speed else 4.0) * (2.0 if led.is_valid() else 1.0))
 		# somebody who starts off in another direction turns first
-		var off := absf(angle_difference(yaw, _heading(_gone + 0.25)))
-		if off > 0.9 and _gone < 0.3:
+		var off := absf(angle_difference(yaw, _looks(_gone, 0.25)))
+		if off > 0.9 and _gone < _backwards + TURN_ROOM:
 			speed = minf(speed, 0.25)
 		_gone += speed * dt
 		var q := _way.sample_baked(_gone)
 		spot = Vector3(q.x, 0, q.z)
-		want_yaw = _heading(_gone + 0.22)
+		want_yaw = _looks(_gone, 0.22)
 		if left <= 0.015:
 			_way = null
 			if _facing_after != INF:
@@ -304,7 +323,7 @@ func _walk_feet(dt: float) -> void:
 			_step[s] = t
 			var ahead := _gone + (1.0 - q + down * 0.5) * stride
 			var l := _way.get_baked_length()
-			var a := _heading(minf(ahead, l))
+			var a := _looks(minf(ahead, l), 0.0)
 			var c := _way.sample_baked(minf(ahead, l))
 			var r := Vector3(cos(a), 0, -sin(a))
 			var to := Vector3(c.x, 0, c.z) + r * Puppet.SIGN[s] * wide * 0.72

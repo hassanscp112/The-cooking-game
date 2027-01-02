@@ -21,14 +21,17 @@ const PATIENCE := 2.0                                     # so long it stands wh
 const MORE := 0.07                                        # round those who stand there it walks so much further away than it must
 const SIDE := 0.375                                       # elbow to elbow on a log one is only so wide (at the counter: Figure "side"),
 const BY_SEAT := 0.55                                     # from its seat so far on,
-const UP_TO := 0.40                                       # and so far before the counter
+const UP_TO := 0.33                                       # and so far before the counter
+const BACK := 0.42                                        # So far before it somebody has turned to it already, and goes straight on; and backwards, before it turns away
+const SIDLES := 0.90                                      # along the counter it goes sideways, if it isn't further than that
+const ARM := 0.085                                        # an arm over the counter needs so much on both sides
 const SITS := 0.20                                        # the middle of somebody who sits is so far behind its feet
-const KIN := 0.34                                         # a family stands closer
-const HANDS := 0.82                                       # a grown-up with children at its hands
+const KIN := 0.54                                         # a family sits closer, and stands closer on the road
 const REACH := 0.60                                       # so far beside its food it can stand at the counter and still get it
 const ONE := 0.70                                         # a gap between two at the counter that is narrower than this is of no use to anybody
 const ENDS := 1.45                                        # of the counter
 const KEEP := 6.0                                         # seconds before it is there a place at the counter is kept for somebody, not sooner
+const SOON := 8                                           # steps: whoever is in its way only later is no reason to stop
 const EARLIER := 1.5                                      # seconds: who is at the counter so much sooner goes first
 const FAIR := 5.0                                         # who has waited so long for a place at the counter gets the next one
 const STUCK := 7.0                                        # seconds
@@ -44,6 +47,8 @@ class Trip:
 	var look := 0.0
 	var wish := {}
 	var short := false                                    # it only comes to a stop
+	var bumped := false
+	var near := {}                                        # who was so near already when it set off: Traveler -> metres
 
 	func ends() -> float:
 		return from + (when.size() - 1) * STEP
@@ -53,6 +58,19 @@ class Trip:
 
 	func where(clock: float) -> Vector2:
 		return at[half(clock)]
+
+	## where that is of it which goes so far behind it, or so far to its right
+	func part(u: int, b: Vector3) -> Vector2:
+		if b.x > 0.0:
+			var g := gone[u] - b.x
+			var v := u
+			while v > 0 and gone[v] > g:
+				v -= 1
+			if g >= 0.0 or at.size() < 2:
+				return at[v]
+			return at[0] + (at[mini(3, at.size() - 1)] - at[0]).normalized() * g
+		var ahead := (at[mini(u + 1, at.size() - 1)] - at[maxi(u - 1, 0)]).normalized()
+		return at[u] + Vector2(-ahead.y, ahead.x) * b.y
 
 	## how far it should have come by then
 	func due(clock: float) -> float:
@@ -91,19 +109,43 @@ static func wide(t: Traveler) -> float:
 static var _wide := {}
 
 
-## with everybody it has at its hands
-static func _with_all(t: Traveler) -> float:
-	return HANDS if t.kids and t.state in ["together", "leaving"] and not t.here().is_empty() else wide(t)
-
-
-## more of it behind: how far back, how wide
-static func _tail(t: Traveler) -> Array:
+## What else there is of it beside that circle: [so far behind its middle, so far to its right, how wide]. A cloak flies only while it `walks`
+static func _more(t: Traveler, walks: bool) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if walks:
+		var flies := float(Figure.of(t.kind, "flies"))
+		if flies > wide(t) + 0.05:
+			out.append(Vector3(flies - 0.26, 0, 0.26))
+			if flies > 0.75:
+				out.append(Vector3(0.34, 0, 0.30))
 	if t.load_ and is_instance_valid(t.load_.node):
 		var s := t._load_size()
-		return [Vector2(float(Figure.of(t.kind, "behind")) + s.z * 0.5, maxf(s.x, s.z) * 0.5 + 0.05)]
+		out.append(Vector3(float(Figure.of(t.kind, "behind")) + s.z * 0.5, 0, maxf(s.x, s.z) * 0.5 + 0.05))
 	if t.leads:
-		return [Vector2(1.5, 0.6), Vector2(2.5, 0.7), Vector2(3.6, 0.9), Vector2(4.8, 0.9)]
-	return []
+		out.append_array([Vector3(1.5, 0, 0.6), Vector3(2.5, 0, 0.7), Vector3(3.6, 0, 0.9), Vector3(4.8, 0, 0.9)])
+	for k: Little in t.kids.filter(func(k: Variant) -> bool: return is_instance_valid(k)):
+		if _led(k) or t.state == "together" or t.state == "leaving" and t.sets_off:
+			out.append(Vector3(0, Puppet.SIGN[k.hand] * k.apart(), wide(k)))
+	return out
+
+
+## the same as one circle round its middle
+static func _all_of_it(main: float, more: Array[Vector3]) -> float:
+	for b in more:
+		main = maxf(main, b.x + absf(b.y) + b.z)
+	return main
+
+
+## so wide it is for a way between others: with the children at its hands, and with what is so wide behind it
+static func _abreast(t: Traveler, more: Array[Vector3]) -> float:
+	var out := wide(t)
+	for b in more:
+		out = maxf(out, absf(b.y) + b.z)
+	return out
+
+
+static func _part(p: Vector2, yaw: float, b: Vector3) -> Vector2:
+	return p + Vector2(sin(yaw), cos(yaw)) * b.x + Vector2(cos(yaw), -sin(yaw)) * b.y
 
 
 ## its middle as it stands, kneels or sits
@@ -133,7 +175,10 @@ func _others(t: Traveler) -> Array:
 	return out
 
 
+var arms := {}                                            # Traveler -> where at the counter it has something to do: x, so far to both sides
 var _why := ""
+var _dbg := []
+var _dbg2 := []
 var _everybody := []
 var _seen := -1.0
 var _all_size := 0
@@ -146,14 +191,14 @@ func _seated(t: Traveler, p: Vector2) -> bool:
 
 ## how far the middles of these two have to be apart when they are there
 func apart(t: Traveler, p: Vector2, o: Traveler, q: Vector2) -> float:
-	if kin(t, o):
+	if kin(t, o) and p.y > 2.0:
 		return KIN
 	return _room(t, p) + _room(o, q)
 
 
 ## and how much of it is this one's
 func _room(t: Traveler, p: Vector2) -> float:
-	return (side(t) if p.y < 2.0 else minf(SIDE, wide(t))) if _seated(t, p) else _with_all(t)
+	return (side(t) if p.y < 2.0 else minf(SIDE, wide(t))) if _seated(t, p) else wide(t)
 
 
 static func side(t: Traveler) -> float:
@@ -170,10 +215,20 @@ static var _side := {}
 ## Through these points and no further. `x`: the last one is free to choose, somewhere at the counter near there. `live` says it anew all the time.
 ## `reach`: so far beside it is near enough
 func walk(t: Traveler, points: Array, facing: float, x := INF, live := Callable(), reach := REACH) -> void:
-	var w := {start = t.spot, points = points, facing = facing, x = x, live = live, reach = reach, since = clock, tried = clock, next = clock, aside = false}
+	var w := {start = t.spot, points = points, facing = facing, x = x, live = live, reach = reach, since = clock, tried = clock, next = clock, aside = 0.0}
 	wishes[t] = w
 	if not _try(t, w) and x != INF and not (t.spot.z < 3.0 and _in_peace(middle(t))):
 		_steps_aside(t, w)                                    # near the counter, and there it waits for its turn
+
+
+## it stands at the counter already: can it reach that from there without another one's arms in its way?
+func reaches(t: Traveler, x: float) -> bool:
+	if absf(t.spot.z - Traveler.BEFORE) > 0.06 or absf(t.spot.x - x) > REACH or t.walking():
+		return false
+	if _before(t, {x = x, since = -INF}, clock) != t.spot:
+		return false
+	arms[t] = Vector2(x, ARM)
+	return true
 
 
 ## does it still wait for its way?
@@ -195,6 +250,7 @@ func far(t: Traveler) -> float:
 func forget(t: Traveler) -> void:
 	trips.erase(t)
 	wishes.erase(t)
+	arms.erase(t)
 	news = true
 
 
@@ -203,9 +259,14 @@ func at_most(t: Traveler, fast: float) -> float:
 	var trip: Trip = trips.get(t)
 	if trip == null:
 		return fast
+	if clock > trip.ends() + 3.0 and int(clock * 20) % 40 == 0:
+		_say(t, "LATE: gone %.3f of %.3f / %.3f, due %.3f, speed %.3f, fast %.3f short %s bumped %s yaw %.2f want %.2f" % [t._gone, trip.gone[-1], t._way.get_baked_length(), trip.due(clock), t.speed, fast, trip.short, trip.bumped, t.yaw, t.want_yaw])
 	var want := clampf((trip.due(clock + 0.25) - t._gone) / 0.25, 0.0, fast * 1.2)
 	if want > 0.0 and _bumps(t):
 		t.speed = 0.0
+		if not trip.bumped:                                   # another way, from where it stands now
+			trip.bumped = true
+			trip.look = clock + STEP
 		return 0.0
 	return want
 
@@ -218,7 +279,8 @@ func _bumps(t: Traveler) -> bool:
 	for o: Traveler in _others(t):
 		var m := middle(o)
 		var d := q.distance_to(m)
-		if d < 1.8 and d < p.distance_to(m) - 0.002 and d < apart(t, q, o, m) * _squeeze(t, o) - 0.10:
+		if d < 1.8 and d < p.distance_to(m) - 0.002 and d < minf(apart(t, q, o, m) * _squeeze(t, o) - 0.10, trips[t].near.get(o, INF) - 0.04):
+			_say(t, "BUMPS into %d at %.2f, %.2f needed" % [o.number, d, apart(t, q, o, m)])
 			return true
 	return false
 
@@ -233,15 +295,23 @@ func tick(dt: float) -> void:
 	for t: Variant in wishes.keys():
 		if not is_instance_valid(t) or not t.visible and t.state == "away":
 			wishes.erase(t)
+	for t: Variant in arms.keys():
+		if not is_instance_valid(t):
+			arms.erase(t)
 	_mind_stuck(dt)
 	var work := 2                                             # ways in one picture of the game, no more
 	for t: Traveler in trips.keys():
 		var trip: Trip = trips[t]
+		if trip.bumped and (trip.short or wishes.has(t)):     # somebody is in its way while it only stops or goes aside: no further, it stands now
+			trips.erase(t)
+			t.take_way(null, INF)
+			continue
 		if not news and clock < trip.look or trip.short:
 			continue
 		trip.look = clock + LOOK
-		if absf(trip.due(clock) - t._gone) > 0.45 or _has_moved(trip.wish) or _meets(t, trip) >= 0:
-			_otherwise(t, trip)
+		var meets := _meets(t, trip)
+		if trip.bumped or absf(trip.due(clock) - t._gone) > 0.45 or _has_moved(trip.wish) or meets >= 0:
+			_otherwise(t, trip, meets)
 			work -= 1
 	news = false
 	for t: Traveler in wishes.keys():
@@ -253,8 +323,8 @@ func tick(dt: float) -> void:
 		work -= 1
 		if _try(t, w):
 			continue
-		if clock - float(w.tried) > PATIENCE and not w.aside and not trips.has(t) and not t.is_down() and not _in_peace(middle(t)):
-			w.aside = true                                    # once. There it goes on looking
+		if clock - maxf(w.tried, w.aside) > PATIENCE and not trips.has(t) and not t.is_down() and not _in_peace(middle(t)):
+			w.aside = clock + PATIENCE                        # there it goes on looking
 			_steps_aside(t, w)
 
 
@@ -289,9 +359,12 @@ var stuck := 0                                            # for the checks: how 
 
 ## Step by step beside all others: the first one where it would touch somebody, or -1
 func _meets(t: Traveler, trip: Trip) -> int:
-	var mine := [Vector2(0, 0)] + _tail(t)
+	var mine := _more(t, true)
+	var my_all := _all_of_it(wide(t), mine)
 	for o: Traveler in _others(t):
 		var other: Trip = trips.get(o)
+		var its := _more(o, other != null)
+		var all := my_all + _all_of_it(wide(o), its)
 		var k := 0
 		var d0 := middle(t).distance_to(middle(o))
 		var squeeze := _squeeze(t, o)
@@ -299,40 +372,38 @@ func _meets(t: Traveler, trip: Trip) -> int:
 		for a: Trip in [trip, other]:                         # no place is promised to either of them yet: that is seen to when they come nearer
 			if a and _is_late(a):
 				until = minf(until, a.ends() - 8 * STEP)
+			elif a and _vanishes(t if a == trip else o, a):
+				until = minf(until, a.ends())
 		while clock + k * STEP <= until:
 			var c := clock + k * STEP
-			var p := trip.where(c)
-			var q := other.where(c) if other else middle(o)
-			var least := INF
-			for a: Vector2 in mine:
-				var pa := p if a.x == 0.0 else _back(trip, c, a.x)
-				for b: Vector2 in [Vector2(0, 0)] + _tail(o):
-					var qb := q if b.x == 0.0 else _back(other, c, b.x) if other else q + Vector2(sin(o.yaw), cos(o.yaw)) * b.x
-					var r := apart(t, pa, o, qb) if a.x == 0.0 and b.x == 0.0 else (a.y if a.x > 0.0 else _with_all(t)) + (b.y if b.x > 0.0 else _with_all(o))
-					least = minf(least, pa.distance_to(qb) - minf(r * squeeze, maxf(0.0, d0 - 0.02)))
-			if least < -0.02:
+			var u := trip.half(c)
+			var p := trip.at[u]
+			var v := other.half(c) if other else 0
+			var q := other.at[v] if other else middle(o)
+			var least := p.distance_to(q) - all
+			if least < 0.0:
+				least = p.distance_to(q) - minf(apart(t, p, o, q) * squeeze, maxf(0.0, d0 - 0.02))
+				for a: Vector3 in [Vector3.ZERO] + mine:
+					var pa := trip.part(u, a) if a else p
+					for b: Vector3 in [Vector3.ZERO] + its:
+						if a or b:
+							var qb := q if not b else other.part(v, b) if other else _part(q, o.yaw, b)
+							var r := (a.z if a else _room(t, p)) + (b.z if b else _room(o, q))
+							least = minf(least, pa.distance_to(qb) - minf(r * squeeze, maxf(0.0, d0 - 0.02)))
+			if least < -0.03:
 				return k
 			k += maxi(1, int(least / 0.7))
 	return -1
 
 
-## where the cart or the bundle is that goes `far` behind it
-func _back(trip: Trip, c: float, far_: float) -> Vector2:
-	var u := trip.half(c)
-	var g := trip.gone[u] - far_
-	while u > 0 and trip.gone[u] > g:
-		u -= 1
-	if g >= 0.0 or trip.at.size() < 2:
-		return trip.at[u]
-	var d := trip.at[mini(3, trip.at.size() - 1)] - trip.at[0]
-	return trip.at[0] + d.normalized() * g
-
-
 ## its way is no good any more: another one to the same place, or somewhere aside, or it stops right there
-func _otherwise(t: Traveler, trip: Trip) -> void:
+func _otherwise(t: Traveler, trip: Trip, meets: int) -> void:
 	var w := trip.wish
-	_say(t, "its way is no good: off %.2f moved %s meets %d" % [trip.due(clock) - t._gone, _has_moved(w), _meets(t, trip)])
+	_say(t, "its way is no good: off %.2f moved %s meets %d" % [trip.due(clock) - t._gone, _has_moved(w), meets])
 	if _try(t, w):
+		return
+	if (meets > SOON or meets < 0) and absf(trip.due(clock) - t._gone) < 0.45:      # until then a lot can happen
+		trip.look = clock + AGAIN
 		return
 	wishes[t] = w
 	w.tried = clock
@@ -391,8 +462,13 @@ func _tries(t: Traveler, w: Dictionary) -> bool:
 				return false
 			p = Vector3(clampf(w.x, -ENDS, ENDS), 0, Traveler.BEFORE)      # that is far away: by then there will be one
 		var last: Vector3 = points[-1] if points else t.spot
-		points = points + (Paths.way(last, p) if last.distance_to(p) > 0.12 else [p])
+		var turned := Vector3(p.x, 0, Traveler.BEFORE + BACK)
+		points = points + (Paths.way(last, turned) + [p] if last.distance_to(p) > BACK + 0.2 and not (_faces_it(t) and points.is_empty()) else [p])
 	if _goes(t, points, w.facing, w):
+		if w.x != INF:
+			arms[t] = Vector2(w.x, ARM + REACH - w.get("reach", REACH))
+		else:
+			arms.erase(t)
 		_say(t, "GOES to %.1f %.1f in %.1f s, %.1f m" % [trips[t].at[-1].x, trips[t].at[-1].y, trips[t].ends() - clock, trips[t].gone[-1]] if trips.has(t) else "is there")
 		wishes.erase(t)
 		for o: Traveler in _later:                            # they look again at once: that place may be taken now
@@ -467,7 +543,7 @@ func _rest(t: Traveler, w: Dictionary) -> Array:
 
 
 static func _in_camp(p: Vector2) -> bool:
-	return Rect2(Paths.FROM, Paths.TO - Paths.FROM).grow(-0.4).has_point(p)
+	return p.x > Paths.FROM.x + 0.4 and p.x < Paths.TO.x - 0.4 and p.y < Paths.TO.y - 0.4      # (beside the cart, too)
 
 
 func _length(t: Traveler, points: Array) -> float:
@@ -479,6 +555,11 @@ func _length(t: Traveler, points: Array) -> float:
 	return out
 
 
+## it stands at the counter and looks at it, or is just arriving there
+func _faces_it(t: Traveler) -> bool:
+	return t.spot.z < Traveler.BEFORE + BACK - 0.05 and absf(t.spot.x) < ENDS + 0.2 and absf(angle_difference(t.yaw, 0.0)) < 0.7
+
+
 func _goes(t: Traveler, points: Array, facing: float, w: Dictionary) -> bool:
 	var list := t.corners(points)
 	if list.size() < 2:                                       # it is there already
@@ -486,25 +567,56 @@ func _goes(t: Traveler, points: Array, facing: float, w: Dictionary) -> bool:
 		t.take_way(null, facing)
 		return true
 	var all := _others(t)
-	var round_ := _round(t, list, all)
-	if round_.is_empty():
-		w.why = "no way round"
-		return false
-	var best := _in_time(t, round_, all)
-	if best.is_empty() or best[0].ends() - clock > best[0].at.size() * HALF + SLOW:      # somebody is in its way for so long: is there another one, round their ways too?
-		var other := _round(t, list, all, true)
-		var then := _in_time(t, other, all) if other and _metres(other) < _metres(round_) * 1.5 + 1.0 else []
-		if then and (best.is_empty() or then[0].ends() < best[0].ends() - 0.5):
-			best = then
-	if best.is_empty():
+	var head := []                                            # nobody turns round between two others: first a step back,
+	var foot := []                                            # and the last one before the counter straight on
+	var backwards := 0.0
+	var end: Vector3 = list[-1]
+	var row := end.z < Traveler.BEFORE + 0.06
+	if _faces_it(t):
+		if row and absf(end.x - t.spot.x) < SIDLES and not _between(t, end.x):
+			list = [t.spot, end]
+			backwards = INF
+		elif clock - float(w.get("tried", clock)) < 3.0:      # (else somebody stands right behind it)
+			head = [t.spot]
+			list[0] = Vector3(t.spot.x, 0, Traveler.BEFORE + BACK)
+			backwards = list[0].z - t.spot.z
+	if row and list.size() > 2 and absf(list[-2].x - end.x) < 0.02 and absf(list[-2].z - Traveler.BEFORE - BACK) < 0.02:
+		foot = [end]
+		list.resize(list.size() - 1)
+	var more := _more(t, true)
+	var best := []
+	for half: float in ([wide(t)] if _abreast(t, more) == wide(t) else [_abreast(t, more), wide(t)]):
+		var round_ := _round(t, list, all, half)
+		if round_.is_empty():
+			w.why = "no way round"
+			_say(t, "NO WAY ROUND %s half %.2f: %s, %s" % [list, half, _dbg, _dbg2])
+			continue
+		best = _in_time(t, head, round_, foot, backwards, all)
+		if best.is_empty() or best[0].ends() - clock > best[0].at.size() * HALF + SLOW:      # somebody is in its way for so long: is there another one, round their ways too?
+			var other := _round(t, list, all, half, true)
+			var then := _in_time(t, head, other, foot, backwards, all) if other and _metres(other) < _metres(round_) * 1.5 + 1.0 else []
+			if then and (best.is_empty() or then[0].ends() < best[0].ends() - 0.5):
+				best = then
+		if best:
+			break
 		w.why = _why                          # (for the checks)
+	if best.is_empty():
 		return false
 	var trip: Trip = best[0]
 	trip.wish = w
 	trip.look = clock + LOOK * randf_range(0.7, 1.3)
+	for o: Traveler in all:
+		var d := middle(t).distance_to(middle(o))
+		if d < 1.0:
+			trip.near[o] = d
 	trips[t] = trip
-	t.take_way(best[1], facing)
+	t.take_way(best[1], facing, backwards)
 	return true
+
+
+## does anybody stand at the counter on its way there?
+func _between(t: Traveler, x: float) -> bool:
+	return _ends(t).any(func(e: Array) -> bool: return e[1].y < 2.0 and (e[1].x > t.spot.x) != (e[1].x > x))
 
 
 static func _metres(list: Array) -> float:
@@ -515,10 +627,10 @@ static func _metres(list: Array) -> float:
 
 
 ## [the trip, its line], or nothing
-func _in_time(t: Traveler, list: Array, all: Array) -> Array:
+func _in_time(t: Traveler, head: Array, list: Array, foot: Array, backwards: float, all: Array) -> Array:
 	for soft: float in [1.0, 0.3]:
-		var curve := t.rounded(list, soft)
-		var trip := _trip(t, curve, t.speed)
+		var curve := t.rounded(head + list + foot, soft, not head.is_empty(), not foot.is_empty())
+		var trip := _trip(t, curve, t.speed, backwards)
 		if _when(t, trip, all):
 			return [trip, curve]
 	return []
@@ -527,17 +639,19 @@ func _in_time(t: Traveler, list: Array, all: Array) -> Array:
 # ------------------------------------------------------------ where: round those who stand there
 
 ## The same way, but not through anybody who stands on it now or soon will. []: somebody stands where it wants to go.
-## `ways`: also not where somebody walks in the next seconds
-func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
+## `half`: so wide a way it needs to either side. `ways`: also not where somebody walks in the next seconds
+func _round(t: Traveler, list: Array, all: Array, half: float, ways := false) -> Array:
+	if list.size() < 2 or list.size() == 2 and list[0].distance_to(list[1]) < 0.05:
+		return list
 	var discs: Array[Vector3] = []
-	var from := Vector2(t.spot.x, t.spot.z)
+	var from := Vector2(list[0].x, list[0].z)
 	var to := Vector2(list[-1].x, list[-1].z)
 	for o: Traveler in all:
 		var q := middle(o)
 		var trip: Trip = trips.get(o)
 		if trip:
 			if ways:
-				var r0 := _with_all(t) + _with_all(o)
+				var r0 := half + _abreast(o, _more(o, false))
 				for k in range(0, 30, 3):
 					var m := trip.where(clock + k * STEP)
 					var r1 := minf(r0, minf(from.distance_to(m), to.distance_to(m)) - 0.05)
@@ -548,16 +662,18 @@ func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
 			q = trip.at[-1]
 		if q.distance_to(from) > 11.0:                        # until it gets there, who knows
 			continue
-		var r := KIN if kin(t, o) else _with_all(t) + _room(o, q)
+		var r := KIN if kin(t, o) else half + _room(o, q)
 		r = minf((r + MORE) * _squeeze(t, o), from.distance_to(q) - 0.01)
-		if _seated(t, to):
+		if _seated(t, to) or to.y < Traveler.BEFORE + BACK + 0.01 and absf(to.x) <= ENDS:      # (there it was asked already who stands beside it)
 			r = minf(r, to.distance_to(q) - 0.01)
 		if r > 0.05:
 			discs.append(Vector3(q.x, q.y, r))
 		if trip == null:
-			for b: Vector2 in _tail(o):
-				var e := q + Vector2(sin(o.yaw), cos(o.yaw)) * b.x
-				discs.append(Vector3(e.x, e.y, minf((b.y + wide(t)) * _squeeze(t, o), from.distance_to(e) - 0.01)))
+			for b in _more(o, false):
+				var e := _part(q, o.yaw, b)
+				discs.append(Vector3(e.x, e.y, minf((b.z + half) * _squeeze(t, o), from.distance_to(e) - 0.01)))
+	_dbg = discs
+	_dbg2 = []
 	if discs.is_empty():
 		return list
 	var pts := PackedVector2Array()
@@ -567,13 +683,14 @@ func _round(t: Traveler, list: Array, all: Array, ways := false) -> Array:
 	var i := 0
 	var marked := []
 	while i < pts.size() - 1:
-		if _open(out[-1], pts[i + 1], discs):
+		if _open(out[-1], pts[i + 1], discs) and (not _in_camp(out[-1]) or not _in_camp(pts[i + 1]) or Paths._clear(out[-1], pts[i + 1])):
 			out.append(pts[i + 1])
 			i += 1
 			continue
 		var b := i + 1
 		while b < pts.size() and (_in_one(pts[b], discs) or b < pts.size() - 1 and not _in_camp(out[-1]) and pts[b].distance_to(out[-1]) < 1.0):
 			b += 1
+		_dbg2 = [i, b, out]
 		if b == pts.size():
 			_unmark(marked)
 			return []
@@ -631,7 +748,7 @@ func _unmark(cells: Array) -> void:
 		g.set_point_solid(c, false)
 
 
-## out on the road: one step to the side, past the first one who stands there
+## out on the road: in a bow round the first one who stands there, on the side where that is shorter
 func _past(a: Vector2, b: Vector2, discs: Array[Vector3]) -> PackedVector2Array:
 	var first := Vector3.ZERO
 	var near := INF
@@ -640,11 +757,24 @@ func _past(a: Vector2, b: Vector2, discs: Array[Vector3]) -> PackedVector2Array:
 		if q.distance_to(Vector2(d.x, d.y)) < d.z and q.distance_to(a) < near:
 			near = q.distance_to(a)
 			first = d
-	var side_ := (b - a).normalized().orthogonal() * (first.z + 0.06)
-	for s: float in [1.0, -1.0]:
-		var q := Vector2(first.x, first.y) + side_ * s
-		if _open(a, q, discs) and _open(q, b, discs):
-			return PackedVector2Array([q, b])
+	var m := Vector2(first.x, first.y)
+	var turn := (a - m).angle_to(b - m)
+	var far_ := (first.z + 0.05) / cos(deg_to_rad(20.0))
+	for way: float in [turn, turn - signf(turn) * TAU]:
+		var n := maxi(1, ceili(absf(way) / deg_to_rad(40.0)))
+		var out := PackedVector2Array()
+		for i in n + 1:
+			out.append(m + Vector2.from_angle((a - m).angle() + way * i / n) * far_)
+		out.append(b)
+		var fine := true
+		var last := a
+		for q in out:
+			if last != a and not _open(last, q, discs) or q != b and not Paths.open(q, 0.15):      # (the first step is straight away from it)
+				fine = false
+				break
+			last = q
+		if fine:
+			return out
 	return PackedVector2Array()
 
 
@@ -676,13 +806,13 @@ func _search(a: Vector2, b: Vector2, discs: Array[Vector3]) -> PackedVector2Arra
 # ------------------------------------------------------------ when: before or after those who walk
 
 ## the same steps the body will make if nobody is in its way (Body._travel)
-func _trip(t: Traveler, curve: Curve3D, speed: float) -> Trip:
+func _trip(t: Traveler, curve: Curve3D, speed: float, backwards := 0.0) -> Trip:
 	var trip := Trip.new()
 	trip.from = clock
 	var long := curve.get_baked_length()
 	var gone := 0.0
 	var v := speed
-	var first := curve.sample_baked(minf(0.25, long)) - curve.sample_baked(0.0)
+	var first := curve.sample_baked(minf(backwards + 0.25, long)) - curve.sample_baked(minf(backwards, long))
 	var off := absf(angle_difference(t.yaw, Body.yaw_to(first))) if first.length() > 0.01 else 0.0
 	var dt := HALF * 0.5
 	var i := 0
@@ -694,10 +824,13 @@ func _trip(t: Traveler, curve: Curve3D, speed: float) -> Trip:
 		i += 1
 		var left := long - gone
 		var want := minf(t.top_speed(left), sqrt(3.2 * left) + 0.05)
+		if gone < backwards:
+			want = minf(want, sqrt(4.0 * (backwards - gone)) + 0.25)
 		v = move_toward(v, want, dt * (3.2 if want > v else 4.0))
-		if off > 0.9 and gone < 0.3:
-			v = minf(v, 0.25)
-		off = maxf(0.0, off - 3.0 * dt)
+		if gone >= backwards:
+			if off > 0.9 and gone < backwards + Body.TURN_ROOM:
+				v = minf(v, 0.25)
+			off = maxf(0.0, off - 3.0 * dt)
 		gone += v * dt
 	var end := curve.sample_baked(long)
 	trip.at.append(Vector2(end.x, end.z))
@@ -717,7 +850,6 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 	var since := PackedInt32Array()                           # from this step on somebody stands there for good
 	since.resize(w)
 	since.fill(NONE)
-	var mine: Array = [Vector2(0, _with_all(t))] + _tail(t)
 	var fastest := 0.02
 	for u in range(1, w):
 		fastest = maxf(fastest, trip.gone[u] - trip.gone[u - 1])
@@ -725,44 +857,63 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 	wide_.resize(w)
 	for u in w:
 		wide_[u] = _room(t, trip.at[u])
+	var mine := _more(t, true)
+	var my_all := _all_of_it(wide(t), mine)
+	var parts: Array[PackedVector2Array] = [trip.at]          # where each of its circles is,
+	var half := PackedFloat32Array([0.0])                     # and how wide that one is
+	for b in mine:
+		var line_ := PackedVector2Array()
+		line_.resize(w)
+		for u in w:
+			line_[u] = trip.part(u, b)
+		parts.append(line_)
+		half.append(b.z)
 	for o: Traveler in all:
 		var other: Trip = trips.get(o)
 		var near_kin := kin(t, o)
 		var squeeze := _squeeze(t, o)
-		var d0 := trip.at[0].distance_to(middle(o))
-		for b: Vector2 in [Vector2(0, _with_all(o))] + _tail(o):
-			for a: Vector2 in mine:
-				var last := 0
-				var later: bool = o in _later
-				if other:
-					last = mini(high, ceili((other.ends() - clock) / STEP) - (8 if later else 0))
-				for k in range(0, last + 1):
-					var c := clock + k * STEP
-					var stands := other == null or k == last and not later and c >= other.ends() - 0.001 and not _vanishes(o, other)
-					var q: Vector2
-					if other:
-						q = other.where(c) if b.x == 0.0 else _back(other, c, b.x)
-					else:
-						q = middle(o) if b.x == 0.0 else middle(o) + Vector2(sin(o.yaw), cos(o.yaw)) * b.x
-					var r2 := _room(o, q) if b.x == 0.0 else b.y
-					var most := w - 1 if stands else mini(w - 1, 2 * (k + 1))
-					var u := 0
-					while u <= most:
-						var p := trip.at[u] if a.x == 0.0 else _behind(trip, u, a.x)
-						var r := (KIN if near_kin else (wide_[u] if a.x == 0.0 else a.y) + r2) * squeeze
-						var d := p.distance_to(q) - minf(r, maxf(0.0, d0 - 0.01))
-						if d >= 0.0:
-							u += maxi(1, int(d / fastest))
-							continue
-						if stands:
-							since[u] = mini(since[u], k)
-						if k > 0:
-							bad[(k - 1) * w + u] = 1
-						bad[k * w + u] = 1
-						bad[(k + 1) * w + u] = 1
-						u += 1
+		var d0 := maxf(0.0, trip.at[0].distance_to(middle(o)) - 0.01)
+		var its := _more(o, other != null)
+		var still := _more(o, false).size()                   # (a cloak doesn't fly any more when it has arrived, and that one comes first)
+		var touch := my_all + _all_of_it(wide(o), its)
+		var last := 0
+		var later: bool = o in _later
+		if other:
+			last = mini(high, ceili((other.ends() - clock) / STEP) - (8 if later else 0))
+		for k in range(0, last + 1):
+			var c := clock + k * STEP
+			var stands := other == null or k == last and not later and c >= other.ends() - 0.001 and not _vanishes(o, other)
+			var v := other.half(c) if other else 0
+			var q := other.at[v] if other else middle(o)
+			var qs := PackedVector2Array([q])
+			var rs := PackedFloat32Array([_room(o, q)])
+			for j in range(its.size() - still if stands else 0, its.size()):
+				qs.append(other.part(v, its[j]) if other else _part(q, o.yaw, its[j]))
+				rs.append(its[j].z)
+			var most := w - 1 if stands else mini(w - 1, 2 * (k + 1))
+			var u := 0
+			while u <= most:
+				var p := trip.at[u]
+				var d := p.distance_to(q) - touch
+				if d < 0.0:
+					d = p.distance_to(q) - minf((KIN if near_kin and p.y > 2.0 else wide_[u] + rs[0]) * squeeze, d0)
+					if parts.size() + qs.size() > 2:
+						for i in parts.size():
+							for j in qs.size():
+								if i or j:
+									d = minf(d, parts[i][u].distance_to(qs[j]) - minf(((half[i] if i else wide_[u]) + rs[j]) * squeeze, d0))
+				if d >= 0.0:
+					u += maxi(1, int(d / fastest))
+					continue
+				if stands:
+					since[u] = mini(since[u], k)
+				if k > 0:
+					bad[(k - 1) * w + u] = 1
+				bad[k * w + u] = 1
+				bad[(k + 1) * w + u] = 1
+				u += 1
 	var earliest := 0                                         # before that somebody still passes where it wants to stay
-	if near:
+	if near and not (t.state == "leaving" and not _in_camp(trip.at[-1])):
 		if since[n] < NONE:
 			_why = "its end is taken %s" % ["seat" if _seated(t, trip.at[n]) and trip.at[n].y > 2 else "counter" if trip.at[n].y < 2 else "elsewhere"]
 			return false
@@ -813,15 +964,6 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 	return true
 
 
-func _behind(trip: Trip, u: int, far_: float) -> Vector2:
-	var g := trip.gone[u] - far_
-	while u > 0 and trip.gone[u] > g:
-		u -= 1
-	if g >= 0.0:
-		return trip.at[u]
-	return trip.at[0] + (trip.at[mini(3, trip.at.size() - 1)] - trip.at[0]).normalized() * g
-
-
 # ------------------------------------------------------------ places to stand
 
 ## where everybody will be when they have arrived
@@ -840,30 +982,38 @@ func _before(t: Traveler, w: Dictionary, there: float) -> Vector3:
 	var z := Traveler.BEFORE
 	var x: float = w.x
 	var reach: float = w.get("reach", REACH)
-	if absf(t.spot.z - z) < 0.06 and absf(t.spot.x - x) < reach:
-		return t.spot
 	var mine := side(t)
+	var arm := ARM + REACH - reach                            # so far to both sides of there it has something to do
 	var taken: Array[Vector2] = []                            # from here to there
 	for e: Array in _ends(t):
 		var q: Vector2 = e[1]
-		var r := KIN if kin(t, e[0]) else _room(e[0], q)
+		var r := _room(e[0], q)
 		var off := q.y - z
 		if off < r + mine:                                    # a circle that is further back takes less of the counter away
 			var half := sqrt((r + mine) * (r + mine) - off * off) - mine
-			taken.append(Vector2(q.x - half, q.x + half))
+			var its := Vector2(q.x - half, q.x + half)
+			if off < 0.1 and arms.has(e[0]):                  # and where its arms have to be
+				var a: Vector2 = arms[e[0]]
+				its = Vector2(minf(its.x, a.x - a.y), maxf(its.y, a.x + a.y))
+			taken.append(its)
+	if absf(t.spot.z - z) < 0.06 and absf(t.spot.x - x) < reach:
+		var from := minf(t.spot.x - mine, x - arm) + 0.01
+		var to := maxf(t.spot.x + mine, x + arm) - 0.01
+		if taken.all(func(d: Vector2) -> bool: return d.y <= from or d.x >= to):
+			return t.spot
 	for o: Traveler in wishes:                                # who has waited longer and is as near goes first
 		var v: Dictionary = wishes[o]
 		if o != t and v.x != INF and _rank(o, v) < _rank(t, w) and _about(o, v) < there + EARLIER:
 			var half := side(o) if clock - float(v.since) > FAIR else 0.2      # nobody gets in its way again and again
 			taken.append(Vector2(v.x - half, v.x + half))
 	w.taken = taken
-	var p := _gap(taken, x, mine, reach)
+	var p := _gap(taken, x, mine, reach, arm)
 	return Vector3(p, 0, z) if p != INF else Vector3.INF
 
 
 ## The middle of somebody who is twice `half` wide, as near to `x` as there is room between all these, and so that no gap is left that is too
 ## narrow for the next one
-static func _gap(taken: Array[Vector2], x: float, half: float, reach := REACH) -> float:
+static func _gap(taken: Array[Vector2], x: float, half: float, reach := REACH, arm := ARM) -> float:
 	var some := [clampf(x, -ENDS, ENDS), -ENDS, ENDS]
 	for d in taken:
 		some.append(d.x - half - 0.005)
@@ -877,7 +1027,7 @@ static func _gap(taken: Array[Vector2], x: float, half: float, reach := REACH) -
 		var right := ENDS - p
 		var fits := true
 		for d in taken:
-			if d.y > p - half and d.x < p + half:
+			if d.y > minf(p - half, x - arm) + 0.001 and d.x < maxf(p + half, x + arm) - 0.001:
 				fits = false
 				break
 			if d.y <= p - half:
@@ -969,7 +1119,7 @@ func _steps_aside(t: Traveler, w: Dictionary) -> bool:
 ## whoever has to wait for its seat: not at the counter, others need that
 func aside(t: Traveler) -> void:
 	if not _in_peace(middle(t)):
-		_steps_aside(t, {points = [], facing = INF, x = INF, since = clock, next = clock, aside = true})
+		_steps_aside(t, {points = [], facing = INF, x = INF, since = clock, next = clock, aside = 0.0})
 
 
 ## nobody has to move for somebody who comes here to sit

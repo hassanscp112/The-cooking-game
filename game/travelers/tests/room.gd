@@ -83,7 +83,7 @@ func _process(dt: float) -> void:
 			_pairs += 1
 			var d := Bulk.deep(fills[i], fills[j])
 			if d.x > TOUCH:
-				_touch(fills[i].t, fills[j].t, d, now)
+				_touch(fills[i].t, fills[j].t, d, now, fills[i].towards(fills[j], int(d.y)), fills[j].towards(fills[i], clampi(int(d.y - round((fills[j].t.global_position.y - fills[i].t.global_position.y) / Bulk.BAND)), 0, Bulk.HIGH - 1)))
 	for key: Array in _touches.keys():
 		if not now.has(key):
 			_all.append(_touches[key])
@@ -91,7 +91,7 @@ func _process(dt: float) -> void:
 	_since = 0.0
 
 
-func _touch(a: Traveler, b: Traveler, d: Vector2, now: Dictionary) -> void:
+func _touch(a: Traveler, b: Traveler, d: Vector2, now: Dictionary, its: String, others: String) -> void:
 	var key := [a.number, b.number]
 	now[key] = true
 	if not _touches.has(key):
@@ -102,6 +102,7 @@ func _touch(a: Traveler, b: Traveler, d: Vector2, now: Dictionary) -> void:
 		o.deep = d.x
 		o.high = d.y * Bulk.BAND
 		o.hour = Day.hour
+		o.reach = [its, others]
 		for s: Array in [["a", a], ["b", b]]:
 			var t: Traveler = s[1]
 			o[s[0]] = "%s %s%s" % [t.kind, t.state, " walking" if t.speed > 0.1 else " sits" if t.sitting >= 1.0 else ""]
@@ -135,7 +136,7 @@ func _one_day(day: Day, o: Array) -> void:
 			print("   %s: %d, %.0f s, %.0f cm" % [w, by[w][0], by[w][1], 100.0 * by[w][2]])
 		some.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.deep > q.deep)
 		for q: Dictionary in some.slice(0, 12):
-			print("      %2.0f cm, %4.1f s, %.1f m up, %.2f m apart, at %.1f %.1f: %s / %s" % [100.0 * q.deep, q.secs, q.high, q.apart, q.at.x, q.at.y, q.a, q.b])
+			print("      %2.0f cm, %4.1f s, %.1f m up, %.2f m apart, at %.1f %.1f: %s (%s) / %s (%s)" % [100.0 * q.deep, q.secs, q.high, q.apart, q.at.x, q.at.y, q.a, q.reach[0], q.b, q.reach[1]])
 	print("stood still on their way: %.0f s all together, the longest %.1f s (%s)" % [_stuck, _longest[0], _longest[1]])
 	print("   the places at the counter: %s;  there %s" % [", ".join(_used.map(func(v: Vector2) -> String: return "%d %% taken + %d %% kept" % [100.0 * v.x / _clocked, 100.0 * v.y / _clocked])), _did])
 	for n: int in _odd:

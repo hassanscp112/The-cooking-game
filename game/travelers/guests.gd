@@ -503,8 +503,8 @@ func _new_child(n: int, parent: int, kind: String, hand: int, along: float) -> T
 	t.hand = clampi(hand, 0, 1)
 	t.belongs_on(-1, Paths.small_seat(seats[big.seat_no], along))      # a place of its own: no seat of the camp is taken by it
 	var road := Paths.way_in()
-	var from := Little.beside([road[0], road[1]], road[0] - (road[1] - road[0]), t.hand)
-	t.stand_at(from[0], Body.yaw_to(road[1] - road[0]))
+	var a := Body.yaw_to(road[1] - road[0])
+	t.stand_at(road[0] + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[t.hand] * (t as Little).apart(), a)
 	big.kids.append(t)
 	return t
 

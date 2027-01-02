@@ -777,11 +777,6 @@ func walk_up(p: Vector3, points := [], live := Callable(), reach := Berth.REACH)
 		super.walk(points + Paths.way(points[-1] if points else spot, before(p)), 0.0)
 
 
-## hand in hand, or behind a horse: somebody else looks where there is room
-func walk_along(points: Array) -> void:
-	super.walk(points)
-
-
 func walking() -> bool:
 	return super() or berth != null and berth.waits(self)
 
@@ -808,7 +803,7 @@ func _gets_up_for_counter(run: int) -> bool:
 
 ## does it stand there already, or near enough to reach what it wants?
 func _is_before(p: Vector3) -> bool:
-	return absf(spot.z - BEFORE) < 0.06 and absf(spot.x - p.x) < (Berth.REACH if berth else 0.1) and not walking()
+	return berth.reaches(self, p.x) if berth else absf(spot.z - BEFORE) < 0.06 and absf(spot.x - p.x) < 0.1 and not walking()
 
 
 ## out of the forest, along these points, and down on its seat. With a `slip` it goes to the counter first and lays its wish there:
@@ -949,7 +944,7 @@ func _too_tall_for(k: Little) -> float:
 	var mine := puppet.rest[puppet.at.arm_R]
 	var its := k.puppet.rest[k.puppet.at.arm_R]
 	var far := puppet.arm_length() * REACH + k.puppet.arm_length() - SPARE_ARM + MY_PALM + ITS_PALM
-	var aside := Little.APART - absf(mine.x) - absf(its.x)
+	var aside := k.apart() - absf(mine.x) - absf(its.x)
 	return clampf(mine.y - its.y + 0.12 - sqrt(far * far - aside * aside), 0.0, 0.08)
 
 
@@ -977,8 +972,8 @@ func _calls_kids(way: Array, run: int) -> bool:
 	take_hands()
 	if not await rest(0.45, run): return false
 	hurry = STROLLS
+	sets_off = true                                                  # (from now on they need room for all of them)
 	walk(way.slice(1))
-	sets_off = true
 	return true
 
 
@@ -1282,7 +1277,8 @@ func _order(points: Array, slip: Callable, sheet: Callable, run: int) -> bool:
 ## the slip as it will lie, seen from where it stands before the counter
 func _flat_sheet() -> Transform3D:
 	var at := _slip.call() as Transform3D
-	return Transform3D(Basis(), spot if _is_before(at.origin) else before(at.origin)).affine_inverse() * at
+	var is_there := absf(spot.z - BEFORE) < 0.06 and absf(spot.x - at.origin.x) < (Berth.REACH if berth else 0.1)
+	return Transform3D(Basis(), spot if is_there else before(at.origin)).affine_inverse() * at
 
 
 func _sheet_down() -> Transform3D:
