@@ -197,7 +197,7 @@ def finish(s, g, rivers, dx=1., seed=7, tell=print, knobs=None, beds=None, part=
         z, beach, cliff = shore(z, lie, lev, np.clip(waves * 2, 0, 1), bed, s.soft(s.hard, X, Z, 1), s.soft(s.mud, X, Z, 1), X, Z, dx, seed); floor = np.where(lie, 0, floor)
     z = z + kn['uneven'] * table('rough') * uneven(X, Z, n, m, dx, seed, slope, np.maximum(floor, beach))
     if only: b.beds(z, X[0], Z[0], dx, lie, seed, only=True); return b
-    dug = z; z, water, flow, far = b.beds(z, X[0], Z[0], dx, lie, seed); water = np.where(lie, np.where(z < level, level, np.nan), np.where(pond & np.isnan(water) & (z < plev) & (dug - z < .05), plev, water)).astype('f4')
+    dug = z; z, water, flow, far = b.beds(z, X[0], Z[0], dx, lie, seed); pond &= np.isnan(water) & (z < plev) & (dug - z < .05); lump, k = ndimage.label(pond); pond &= np.bincount(lump.ravel(), minlength=k + 1)[lump] * dx * dx > 60; water = np.where(lie, np.where(z < level, level, np.nan), np.where(pond, plev, water)).astype('f4')
     bare = np.clip(soft_step((slope / steep - .85) / .35) + .9 * ledge * soft_step((slope - .45) / .3), 0, 1); soil = np.clip(1.1 * (1 - slope / steep), .05, 1) * (1 - bare) + 1.5 * floor
     tell(f'small forms at {dx} m: {time.time() - t0:.1f} s, {len(b.p)} points of rivers and brooks'); return dict(z=z, water=water, flow=flow, bare=bare, soil=soil, floor=floor, rock=rocks_at(s, X, Z, dx, seed), lie=lie, beach=beach, cliff=cliff, bar=b.bar if len(b.p) else np.zeros((n, m)), X=X, Z=Z, dx=dx, bed=b)
 

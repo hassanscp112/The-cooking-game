@@ -24,9 +24,9 @@ def _bed(a, b, wa, wb, R, x0, y0, dx, n, m):
 
 
 @njit(cache=True)
-def _sides(a, b, wa, wb, la, lb, ba, bb, ta, tb, pa, pb, calm, wild, steep, R, x0, y0, dx, n, m):
+def _sides(a, b, wa, wb, la, lb, ba, bb, ta, tb, pa, pb, calm, more, wild, steep, R, x0, y0, dx, n, m):
     """how high the ground may stand at the most beside all rivers, so that no bank is a wall: from the water's edge up the bank, flat and wide inside a bend where the river lays down its gravel, short outside of it; then as steep as soil holds, and beside a brook that falls steeply as steep as its slope.
-    b: banks (m), t: turns, p: pools, each at both ends of a piece; calm: 0 where the brook falls over steps; wild: how the water's edge wavers"""
+    b: banks (m), t: turns, p: pools, each at both ends of a piece; calm: 0 where the brook falls over steps; more: m by which the flat ground stands higher than the bank, a gravel bank climbs up to it; wild: how the water's edge wavers"""
     low = np.full((n, m), 1e9)
     for k in range(len(a)):
         W = max(wa[k], wb[k]) / 2 + R[k]; dxs, dys = b[k, 0] - a[k, 0], b[k, 1] - a[k, 1]; l2 = max(dxs * dxs + dys * dys, 1e-9)
@@ -35,8 +35,8 @@ def _sides(a, b, wa, wb, la, lb, ba, bb, ta, tb, pa, pb, calm, wild, steep, R, x
             for j in range(max(j0, 0), min(j1, m)):
                 x, y = x0 + j * dx - a[k, 0], y0 + i * dx - a[k, 1]; t = min(max((x * dxs + y * dys) / l2, 0.), 1.); o = np.hypot(x - t * dxs, y - t * dys); w = wa[k] + t * (wb[k] - wa[k]); d = o - .5 * w
                 if d >= R[k]: continue
-                f = 1 / (1 - (max(d, 0.) / R[k]) ** 4); w += .16 * min(w, 12.) * wild[i, j] - .1 * w * calm[k] * (pa[k] + t * (pb[k] - pa[k])); d = max(o - .5 * w, 0.); side = (1 if dxs * y - dys * x > 0 else -1) * (ta[k] + t * (tb[k] - ta[k])); bank = ba[k] + t * (bb[k] - ba[k])
-                r = max(bank * min(max(1.6 - 1.1 * side, .5), 4.) + .3, 1.5) + BAR * w * max(-side, 0.) ** 1.5 * calm[k]; u = min(d / r, 1.); h = la[k] + t * (lb[k] - la[k]) + bank * (.35 * u + .65 * u * u * (3 - 2 * u)) + steep[k] * max(d - r, 0.) * f + 2 * (f - 1) + .03       # steeper and steeper, so that it always meets the slope it is cut into
+                f = 1 / (1 - (max(d, 0.) / R[k]) ** 4); w += .16 * min(w, 12.) * wild[i, j] - .1 * w * calm[k] * (pa[k] + t * (pb[k] - pa[k])); d = max(o - .5 * w, 0.); side = (1 if dxs * y - dys * x > 0 else -1) * (ta[k] + t * (tb[k] - ta[k])); bank = ba[k] + t * (bb[k] - ba[k]); inner = max(-side, 0.) ** 1.5 * calm[k]
+                r = max(bank * min(max(1.6 - 1.1 * side, .5), 4.) + .3, 1.5) + BAR * w * inner; u = min(d / r, 1.); bank += more[k] * min(2. * inner, 1.); h = la[k] + t * (lb[k] - la[k]) + bank * (.35 * u + .65 * u * u * (3 - 2 * u)) + steep[k] * max(d - r, 0.) * f + 2 * (f - 1) + .03       # steeper and steeper, so that it always meets the slope it is cut into
                 if h < low[i, j]: low[i, j] = h
     return low
 
@@ -181,7 +181,7 @@ class Bed:
             s.fall(level)
         wild = gf.noise(x0, y0, n, m, dx, 13., seed + 91, 2)
         for _ in range(2):                                     # a brook that comes to a deeper river comes down to it in time
-            la, lb = mix(level, t), mix(level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i] + (be[i] - s.bank[i]) * t, s.bank[i] + (be[i] - s.bank[i]) * u, mix(s.turn, t), mix(s.turn, u), mix(s.pools, t), mix(s.pools, u), 1 - s.stair[i], wild, .9 + s.S[i], np.clip(1.4 * over / (.9 + s.S[i]) + 3, 2. + 6. * s.bank[i], 40.) + 1.2 * BAR * s.w[i] * np.maximum(np.abs(s.turn[i]), np.abs(s.turn[j])) ** 1.5 * (1 - s.stair[i]), x0, y0, dx, n, m)
+            la, lb = mix(level, t), mix(level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i] + (be[i] - s.bank[i]) * t, s.bank[i] + (be[i] - s.bank[i]) * u, mix(s.turn, t), mix(s.turn, u), mix(s.pools, t), mix(s.pools, u), 1 - s.stair[i], np.clip(over - s.bank[i], 0, 1.5), wild, .9 + s.S[i], np.clip(1.4 * over / (.9 + s.S[i]) + 3, 2. + 6. * s.bank[i], 40.) + 1.2 * BAR * s.w[i] * np.maximum(np.abs(s.turn[i]), np.abs(s.turn[j])) ** 1.5 * (1 - s.stair[i]), x0, y0, dx, n, m)
             if s.settled: break                             # found once for a whole land: the same for all its pieces
             level[here] = np.minimum(level, at_(low, s.p))[here]
             s.fall(level)
