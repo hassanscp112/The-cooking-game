@@ -43,9 +43,9 @@ def _finish(h, own, sea, lake, x0, z0, **more):
     return Spot(h, F, x0, z0, down=down, water=q, area=area, run=own / F ** 2, sea=sea, lake=lake, level=level, **more).stand()
 
 
-def of_world(w, row, col, n=3):
-    """A spot of n x n squares around cell (row, col) of grid f. Gives the spot and its box"""
-    sx, sz = squares((col + .5) * CELL, (row + .5) * CELL, n); i0, j0 = int(sz * 512 // F) - PAD, int(sx * 512 // F) - PAD; k = int(np.ceil(n * 512 / F)) + 2 * PAD + 1
+def of_world(w, row, col, n=3, at=None):
+    """A spot of n x n squares around cell (row, col) of grid f. Gives the spot and its box. at: the number of its first square instead"""
+    sx, sz = at or squares((col + .5) * CELL, (row + .5) * CELL, n); i0, j0 = int(sz * 512 // F) - PAD, int(sx * 512 // F) - PAD; k = int(np.ceil(n * 512 / F)) + 2 * PAD + 1
     I, J = np.clip(np.arange(i0, i0 + k), 0, 4 * H - 1), np.arange(j0, j0 + k) % (4 * W); pick = lambda a: np.asarray(a)[I][:, J]; coarse = lambda a: np.asarray(a)[I // 4][:, J // 4]
     fine = w.fine(); more = w._where('fine_more', '.npz'); more = dict(np.load(more)) if more else {}
     if fine is None: fine = ndimage.zoom(w.get('height'), 4, order=1)
