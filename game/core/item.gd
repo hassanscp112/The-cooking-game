@@ -222,9 +222,15 @@ func sits(v: Item) -> void:
 	seat = seat.interpolate_with(v._goal.affine_inverse() * _goal, 0.35)
 
 
+var _led := false                 # in a hand, or carried along with something
+
 ## loose and yours: the physics moves it. Everything else is moved by somebody
 func settle() -> void:
 	var led := not holders.is_empty() or inside != null or carrier != null
+	if led != _led:
+		_led = led
+		if led:
+			wake_round()
 	shelved = shelved and not led
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
@@ -255,6 +261,24 @@ func settle() -> void:
 ## in its crate it has nothing to do at all
 func _dozes() -> bool:
 	return false
+
+
+## I am taken away: what lay on me or leaned on me has to fall. The engine lets it sleep on, and it hung in the air
+func wake_round() -> void:
+	if not is_inside_tree():
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = LAYER
+	q.exclude = [get_rid()]
+	q.margin = 0.006
+	for c: CollisionShape3D in bedding():
+		if not c.shape:
+			continue
+		q.shape = c.shape
+		q.transform = global_transform * c.transform
+		for hit in get_world_3d().direct_space_state.intersect_shape(q, 32):
+			if hit.collider is Item and hit.collider.sleeping and not hit.collider.freeze:
+				hit.collider.sleeping = false
 
 
 ## the shapes it lies on, see Food.bedding()
