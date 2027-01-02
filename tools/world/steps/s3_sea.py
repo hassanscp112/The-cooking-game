@@ -20,11 +20,13 @@ DAY = 86400.
 
 FRICTION = 1 / (20. * DAY)     # 1/s    how fast a current dies when nothing drives it (more in the narrow cells near the poles)
 SIDE = (3.e4, 2., 1.)         # m2/s, -, -   friction between currents side by side (eddies): makes the strong currents along the east sides of continents as narrow as the cells can hold; less near the poles, by this power of cos(latitude); how freely water slides along a coast (0 it sticks, 1 freely)
-FLOOR = 1e-3                   # m/s    friction at the sea floor: drag of .003 times the .3 m/s of tides and eddies; divided by the depth it is small in the deep and holds shallow seas fast
+EDGE = 1.e4                      # m      eddies push the water along the steep edges of the continents, shallow water on its right (left in the south): how strongly, as a length (Holloway 1992; Eby and Holloway 1994 took 3 to 12 km)
+FLOOR = (1e-3, 2.5e-3)          # m/s, -   friction at the sea floor: drag of .003 times the .3 m/s of tides and eddies; divided by the depth it is small in the deep and holds shallow seas fast; and the drag of the current itself, which grows with its speed and keeps narrow straits from running wild
 WAIST = (4., 5.)               # -, degrees   so much more of it close to the equator, where the turning of the Earth doesn't hold the flow (Edwards and others 1998); how far from it
 INERTIA = 5.                   # -      water is made this much more sluggish, so that longer steps are possible; the mean does not change
 PUSH = (1.5, 20., 150.)        # -, m, m   the wind pushes the water down to this many times the depth it has stirred, at least, at most
 ALONG = 600.                   # m2/s   mixing along layers of equal weight (eddies)
+WAVES = (4., 6.)                # -, degrees   the currents at the equator break up into great waves, which bring warm water to the cold tongue from both sides: so much more mixing along there, how far from the equator
 SHELF = (4., 60.)              # -, m   tides and storms stir shallow seas: so much more mixing along, fading with the depth
 ACROSS = (1.5e-5, 1.2e-4)      # m2/s   mixing across them, near the top and in the deep
 SLOPE = .004                   # -      steepest slope of these layers that is still followed
@@ -79,7 +81,7 @@ def press(T, S, K, P, dz):
 
 
 @njit(parallel=True, fastmath=True, error_model='numpy', cache=True)
-def push(P, U, V, tx, ty, ax, ay, K, dx, dy, fcu, fcv, ru, rv, mu, mv, hmix, top, lo, hi, much, side, slip, wk, GX, GY):
+def push(P, U, V, tx, ty, ax, ay, K, dx, dy, fcu, fcv, ru, rv, mu, mv, hmix, top, lo, hi, much, side, slip, drag, wk, GX, GY):
     """What drives the water at every face: slope of the pressure, wind, and the swing it still has."""
     n, l, m = P.shape
     for j in prange(n):                                              # the push fades downwards and ends where the stirred water ends
@@ -90,9 +92,9 @@ def push(P, U, V, tx, ty, ax, ay, K, dx, dy, fcu, fcv, ru, rv, mu, mv, hmix, top
         xx = min(side[j], .1 * mu[j] * dx[j] ** 2) / dx[j] ** 2; xy = side[j] / dy ** 2
         for k in range(l):
             for i in range(m):
-                a = i + 1 if i + 1 < m else 0; b = i - 1 if i else m - 1; u = U[j, k, i]; v = V[j, k, i]
-                GX[j, k, i] = (-(P[j, k, a] - P[j, k, i]) / dx[j] + .5 * (tx[j, i] * wk[j, k, i] + tx[j, a] * wk[j, k, a]) + mu[j] * u + xx * (U[j, k, a] + U[j, k, b] - 2. * u) + xy * ((U[j + 1, k, i] if j + 1 < n and ax[j + 1, k, i] > 0 else slip * u) + (U[j - 1, k, i] if j and ax[j - 1, k, i] > 0 else slip * u) - 2. * u)) if ax[j, k, i] > 0 else 0.
-                GY[j, k, i] = (-(P[j + 1, k, i] - P[j, k, i]) / dy + .5 * (ty[j, i] * wk[j, k, i] + ty[j + 1, i] * wk[j + 1, k, i]) + mv[j] * v + xx * ((V[j, k, a] if ay[j, k, a] > 0 else slip * v) + (V[j, k, b] if ay[j, k, b] > 0 else slip * v) - 2. * v) + xy * (V[j + 1, k, i] + (V[j - 1, k, i] if j else 0.) - 2. * v)) if ay[j, k, i] > 0 else 0.
+                a = i + 1 if i + 1 < m else 0; b = i - 1 if i else m - 1; u = U[j, k, i]; v = V[j, k, i]; iu = mu[j] - min(drag[j, i] * abs(u), .5 * mu[j]); iv = mv[j] - min(drag[j, i] * abs(v), .5 * mv[j])
+                GX[j, k, i] = (-(P[j, k, a] - P[j, k, i]) / dx[j] + .5 * (tx[j, i] * wk[j, k, i] + tx[j, a] * wk[j, k, a]) + iu * u + xx * (U[j, k, a] + U[j, k, b] - 2. * u) + xy * ((U[j + 1, k, i] if j + 1 < n and ax[j + 1, k, i] > 0 else slip * u) + (U[j - 1, k, i] if j and ax[j - 1, k, i] > 0 else slip * u) - 2. * u)) if ax[j, k, i] > 0 else 0.
+                GY[j, k, i] = (-(P[j + 1, k, i] - P[j, k, i]) / dy + .5 * (ty[j, i] * wk[j, k, i] + ty[j + 1, i] * wk[j + 1, k, i]) + iv * v + xx * ((V[j, k, a] if ay[j, k, a] > 0 else slip * v) + (V[j, k, b] if ay[j, k, b] > 0 else slip * v) - 2. * v) + xy * (V[j + 1, k, i] + (V[j - 1, k, i] if j else 0.) - 2. * v)) if ay[j, k, i] > 0 else 0.
 
 
 @njit(parallel=True, fastmath=True, error_model='numpy', cache=True)
@@ -336,7 +338,7 @@ class Sea:
         slow = lambda d: np.maximum(INERTIA, 12. * dt ** 2 * (1 / d ** 2 + 1 / self.dy ** 2))                     # waves inside the sea (3.5 m/s) must not run further than a cell in one step
         self.mu, self.mv = slow(self.dx) / dt, slow(np.maximum(R * np.cos(pv) * dphi, 1e3)) / dt
         fr = lambda d, p: FRICTION * np.maximum(1, 5.5e4 / d) ** 2 * (1 + WAIST[0] * np.exp(-(np.degrees(p) / WAIST[1]) ** 2))
-        side = lambda a: FLOOR / np.maximum(np.minimum(self.depth, a), 27.)
+        side = lambda a: FLOOR[0] / np.maximum(np.minimum(self.depth, a), 27.)
         self.ru, self.rv = (fr(self.dx, phi) + self.mu)[:, None] + side(np.roll(self.depth, -1, 1)), (fr(np.maximum(self.dxv, 1e3), pv) + self.mv)[:, None] + side(np.roll(self.depth, -1, 0))
         top = np.concatenate([[0], np.cumsum(DZ)]); self.z = (top[1:] + top[:-1]) / 2
         self.top = top
@@ -344,7 +346,8 @@ class Sea:
         self.absorb = np.where(top < 1e-9, 1., (SUN_DEEP[0] * np.exp(-top / SUN_DEEP[1]) + (1 - SUN_DEEP[0]) * np.exp(-top / SUN_DEEP[2])))[:-1]
         self.group = np.clip(2 ** np.ceil(np.log2(np.maximum(5.5e4 / self.dx, 1))), 1, 64).astype('i8')
         for a in ('ax', 'ay'): setattr(self, a, getattr(self, a).astype('f8'))
-        self.kh = ALONG * (1 + SHELF[0] * np.exp(-self.depth / SHELF[1]))
+        self.kh = ALONG * (1 + SHELF[0] * np.exp(-self.depth / SHELF[1]) + WAVES[0] * np.exp(-(np.degrees(phi) / WAVES[1]) ** 2)[:, None])
+        self.NX, self.NY = self.edge(); self.drag = FLOOR[1] / np.maximum(self.depth, 27.)
         shp = (n, l, self.m); self.T, self.S, self.U, self.V, self.W, self.P, self.GX, self.GY, self.T2, self.S2, self.FX, self.FY, self.wk = (np.zeros(shp) for _ in range(13))
         self.eta = np.zeros((n, self.m)); self.hmix = np.zeros((n, self.m)); self.div = np.zeros((n, self.m))
         # the sea's height: matrix, one cell of every basin held fast
@@ -368,10 +371,20 @@ class Sea:
         q = np.zeros(len(cells)); q[first] = np.maximum(np.abs(A.diagonal()[first]), 1.); A = A + diags(q)
         self.lu = splu(A.tocsc(), permc_spec='MMD_AT_PLUS_A', options=dict(SymmetricMode=True), diag_pivot_thresh=.01)
 
+    def edge(self):
+        """Where the eddies would bring the water, if nothing else drove it: round every basin along the slope of its floor. Friction pulls the currents to that flow instead of to rest. -> the push at every face"""
+        d = self.depth; east = lambda a: np.roll(a, -1, 1); north = lambda a: np.concatenate([a[1:], a[-1:] * 0])
+        c = np.stack([d, east(d), north(d), north(east(d))]); flow = -(self.fv * EDGE ** 2)[:, None] * c.mean(0) * (c.min(0) > 0)                                  # m3/s between a corner and the coast
+        su, sv = ((a * DZ[None, :, None]).sum(1) for a in (self.ax > 0, self.ay > 0)); south = np.concatenate([flow[:1] * 0, flow[:-1]])
+        u = np.clip(-(flow - south) / self.dy / np.maximum(su, 50), -.3, .3) * (su > 0); v = np.clip((flow - np.roll(flow, 1, 1)) / np.maximum(self.dxv, 1e4)[:, None] / np.maximum(sv, 50), -.3, .3) * (sv > 0)
+        U, V = (np.where(o > 0, a[:, None], 0.) for o, a in ((self.ax, u), (self.ay, v))); zero = np.zeros(U.shape); X, Y = np.zeros(U.shape), np.zeros(U.shape); two = np.zeros((self.n, self.m)); self.eu, self.ev = u, v
+        push(zero, U, V, two, two, self.ax, self.ay, self.K, self.dx, self.dy, self.fu, self.fv, self.ru, self.rv, self.mu, self.mv, two, self.top, 1., 2., 1., SIDE[0] * np.cos(self.phi) ** SIDE[1], SIDE[2], two, zero.copy(), X, Y)
+        return self.ru[:, None] * U - X, self.rv[:, None] * V - Y
+
     def flow(self, tx, ty):
         """One step of the currents. tx, ty: push of the wind in N/m2."""
         press(self.T, self.S, self.K, self.P, DZ)
-        push(self.P, self.U, self.V, tx, ty, self.ax, self.ay, self.K, self.dx, self.dy, self.fu, self.fv, self.ru, self.rv, self.mu, self.mv, self.hmix, self.top, PUSH[1], PUSH[2], PUSH[0], SIDE[0] * np.cos(self.phi) ** SIDE[1], SIDE[2], self.wk, self.GX, self.GY)
+        push(self.P, self.U, self.V, tx, ty, self.ax, self.ay, self.K, self.dx, self.dy, self.fu, self.fv, self.ru, self.rv, self.mu, self.mv, self.hmix, self.top, PUSH[1], PUSH[2], PUSH[0], SIDE[0] * np.cos(self.phi) ** SIDE[1], SIDE[2], self.drag, self.wk, self.GX, self.GY); self.GX += self.NX; self.GY += self.NY
         turn(self.GX, self.GY, self.U, self.V, self.ax, self.ay, self.fu, self.fv, self.ru, self.rv)
         gather(self.U, self.V, self.ax, self.ay, self.dxv, self.dy, DZ, self.div)
         e = np.zeros(self.n * self.m); e[self.cells] = self.lu.solve(-self.div.ravel()[self.cells]); self.eta = e.reshape(self.n, self.m)
