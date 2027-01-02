@@ -80,7 +80,9 @@ func _leaf() -> void:
 func _whole_visit(kind: String, meal: String) -> void:
 	fresh()
 	var m: Array = Specials.ALL[kind].meals[meal]
-	clear_of(m[3].keys())
+	for other: Dictionary in Specials.ALL.values():          # also what the one before left lying: a cloth goes only when it is bare
+		for its: Array in other.meals.values():
+			clear_of(its[3].keys())
 	var n := await far(kind, meal)
 	var t: Traveler = g.who[n]
 	check("%s wants its own meal" % kind, e.slips[n].say == m[0] + "." and e.slips[n].order.of == m[2] and e.slips[n].far == meal, e.slips[n])
@@ -141,7 +143,7 @@ func _whole_visit(kind: String, meal: String) -> void:
 	check("the word about that goes far", fame.points - had >= Fame.FAR + Fame.BOTH and fame.points - had <= Fame.FAR + Fame.TO_THE_LETTER + Fame.NEW, fame.points - had)
 	await until(func() -> bool: return fame.shown == fame.points, 20.0)
 	check("and one sees it when it shows its face", fame.shown == fame.points, [fame.shown, fame.points])
-	check("it pays and takes its cloth along", await until(func() -> bool: return t.state in ["paid", "leaving"] or not is_instance_valid(t), 90.0) and not fame.gifts.all.has(n), [t.state if is_instance_valid(t) else "gone", fame.gifts.all.keys()])
+	check("it pays and takes its cloth along", await until(func() -> bool: return t.state in ["paid", "leaving"] or not is_instance_valid(t), 90.0) and not fame.gifts.all.has(n), [t.state if is_instance_valid(t) else "gone", fame.gifts.all.keys(), k.items.filter(func(it: Item) -> bool: return it.global_position.distance_to(at.origin) < 0.3).map(func(it: Item) -> Array: return [it.kind, at.affine_inverse() * it.global_position])])
 	check("it is remembered", fame.met[kind].times == 1 and fame.met[kind].meal == meal and fame.last == kind, fame.met)
 
 
