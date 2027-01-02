@@ -844,6 +844,9 @@ func _is_before(p: Vector3) -> bool:
 func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	var run := new_run()
 	state = "coming"
+	if berth and not berth.may_come(self):
+		visible = false
+		if not await _until(berth.may_come.bind(self), run): return
 	visible = true
 	if kids:
 		if not await _with_kids(points, run): return

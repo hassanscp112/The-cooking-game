@@ -241,6 +241,19 @@ func reaches(t: Traveler, x: float) -> bool:
 	return true
 
 
+## At the far end of the road: is there room for one more, or does the last one still stand there? (The next one isn't to be seen until then)
+func may_come(t: Traveler) -> bool:
+	var p := Vector2(t.spot.x, t.spot.z)
+	var road: Vector3 = Paths.way_in()[0]
+	if p.distance_to(Vector2(road.x, road.z)) > 0.1:          # a friend came into the game while it was on its way
+		return true
+	for o: Traveler in _others(t):
+		var more := _more(o, true)
+		if not kin(t, o) and ([Vector3(0, 0, wide(o))] + more).any(func(b: Vector3) -> bool: return p.distance_to(_part(middle(o), o.yaw, b)) < wide(t) + b.z + 0.40):
+			return false
+	return true
+
+
 ## does it still wait for its way?
 func waits(t: Traveler) -> bool:
 	return wishes.has(t)
@@ -412,7 +425,7 @@ func _meets(t: Traveler, trip: Trip) -> int:
 							var r := (a.z if a else _room(t, p)) + (b.z if b else _room(o, q))
 							var d := pa.distance_to(qb)
 							if k == 0:
-								d1.append(d)
+								d1.append(minf(d, d0) if d0 < 0.30 else d)
 							if not (there and i > 0 and i <= flying) and not (its_there and j > 0 and j <= its_flying):
 								least = minf(least, d - minf(r * squeeze * own, maxf(0.0, (d1[n] if d1 else INF) - 0.02)))
 							n += 1
@@ -907,11 +920,12 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 		var its := _more(o, other != null)
 		var still := _more(o, false).size()                   # (a cloak doesn't fly any more when it has arrived, and that one comes first)
 		var touch := my_all + _all_of_it(wide(o), its)
-		var d1 := PackedFloat32Array()                        # so near they are now, each part to each: nobody is blamed for that
+		var d1 := PackedFloat32Array()                        # so near they are now, each part to each: nobody is blamed for that,
+		var in_it := d0 if d0 < 0.30 else INF                 # and who stands right in somebody must get out of there somehow
 		for i in parts.size():
 			for j in its.size() + 1:
 				var b := its[j - 1] if j else Vector3.ZERO
-				d1.append(maxf(0.0, parts[i][0].distance_to(middle(o) if not b else other.part(other.half(clock), b) if other else _part(middle(o), o.yaw, b)) - 0.01))
+				d1.append(minf(in_it, maxf(0.0, parts[i][0].distance_to(middle(o) if not b else other.part(other.half(clock), b) if other else _part(middle(o), o.yaw, b)) - 0.01)))
 		var last := 0
 		var later: bool = o in _later
 		if other:

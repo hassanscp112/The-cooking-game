@@ -51,6 +51,9 @@ func _with_parent(what: String) -> bool:
 func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	var run := new_run()
 	state = "coming"
+	if is_instance_valid(big) and not big.visible:                     # somebody still stands where they come from
+		visible = false
+		if not await _until(func() -> bool: return not is_instance_valid(big) or big.visible, run): return
 	visible = true
 	if points and _with_parent("together") and big.spot.distance_to(spot) < 1.5:
 		state = "together"

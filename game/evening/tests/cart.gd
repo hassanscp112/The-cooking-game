@@ -213,6 +213,7 @@ func _nine() -> void:
 func _into_the_rail() -> void:
 	fresh()
 	var d := await come("sleeper", {want = {heat = Worth.WARM}})      # not the second one: the bread basket stands there
+	await until(func() -> bool: return e._seen[d].slip, 70.0) # (else the quicker one takes the place beside it, and it lays its slip further on)
 	var a := await come("lantern", {want = {heat = Worth.WARM}})
 	check("both wait", await until(func() -> bool: return sits(a) and sits(d), 70.0), e.slips)
 	var x: float = Evening.SPOTS[e.slips[d].spot]
