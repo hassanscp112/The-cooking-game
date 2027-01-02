@@ -670,6 +670,7 @@ func _find() -> Dictionary:
 	var n := cook.camera.project_ray_normal(at)
 	var own := _own()
 	var hit := _past_poles(a, n, _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, own)), own)
+	hit = _past_pile(a, n, hit, own)
 	var big: Item = hit.collider if hit and hit.collider is Item else null
 	if hand().held is RoofPart:                             # what is still missing up there is only an outline, and yet you point at it
 		return (cook.kitchen.get_node("Journey") as Journey).pointed(a, n, hit)
@@ -730,6 +731,22 @@ func _past_poles(a: Vector3, n: Vector3, hit: Dictionary, own: Array[RID]) -> Di
 	if on.is_empty() or not on.collider is Item or hand().held == null and on.collider.kind != "ladle":
 		return hit
 	return on
+
+
+## With a full bowl or plate in the hand nobody means the pile of empty plates: you look past it, at the travelers' strip behind
+func _past_pile(a: Vector3, n: Vector3, hit: Dictionary, own: Array[RID]) -> Dictionary:
+	var held := hand().held
+	if held == null or hit.is_empty() or not hit.collider is Item or hit.collider.kind != "dinner_plate" or held.kind != "bowl" and not held.card.has("eaten") or not held.is_vessel():
+		return hit
+	var plates := Plates.at(cook.kitchen)
+	if plates == null or not plates.piled(hit.collider) or held.cargo.is_empty() and not cook.kitchen.ask("pours", held):
+		return hit
+	var but := own.duplicate()
+	for o in plates.own():
+		if plates.piled(o):
+			but.append(o.get_rid())
+	var on := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, but))
+	return on if on else hit
 
 
 static func _is_pole(what: Object) -> bool:
