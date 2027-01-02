@@ -74,6 +74,32 @@ def pan(h, load, pits, area, hh, w):
 
 
 @njit(cache=True, nogil=True)
+def lake_floors(h, h0, z, level, ends, area, hh, deep=1.):
+    """cut() lets a river lay its load down along its own line, which in a lake would grow into a wall. Here all that came down in one lake (ground z under the height `level` at which
+    water leaves it) is spread over its floor, the deepest places first, as mud does."""
+    n = len(h); w = n // hh; seen = np.zeros(n, np.uint8); cells = np.empty(n, np.int32)
+    for s in range(n):
+        if seen[s] or ends[s] or level[s] <= z[s] + deep: continue
+        m = 1; i = 0; cells[0] = s; seen[s] = 1; top = level[s]; v = 0.
+        while i < m:
+            c = cells[i]; i += 1
+            if h[c] > h0[c]: v += (h[c] - h0[c]) * area[c]; h[c] = h0[c]
+            r, x = c // w, c % w
+            for k in range(8):
+                rr = r + DY[k]
+                if rr < 0 or rr >= hh: continue
+                o = rr * w + (x + DX[k]) % w
+                if not seen[o] and not ends[o] and level[o] == top and level[o] > z[o]: seen[o] = 1; cells[m] = o; m += 1
+        if v <= 0: continue
+        t = np.sort(h[cells[:m]]); a = np.cumsum(area[cells[:m]][np.argsort(h[cells[:m]])]); lev = t[-1] + v / a[-1]; u = v
+        for i in range(m - 1):
+            if u <= (t[i + 1] - t[i]) * a[i]: lev = t[i] + u / a[i]; break
+            u -= (t[i + 1] - t[i]) * a[i]
+        else: lev = t[-1] + u / a[-1]
+        for i in range(m): c = cells[i]; h[c] = max(h[c], lev)
+
+
+@njit(cache=True, nogil=True)
 def delta(h, load, sea, area, far, rough, zero, keep, slope, reach, top):
     """Ground that arrives at the sea builds outward from the mouth, nearest water first, up to `top` m above the sea's height `zero` (below it: waves keep the shelf that deep).
     keep: share that stays near the coast, the rest goes down to the deep sea. slope: how the building's top falls seaward. rough: what makes lobes uneven."""
@@ -189,7 +215,7 @@ class Ground:
         before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
         h0 = s.z + np.where(s.sink > 0, 0, s.lift * years).astype('f4'); closed = (s.sink > 0) & (s.ends == 0); h0[closed] += s.lift[closed] * years
         wet = np.maximum(s.q, 0) * 3.1557e7; F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')
-        h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w)
+        h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w); lake_floors(h, h0, before, s.level, (s.ends > 0).astype('u1'), s.area, s.h)
         sea = (s.ends > 0) & (h <= s.zero) if s.rim is None else (s.ends > 0) & (h <= s.zero) & ~s.rim
         delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0]); s.load = load
         change = (h - h0).astype('f4'); s.laid = np.maximum(s.laid + change, 0); s.gone -= change; s.z = h
