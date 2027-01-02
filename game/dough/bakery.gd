@@ -301,7 +301,20 @@ func pack() -> Dictionary:
 	var out := {dust = dust.pack(), breads = breads.pack(), sticks = sticks.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
 	for id: int in batches:
 		out[id] = batches[id].pack()
+	out.loaves = {}
+	for it in kitchen.items:
+		if it is Loaf:
+			out.loaves[it.root] = it.made
 	return out
+
+
+## What each loaf was made of comes before everything else: the cuts are made again on the bread as it is, or a big one lost the last slices of it
+func unpack_first(w: Dictionary) -> void:
+	var l: Variant = w.get("loaves")
+	if l is Dictionary:
+		for id: Variant in l:
+			if id is int and Loaf.good(l[id]):
+				Loaf.grown[id] = l[id]
 
 
 func unpack(w: Dictionary) -> void:

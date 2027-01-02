@@ -6,7 +6,7 @@ T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; wait 1; page pause; wait 1; until 2; wait 1; paused; wait 4; paused; wait 2" a &
 sleep 1.5
-play "wait 3; join 127.0.0.1; until 2; wait 1; paused; page pause; wait .5; paused; wait 1" b &
+play "wait 3; join 127.0.0.1; until 2; wait 1; paused; page pause; wait .5; paused; wait 5" b &
 wait
 grep -hE "SCRIPT ERROR|CUT" "$T/a" "$T/b"
 n=$(grep -h "^PAUSED" "$T/a" "$T/b" | grep -c "PAUSED false with 2")
