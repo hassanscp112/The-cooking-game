@@ -283,7 +283,7 @@ def no_plus(m, worth, switch, rounds=6):
 
 @njit(cache=True, nogil=True)
 def no_crossing(down, q, h, least):
-    """Three rivers that meet in one cell, straight from three sides, and leave by the fourth, would draw a plus. The smallest of the side ones joins one cell further down instead.
+    """Three rivers that meet in one cell, straight from three sides, and leave by the fourth, would draw a plus, and so would four. The smallest of the side ones joins one cell further down instead.
     Changes down and takes its water out of q of the cell it no longer touches. least: m3/s from which a river is drawn at all."""
     n = len(down); w = n // h; much = np.zeros((n, 4), np.float32); who = np.full((n, 4), -1, np.int32); mended = 0
     def side(a, b):                                                       # 0 north, 1 east, 2 south, 3 west of a lies b, -1 on a slant
@@ -295,6 +295,10 @@ def no_crossing(down, q, h, least):
             k = side(down[c], c)
             if k >= 0: much[down[c], k] = q[c]; who[down[c], k] = c
     for c in range(n):
+        if who[c, 0] >= 0 and who[c, 1] >= 0 and who[c, 2] >= 0 and who[c, 3] >= 0:      # from all four sides: the smallest joins its bigger neighbour before
+            k = 0
+            for i in range(1, 4): k = i if much[c, i] < much[c, k] else k
+            j = (k + 1) % 4 if much[c, (k + 1) % 4] > much[c, (k + 3) % 4] else (k + 3) % 4; down[who[c, k]] = who[c, j]; q[who[c, j]] += much[c, k]; mended += 1; continue
         d = down[c]
         if d < 0: continue
         o = side(c, d)
