@@ -137,6 +137,7 @@ static func since(p: Vector2, on_foot := false) -> Vector2:
 
 ## Before main.start(): all of them stand there again, on today's land. Only the fire stays where it is now
 static func camp_then() -> void:
+	Places.put("far", Vector2(9.0, 9.0), 0.0)                # the far stall came much later and would stand in the tannour
 	for what: String in THEN:
 		if what != "fire":
 			Places.put(what, THEN[what][0], deg_to_rad(THEN[what][1]))
