@@ -146,6 +146,7 @@ class Air:
         r0 = c((k['sea_steep'] * k['sea_damp'] * (1 - L) + k['land_steep'] * k['land_damp'] * L - tower - (k['meet'] * meet + k['warmer'] * np.clip(air - wide, -5, 5) / 5) * (1 - s.L) - s.L * k['beside'] * s.smooth(np.clip(air - wide, -5, 5) / 5 * (1 - s.L), 300)) / steep)
         fl = [np.asarray(a, 'f4') for a in (s.phi, s.pass_, s.pe, s.ps)]; u, v = c(u), c(v)
         up = _uplift(fl[1], fl[2], fl[3], u, v, c(gust), fl[0], s.dxf, s.dx, s.area, s.dy)
+        up = np.maximum(s.smooth(up, k['front']), 0).astype('f4')                                     # the air begins to rise before it reaches the slope
         over = s.walls(layers[:, :, 0], layers[:, :, 1])
         X = c(X); S, count = _carry(X, cap, fl[0], *over, K, c(e0), c(e1), steep, r0, c(wrung), k['storm_dry'], k['storm_damp'], c(k['lift_storm'] * st), k['lift'] * up, k['lift_damp'], s.dxf, s.dx, s.area, s.dy, sweeps, good)
         x = X * s.phi; r = x / cap; d = s.days[:, None, None]; rise = S * 86400 * d

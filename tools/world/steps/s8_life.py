@@ -104,6 +104,7 @@ def grounds(w):
     X['stream'] = np.log1p(around(maximum_filter, np.where(land == 0, 0, q), 5)[on]) - 2 * np.log(np.maximum(rough(3), FLAT) + 3)                                                  # much water, little slope
     X['flow'] = np.where(land == 0, 0, q)[on]; X['snow'] = np.where(T < 1, P, 0).sum(0); X['melt'] = MELT * 30.44 * (SWAY / math.sqrt(2 * math.pi) * np.exp(-T ** 2 / 2 / SWAY ** 2) + T / 2 * erfc(-T / math.sqrt(2) / SWAY)).sum(0)
     X['ice'] = (around_soft(np.minimum(w.get('glacier'), 150), 1.)[on] - ICY) / 20 if w.has('glacier') else 4 * np.log((X['snow'] + 20) / (X['melt'] + 20))               # more than 0: ice wins
+    X['ice'] = np.maximum(X['ice'], -10 * (T.max(0) + .3))                                         # a land that never thaws is ice, however little snow falls there (the inside of Antarctica)
     return X, row, col
 
 
@@ -149,16 +150,20 @@ def quiet(S, ids, row, col, ice):
         if not gone.any(): break
         have = np.stack([blur(((out == k) & ~gone).astype('f4')) for k in range(16)]); have[0] = 0; can = have > 1e-4
         out = np.where(gone & can.any(0), np.where(can, E + .5 * np.log(have + 1e-6), -999).argmax(0), out).astype('u1')
-    bad = cost > 2
+    bad = cost > 2; foes = np.zeros(16, bool); foes[[b if a == 14 else a for a, b in NEVER if 14 in (a, b)]] = True
+    def ashore():                                                                          # a mangrove whose shore is too cool after all goes to that shore
+        for turn in range(6):
+            f = np.where(foes[out], out, 0); foe = np.maximum(np.maximum(np.roll(f, 1, 1), np.roll(f, -1, 1)), np.maximum(np.pad(f[1:], ((0, 1), (0, 0))), np.pad(f[:-1], ((1, 0), (0, 0))))); no = (out == 14) & (foe > 0); out[no] = foe[no]
+            if not no.any(): break
     for again in range(3):
         for turn in range(40):                                                             # the last impossible neighbours: between them comes what gets on with both
             near = np.stack([grown(out == k, APART) for k in range(16)]); mine = np.take_along_axis(np.tensordot(bad, near, (1, 0)), out[None].astype('i8'), 0)[0] > 0
             if not mine.any(): break
             r, c = np.where(mine); ok = ~(np.tensordot(bad, near[:, r, c], (1, 0)) > 0); ok[[0, 9, 14, 15]] = False; e = np.where(ok, E[:, r, c], -999); pick = e.argmax(0)
             go = ok.any(0) & (np.random.default_rng(turn).random(len(r)) < .6); out[r[go], c[go]] = pick[go]
-        for turn in range(6):                                                              # a mangrove whose shore is too cool after all goes to that shore
-            foe = around(maximum_filter, np.where(bad[14][out], out, 0), 3); no = (out == 14) & (foe > 0); out[no] = foe[no]
+        ashore()
         if not uncross(out, live, on): break                                               # and nowhere a land that looks like a cross from above
+    ashore()                                                                               # taking away crosses can bring one back
     return out
 
 

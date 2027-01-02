@@ -17,16 +17,16 @@ from world import *
 import s3_sea, s3_air
 from s3_sky import orbit, sunlight, sun, sky, MONTHS, MID, LEAN
 
-YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. Measured on the real Earth with its real wind: from nothing the error is 1.9, 1.7, 1.56, 1.53, 1.53, 1.52 C after 1 to 6 years
+YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. On the real Earth with its real wind the error is 2.1 C after the first round, then 1.6, 1.55, 1.50 after 1, 2, 3 years more
 KEEP = 1                       # years    the last ones, of which the mean is taken
 ROWS = 128                     # cells    from pole to pole in the sea (1.4 degrees)
 FREEZE = -1.8                  # C        sea water freezes
-NEW_ICE = .5                   # m        thickness of new ice
-OPENS = .5                     # -        melting ice gets thinner, but also smaller: so much of its area goes for each share of its thickness that goes (Hibler 1979: .5, for young thin ice)
-QUIET = .7                     # -        gusts and waves stir the sea so much less where it is covered by ice (NEMO's sea model offers the same: the stirring fades with the open share)
+NEW_ICE = .7                   # m        thickness of new ice
+OPENS = .15                    # -        melting ice gets thinner, but also smaller: so much of its area goes for each share of its thickness that goes (Hibler 1979: .5 for ice of every thickness; thick ice melts mostly from above and below, a tenth to a quarter from the sides)
+QUIET = .95                    # -        gusts and waves stir the sea so much less where it is covered by ice (the sea model NEMO offers the same: the stirring fades with the open share). With .7 warm water from below ate the ice of a polar sea without land
 TOUCH = 250.                   # W/m2K    heat that water gives to the ice above it
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
-CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
+CAP = .7                       # -        the sea's top starts this much fresher in the cold belts. With 1.1 the ice reaches too far, with .4 half of the southern ice is lost: the sea turns over there
 ABYSS, UNDER = 1., 8.          # C        the deep water at the start; the water right under the top outside the cold belts (it fades into the other within 1100 m)
 POLAR = (-2.7, 74., 3.)        # C, degrees, degrees   the deep sea at the poles is that much colder than ABYSS, from which latitude on, over how many degrees: it is filled by the water that sinks there. With a warm deep sea a pole without land thaws for decades
 CALM = 5.5                     # m/s      the plain wind on the equator, from the east
@@ -185,8 +185,17 @@ def go_on(b, path):
     b.A, b.V = np.where(K, z['A'], b.A), np.where(K, z['V'], b.V); b.hold = b.air.gas = float(z['gas']); return True
 
 
+def closed(b, ice, name, beyond=86., parts=12):
+    """Says whether ice closes both ends of the map: of every month and every 30 degrees of longitude beyond 86 degrees, the one with the least ice. Less gas does not close a pole that warm water reaches through a wide open sea: 1.5 C colder for the whole world gave a tenth more ice there and no closed edge. Such a world needs another shape, or it is left out."""
+    phi = np.degrees(b.sea.phi); word = []
+    for pole, q in (('north', phi > beyond), ('south', phi < -beyond)):
+        q, a = np.flatnonzero(q), b.area * b.wet; k = np.array_split(np.arange(ice.shape[-1]), parts); x = [[(ice[m][q][:, i] * a[q][:, i]).sum() / a[q][:, i].sum() if b.wet[q][:, i].any() else 1. for i in k] for m in range(12)]
+        m, i = np.unravel_index(np.argmin(x), (12, parts)); word.append(f'{pole} ' + ('land' if not b.wet[q].any() else f'{x[m][i]:.2f} (month {m + 1}, mean of that month {(ice[m][q] * a[q]).sum() / a[q].sum():.2f})'))
+    print(f'ice beyond {beyond:.0f} degrees in {name}, emptiest month and place: ' + ', '.join(word), flush=True)
+
+
 def write(w, b, o):
-    w.put('sst', spread(o['sst'], b.wet)); w.put('ice', np.clip(spread(o['ice'], b.wet), 0, 1)); w.put('current', spread(np.stack([o['u'], o['v']], 1), b.wet)); w.tell('sky', sky()); return b, o
+    closed(b, o['ice'], w.name); w.put('sst', spread(o['sst'], b.wet)); w.put('ice', np.clip(spread(o['ice'], b.wet), 0, 1)); w.put('current', spread(np.stack([o['u'], o['v']], 1), b.wet)); w.tell('sky', sky()); return b, o
 
 
 def tide(w):

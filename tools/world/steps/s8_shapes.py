@@ -27,15 +27,21 @@ def inner(m, reach):
 
 
 def round_(m):
-    """The wide and the round patches of m, without its ribbons"""
-    part, size = parts(inner(m, 2)); k = np.where(size > 0)[0]; r, c = np.where(part > 0); i = part[r, c]; ends = lambda x, a, f: (lambda o: (f.at(o, a, x), o)[1])(np.full(len(size), 9999 if f is np.minimum else -1)); high = ends(r, i, np.maximum) - ends(r, i, np.minimum) + 1; across = ends(c, i, np.maximum) - ends(c, i, np.minimum) + 1
-    deep = np.zeros(len(size)); np.maximum.at(deep, i, distance_transform_edt(np.pad(part > 0, ((0, 0), (20, 20)), mode='wrap'))[:, 20:-20][r, c]); keep = np.zeros(len(size), bool); keep[k] = np.hypot(high[k], across[k]) < 7 * deep[k]; return inner(m, 3) | keep[part]
+    """The wide and the round patches of m, without its ribbons and branches: what is longer than 3.5 times its width is cut where it is narrow"""
+    out = inner(m, 6)
+    for reach in (2, 3, 4, 5):
+        part, size = parts(inner(m, reach)); k = np.where(size > 0)[0]
+        if not len(k): break
+        r, c = np.where(part > 0); i = part[r, c]; least, most = np.full((2, len(size)), 9999), np.full((2, len(size)), -1)
+        for n, x in enumerate((r, c)): np.minimum.at(least[n], i, x); np.maximum.at(most[n], i, x)
+        deep = np.zeros(len(size)); np.maximum.at(deep, i, distance_transform_edt(np.pad(part > 0, ((0, 0), (20, 20)), mode='wrap'))[:, 20:-20][r, c]); keep = np.zeros(len(size), bool); keep[k] = np.hypot(*(most - least + 1)[:, k]) < 7 * deep[k]; out |= keep[part]
+    return out
 
 
-def wide(m, ground, reach=2.5, full=.45, least=40, share=.01):
+def wide(m, ground, reach=3.5, full=.45, least=40, share=.01):
     """Lands that the rock makes, as few wide patches: where the ground around is mostly m, at least `least` cells each, the biggest first, until they fill `share` of all land"""
     near = gaussian_filter(m.astype('f4'), reach, mode=MD) / np.maximum(gaussian_filter(ground.astype('f4'), reach, mode=MD), .05)
-    part, size = parts(inner((near > full) & ground, 1.5)); order = np.argsort(-size); order = order[size[order] >= least]; keep = np.zeros(len(size), bool); left = share * (ground > 0).sum()
+    part, size = parts(round_((near > full) & ground)); order = np.argsort(-size); order = order[size[order] >= least]; keep = np.zeros(len(size), bool); left = share * (ground > 0).sum()
     for i in order:
         if size[i] <= left: keep[i] = True; left -= size[i]
     return keep[part]
@@ -49,9 +55,11 @@ def plain(m, r, c, R, at):
 
 def crosses(m, radii=(3, 4, 5, 6, 8, 11, 15, 20, 27)):
     """Where m looks like a plus or a cross from above: [(row, column, radius, angles of the four arms)]"""
-    r, c = np.where(m); out = []; n = 48; a = np.arange(n) * 2 * np.pi / n
+    out = []; n = 48; a = np.arange(n) * 2 * np.pi / n
+    if not m.any() or m.all(): return out
+    deep = distance_transform_edt(np.pad(m, ((0, 0), (20, 20)), mode='wrap'))[:, 20:-20]
     for R in radii:
-        if not len(r): break
+        r, c = np.where(m & (deep <= .5 * R + 1.5))                                        # where the arms meet, the ground between them is near
         hit = lambda q: m[np.clip(np.rint(r[:, None] - q * np.sin(a)).astype(int), 0, H - 1), np.rint(c[:, None] + q * np.cos(a)).astype(int) % W]
         far, mid = hit(R), hit(.65 * R); starts = lambda x: (x & ~np.roll(x, 1, 1)).sum(1)
         good = np.where((starts(far) == 4) & (starts(mid) == 4) & (far.mean(1) < .7) & (mid.mean(1) < .88))[0]
