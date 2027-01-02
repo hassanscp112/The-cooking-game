@@ -15,14 +15,14 @@ It needs `fine.npy` and `fine_more.npz` of step 6 (`rivers.py`). `valley`, `peak
     python3 ground_land.py WORLD ROW COL n=13              # 13 x 13 squares, 6.6 x 6.6 km, in 16 pieces
     python3 ground_land.py WORLD ROW COL n=13 only=4,7     # once more, only the piece that holds square 4, 7 of the land
 
-Valleys and rivers are found once for the whole land and kept in `land.pkl` (about 5 minutes for 6.6 km, 1 for 3 km, and a third more for the far land round it); after that every piece of 3 x 3 or 4 x 4 squares takes half a minute by itself. Each lies in a folder of its own and is read with `Made` like a single spot. Pieces are the same to the last digit where they meet. `far.npz` is the ground out to 4096 m, the same for all pieces; `Made` finds it by itself. `land.png` shows the whole land from above, `land_1.png ...` from the air and from up to three hills with a wide view, `land.json` tells how well the pieces meet. A second land beside a finished one: `beside=` with the folders of the pieces it touches, `at=X,Z` for the number of its first square in the world.
+Valleys and rivers are found once for the whole land and kept in `land.pkl` (about 9 minutes for 6.6 km, 2 for 3 km, the far land round it included); after that every piece of 3 x 3 or 4 x 4 squares takes half a minute by itself: 14 minutes in all for 6.6 km on 4 cores, 4 for 3 km. Each lies in a folder of its own and is read with `Made` like a single spot. Pieces are the same to the last digit where they meet. `far.npz` is the ground out to 4096 m, the same for all pieces; `Made` finds it by itself. `land.png` shows the whole land from above, `land_1.png ...` from the air and from up to three hills with a wide view, `land.json` tells how well the pieces meet. A second land beside a finished one: `beside=` with the folders of the pieces it touches, `at=X,Z` for the number of its first square in the world.
 
 ## Into the game's squares
 
     from ground_squares import Made
     g = Made('.../ground/749_1465')
     plot.ground(g.near(x, z), tol)         # 1281 x 1281 heights, a point every half metre, the halo of 128 included: what tools/art/lands/country.py wants
-    country.ground(g.far())                # 1025 x 1025, a point every 4 m, 4096 m wide, its middle is the spot's middle
+    country.ground(g.far())                # 1025 x 1025, a point every 4 m, 4096 m wide, its middle is the middle of the spot or piece (a corner between squares where a piece is 4 wide)
     g.far('water')                         # level of sea and lakes out there, nothing where it is dry; under water the far ground is the sea's or lake's floor
     g.near(x, z, 'water')                  # also flow (m3/s), soil (m), bare rock, floor (valley floor), beach, cliff (0 to 1), rock (code)
     g.near(x, z, 'kind')                   # which soil (steps/s7_kinds.SOILS); also damp, lack, sun, heat, cold, wind, deep, above: steps/s7_piece.py tells what they are
