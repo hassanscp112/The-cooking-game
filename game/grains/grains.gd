@@ -838,6 +838,15 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 		var way: Vector3 = (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * (0.05 if served else 0.28) - lip) / t
 		v = Vector3(way.x, 0, way.z).limit_length(1.1)
 		wide = maxf(wide, minf(r * 0.45, 0.040) if served else r * 0.50)
+	elif is_instance_valid(to):                              # and into a pot it falls well inside, wherever on the lip it runs over
+		var r: float = inside(to)[-1][0] * 0.42
+		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
+		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
+		var off: Vector3 = lip + v * t - to.global_position
+		off.y = 0.0
+		if off.length() > r:
+			var way: Vector3 = to.global_position + off.normalized() * r - lip
+			v = Vector3(way.x, 0, way.z).limit_length(1.1 * t) / t
 	drop(it.id, h, lip, v, at_lip, wide)
 
 

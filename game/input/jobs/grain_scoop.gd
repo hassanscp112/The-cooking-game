@@ -15,6 +15,7 @@ var _lean := 0.0
 var _deep := 0.0
 var _t := 0.0
 var _own := 0.0                  # what is left of the stroke that goes by itself, seconds
+var _longer := 0.0               # and so much longer at most, if it isn't full by then
 var _due := 0.0                  # millilitres it should have by now and hasn't told yet
 var _wait := 0.0
 var _heard := 0.0
@@ -89,6 +90,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var full := clampf(_g.ml(it) / (_full(it, _on) * 0.80), 0.0, 1.0)
 	if _own > 0.0:                                           # a click: once through the heap, away from you
 		_own -= dt
+		if _own <= 0.02 and full < 1.0 and _longer > 0.0:
+			_own = 0.02
+			_longer -= dt
 		_at.y = move_toward(_at.y, -_room() * 0.8, dt * 0.30)
 		_shown = _shown.lerp(_at, 1.0 - exp(-dt * 16.0))
 		_v = Vector2(0, -0.25)
@@ -166,6 +170,31 @@ func near() -> float:
 func end(moved: float, seconds: float) -> void:
 	if moved < 0.03 and seconds < 0.30:
 		_own = STROKE
+		_longer = 0.25
+		_at = _where_it_lies(_at)
+
+
+## A click goes through where the most lies, as near as it can to where you looked: nobody has to look for the rest of the heap
+func _where_it_lies(q: Vector2) -> Vector2:
+	var l := _g.lot(_on)
+	if l == null or l.empty():
+		return q
+	var best := q
+	var most := -1.0
+	var r := _room()
+	for i in 49:
+		var p := Vector2(i % 7 - 3, i / 7 - 3) / 3.0 * r
+		if p.length() > r:
+			continue
+		var much := 0.0
+		for k in 3:                                          # the way it goes from there
+			var on := _in_vessel(Vector2(p.x, maxf(p.y - 0.035 * k, -r)))
+			much += l.heap.deep_at(on.x, on.y)
+		much -= p.distance_to(q) * 0.10
+		if much > most:
+			most = much
+			best = p
+	return best
 
 
 func busy() -> bool:

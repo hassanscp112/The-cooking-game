@@ -69,7 +69,8 @@ func _pose() -> Transform3D:
 	var down := smoothstep(0.0, 0.22, _t)
 	var wave := 0.5 - 0.5 * cos(_lift)
 	var steep := clampf(atan2(rim - low + 0.02, float(Grains.inside(_on)[-1][0]) - _shown.y) - 0.30, 0.10, 0.75)       # its handle clears the rim
-	var lean := see * Basis(Vector3.UP, -_shown.x * 2.2) * Basis(Vector3.RIGHT, -steep + 0.22 * wave)
+	var level := f._turned(_on.global_position, true)
+	var lean := Basis(Vector3.UP, -_shown.x * 2.2) * Basis(level.x, -steep + 0.22 * wave) * level
 	var deep := minf(high - low - 0.004, 0.030)
 	var y := high - deep * (1.0 - 0.75 * wave) * down + 0.05 * (1.0 - down)
 	var p := _on.global_position + see * Vector3(_shown.x, 0, _shown.y)

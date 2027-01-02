@@ -463,9 +463,9 @@ func _do(c: String) -> void:
 					q.flame = 0.35
 					q.embers = 0.35
 					q.wood.clear()
-		"own":                                              # own NAME: it is in my hand
+		"own":                                              # own NAME [other]: it is in my hand, or in the other one
 			var it := thing(w[1])
-			var h := f.hand()
+			var h := f.other() if w.size() > 2 else f.hand()
 			it.shelve(false)
 			main.kitchen.grab(h, it, it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK))
 		"seen":                                             # seen NAME S: how high it flies in that time
