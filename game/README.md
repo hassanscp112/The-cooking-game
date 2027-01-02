@@ -269,6 +269,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --rendering-method gl_compatibility --fixed-fps 60 --resolution 1720x720 res://tests/steady.tscn -- OUT_DIR 0 "street 14 91.1 49.3 100.9 46 -0.04 creep 12"   # does the picture twinkle? Then python3 tests/steady.py OUT_DIR/*.raw
     godot --rendering-method gl_compatibility --fixed-fps 60 --resolution 1720x720 res://tests/pops.tscn -- OUT_DIR 14 0.5 80,54 90,50   # what jumps into the picture on the way there?
     godot --headless --fixed-fps 60 res://tests/cost.tscn -- cook 500      # what every node's own work takes in a frame, all of the game and not only the kitchen
+    # the same with: full (all tables), guests (travelers come), journey, jobs (what each hand job costs to ask, the save, an arrival), leave FILE and join FILE (how long a friend stands still who comes in).
+    # It also names the slowest pictures and who made them slow. Whatever looks at everything in the kitchen does it in turns, one part in each picture, or only nearby: the weak phone is five times slower than this
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
     tests/called_two.sh                                      # a friend asks somebody over who cooks at their own cart: they arrive, and that cart is saved
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late

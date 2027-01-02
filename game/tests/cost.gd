@@ -30,6 +30,32 @@ func _ready() -> void:
 		await frames(int(a[1]))
 		get_tree().quit()
 		return
+	if a.has("leave"):                                       # for a friend who comes in later: cost.tscn -- cook 900 full guests leave /tmp/whole
+		await frames(int(a[1]))
+		FileAccess.open(a[a.find("leave") + 1], FileAccess.WRITE).store_var(k.whole())
+		get_tree().quit()
+		return
+	if a.has("join"):                                        # how long does one stand still while that kitchen comes? join /tmp/whole
+		var w: Dictionary = FileAccess.open(a[a.find("join") + 1], FileAccess.READ).get_var()
+		k.clear_cooks()
+		w.cooks = [[1, 0, ""]]
+		w.holds = []
+		for p in k.parts.duplicate():
+			for how: String in ["unpack_first", "unpack"]:
+				if p.has_method(how) and w.parts.has(p.name):
+					var t := Time.get_ticks_usec()
+					p.call(how, w.parts[p.name])
+					var d := Time.get_ticks_usec() - t
+					if d > 15000:
+						print("JOIN %7.1f ms  %s %s" % [d / 1000.0, p.name, how])
+		for i in 2:
+			var t := Time.get_ticks_usec()
+			k.become(w)
+			var d := Time.get_ticks_usec() - t
+			await get_tree().process_frame
+			print("JOIN all of it %.0f ms, and the picture after that %.0f ms" % [d / 1000.0, (Time.get_ticks_usec() - t - d) / 1000.0])
+		get_tree().quit()
+		return
 	if a.has("jobs"):                                        # what does it cost to ask each job whether it fits what one looks at?
 		await _ask_jobs()
 		get_tree().quit()
