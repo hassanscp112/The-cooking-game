@@ -11,6 +11,8 @@ Hassan said yes to the oak (`oak_0`) on 2027-01-02. What came after it has not b
 | `hornbeam.py` | `hornbeam_0` (14 m, for the shade under oaks), `hornbeam_1` (11 m, leans and is bent), `hornbeam_old` (16 m, 66 cm thick), `hornbeam_young` (5 m) |
 | `beech.py`, `oak.py` | the edge of the wood: `beech_edge_0` (26 m), `beech_edge_1` (19 m), `oak_edge_0` (23 m). Bare towards the wood, green down to the deer's line (1.8 m, the small beech down to the grass) towards the light. **The open side is +x**: turn it to the clearing |
 | `thorns.py` | `hawthorn_0` (a low crooked tree, 5 m, flat below at 1.8 m), `hawthorn_1` (a bitten cushion, 1.7 m), `blackthorn_0` (a thicket, 2.6 m high, 4.5 m wide), `blackthorn_1` (1.4 m), `bramble_0` (a heap, 1 m high, 3.5 m wide), `bramble_1` (small) |
+| `birch.py` | `birch_0` (19 m), `birch_1` (15 m, two trunks from one foot), `birch_young` (5 m). For gaps that are young |
+| `willow.py` | `willow_0` (a round heap, 5 m high, 7.5 m wide), `willow_1` (2.8 m high, 4 m wide). Grey willow, for the river and the brook where it is light |
 | `deadwood.py` | `oak_dead` (stands, heavy bare limbs), `oak_stump`, `oak_stump_small` (felled with an axe), `oak_stump_old`, `beech_stump_old` (rotten, mossy), `beech_stump_torn` (broken by a storm), `oak_fallen` (16 m with its plate of roots), `beech_fallen` (13 m, broke off: belongs to `beech_stump_torn`), `oak_limb` (4 m) |
 
 They are the lines of AGES in each file; another line, or another seed, is another tree. The very first version of the beech, with a closed round crown, is commit 2405351e.
@@ -26,6 +28,8 @@ Dead limbs never stand opposite each other and always go up steeply, or trunk an
     python3 tools/art/great/trees/alder.py            # the words leaves and bark make only those
     python3 tools/art/great/trees/hornbeam.py         # the same
     python3 tools/art/great/trees/thorns.py           # the same; `leaves` only the three sheets of leaves, 50 s
+    python3 tools/art/great/trees/birch.py            # the same
+    python3 tools/art/great/trees/willow.py           # the same
     python3 tools/art/great/trees/deadwood.py         # stumps and fallen wood; the word under makes only earth and rings
     godot --path game res://great/trees/tests/stage.tscn -- OUT_DIR "hour day; cam 4 1.65 7.2 0 4 0 66; shot a; cost"
     ... "bake oak_0 alder_1"                                  # their far pictures anew, after a change of their shapes; without names all of them (two minutes: let it end by itself, a second one beside it spoils the files). Then import again
@@ -69,7 +73,7 @@ Triangles, fine / plain / far: oak_0 30,000 / 4,800 / 910, oak_1 28,000 / 4,600 
 oak_small 5,600 / 930 / 360, oak_dead 11,000 / 1,300 / 460, hazel_0 7,800 / 2,600 / 510, hazel_1 3,500 / 1,100 / 260, beech_bush 6,300 / 1,000 / 90, stumps 1,500 to 6,500 / 260 to 900 / 60 to 160,
 oak_fallen 16,500 / 2,700 / 540, beech_fallen 9,500 / 1,300 / 300, oak_limb 3,900 / 910 / 210.
 A wood of 110 grown ones with everything in it ("mixed oak all"): 280,000 to 450,000 seen, 150,000 to 176,000 throwing shade (up to 4 times each), so about 1.15 million at worst, without the floor.
-The sheet of far pictures has 21 kinds now (`PICTURED`: the first 7 as ever, 7 to 12 the other oaks, 13 to 15 the alders, 16 hornbeam_0, 17 hornbeam_old, 18 beech_edge_0, 19 beech_edge_1, 20 oak_edge_0), 16 x 18 cells of 128 dots, room for 24; `forms` has 24 places. Bushes, stumps and what lies have no picture, they end dot by dot with their far shape.
+The sheet of far pictures has 24 kinds now and is FULL (the next kind needs a bigger sheet and more `forms` in picture.gdshader) (`PICTURED`: the first 7 as ever, 7 to 12 the other oaks, 13 to 15 the alders, 16 hornbeam_0, 17 hornbeam_old, 18 beech_edge_0, 19 beech_edge_1, 20 oak_edge_0, 21 birch_0, 22 birch_1, 23 willow_0), 16 x 18 cells of 128 dots, room for 24; `forms` has 24 places. Bushes, stumps and what lies have no picture, they end dot by dot with their far shape.
 What throws shade is drawn in by 17 cm at the trunk (`slim`, less for small ones: SLIM in grove.gd), or the plain shape lays dark patches on the fine one.
 Alders at a bank: put them where the ground is .1 to .3 m over the water and lift them .12 to .15 m, so the roots arch over and go down into it; on dry ground lift nothing. Looked at in the floor's own forest at its brook, day and evening.
 Triangles, fine / plain / far: alder_0 31,300 / 4,800 / 920, alder_1 24,700 / 4,200 / 870, alder_2 17,200 / 3,600 / 810, alder_young 14,500 / 2,100 / 550. Their bark is the oak's scan, half as big and dark; the leaves the hazel's scan, bent round.
@@ -84,3 +88,8 @@ The earth is Poly Haven's farm_soil (CC0), the rings are drawn.
 
 Traps: a bow over a slit in the bark is a closed eye, look at the trunk from six sides after every change of `scars`. Pictures need mipmaps switched on by hand in their `.import`, and then the leaves'
 opacity has to be tuned again (`rim`, `small`). `render_mode fog_disabled` also switches FOG off.
+
+Birch: the lines across its bark are the scan of a cherry's (Poly Haven sakura_bark, CC0) turned into its opposite, only what runs across: an upright tear through a line across it is a plus sign. Its tears are higher than wide and ragged, or they look like eyes. `white` in AGES: above that height the picture of the bark goes back down, so that the trunk stays white to its top; above it in the picture lies the brown skin for everything thinner than `twig`. Its leaves (ambientCG LeafSet004) hang in strings one under the other, `place` hangs them. In the floor's own paint `oak` must be 0 for it, or the white gets the oak's cracks.
+Willow: grown by thorns.py, LeafSet022 long and blunt, the hornbeam's bark in another colour.
+Triangles, fine / plain / far: birch_0 18,800 / 4,000 / 720, birch_1 20,800 / 4,000 / 720, birch_young 5,300 / 830 / 400, willow_0 13,400 / 3,800 / 630, willow_1 5,700 / 1,900 / 350.
+Riding at 20 m/s from 96 m to 8 m at a row of them: no picture changes more than 1.04 times its neighbours.

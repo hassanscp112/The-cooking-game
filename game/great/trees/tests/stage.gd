@@ -208,7 +208,11 @@ func _bake(only: PackedStringArray) -> void:
 			m.shader = load("res://great/trees/shot.gdshader")
 			m.set_shader_parameter("leaf", part == "leaves_0")
 			m.set_shader_parameter("tint", Vector3(0.62, 0.66, 0.78))
-			m.set_shader_parameter("picture", load(DIR + (Grove.PICTURED[k].get_slice("_", 0) + ("_leaves.png" if part == "leaves_0" else "_bark.png"))))
+			var kind: String = Grove.PICTURED[k].get_slice("_", 0)
+			var worn: Array = Grove.SKINS.get(kind, [kind, Color.WHITE])      # some wear another kind's bark
+			m.set_shader_parameter("picture", load(DIR + (kind + "_leaves.png" if part == "leaves_0" else worn[0] + "_bark.png")))
+			if part != "leaves_0":
+				m.set_shader_parameter("worn", worn[1])
 			o.material_override = m
 			paints.append(m)
 			n.add_child(o)

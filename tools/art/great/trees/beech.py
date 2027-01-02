@@ -424,7 +424,7 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
         wide[np.array([k > 0 and s.p[c[1], 1] < BARE * .3 and s.r[c[1:]].max() > .5 * THICK for c, k in lines])[oo]] = 1.
     wide = wide.reshape(-1, 3).mean(1).repeat(3)
     uv[:, 0] *= wide
-    VV, NN, UU, TT = [p], [no], [uv], [np.arange(len(p)).reshape(-1, 3)]
+    VV, NN, UU, TT, young = [p], [no], [uv], [np.arange(len(p)).reshape(-1, 3)], [np.zeros(len(p), bool)]
     off_ = len(p)
     for k, (q, r) in enumerate(thin):
         if r[0] < least:
@@ -440,17 +440,24 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
         pv, pn, pu, pt = tube(q, r, max(3, sides - (r[0] < .05) - 2 * (r[0] < .03)))
         pu = np.stack([pu[:, 0] * max(2 * np.pi * r[0], .1) / ROUND, pu[:, 1] + k * 7.3], 1)
         VV.append(pv); NN.append(pn); UU.append(pu); TT.append(pt + off_)
+        young.append(np.full(len(pv), r[0] < (A.more or {}).get('twig', 0)))
         off_ += len(pv)
     p, no, uv, t = map(np.vstack, (VV, NN, UU, TT))
     # boughs take their bark from the trunk between 4 and 12 m, there and back again
-    hi = np.r_[oo == 0, np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < bark.HIGH - .5)
+    white = (A.more or {}).get('white')                        # a birch: its trunk stays white to its top, so above this height the picture goes back down again. Above it lies the brown bark of twigs
+    top_ = 99 if white else bark.HIGH - .5
+    hi = np.r_[oo == 0, np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < top_)
     if (A.more or {}).get('stems'):                            # several trunks: each has its own old bark below and its young one above
         up = np.array([k == 0 or s.p[c[1], 1] < BARE * .3 for c, k in lines])
-        up = np.r_[up[oo], np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < bark.HIGH - .5)
+        up = np.r_[up[oo], np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < top_)
         uv[up, 1] = p[up, 1]
         hi |= up
     x = uv[~hi, 1] % 15.
     uv[~hi, 1] = 4.2 + np.abs(x - 7.5)
+    if white:
+        uv[hi, 1] = white - np.abs(white - uv[hi, 1])
+        young = np.concatenate(young)
+        uv[young, 1] = white + .35 + np.abs(uv[young, 1] % 3.4 - 1.7)
     uv[:, 1] = (bark.HIGH - uv[:, 1]) / (bark.HIGH - bark.LOW)
     sky = shade.sky(p + no * .25)
     sky *= .62 + .38 * step(-.9, .5, no[:, 1])
