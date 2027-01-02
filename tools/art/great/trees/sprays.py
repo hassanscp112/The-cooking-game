@@ -211,6 +211,55 @@ def _squat(cut, high):
     return [np.asarray(Image.fromarray((a * 255).astype('u1'), 'RGBA').resize((a.shape[1], max(8, int(a.shape[0] * high)))), float) / 255 for a in cut]
 
 
+def birch(path):
+    """strings of small three-cornered leaves that hang from a birch's boughs: their picture stands on its head, what is up here is down there. Leaves: ambientCG LeafSet004 (CC0), broad at the stalk and with a long point, as a birch's"""
+    def strings(g, todo, small):
+        many = 4 if small else 7
+        one = .150 if small else .094
+        for s in range(many):
+            a = np.pi / 2 + ((s + g.uniform(.25, .75)) / many - .5) * 1.9
+            q = np.array([.5, 1.])
+            long = g.uniform(.62, .95)
+            k = int(long / (one * .56))
+            for i in range(k):
+                a = np.pi / 2 + (a - np.pi / 2) * .84 + g.normal(0, .07)
+                side = 1 if (i + s) % 2 else -1
+                e = q + np.array([np.cos(a + side * .10), -np.sin(a)]) * long / k
+                todo.append((.0, 'line', q, e, .0052 * (1 - .6 * i / k)))
+                q = e
+                if i > 0 and g.random() < .90:
+                    b = a + side * g.uniform(.45, 1.15)
+                    z = q + np.array([np.cos(b), -np.sin(b)]) * one * .22
+                    todo.append((.3, 'line', q, z, .0030))
+                    todo.append((.4 + .6 * g.random(), 'leaf', z, b - side * g.uniform(0, .5), one * g.uniform(.78, 1.15)))
+            todo.append((.9, 'leaf', q, a, one))
+    _sheet(path, _squat(_leaves(SCANS.replace('scans/leaves_beech', 'scans-rainforest/LeafSet004'), 1.), .92), ([.265, .345, .110], [.50, .43, .12]), 1.3, (.84, 1.06), strings)
+
+
+def willow(path):
+    """the grey willow's leaf is long, blunt and broadest near its end, dull green above and grey below: ambientCG LeafSet022 (CC0)"""
+    def rods(g, todo, small):
+        one = .170 if small else .142
+        def rod(p, a, long, thick, deep):
+            k = max(4, int(long / (one * .30)))
+            q = np.array(p, float)
+            bend = g.normal(0, .25)
+            for i in range(k):
+                side = 1 if i % 2 else -1
+                b = a + bend * i / k + side * .07
+                e = q + np.array([np.cos(b), -np.sin(b)]) * long / k
+                t = (i + 1) / k
+                todo.append((.0, 'line', q, e, thick * (1 - .6 * t)))
+                q = e
+                if not deep and i in (1, 2, 5, 6, 9, 10) and t < .75:
+                    rod(q, a + side * g.uniform(.50, .80), long * (.72 - .55 * t), thick * .6, 1)
+                elif g.random() < .94:
+                    todo.append((.2 + .8 * g.random(), 'leaf', q, b + side * g.uniform(.45, .95), one * g.uniform(.80, 1.12) * (1.05 - .3 * t)))
+            todo.append((.95, 'leaf', q, b, one * .8))
+        rod((.5, 1.), np.pi / 2 + g.normal(0, .05), .88, .0085, 0)
+    _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-rainforest/LeafSet022'), 1., (0, 3)), ([.255, .315, .165], [.44, .46, .34]), 1.1, (.76, .96), rods)
+
+
 def hawthorn(path):
     """small lobed leaves: an oak's (the same scan), but as broad as long and a third as big. Dark red haws in twos and threes"""
     from functools import partial

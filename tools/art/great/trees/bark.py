@@ -303,6 +303,60 @@ def hornbeam(out, wide, seed):
     _way(gaussian_filter(high, (.5, .9), mode=('nearest', 'wrap')), px, py).save(out + '/hornbeam_bark_way.png')
 
 
+def birch(out, wide, seed):
+    """A birch's bark: paper white with short dark lines across it, black and torn at its foot, upright black tears above that, fewer and fewer. A cherry's bark has the same lines and tears, only pale on
+    dark (Poly Haven sakura_bark, CC0), so that scan is turned into its opposite; the torn plates are the oak's scan. Above 12.3 m it is the red brown skin of twigs.
+    A tear is always higher than wide and ragged, or it looks back at you"""
+    W, H = 1024, 4096
+    BIG = .80
+    hh = HIGH - (np.arange(H) + .5) / H * (HIGH - LOW)
+    px, py = wide / W, (HIGH - LOW) / H
+    Y = np.repeat(hh[:, None], W, 1)
+    n = lambda metres, k, long=1.: waves((H, W), 1., seed * 100 + k, (metres * long / py, metres / px)).astype(np.float32)
+    f = '/mnt/project-files/cc0/scans-autumn/sakura_bark/'
+    size = (int(BIG / px), int(BIG / py))
+    c = np.asarray(Image.open(f + 'colour.jpg').convert('RGB').resize(size, Image.LANCZOS), np.float32) / 255
+    soft = lambda a, m: gaussian_filter(a, (m / py, m / px), mode='wrap')
+    l = np.log(c @ np.array([.3, .59, .11], np.float32) + .02)
+    flat = gaussian_filter(l, (.3, .0025 / px), mode='wrap')
+    flat = flat - gaussian_filter(l, (.012 / py, .0025 / px), mode='wrap')                                   # only what runs across. An upright tear through a line across it is a plus sign
+    flat /= flat.std()
+    src = np.dstack([np.clip(flat, -2, 4), np.clip(gaussian_filter(flat, (4, 12)) * 2, -2, 3)]).astype(np.float32)
+    src = np.concatenate([src, src[::-1]], 0)
+    src = np.concatenate([src, src[:, ::-1]], 1)               # turned over and mirrored, so that no line comes twice side by side
+    pw, ph = 130, 40
+    good = np.zeros(src.shape[:2], bool)
+    good[:-ph, :-pw] = True
+    q = _quilt(src, good, W, H, pw, ph, 30, 12, seed)
+    fine = np.asarray(Image.fromarray(q[..., 0]).resize((W, H), Image.BICUBIC))
+    h, grain = _cracked(W, H, px, py, 1.5, seed, 170, 110, 44, 30)
+    big, mid, small = n(.8, 1, 2.), n(.20, 2, 1.5), n(.04, 3)
+    old = np.interp(Y, [-1.5, .1, .6, 1.3, 2.6, 5., 9., 14.5], [2.6, 2.2, .9, -.05, -.62, -.95, -1.25, -1.5]).astype(np.float32)
+    rough = step(-.16, .22, old + .62 * n(.085, 4, 3.6) + .40 * n(.24, 5, 2.4) - .30 + .16 * np.clip(h, -1.5, 1.5) + .12 * small)
+    near = step(-.75, .1, old + .62 * n(.085, 4, 3.6) + .40 * n(.24, 5, 2.4) - .30)
+    mix = lambda a, b, t: a + (np.asarray(b) - a) * np.clip(t, 0, 1)[..., None]
+    col = np.array([.640, .622, .572])[None, None] * (1 + .045 * big + .04 * mid + .03 * small)[..., None]
+    col = mix(col, [.620, .520, .415], .40 * step(.3, 1.3, n(.36, 6, .6)))                                      # where it peeled last it is warm
+    col = mix(col, [.470, .470, .445], .35 * step(.4, 1.5, n(.55, 7, 1.6)))
+    col = mix(col, [.400, .360, .310], .55 * near * (1 - rough))
+    fine = gaussian_filter(fine, (.35, 2.5), mode=('nearest', 'wrap')) * 1.35
+    many = (.10 + .90 * step(-.5, 1.0, n(.30, 8, .5))) * (1 - near)                                         # the lines across: here many, there none
+    col *= np.exp(-np.clip(fine - .55, 0, 2.6) * .50 * many)[..., None]
+    black = np.array([.125, .115, .105]) * (1 + .15 * mid)[..., None]
+    black = mix(black, np.array([.290, .275, .250]) * (1 + .1 * small)[..., None], .75 * step(-.1, 1.1, h))
+    black *= np.exp(np.clip(grain * 1.2, -1.4, .5))[..., None]
+    black = mix(black, [.030, .026, .023], .85 * step(-.35, -1.2, h))
+    col = mix(col, black, rough)
+    col = mix(col, [.300, .340, .190], .22 * step(4., .4, Y) * step(-.2, 1., n(.7, 14, 3.)) * (1 - rough))      # algae
+    twig = step(12.25, 12.5, Y)
+    brown = np.array([.165, .105, .075]) * (1 + .12 * mid + .08 * small)[..., None] * np.exp(np.clip(-fine * .12, -.3, .2))[..., None]
+    col = mix(col, brown, twig)
+    moss = .5 + .175 * big + .10 * mid + .042 * small - .07 * (1 - rough)
+    Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/birch_bark.png')
+    high = (rough * (.9 + np.clip(h, -2.2, 1.6)) * .9 - .16 * np.clip(fine, -1, 2) * (1 - rough) + .2 * mid) * .0030
+    _way(gaussian_filter(high, (.5, .9), mode=('nearest', 'wrap')), px, py).save(out + '/birch_bark_way.png')
+
+
 def alder(out, wide, seed):
     """An alder's bark: nearly black, torn into small upright plates no longer than a finger. The same scan as the oak's, half as big.
     Young stems are smooth: higher up the cracks close and it gets greener and lighter"""
