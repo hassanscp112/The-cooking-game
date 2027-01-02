@@ -418,7 +418,30 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
     return p[first], no[first], uv[first], col[first], back.ravel()[t]
 
 
-def leaf_part(leaves, shade, many, seed=3):
+def settle(at, along, size, wood):
+    """In a plainer tree many a spray has lost its twig. Whatever then hangs in the free air is let in to the nearest wood or to a spray that holds on to it. wood: points along all that is drawn"""
+    at = at.copy()
+    far = lambda i: at[i] + along[i] * size[i] * np.linspace(.0, .9, 5)[:, None]
+    near = cKDTree(wood).query(at)
+    d, to = near[0], wood[near[1]]
+    todo = np.ones(len(at), bool)
+    moved = []
+    while todo.any():
+        i = np.nonzero(todo)[0][d[todo].argmin()]
+        room = .30 * size[i]
+        if d[i] > room:
+            at[i] += (to[i] - at[i]) * (1 - room / d[i])
+            moved.append(d[i] - room)
+        todo[i] = False
+        for q in far(i):
+            e = np.linalg.norm(at - q, axis=1)
+            k = todo & (e < d)
+            d[k], to[k] = e[k], q
+    print('   let in', len(moved), 'of', len(at), 'at most %.2f m' % max(moved + [0]))
+    return at
+
+
+def leaf_part(leaves, shade, many, seed=3, wood=None):
     """many: no more than so many sprays. Fewer are bigger, so that the crown stays as full"""
     at, along, nose, size, kind = leaves
     keep = min(1., many / len(at))
@@ -428,6 +451,8 @@ def leaf_part(leaves, shade, many, seed=3):
     luck = g.random(len(at))
     k = np.nonzero(luck < keep)[0]
     at, along, nose, size, kind, luck = at[k], along[k], nose[k], size[k] * bigger, kind[k], g.random(len(k))
+    if wood is not None and not full:
+        at = settle(at, along, size, wood)
     e = np.cross(along, nose)
     rows = np.array([0, .5, 1.]) if full else np.array([0, 1.])
     hang = g.uniform(.05, .26, len(k))
@@ -463,7 +488,11 @@ def make(ages, only=()):
                 wood[2], thin, least = far_wood(s, way, thick)
             parts.append(('wood_%d' % i, *wood_part(s, way, thick, wood[i], thin, shade, torn, (6, 4, 5)[i], least)))
             if leaves:
-                parts.append(('leaves_%d' % i, *leaf_part(leaves, shade, age.leaves[i])))
+                seen = [way[way[:, 1] > BARE * .2]] + [p for p, r in thin if i == 2 or r[0] >= least]
+                if i < 2:
+                    seen.append(s.p[s.r > age.fat])
+                seen = np.vstack([smooth_way(p, .15) if i == 2 and len(p) > 1 else p for p in seen])
+                parts.append(('leaves_%d' % i, *leaf_part(leaves, shade, age.leaves[i], wood=seen)))
         print(name, ', '.join('%s %d' % (p[0], len(p[5])) for p in parts), 'from', parts[0][1].min(0).round(1), 'to', parts[0][1].max(0).round(1))
         save_glb(OUT + '/%s.glb' % name, parts)
 

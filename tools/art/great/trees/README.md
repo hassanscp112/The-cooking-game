@@ -39,8 +39,11 @@ The project needs the global shader values `world_bent` and `world_noise`; where
 Counted by Grove itself (the engine doesn't count copies in Compatibility): a mixed wood of 110, looking ahead 313,000 triangles seen and 133,000 throwing shade, looking up 385,000 and 153,000.
 Shade is drawn once for every part of the sun's shade it lies in, up to 4 times, so at most about 1.0 million together, without the floor.
 Not done: a closed roof for whole far forests, speed on a real graphics card, a try inside the whole game. The far shape is a little over the 600 that were wanted.
+The oak's bark (2048 x 4096) is sewn together out of the clean parts of a scan, Poly Haven's tree_bark_03 (CC0, /mnt/project-files/cc0/scans-rainforest/tree_bark_03, with its height.png).
+Its depth is in the colour too, because in the wood there is hardly any light from one side.
+In the plainer shapes leaves whose twig is gone are let in to the nearest wood or spray (`settle`), so none hangs in the air.
 The oak: about 30,000, 4,800, 910. With every third grown tree an oak the same wood costs 345,000 ahead and 399,000 looking up, shade 142,000 and 154,000.
-What throws shade is drawn in by 7 cm at the trunk (`slim`), or the plain shape lays dark patches on the fine one.
+What throws shade is drawn in by 17 cm at the trunk (`slim`), or the plain shape lays dark patches on the fine one.
 A kind's name is what stands before the line in the tree's name: `oak_0` takes `oak_bark`, `oak_bark_way`, `oak_leaves`.
 
 Traps: a bow over a slit in the bark is a closed eye, look at the trunk from six sides after every change of `scars`. Pictures need mipmaps switched on by hand in their `.import`, and then the leaves'
