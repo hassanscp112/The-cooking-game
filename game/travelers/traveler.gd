@@ -1008,7 +1008,8 @@ func _for_a_child(s: int) -> Transform3D:
 ## to where the way begins, and there it waits until everybody is there
 func _calls_kids(way: Array, run: int) -> bool:
 	sets_off = false
-	walk(_to(way[0]), yaw_to(way[1] - way[0]))
+	var behind_it := way[0] - (way[1] - way[0]).normalized() * 0.55 as Vector3      # the last bit straight on: in between its children, if they stand there already
+	walk(_to(behind_it) + [way[0]] if spot.distance_to(way[0]) > 0.9 else _to(way[0]), yaw_to(way[1] - way[0]))
 	if not await _arrived(run): return false
 	var since := _t
 	see(func() -> Variant:
