@@ -193,10 +193,10 @@ def first(w, years=YEARS[0]):
 
 
 def run(w, years=None, start=None):
-    """Later round, with the winds of step 4: goes on from the sea that `first` left, if there is one for this land; else, or with start=False, from nothing. years: how long instead of YEARS."""
+    """Later round, with the winds of step 4: goes on from the sea that `first` or the last `run` left, if there is one for this land, and leaves its own for the next turn; else, or with start=False, from nothing. years: how long instead of YEARS."""
     b = Both(w); on = start is not False and go_on(b, f'{MINE}/{w.name}/s3_state.npz')
     if not (on and w.has('tide')): tide(w)
-    o = b.run(years or YEARS[1 if on else 2], KEEP, every=1); return write(w, b, o)
+    o = b.run(years or YEARS[1 if on else 2], KEEP, every=1); keep(b, f'{MINE}/{w.name}/s3_state.npz'); return write(w, b, o)
 
 
 if __name__ == '__main__': run(World(sys.argv[1] if len(sys.argv) > 1 else 'earth', use=sys.argv[2] if len(sys.argv) > 2 else 'real'))
