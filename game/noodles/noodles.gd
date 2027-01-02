@@ -452,7 +452,7 @@ func eats(thing: Item) -> Dictionary:
 	own.tastes = (own.tastes as Dictionary).duplicate()
 	own.tastes.salt = float(own.tastes.get("salt", 0.0)) + b.salt
 	var bites := [own]
-	var out := {what = "noodles", how = "pot", bites = bites, chewy = smoothstep(0.55, 0.85, b.cooked) * (1.0 - smoothstep(1.05, 1.5, b.cooked)), pulled = b.count > 1 and b.wide_ < 1.5}
+	var out := {what = "noodles", how = "pan" if own.get("how", "") == "pan" else "pot", bites = bites, chewy = smoothstep(0.55, 0.85, b.cooked) * (1.0 - smoothstep(1.05, 1.5, b.cooked)), pulled = b.count > 1 and b.wide_ < 1.5}
 	if b == thing:
 		return out
 	for o in toppings.on(thing):

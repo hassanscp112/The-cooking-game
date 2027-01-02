@@ -671,7 +671,13 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 	var way := (to - from).normalized()
 	var far := from.distance_to(to)
 	var some := 0
-	for o: Variant in _loose(v):
+	var heap := _loose(v).filter(func(o: Variant) -> bool: return is_instance_valid(o) and not o.is_queued_for_deletion() and kitchen.thing(o.id) == o)
+	var grams := 0.0
+	var wet := m.volume() + Mash._sum(m.over)
+	for o: Item in heap:
+		grams += o.mass * 1000.0
+		wet += float(_coat.get(o.id, 0.0))
+	for o: Variant in heap:
 		if not is_instance_valid(o) or o.is_queued_for_deletion() or kitchen.thing(o.id) != o:
 			continue
 		var p: Vector3 = inv * o.global_position
@@ -692,7 +698,7 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 			o._clack = _rng.randf_range(0.3, 1.2)            # most of them land without a sound: a dozen at once are a din
 			o.linear_velocity = v.global_basis * Vector3(go.x, up, go.y)
 			o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 7.0
-		_dress(o, m, far)
+		_dress(o, m, far, wet / maxf(grams, 1.0))
 	if some:
 		m.among(to, Mash.SPOON * 1.8, _pile.bind(v))
 	if some:
@@ -712,9 +718,10 @@ func _pile(q: Vector2, v: Item) -> float:
 
 
 ## A little of what lies in the bowl sticks to it from now on. Everybody sees that, and the host keeps the numbers
-func _dress(o: Item, m: Mash, far: float) -> void:
+## `each`: millilitres there are for every gram of food in the bowl. What gets wet first leaves something for the rest
+func _dress(o: Item, m: Mash, far: float, each: float) -> void:
 	var g := o.mass * 1000.0
-	var room := g * 0.16 - float(_coat.get(o.id, 0.0))
+	var room := g * minf(0.16, each * 1.5) - float(_coat.get(o.id, 0.0))
 	if room <= 0.02:
 		return
 	var there := m.volume() + Mash._sum(m.over)

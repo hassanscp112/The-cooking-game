@@ -22,14 +22,16 @@ static func apart(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
+const EGGS := ["soft_egg", "fried_egg"]                      # they keep their juice
+
 ## no food gives a brown nothing
 func _every_food() -> void:
 	var none := []
 	for k: String in Foods.ALL:
-		if Broths.juice(k) == "food" and k != "soft_egg":      # that one keeps its juice
+		if Broths.juice(k) == "food" and not k in EGGS:
 			none.append(k)
 	for k: String in Cards.all:
-		if Cards.all[k].get("food", false) and Cards.all[k].get("goes_in", false) and Broths.juice(k) == "food" and not k in none and k != "soft_egg":
+		if Cards.all[k].get("food", false) and Cards.all[k].get("goes_in", false) and Broths.juice(k) == "food" and not k in none and not k in EGGS:
 			none.append(k)
 	check("the soup knows the juice of every food", none.is_empty(), none)
 	check("a cow's leg makes beef broth, a goat's lamb's", Broths.line(Broths.juice("veal_leg")).name == "beef" and Broths.line(Broths.juice("goat_leg")).name == "lamb")

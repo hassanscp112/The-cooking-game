@@ -351,11 +351,11 @@ func _slices_to_eat() -> void:
 	near.eaten_to(0.0)
 	var dish := k.thing(Plates.FIRST + Plates.MANY - 3)
 	var on_ := t.out(Vector2(0.30, -0.05))
+	var others := slices().filter(func(s: PizzaSlice) -> bool: return s != near)
+	for s: PizzaSlice in others.slice(1):                    # or the plate stands on them and throws its slice off
+		k.vanish(s, false)
 	_lay(dish, Vector3(on_.x, t.top + 0.004, on_.y))
-	for s: PizzaSlice in slices():
-		if s != near:
-			_lay(s, dish.global_position + Vector3.UP * 0.05)
-			break
+	_lay(others[0], dish.global_position + Vector3.UP * 0.05)
 	await wait(0.6)
 	check("a slice on a plate is a meal", k.get_node("Guests")._good(dish), [k.riders(dish), dish.global_position, Dish.of(k, dish).get("what")])
 	for s in k.riders(dish):

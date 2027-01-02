@@ -8,6 +8,7 @@ const FLAT := 0.0165             # thicker dough isn't wrapped round anything
 const HIGH := 0.085              # so far over the dough something may lie and still goes in
 const LEAST := 1.5               # grams: a speck is no filling
 ## what is neither cut nor poured
+const IN_THE_DARK := {carrot = Color(0.94, 0.73, 0.42), pumpkin = Color(0.94, 0.72, 0.40)}      # in a small cut face by lamplight their own orange is the red of raw meat
 const COLOURS := {melting_cheese = Color(0.93, 0.80, 0.48), cheese = Color(0.94, 0.91, 0.82), mozzarella = Color(0.95, 0.93, 0.86), black_olives = Color(0.16, 0.11, 0.13),
 	green_olives = Color(0.46, 0.47, 0.20), corn = Color(0.95, 0.76, 0.22), basil = Color(0.18, 0.36, 0.12)}
 
@@ -103,6 +104,8 @@ static func _colour(it: Item, b: Dictionary) -> Color:
 	var c := Color(0.55, 0.40, 0.25)
 	if it and it.get("tone") is Color:
 		c = it.get("tone")
+	elif IN_THE_DARK.has(b.kind):
+		c = IN_THE_DARK[b.kind]
 	elif Foods.has(b.kind):
 		c = Foods.ALL[b.kind].out
 	elif Brew.KINDS.has(b.kind):

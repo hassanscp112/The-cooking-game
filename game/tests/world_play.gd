@@ -90,9 +90,26 @@ func use(held: Item, v: Item, up := 0.0, long := 0.0) -> String:
 		if h.held:
 			k.release(h)
 	var p := v.global_position
-	c.place = Vector2(p.x + 0.1, -1.05) if absf(p.z) < 0.8 else Vector2(p.x, p.z - 0.7)
-	k.grab(f.hand(), held, held.easy_grip(f.hand().side, Vector3(0, 0.05, 0), Vector3.BACK))
+	var stand := Vector2(p.x + 0.1, -1.05) if absf(p.z) < 0.8 else Vector2(p.x, p.z - 0.7)
+	var near := held.global_position.distance_to(p) < 2.0    # farther off something may stand in the way
+	if near and k.items.any(func(o: Item) -> bool: return o.inside == held or k._lies_in(held, o)):   # taken where it stands and walked over, or what lies in it stays behind
+		var q := held.global_position
+		c.place = Vector2(q.x + 0.1, -1.05) if absf(q.z) < 0.8 else Vector2(q.x, q.z - 0.7)
+		await _look(func() -> Vector3: return q, 0.3)
+		k.grab(f.hand(), held, held.easy_grip(f.hand().side, Vector3(0, 0.05, 0), Vector3.BACK))
+		_on_its_way(-3.0, held, v)
+		await wait(0.5)
+		_on_its_way(-2.0, held, v)
+		var from := c.place
+		for i in ceili(from.distance_to(stand) / 0.03):
+			c.place = c.place.move_toward(stand, 0.03)
+			await wait(0.017)
+	else:
+		c.place = stand
+		k.grab(f.hand(), held, held.easy_grip(f.hand().side, Vector3(0, 0.05, 0), Vector3.BACK))
+	_on_its_way(-1.0, held, v)
 	await wait(0.3)
+	_on_its_way(-0.5, held, v)
 	await _look(func() -> Vector3: return v.global_position + Vector3.UP * (up if up > 0.0 else maxf(0.01, k.rim_of(v) - v.global_position.y - 0.03)), 0.35)
 	var job := f.job
 	var at: String = f.over.kind if is_instance_valid(f.over) and f.over else "-"
@@ -101,6 +118,7 @@ func use(held: Item, v: Item, up := 0.0, long := 0.0) -> String:
 	while t < (long if long > 0.0 else 7.0):                 # as long as something comes out of it
 		await wait(0.25)
 		t += 0.25
+		_on_its_way(t, held, v)
 		if long <= 0.0 and t > 1.4 and _left(held) < 1.0:
 			break
 	f.grip = false
@@ -143,6 +161,23 @@ func clean_one(kind: String, x := 0.0, z := 0.0) -> Item:
 		if it.card.get("food", false) and it != v and (it.inside == v or main.kitchen._lies_in(v, it)):
 			main.kitchen.vanish(it, false)
 	return v
+
+
+func _on_its_way(t: float, held: Item, v: Item) -> void:
+	if not "-trace" in OS.get_cmdline_user_args():
+		return
+	var w := ""
+	for o in main.kitchen.items:
+		if o.card.get("food", false) and not o.shelved and (o.kind == "meat" or o is NoodleBundle) and o.global_position.distance_to(held.global_position) < 1.5:
+			w += " %s%.2v" % [o.kind.left(1), held.to_local(o.global_position)]
+	print("      t x1 %.2f tip %.2f pan %.2v cargo %d | %s" % [t, held.global_basis.y.angle_to(Vector3.UP), held.global_position - v.global_position, held.cargo.size(), w])
+
+
+## where the food near it is that isn't in it
+func about(v: Item) -> void:
+	for o in main.kitchen.items:
+		if o.card.get("food", false) and o.global_position.distance_to(v.global_position) < 6.0 and not o.shelved and (o.global_position.distance_to(v.global_position) < 0.6 or o.global_position.y < 0.6):
+			print("      about x1 %s %d at %s inside %s lies %s" % [o.kind, o.id, o.global_position - v.global_position, o.inside, main.kitchen._lies_in(v, o)])
 
 
 func say(v: Item, name_: String) -> void:
@@ -224,19 +259,19 @@ func d_tomato_egg() -> void:
 
 ## China: cooked rice, egg, carrot and scallion in a hot pan
 func d_fried_rice() -> void:
-	heat(0.75)
+	heat(0.6)
 	oil(25)
 	await put("carrot", "chopped", 30)
-	await fry(8, true, 0.7)
+	await fry(8, true, 0.6)
 	var b := clean_one("bowl")
 	await rice(b, 120)
 	await use(b, pan())
 	await let()
 	await say(pan(), "fried_rice_1")
-	await fry(8, true, 0.7)
+	await fry(8, true, 0.6)
 	await eggs(pan(), 2)
 	await say(pan(), "fried_rice_2")
-	await fry(10, true, 0.7)
+	await fry(10, true, 0.6)
 	salt(pan(), 2.0)
 	await say(pan(), "fried_rice_3")
 	var to := clean_one("bowl")
@@ -281,11 +316,13 @@ func d_chow_mein() -> void:
 	on_._drop(n, pan().global_position + Vector3.UP * 0.1)
 	await wait(1.5)
 	await say(pan(), "chow_mein_1")
-	await fry(20, true, 0.7)
+	await fry(30, true, 0.7)
 	await say(pan(), "chow_mein_2")
 	var to := clean_one("noodle_bowl")
 	await use(pan(), to)
+	print("      left x1 ", on_._in(pan()) if on_.has_method("_in") else main.kitchen.riders(pan()))
 	await let()
+	about(to)
 	await say(to, "chow_mein_3")
 
 

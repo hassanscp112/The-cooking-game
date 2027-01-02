@@ -109,7 +109,7 @@ static func name_of(o: Item) -> String:
 func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 	var b: Brew = l.brews[home]
 	var strong := Larder.boils(b.heat)
-	if strong <= 0.0 or o is SoftEgg or o is Curd:                          # an egg keeps its own
+	if strong <= 0.0 or o is SoftEgg or o is Curd or o is Egg:              # an egg keeps its own
 		return
 	var food := name_of(o)
 	var had: float = l._given.get(o.id, 0.0)

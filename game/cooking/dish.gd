@@ -36,6 +36,7 @@ const DONE := 0.8                # from here on it is as it should be
 const OVER := 1.45               # and up to here, if long cooking harms it at all: see "stews" in the Larder
 const RISK := 4.0                # grams of raw meat nobody would swallow
 const TOSSED := 0.10             # so brown, and rice was fried and not only cooked in a pan
+const ALMOST_DRY := 0.08         # of a dish: with more sauce than that in it nothing fries
 const LITTLE := 0.05             # of something liquid: less solid food than that in it doesn't decide how it is
 const SPOILT := 1.0 / 3.0        # more than this part burnt
 const BY_HOW := {pot = "soup", coals = "kebab", grill = "grilled", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", steam = "steamed", none = "cold"}
@@ -280,8 +281,8 @@ static func sum(said: Dictionary) -> Dictionary:
 			out.how = "oven"
 	out.fine = smooth_ / maxf(solid, 1.0)
 	out.solid = minf(pieces_ / grams, 1.0)
-	if grain.y > grain.x * 0.5:
-		out.tossed = true
+	if grain.y > grain.x * 0.5 or how == "pan" and said.get("what", "") == "noodles" and (brew == null or brew.amount() - OneDish.fat_of(brew) < grams * ALMOST_DRY):
+		out.tossed = true                                      # noodles are fried long before they are brown. In a sauce they only get warm
 	if coat:
 		out.coat = coat
 	if out.bad == "":
