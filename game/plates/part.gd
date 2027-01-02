@@ -10,7 +10,7 @@ var node := "res://plates/plates.gd"
 var gift := {id = "plates", price = 5, look = "Crate", counter = "plates", makes = [], after = "bread", say = "Six plates. There were seven."}
 
 var cards := {
-	dinner_plate = {model = "Dinner_Plate", file = "res://plates/plate.glb", paint = "res://plates/plate.png", own = "res://mortar/served.gd", called = "plate", mass = 0.6, sound = "clay", serves = true, heaped = 0.15,
+	dinner_plate = {model = "Dinner_Plate", file = "res://plates/plate.glb", paint = "res://plates/plate.png", own = "res://mortar/served.gd", called = "Plate", mass = 0.6, sound = "clay", serves = true, heaped = 0.15,
 		eaten = {how = "scoop", high = 0.022, wide = 0.095},
 		solid = [{wall = [[0.0980, 0.0120], [0.1200, 0.0190], [0.1400, 0.0280]], thick = 0.006, floor = 0.0108}],
 		holds = [[0.005, 0.0107], [0.050, 0.0109], [0.0980, 0.0117], [0.1075, 0.0132], [0.1200, 0.0188], [0.1370, 0.0262], [0.1430, 0.0284]],

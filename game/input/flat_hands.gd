@@ -1881,7 +1881,7 @@ func _take(dt: float) -> void:
 		return
 	if is_instance_valid(_dish) and other().held == _dish:    # and straight onto the plate
 		var out := (_dish.global_position - cook.head) * Vector3(1, 0, 1)
-		_bed = Plates.place_on(_dish, it, _dish.global_basis.inverse() * _turned(_dish.global_position, true), _dish.global_position + out.normalized() * 0.03)
+		_bed = Plates.place_on(_dish, it, _dish.global_basis.inverse() * _turned(_dish.global_position, true), _dish.global_position + out.normalized() * (0.0 if it is Shavings else 0.03))      # shaved meat is heaped in the middle
 		_place = _dish.global_transform * _bed
 		_start_put()
 		_lays = true
