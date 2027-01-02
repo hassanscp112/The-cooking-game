@@ -175,8 +175,9 @@ def steepest(cell): return min(.43 * (2000 / cell) ** .62, .7)        # how stee
 
 
 def ice_times(w, b, z):
-    """The greatest ice and the ice of today on ground z (grid f). Done on cells of 40 km: on the round Earth on two maps around the poles, on a flat world just as it is."""
-    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); ground = w.get('height') if not w.has('raw') else b['raw']; frozen = np.repeat(np.repeat(w.get('ice').max(0), 4, 0), 4, 1) if w.has('ice') else (np.abs(b['lat']) > 62) * 1.
+    """The greatest ice and the ice of today on ground z (grid f). Done on cells of 40 km: on the round Earth on two maps around the poles, on a flat world just as it is.
+    Heat and rain are as the water cycle found them on the ground it knew: the layer `height` of the turn before, with its ice on it, or `raw` in the first turn. Taking them for the heat of bare ground would keep every ice of the turn before for ever."""
+    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); ground = w.get('height'); frozen = np.repeat(np.repeat(w.get('ice').max(0), 4, 0), 4, 1) if w.has('ice') else (np.abs(b['lat']) > 62) * 1.
     ground = np.asarray(ground, 'f4'); ground = np.where(ground > 0, ground, np.maximum(ground, 0))
     def go(bed, t, p, g, fz, lat, side, wrap, ok=None):
         dry = ice_.sunny(lat); first = ice_.ice(bed, t, p, g, side, 5000, wrap=wrap, sinks=False, ok=ok, dryair=dry)[0]; r = ice_.ice_age(bed, t, p, g, lat, side, start=first, wrap=wrap, ok=ok, frozen=fz, dryair=dry)
@@ -230,9 +231,9 @@ def finish(w, m, fine=None):
     low = m['low'].copy(); ends = sea | (down.reshape(H, W) < 0)
     flat = flow.marshes(low.ravel(), low.ravel(), ends.ravel().astype('u1'), H) * np.clip(np.sqrt(m['q'].ravel()) / FLOOD, 0, 1) * (m['q'].ravel() > 50); flat = np.maximum(flat, (m['fresh'] * ~sea).ravel())
     first = flow.gather(own, down, order); q = flow.gather_dry(own, loss * flat, down, order); q = m['q'].ravel() * q / np.maximum(first, 1e-6)        # the fine net knows better how much comes together, this one what gets lost
-    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); up = (np.maximum(w.get('raw'), 0) - np.maximum(z, 0)) * ice_.FALL if w.has('raw') else 0.; many = lambda a: bigger(a.astype('f4'), 4)
+    temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); up = (np.maximum(w.get('height'), 0) - np.maximum(z, 0)) * ice_.FALL; many = lambda a: bigger(a.astype('f4'), 4)
     if not w.has('bed'):
-        ground = np.maximum(w.get('raw' if w.has('raw') else 'height'), 0); line = [ice_.snow_line(temp, rain, ground, ~sea & on, gather=x, dryair=ice_.sunny(np.repeat(lats(H)[:, None], W, 1))) for x, on in ((1., m['now'] + gf(m['now'], 4) > 0), (2.5, m['high'] > 300))]
+        ground = np.maximum(w.get('height'), 0); line = [ice_.snow_line(temp, rain, ground, ~sea & on, gather=x, dryair=ice_.sunny(np.repeat(lats(H)[:, None], W, 1))) for x, on in ((1., m['now'] + gf(m['now'], 4) > 0), (2.5, m['high'] > 300))]
         m['now'], ends = ice_.glaciers(m['now'], line, np.maximum(z, 0), m['low'], m['high'], noise((H, W), cell, 11, (300, 120, 50))); m['now'] = m['now'] * ~sea
     def round_off(on, a):                                                 # no lake, salt flat or field of ice in the shape of a plus
         def switch(k, c):
