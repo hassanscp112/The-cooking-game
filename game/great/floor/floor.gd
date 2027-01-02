@@ -107,10 +107,10 @@ func _ready() -> void:
 	_land()
 	_overview = {high_map = layers_.high, spot = layers_.spot, gaps = picture("gaps"), trail = _trail_shown}
 	add_child(air)
-	air.over(_overview, Vector3(told.x, told.z, told.wide), high, _open_at)
+	air.over(_overview, Vector3(told.x, told.z, told.wide), high, _open_at, told.get("hollows", PackedFloat32Array()))
 	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6", "ground_7"])
 	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n", "ground_7_n"])}
-	_paint("ground_far", _ground.merged({layers = layers_.layers, starts = GROUND}), "ground_far")
+	_paint("ground_far", _ground.merged({layers = layers_.layers, starts = GROUND - Vector2(0.6, 0.6)}), "ground_far")
 	_paint("ground_far", _ground.merged({layers = layers_.layers}), "ground_out")      # where nobody walks there is no fine floor to begin after
 	var w := _paint("water", {waves = picture("waves"), run_map = layers_.run}, "water")
 	w.render_priority = 10
@@ -133,7 +133,7 @@ func _ready() -> void:
 		turf = {plain = 1.0, tint = Color(.368, .460, .190), gold = Color(.590, .510, .300), through = 0.7, sways = 0.3, meadow = 1.0},
 		hair = {plain = 1.0, tint = Color(.480, .530, .260), gold = Color(.700, .590, .350), through = 0.9, meadow = 1.0},
 		reed = {plain = 1.0, tint = Color(.480, .520, .270), gold = Color(.620, .520, .320), through = 0.7, meadow = 1.0},
-		flower = {paint = picture("flower"), wood = Color(.380, .470, .220), through = 0.6, meadow = 1.0},
+		flower = {paint = picture("flower"), wood = Color(.380, .470, .220), through = 0.6, meadow = 2.0},
 		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6},
 		sapling = {paint = leaf, through = 0.9, turns = 1.0, yields = 0.0},
 		ivy = {paint = picture("ivy"), gives = 0.0, sways = 0.4, through = 0.4},
@@ -217,6 +217,8 @@ var _coat: Texture2D
 
 func _process(_d: float) -> void:
 	var g := RenderingServer
+	for k: String in ["top", "rim"]:                          # wide water mirrors the sky as it is now
+		(paints.water as ShaderMaterial).set_shader_parameter("sky_" + k, (air.sheets.sky as ShaderMaterial).get_shader_parameter(k))
 	for i in 4:
 		g.global_shader_parameter_set("wood_foot_%d" % i, feet[i] if i < feet.size() else Vector4.ZERO)
 	if _trail_new:
@@ -440,10 +442,11 @@ func _arrived(box: Dictionary) -> void:
 			n.position = Vector3(x0 + q % 2 * 16.0, 0, z0 + q / 2 * 16.0)
 			n.custom_aabb = AABB(Vector3(0, box.told.base + box.told.low - 0.1, 0), Vector3(16, box.told.top - box.told.low + 0.2, 16))
 			n.visibility_range_end = _farthest(GROUND.y, n.custom_aabb.size)
-		own.moss = [_paint("moss", _moss(0, {floor_ = 1.0}).merged(own), "-"), _paint("moss", _moss(1, {floor_ = 1.0}).merged(own), "-")]
+		var maps := own.duplicate()                              # only these: with own.leaf in it each paint would hold itself, and no piece would ever be forgotten
+		own.moss = [_paint("moss", _moss(0, {floor_ = 1.0}).merged(maps), "-"), _paint("moss", _moss(1, {floor_ = 1.0}).merged(maps), "-")]
 		own.leaf = []
 		for l in 3:
-			var m := _paint("plant", _green.leaf.merged(own).merged({strewn = 1.0}), "-")
+			var m := _paint("plant", _green.leaf.merged(maps).merged({strewn = 1.0}), "-")
 			_limits(m, "leaf", l)
 			own.leaf.append(m))
 	for q in 16:

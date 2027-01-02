@@ -7,6 +7,8 @@ uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D waves : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2DArray run_map : filter_linear, repeat_disable;      // which way it runs; 0.5, 0.5: it stands
+uniform vec3 sky_top = vec3(0.3, 0.45, 0.7);                       // the sky overhead and at its rim. Wide water mirrors it; great/wood says how it looks now
+uniform vec3 sky_rim = vec3(0.7, 0.8, 0.85);
 varying vec3 at;
 
 void vertex() {
@@ -112,7 +114,20 @@ void fragment() {
 	vec3 hole = textureLod(gaps, over, 1.0 + clamp(seen * 0.5, 0.0, 3.0)).rgb;
 	float torn = smoothstep(0.44, 0.60, hole.b * 0.6 + hole.g * 0.4 + (open - 0.55) * 0.55);
 	crowns *= 0.65 + 0.9 * textureLod(gaps, over * 3.1, 2.0).g;
-	vec3 mirrored = shown(mix(mix(crowns, wood_air, 0.45 * smoothstep(0.30, 0.02, way.y)), gap, torn * smoothstep(0.25, 0.8, way.y)));
+	// where nothing stands behind the water for a hundred metres, the sky's rim lies in it
+	// asked in four directions next to each other, or the last tree of the bank draws an upright edge into the water
+	vec2 along = -normalize(see.xz + vec2(1e-4));
+	vec2 aside = vec2(-along.y, along.x);
+	float turn_ = tilt.x * 0.22;
+	float ahead = max(235.0 - away, 0.0);
+	float stands = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 there = at.xz + (along + aside * (turn_ + (float(i) - 1.5) * 0.055)) * min(i == 0 || i == 3 ? 38.0 : 100.0, ahead);
+		stands += smoothstep(0.84, 0.62, spot_at(there).r);
+	}
+	float wide = smoothstep(0.75, 0.0, stands * 0.25) * smoothstep(0.70, 0.88, open);
+	vec3 sky_ = mix(sky_rim, sky_top, 1.0 - exp(-way.y * 3.6));
+	vec3 mirrored = shown(mix(mix(mix(crowns, wood_air, 0.45 * smoothstep(0.30, 0.02, way.y)), gap, torn * smoothstep(0.25, 0.8, way.y)), sky_, wide));
 	vec3 v = (VIEW_MATRIX * vec4(way, 0.0)).xyz;
 	float step_ = 0.16;
 	vec3 at_ = VERTEX;
@@ -132,7 +147,8 @@ void fragment() {
 			break;
 		}
 	}
-	float f = 0.03 + 0.97 * pow(1.0 - max(dot(see, face), 0.0), 5.0);
+	float flat_ = 0.06 + 0.94 * smoothstep(0.03, 0.40, see.y);      // looked at along the water its small folds hide each other, or dark spots lie on it
+	float f = 0.03 + 0.97 * pow(1.0 - max(dot(see, normalize(vec3(-tilt.x * flat_, 1.0, -tilt.y * flat_))), 0.0), 5.0);
 	vec3 col = mix(bed, mirrored, clamp(f * 1.3 + 0.05 + rings * 0.35, 0.0, 1.0));
 	col *= 1.0 + min(rings, 1.0) * 0.55;
 	// sun on the folds, and white water

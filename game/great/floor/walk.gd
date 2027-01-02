@@ -65,6 +65,10 @@ func _ready() -> void:
 	_eye()
 	wood.see(cam, true)
 	_sounds()
+	_begin()
+
+
+func _begin() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 1:                                           # only the measuring of P, quickly: does it run through?
 		pix.veiled = true                                      # drawn tiny, or it takes ten minutes without a graphics card
