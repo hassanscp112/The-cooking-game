@@ -71,6 +71,13 @@ func _do(w: PackedStringArray, out: String) -> void:
 			cam.look_at_from_position(p + Vector3(0, float(w[3]), 0), p, Vector3.FORWARD)
 		"atlas":                                                 # how fine the shade is drawn, in dots along a side
 			RenderingServer.directional_shadow_atlas_set_size(int(w[1]), true)
+		"path":                                                  # somebody went from there to there, so many seconds ago, so wide
+			cam.global_position = Vector3(float(w[1]), 0, float(w[2]))
+			wood.see(cam, true)
+			var a := Vector2(float(w[1]), float(w[2]))
+			var b := Vector2(float(w[3]), float(w[4]))
+			for i in int(a.distance_to(b) / 0.2):
+				wood.tread(a.move_toward(b, i * 0.2) + Vector2(sin(i * 0.11), cos(i * 0.09)) * 0.25, (b - a).normalized(), float(w[5]))
 		"foot":
 			wood.feet = [Vector4(float(w[1]), wood.high(Vector2(float(w[1]), float(w[2]))), float(w[2]), 0.38)]
 		"only":                                                  # of everything just what has this paint

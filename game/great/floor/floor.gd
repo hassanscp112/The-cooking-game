@@ -7,7 +7,7 @@ extends Node3D
 
 const AT := "res://assets/great/floor/"
 ## up to how many metres each shape of a thing stands there: the full one, a plainer one, the plainest. They change dot by dot.
-const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0], ivy = [8.0, 48.0]}
+const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], meadow = [3.5, 8.0, 18.0, 48.0], turf = [3.5, 14.0], hair = [3.0, 10.0, 34.0], reed = [3.5, 10.0, 34.0], flower = [3.5, 11.0, 34.0], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0], ivy = [8.0, 48.0]}
 const SHADES := {fern = 5.5, sapling = 12.0, stone = 30.0}      # these throw the shade of their plainer shape, up to here
 const HEM := 0.2
 const CHANGE := 1.5                                          # over so many metres one shape turns into the next
@@ -104,11 +104,11 @@ static func meshed(a: Array) -> ArrayMesh:
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # or every crowd is held twice
 	_land()
-	_overview = {high_map = layers_.high, spot = layers_.spot, gaps = picture("gaps")}
+	_overview = {high_map = layers_.high, spot = layers_.spot, gaps = picture("gaps"), trail = _trail_shown}
 	add_child(air)
 	air.over(_overview, Vector3(told.x, told.z, told.wide), high, _open_at)
-	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6"])
-	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n"])}
+	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6", "ground_7"])
+	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n", "ground_7_n"])}
 	_paint("ground_far", _ground.merged({layers = layers_.layers, starts = GROUND}), "ground_far")
 	_paint("ground_far", _ground.merged({layers = layers_.layers}), "ground_out")      # where nobody walks there is no fine floor to begin after
 	var w := _paint("water", {waves = picture("waves"), run_map = layers_.run}, "water")
@@ -125,11 +125,16 @@ func _ready() -> void:
 	}
 	var leaf := picture("beech_leaf")
 	_green = {
-		fern = {paint = picture("fern"), through = 0.7, turns = 2.0},
+		fern = {paint = picture("fern"), through = 0.7, turns = 2.0, yields = 0.6},
 		sorrel = {paint = picture("sorrel"), through = 0.8, sways = 0.5},
 		grass = {plain = 1.0, tint = Color(.50, .60, .25), through = 0.8},
+		meadow = {plain = 1.0, tint = Color(.365, .475, .190), gold = Color(.610, .530, .305), through = 0.75, meadow = 1.0},
+		turf = {plain = 1.0, tint = Color(.375, .480, .190), gold = Color(.610, .530, .305), through = 0.7, sways = 0.3, meadow = 1.0},
+		hair = {plain = 1.0, tint = Color(.480, .530, .260), gold = Color(.700, .590, .350), through = 0.9, meadow = 1.0},
+		reed = {plain = 1.0, tint = Color(.480, .520, .270), gold = Color(.620, .520, .320), through = 0.7, meadow = 1.0},
+		flower = {paint = picture("flower"), wood = Color(.380, .470, .220), through = 0.6, meadow = 1.0},
 		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6},
-		sapling = {paint = leaf, through = 0.9, turns = 1.0},
+		sapling = {paint = leaf, through = 0.9, turns = 1.0, yields = 0.0},
 		ivy = {paint = picture("ivy"), gives = 0.0, sways = 0.4, through = 0.4},
 		spray = {paint = leaf, through = 0.9, gives = 0.0, sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0},
@@ -213,6 +218,51 @@ func _process(_d: float) -> void:
 	var g := RenderingServer
 	for i in 4:
 		g.global_shader_parameter_set("wood_foot_%d" % i, feet[i] if i < feet.size() else Vector4.ZERO)
+	if _trail_new:
+		_trail_new = false
+		_trail_shown.update(_trail)
+
+
+const TRAIL := 192                                           # the trail's picture: so many squares of a quarter of a metre along each side, used again and again as one goes on
+var _trail := Image.create_empty(TRAIL, TRAIL, false, Image.FORMAT_RGBAH)
+var _trail_shown := ImageTexture.create_from_image(_trail)
+var _trail_at := Vector2i(1 << 20, 0)
+var _trail_new := false
+
+
+## somebody went here: high grass lies down that way and gets up again in some minutes. way: a unit, wide: metres to each side. People, horses, carts, deer
+func tread(p: Vector2, way: Vector2, wide := 0.3, hard := 1.0) -> void:
+	var c := p * 4.0
+	var r := ceili(wide * 4.0)
+	for z in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			var q := Vector2i(floori(c.x) + x, floori(c.y) + z)
+			var d := (Vector2(q) + Vector2(0.5, 0.5) - c).length() / 4.0
+			var much := hard * (1.0 - smoothstep(wide * 0.7, wide + 0.12, d))
+			var i := Vector2i(posmod(q.x, TRAIL), posmod(q.y, TRAIL))
+			var old := _trail.get_pixelv(i)
+			if much > 0.05 and (much >= old.r * 0.9 or air._time - old.g > 60.0):
+				var aside := Vector2(q) + Vector2(0.5, 0.5) - c
+				var lean := (way + (aside - way * aside.dot(way)) / 4.0 / wide * 0.9).normalized()      # forwards, and away from the middle of the way
+				_trail.set_pixelv(i, Color(much, air._time, lean.x, lean.y))
+				_trail_new = true
+
+
+## the picture goes along with the eye: what comes in on one side is where something else went out on the other, and is empty
+func _trail_along(p: Vector3) -> void:
+	var c := Vector2i(floori(p.x * 4.0), floori(p.z * 4.0))
+	var by := c - _trail_at
+	if by == Vector2i.ZERO:
+		return
+	if absi(by.x) >= TRAIL or absi(by.y) >= TRAIL:
+		_trail.fill(Color(0, 0, 0, 0))
+	else:
+		for i in absi(by.x):
+			_trail.fill_rect(Rect2i(posmod(_trail_at.x + (TRAIL / 2 + i if by.x > 0 else -TRAIL / 2 - 1 - i), TRAIL), 0, 1, TRAIL), Color(0, 0, 0, 0))
+		for i in absi(by.y):
+			_trail.fill_rect(Rect2i(0, posmod(_trail_at.y + (TRAIL / 2 + i if by.y > 0 else -TRAIL / 2 - 1 - i), TRAIL), TRAIL, 1), Color(0, 0, 0, 0))
+	_trail_at = c
+	_trail_new = true
 
 
 var took := [0, 0, 0, 0]                                      # microseconds of the last picture: which tiles, what has been read, putting it up, sorting the trees
@@ -222,6 +272,7 @@ var took := [0, 0, 0, 0]                                      # microseconds of 
 func see(cam: Camera3D, whole := false) -> void:
 	var p := cam.global_position
 	air.see(cam)
+	_trail_along(p)
 	var t0 := Time.get_ticks_usec()
 	var size := cam.get_viewport().get_visible_rect().size
 	trees.look(p, -cam.global_basis.z, atan(tan(deg_to_rad(cam.fov) * 0.5) * size.x / size.y))
@@ -636,10 +687,10 @@ func _level(kind: String, level: int, whole := false) -> ShaderMaterial:
 			m = (_things[kind] as ShaderMaterial).duplicate()
 			paints[name] = m
 		else:
-			var little := kind == "sapling"
+			var little := kind in ["sapling", "hair", "reed", "flower"]      # with stalks thinner than a dot
 			m = _paint("plant_after" if little and level < 9 else "plant", _green[kind], name)
 			if little:
-				m.set_shader_parameter("ribbon", 0.0 if level == 0 or whole else 2.0 if level == 9 else 1.0)
+				m.set_shader_parameter("ribbon", 0.0 if (level == 0 or whole) and kind == "sapling" else 2.0 if level == 9 else 1.0)
 				if level < 9:
 					m.render_priority = 105
 		_limits(m, kind, level, whole)

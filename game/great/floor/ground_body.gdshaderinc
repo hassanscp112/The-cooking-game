@@ -65,7 +65,11 @@ void fragment() {
 	vec3 side = normalize(vec3(textureLod(high, t - CELL.xy, 0.0).r - textureLod(high, t + CELL.xy, 0.0).r, 64.0 / (tile.w - 2.0), textureLod(high, t - CELL.yx, 0.0).r - textureLod(high, t + CELL.yx, 0.0).r));
 #endif
 	float up_ = smoothstep(0.20, 0.42, bed.g + 0.10 * sin(at.x * 2.1 + 1.3 * sin(at.z * 1.7)));      // gravel is the brook's; up in the wood the same number means a road's trodden earth
-	float w[7] = float[](0.30, lie.r, lie.g, lie.b, lie.a * (1.0 - up_), more.x, lie.a * up_);
+	// how green with low plants: up to .5 single ones over brown ground, from there to 1 a meadow's turf closes. In the water the same number is its rush
+	float sward = s.a * smoothstep(0.12, 0.3, bed.g);
+	float turf = smoothstep(0.45, 0.85, sward + (0.20 * (textureLod(gaps, at.xz * 0.31, 1.0).g - 0.5) + 0.22 * (textureLod(gaps, at.xz * 1.3, 1.0).g - 0.5)) * smoothstep(0.1, 0.5, sward));
+	float w[8] = float[](0.30 * (1.0 - turf), lie.r, lie.g, lie.b, lie.a * (1.0 - up_), more.x, lie.a * up_, turf);
+	float gold = gold_at(at.xz);
 #ifdef PLAIN
 	w[5] = max(more.x - w[6], 0.0);                              // the overview says with one number what is bare or trodden
 #endif
@@ -83,7 +87,7 @@ void fragment() {
 	vec3 col = vec3(0.0);
 	vec2 bump = vec2(0.0);
 	float what = 0.0;
-	for (int i = 0; i < 7; i++) {
+	for (int i = 0; i < 8; i++) {
 		if (w[i] < 0.04) {
 			continue;
 		}
@@ -112,7 +116,7 @@ void fragment() {
 	if (away > 50.0) {
 		vec3 c = vec3(0.0);
 		float all = 0.0;
-		for (int i = 0; i < 7; i++) {
+		for (int i = 0; i < 8; i++) {
 			c += mean(i) * w[i] * w[i];
 			all += w[i] * w[i];
 		}
@@ -127,13 +131,26 @@ void fragment() {
 	col *= 0.80 + 0.45 * tone;                                                        // no two places are of the same brown
 	// dry humus in the open pales, in the shade it stays dark
 	col *= mix(vec3(1.0), vec3(1.30, 1.42, 1.60), smoothstep(0.55, 0.9, free_.y) * (1.0 - wood_wet.x) * step(what, 0.5) * step(best, 50.0));
+	if (what > 6.5) {
+		col *= mix(vec3(0.98, 1.08, 0.86), vec3(1.26, 1.13, 1.12), gold);
+#ifndef PLAIN
+		vec2 q = at.xz + (vec2(textureLod(gaps, at.xz * 0.9, 1.0).g, textureLod(gaps, at.zx * 0.9 + 0.3, 1.0).g) - 0.5) * 0.34;
+		col *= 1.0 + trodden(q, CAMERA_POSITION_WORLD).r * (0.12 + 0.55 * clamp((1.0 - free_.x) / 0.28, 0.0, 1.0));      // trodden blades show their paler side, the more the higher they stood
+#endif
+	}
 	// where blades are no longer drawn one by one the ground itself is green with them, the more the flatter one looks across it
-	float green = s.a * smoothstep(0.12, 0.3, bed.g) * smoothstep(8.5, 17.0, away);
+	float green = min(sward * 2.0, 1.0) * (1.0 - turf) * smoothstep(8.5, 17.0, away);
 	if (green > 0.01) {
 		float flat_ = clamp((CAMERA_POSITION_WORLD.y - at.y) / max(length(at - CAMERA_POSITION_WORLD), 0.1), 0.05, 1.0);
 		float tuft = textureLod(gaps, at.xz * 0.43, max(log2(away * 0.12), 0.0)).g;
 		float cover = clamp(1.0 - pow(1.0 - 0.26 * green, 0.45 / flat_), 0.0, 1.0);
 		col = mix(col, vec3(0.190, 0.208, 0.050) * (0.50 + 1.0 * tuft), smoothstep(0.0, 1.0, cover + (tuft - 0.5) * 1.3 * (1.0 - 0.7 * cover)) * 0.88);
+	}
+	if (turf > 0.01) {                                             // high grass from afar: tips in the light, dark between them, and wind going over it
+		float m = max(log2(away * 0.10), 0.0);
+		float tuft = textureLod(gaps, at.xz * 0.37, m).g * 0.6 + textureLod(gaps, at.xz * 0.11 + 0.4, max(m - 1.5, 0.0)).g * 0.4;
+		vec3 blades = mix(vec3(0.150, 0.195, 0.048), vec3(0.285, 0.262, 0.112), clamp(0.18 + 0.72 * gold + 0.25 * (tuft - 0.5), 0.0, 1.0));
+		col = mix(col, blades * (0.62 + 0.76 * tuft) * (0.94 + 0.16 * waves_at(at.xz)), turf * smoothstep(3.0, 34.0, away));
 	}
 	float depth = max(-bed.g, 0.0);
 	float over = bed.g;

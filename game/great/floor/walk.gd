@@ -15,6 +15,7 @@ var pitch := -0.12
 var eye := 1.65
 var pose := 0
 var feet_y := 0.0
+var trod_at := Vector2.INF                                  # where the grass was last trodden down
 var up_ := 0.0                                               # above the ground in a hop
 var going := Vector2.ZERO
 var fall := 0.0
@@ -347,6 +348,9 @@ func _process(dt: float) -> void:
 	if walked > (0.95 if fast > 3.0 else 0.72):
 		walked = 0.0
 		_tread(0.6 if pose == 1 else 1.0)
+	if up_ == 0.0 and trod_at.distance_to(at) > 0.2 and going.length() > 0.2:
+		trod_at = at
+		wood.tread(at, going.normalized(), 0.60 if rides else 0.36, 1.0 if rides or pose > 0 else 0.85)
 	ridden += going.length() * dt
 	eye = lerpf(eye, RIDES if rides else EYE[pose], 1.0 - exp(-dt * 7.0))
 	var bob := sin(ridden * 2.2) * 0.05 * clampf(going.length() / 6.0, 0.0, 1.0) if rides else sin(walked / 0.72 * PI) * 0.022 * clampf(going.length() / 2.0, 0.0, 1.0)
