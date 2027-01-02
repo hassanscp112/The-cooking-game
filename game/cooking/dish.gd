@@ -53,8 +53,8 @@ static func is_a(d: Dictionary, whats: Array) -> bool:
 	return d.get("what", "soup") in whats or d.get("also", []).any(func(w: String) -> bool: return w in whats)
 
 
-static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
-	var said := OneDish.of(kitchen, thing)
+static func of(kitchen: Kitchen, thing: Item, seen := {}) -> Dictionary:      # `seen`: see OneDish.of()
+	var said := OneDish.of(kitchen, thing, seen)
 	var parts: Array = said.sides
 	if said.dish:
 		var own := sum(said.dish)

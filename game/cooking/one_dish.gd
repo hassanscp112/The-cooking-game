@@ -15,8 +15,10 @@ const FROM_A_GLASS := 0.85       # thinner than this one can drink it, a thick j
 const IN_OIL := 0.6              # more of a pot than this is fat: things are fried in it, and nobody drinks it
 
 
-## {dish = what Dish.sum() wants to know, sides = [whole dishes that lie beside it]}
-static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
+## {dish = what Dish.sum() wants to know, sides = [whole dishes that lie beside it]}. `seen`: what has been counted already, when this one stands in another one.
+## A pile of plates asks every plate once, and things that have tumbled into each other can't ask each other for ever
+static func of(kitchen: Kitchen, thing: Item, seen := {}) -> Dictionary:
+	seen[thing.id] = true
 	var answers: Array[Dictionary] = []
 	var most := {}                                           # a bread with a kebab in it: the baker knows the bread, the manqal knows all of it
 	for p in kitchen.parts:
@@ -49,9 +51,11 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	for said in answers:
 		for id: int in said.get("with", []):
 			have[id] = true
-	for o in kitchen.riders(thing):
-		if have.has(o.id):
+	var lying := kitchen.riders(thing)
+	for o: Item in lying.filter(holds) + lying.filter(func(i: Item) -> bool: return not holds(i)):      # a bowl first: what lies in it is its own
+		if have.has(o.id) or seen.has(o.id):
 			continue
+		seen[o.id] = true
 		var own := {}
 		for p in kitchen.parts:
 			var said: Dictionary = p.eats(o) if p.has_method("eats") else {}
@@ -61,10 +65,13 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 			_add(out.bites, own.get("bites", []), have, true)
 		elif own and (own.get("what", "") in OWN or not o.card.get("food", false)):
 			sides.append(Dish.sum(own))
+			for b: Dictionary in own.get("bites", []):
+				if b.has("id"):
+					seen[b.id] = true
 		elif o.card.get("food", false):
 			_add(out.bites, own.get("bites", [all.bite(o)]) if own else [all.bite(o)], have, true)
 		else:
-			var one := Dish.of(kitchen, o)
+			var one := Dish.of(kitchen, o, seen)
 			if one:
 				sides.append(one)
 	if not out.has("brew") and soups and not thing.card.has("pool"):      # what stands in a frying pan the pan has told already
