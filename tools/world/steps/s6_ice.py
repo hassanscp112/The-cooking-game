@@ -129,7 +129,13 @@ def glaciers(sheet, line, ground, low, high, rough=0., tongues=2.5, thick=150., 
     mode = ('nearest', 'wrap'); soft = gf(sheet.astype('f4'), near * .8, mode=mode); over = np.clip((ground + soft - line[0]) / reach, -1, 1)
     lie = np.clip((ground - gf(ground.astype('f4'), 6, mode=mode)) / 300, -1, 1)          # ice pours out through low ground and is held up by high ground
     wide = gf((sheet > 50).astype('f4'), near, mode=mode); wide = wide + np.sqrt(np.clip(4.5 * wide * (1 - wide), 0, 1)) * (.15 * over - .2 * lie + uneven * np.clip(rough, -1.5, 1.5)); wide = np.clip((wide - .5) / .08, 0, 1) * np.maximum(soft, 80) * (soft > 15)
-    share = np.clip(tongues * (high - line[1]) / np.maximum(high - low, 50), 0, 1); return np.where(wide > 50, wide, np.maximum(wide, share * thick)).astype('f4')
+    share = np.clip(tongues * (high - line[1]) / np.maximum(high - low, 50), 0, 1); return np.where(wide > 50, wide, np.maximum(wide, share * thick)).astype('f4'), line[1] - (tongues - 1) * np.maximum(high - line[1], 0)
+
+
+def close_up(ice, ends, ground, k, bigger):
+    """The same ice on cells k times finer, m: sheets with a soft edge, and in the mountains everything that stands higher than the ends of the tongues there. ice, ends: the two things glaciers() gives."""
+    sheet = bigger(np.where(ice > 155, 1, np.clip(ice / 150, 0, 1) * (ice >= 79.9)), k); tongue = np.clip((ground - bigger(np.minimum(ends, 9000), k)) / 4, 0, 150) * (bigger(ice, k) > 1)
+    return np.where(sheet > .5, np.maximum(bigger(ice, k), 75), np.where(tongue > 15, tongue + 30, 0)).astype('u2')
 
 
 def polar(a, north, side=20., n=920):

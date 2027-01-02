@@ -9,7 +9,7 @@ What happens, in order (each part in its own helper file):
 Worlds whose ground is carved already (the real Earth, its mirror: there is no layer `raw`) only get 2, the ice of today and 5.
 
 Besides the layers of world.LAYERS it writes valley (m, the lowest ground in the cell, where its river runs), peaks (m, the highest), icy (m of ice in the ice ages) and the ground in
-cells of 5 km (fine.npy, 4096 x 8192; fine_more.npz: q its rivers, lake, sea, down the number of the cell it drains to, level the height of the water, m), which everything later can be cut out of.
+cells of 5 km (fine.npy, 4096 x 8192; fine_more.npz: q its rivers, lake, sea, down the number of the cell it drains to, level the height of the water, m, ice its thickness, m), which everything later can be cut out of.
 Proof on any world: s6_proof.py. Real ground to compare with: Terrarium heights; rivers, basins and water of TDX-Hydro and GEOGloWS, climate of ERA5; forms from the places of places.json."""
 import os, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -205,9 +205,10 @@ def after(g, b, k, age, seed, log=print):
 def run(w, log=print):
     """Worlds of ours: everything. The Earth and its mirror: what water, ice and wind do on the ground that is there."""
     t0 = time.time()
-    if w.has('raw'): m, fine = carve_world(w, bare(w), log); os.makedirs(f'{MINE}/{w.name}', exist_ok=True); np.save(f'{MINE}/{w.name}/fine.npy', fine['z']); np.savez(f'{MINE}/{w.name}/fine_more.npz', **{n: fine[n] for n in ('q', 'lake', 'sea', 'down', 'level')})
-    else: m = found_world(w, log)
-    for n, a in finish(w, m).items(): w.put(n, a) if n in LAYERS else np.save(f'{MINE}/{w.name}/{n}.npy', a)
+    if w.has('raw'): m, fine = carve_world(w, bare(w), log)
+    else: m, fine = found_world(w, log), None
+    for n, a in finish(w, m, fine).items(): w.put(n, a) if n in LAYERS else np.save(f'{MINE}/{w.name}/{n}.npy', a)
+    if fine: os.makedirs(f'{MINE}/{w.name}', exist_ok=True); np.save(f'{MINE}/{w.name}/fine.npy', fine['z']); np.savez(f'{MINE}/{w.name}/fine_more.npz', **{n: fine[n] for n in ('q', 'lake', 'sea', 'down', 'level', 'ice')})
     log(f'  rivers, ice and coasts: {time.time() - t0:.0f} s', flush=True)
 
 
@@ -222,7 +223,7 @@ def found_world(w, log=print):
     return dict(z=z, low=low, high=high, sea=sea, down=down, q=q.astype('f4'), fresh=(land == 2) & ~water_ & ~pan.reshape(H, W).astype(bool), salt=water_ * 1., pan=pan.reshape(H, W) * 1., laid=None, now=now, lie=lie, age=age, run=run, dry=dry, new=None)
 
 
-def finish(w, m):
+def finish(w, m, fine=None):
     """Out of the river net and the ice: water lost on the way, lakes, shapes of the land, coasts, water under the ground. Gives all layers."""
     sea, z = m['sea'], m['z']; cell, ew = w.cell(); area = np.repeat(w.area(), W); mm = 1e-3 / 31.557; own = np.where(sea, 0, m['run']).ravel() * area * mm; loss = (np.maximum(m['dry'] + m['run'], 0) * ~sea).ravel() * area * mm
     down = m['down'].copy(); m['q'] = m['q'].copy(); flow.no_crossing(down.reshape(-1), m['q'].reshape(-1), H, DRAWN); order = flow.from_ends(down); salt, pan, fresh = m['salt'] > .4, m['pan'] > .4, m['fresh'] > .4; lake = np.where(salt, 2, np.where(pan & ~fresh, 3, np.where(fresh, 1, 0))).astype('u1')
@@ -232,12 +233,14 @@ def finish(w, m):
     temp, rain = w.get('temp').astype('f4'), w.get('rain').astype('f4'); up = (np.maximum(w.get('raw'), 0) - np.maximum(z, 0)) * ice_.FALL if w.has('raw') else 0.; many = lambda a: bigger(a.astype('f4'), 4)
     if not w.has('bed'):
         ground = np.maximum(w.get('raw' if w.has('raw') else 'height'), 0); line = [ice_.snow_line(temp, rain, ground, ~sea & on, gather=x, dryair=ice_.sunny(np.repeat(lats(H)[:, None], W, 1))) for x, on in ((1., m['now'] + gf(m['now'], 4) > 0), (2.5, m['high'] > 300))]
-        m['now'] = ice_.glaciers(m['now'], line, np.maximum(z, 0), m['low'], m['high'], noise((H, W), cell, 11, (300, 120, 50))) * ~sea
+        m['now'], ends = ice_.glaciers(m['now'], line, np.maximum(z, 0), m['low'], m['high'], noise((H, W), cell, 11, (300, 120, 50))); m['now'] = m['now'] * ~sea
     def round_off(on, a):                                                 # no lake, salt flat or field of ice in the shape of a plus
         def switch(k, c):
             if not sea[k]: a[k] = a[c]
         flow.no_plus(on, np.where(sea, -1e9, -low), switch)
     round_off((lake == 1) | (lake == 2), lake); round_off(lake == 3, lake); round_off(lake > 0, lake); round_off(m['now'] > 75, m['now'])
+    if fine is not None:
+        ice = ice_.close_up(m['now'], ends, fine['z'], 4, bigger); ice[fine['sea']] = 0; flow.no_plus(ice > 0, np.where(fine['sea'], -1e9, fine['z']), lambda k, c: ice.__setitem__(k, ice[c] * (not fine['sea'][k]))); fine['ice'] = ice
     wind = np.stack([np.stack([many(x) for x in y]) for y in w.get('wind')]) if w.has('wind') else np.full((12, 2, H, W), 3., 'f4'); warm_sea = many(w.get('sst').min(0)) if w.has('sst') else temp.min(0)
     bag = dict(z=z, low=low, high=m['high'], land=np.where(sea, 0, np.where((lake == 1) | (lake == 2), 2, 1)).astype('u1'), q=q.reshape(H, W) * ~sea, lake=lake, glacier=m['now'], stay=m['age']['stay'] * (m['lie'] > 30), run=m['run'], dry=m['dry'], rain=rain.sum(0),
                temp=temp.mean(0) + up, cold=temp.min(0) + up, rock=w.get('rock') if w.has('rock') else np.zeros((H, W), 'u1'), wind=wind, sea_temp=warm_sea, tide=w.get('tide').astype('f4') if w.has('tide') else None, new=m['new'], flood=flat.reshape(H, W))
