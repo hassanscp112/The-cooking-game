@@ -4,7 +4,7 @@ from numba import njit, prange
 from scipy import ndimage
 from scipy.spatial import cKDTree
 import ground_flow as gf
-from ground_rivers import depth, ends, pieces, soft_step, wander, width
+from ground_rivers import apart, depth, ends, pieces, soft_step, wander, width
 
 BAR = .7                                                        # the bank of gravel and sand inside a bend, in widths of its river
 
@@ -117,6 +117,25 @@ def _meet(p, to, up, w, row, most=120.):
     return gone
 
 
+STUB = 45.                      # m: a side stream shorter than this is none
+
+
+@njit(cache=True)
+def _stubs(p, to, up, row, keep):
+    """side streams that are only a stump lose their links"""
+    n = len(to); long = np.zeros(n); gone = np.zeros(n, np.bool_)
+    for i in row:
+        q = to[i]
+        if keep[i]: long[i] = 1e9
+        if q >= 0: long[q] = max(long[q], long[i] + np.hypot(p[i, 0] - p[q, 0], p[i, 1] - p[q, 1]))
+    for i in row[::-1]:
+        q = to[i]
+        if q >= 0 and (gone[q] or (up[q] >= 0 and up[q] != i and long[i] + np.hypot(p[i, 0] - p[q, 0], p[i, 1] - p[q, 1]) < STUB)): gone[i] = True
+    for i in range(n):
+        if gone[i]: to[i] = -1; up[i] = -1
+    return gone
+
+
 @njit(cache=True)
 def _fall(level, to, row):
     for i in row:
@@ -144,7 +163,7 @@ class Bed:
         b = np.flatnonzero(np.arange(n) >= big); s.z[b] = np.minimum(s.z[b], ndimage.map_coordinates(g['z'], [(s.p[b, 1] - g['Z'][0]) / g['dx'], (s.p[b, 0] - g['X'][0]) / g['dx']], order=1, mode='nearest'))
         same = s.up[s.to[small]] == np.flatnonzero(small)      # where a brook meets a bigger one it stays as it is
         for _ in range(20): y = s.q.copy(); y[small] = .5 * s.q[small] + .25 * np.where(same, s.q[s.to[small]], s.q[small]) + .25 * s.q[s.up[small]]; s.q = np.where(s.to >= 0, np.minimum(y, 1.5 * s.q), s.q)
-        wander(s, np.arange(n) < big, seed + 70); s.turn[:big] = R.turn; s.pools[:big] = R.pools; gone = _meet(s.p, s.to, s.up, s.w, _rows(s.to)); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[:] = -1; s.up[s.to[o]] = o
+        apart(s.p, s.z, s.to, s.up, width(s.q), s.q, np.arange(n) < big); wander(s, np.arange(n) < big, seed + 70); s.turn[:big] = R.turn; s.pools[:big] = R.pools; gone = _meet(s.p, s.to, s.up, s.w, _rows(s.to)); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[:] = -1; s.up[s.to[o]] = o; keep = np.zeros(n, bool); keep[:big] = R.born if big else False; _stubs(s.p, s.to, s.up, _rows(s.to), keep)
         stair = soft_step((s.S - .03) / .05); l = s.w * np.minimum(2.5, .25 / np.maximum(s.S, .02)); r = s.steps % 1.; s.level = s.z - s.bank; s.stair = stair; s.lift = stair * s.S * l * (soft_step((r - .72) / .28) - r)
 
     def fall(s, level):

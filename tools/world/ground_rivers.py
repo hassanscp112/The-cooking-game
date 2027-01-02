@@ -12,6 +12,7 @@ STEEP = .012                    # fall at which a river in flat land stops windi
 WIND = 1.8                      # a river in flat land swings out so many of its widths to each side (real ones: 1.5 to 3)
 ROUNDED = .5                       # how round the corners of the slopes beside it are, in half widths of the valley floor
 FLOOR = 1.3                     # and has made flat ground so many widths beyond its bends
+APART = 34.                     # m, and half the river's width more: no two side streams run in nearer to each other than this. Rivers almost never meet like an X
 D8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 
@@ -114,6 +115,44 @@ def wander(s, big, seed):
     s.wide = .5 * s.w + 1.1 * s.w * (.25 + WIND * s.flat) + s.w * (.2 + FLOOR * s.flat) * (.8 + .7 * np.array([gf.noise_one(l, 7. * r, 90., seed + 9, 2, .5) for l, r in zip(s.L, s.w)]))
 
 
+def apart(p, z, to, up, w, size, stay=None):
+    """Side streams that run into a river at one place, or nearly, move away from each other: the biggest keeps its mouth, the others bend and run in a little further down (or up). Changes p, z and to. stay: streams that can't be moved any more"""
+    me = np.arange(len(p)); side = np.flatnonzero((to >= 0) & (up[np.maximum(to, 0)] != me)); taken = set(); moved = {}; stay = np.zeros(len(p), bool) if stay is None else stay; step = np.where(to >= 0, np.hypot(*(p[to] - p).T), 0.)
+    down = lambda x: to[x] if to[x] >= 0 and up[to[x]] == x else -1
+
+    def walk(x, far, way):
+        l = 0.
+        while True:
+            y = way(x)
+            if y < 0: return
+            l += step[x] if way is down else step[y]; x = y
+            if l > far: return
+            yield x, l
+
+    free = lambda x: x not in taken and not any(y in taken for way in (down, lambda v: up[v]) for y, _ in walk(x, APART + .5 * w[x], way))
+    for i in side[np.lexsort((side, -size[side], ~stay[side]))]:
+        q = to[i]
+        if not stay[i] and not free(q):
+            best = min(((l * k, x) for way, k in ((down, 1.), (lambda v: up[v], 1.3)) for x, l in walk(q, 3.5 * (APART + .5 * w[q]), way) if up[x] >= 0 and to[x] >= 0 and free(x)), default=None)
+            if best: moved[i] = q = int(best[1])
+        taken.add(q)
+    if not moved: return 0
+    V = np.zeros((len(p), 2)); D = np.zeros(len(p)); W = np.ones(len(p)); go = np.zeros((len(p), 2)); old = p.copy()
+    for i in _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p))):                  # from the mouths up: the nearer to its new mouth, the more a stream goes with it
+        q = to[i]
+        if q < 0: continue
+        if i in moved: V[i] = old[moved[i]] + go[moved[i]] - old[q]; D[i] = step[i]; W[i] = 40. + 2. * np.hypot(*V[i])
+        elif V[q].any(): V[i] = V[q]; D[i] = D[q] + step[i]; W[i] = W[q]
+        else: continue
+        if D[i] < W[i]: go[i] = V[i] * (1 - soft_step(D[i] / W[i]))
+        else: V[i] = 0
+    p += go
+    for i, q in moved.items(): to[i] = q
+    for i in _order(to.astype(np.int64), np.bincount(to[to >= 0], minlength=len(p))):
+        if to[i] >= 0 and not stay[i]: z[i] = max(z[i], z[to[i]] + .002)
+    return len(moved)
+
+
 def ends(s, v):
     """what a river is like at the end of each of its links: a side stream doesn't widen into a funnel where it meets a big river"""
     return np.where((s.to >= 0) & (s.up[s.to] != np.arange(len(s.p))), np.minimum(v[s.to], 1.2 * v), v[s.to])
@@ -166,7 +205,7 @@ class Rivers:
         m = (s.to >= 0) & (s.up >= 0)
         for _ in range(turns): y = s.p.copy(); y[m] = .5 * s.p[m] + .25 * s.p[s.to[m]] + .25 * s.p[s.up[m]]; s.p = y
         x, y = s.p.T.copy(); s.p = s.p + np.stack([gf.noise_at(x, y, 150., seed + 21, 3) * 16, gf.noise_at(x, y, 150., seed + 22, 3) * 16], 1); s.p = spot.place(s.p)          # no valley is straight
-        s._join(32.); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
+        s._join(32.); apart(s.p, s.z, s.to, s.up, width(s.q), s.a); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
         for _ in range(60): y = s.q.copy(); y[k] = .5 * s.q[k] + .25 * s.q[s.to[k]] + .25 * s.q[s.up[k]]; s.q = y           # a river doesn't grow wide in one step
         s.to = s.to.astype(np.int64); s.up = s.up.astype(np.int64); s.born = np.zeros(len(s.p), bool); lean = (ndimage.maximum_filter(H, 5) - ndimage.minimum_filter(H, 5)) / (4 * cell); s.lean = .06 + 1.3 * ndimage.map_coordinates(lean, spot.cells(s.p), order=1, mode='nearest')
         wander(s, np.zeros(len(s.p), bool), seed + 50)
