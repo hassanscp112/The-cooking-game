@@ -51,12 +51,20 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - To 30 m crowns throw their own shade (the far shape's leaves), from 42 m on the roof's picture does; `leaked()` lets a little through, as real crowns do. Trunks near by take nothing of the picture, in low sun it lay on them as stripes.
 - trees.gd draws the shade's trunk in by 17 cm (SLIM).
 
-## Measured (no graphics card here)
-- Triangles plus those for the shade of crowns and all, draws: see `speed.txt` of the walk (key P). Keep the tree files' own meshes: a mesh made anew in code loses the lighter steps the import gave it, and the shade cost four times as much.
+## Measured
+- On an RTX 3060 with a Ryzen 5 5600X, window 1280 x 720, 360 lines (2027-01-02, build 654361ca): the 20 m piece 165 to 173 pictures a second, the 200 m land 99, 60, 120, 99, 85 at the five places of key P.
+- What made place 2 (close wood, many young trees) slow was the crowns' shade: at 4096 dots a side it took 3 to 11 ms, the whole rest about 5. Triangles hardly matter, covered dots do: leaves with holes are drawn many times over each other. So the shade is now 2048 dots wide (a quarter of the dots), which a picture of 360 lines cannot tell from 4096. Not measured on a PC yet.
+- `weigh N [NAME]` in look.gd says what each paint costs here, without a graphics card. Its times for the shade went up and down like the PC's (five places, all within 1.1 ms of one line), so it is a good hint. P in walk.gd does the same on a PC, at places 2 and 5.
+- Triangles and draws: see speed.txt. Keep the tree files' own meshes: a mesh made anew in code loses the lighter steps the import gave it.
 - A gallop of 12.5 m/s, three rides of 12 s, drawing left out: middle picture 2 to 4 ms, slowest in a hundred 7.5 ms, slowest 12 ms; the fine floor was always there in time. A leap takes about a second.
+- `film NAME PICTURES STEP` in look.gd keeps every picture of a walk. With steps of 4 mm only real blinking is left: mean .0015 to .0024 of full brightness at three places, nothing stands out.
+
+## Traps found by looking from an arm's length
+- Every picture in game/assets/great/floor needs mipmaps switched on in its .import file (new ones come without), leaves also `preserve_alpha_test_coverage`. Without them the ground sparkles, and the water's folds lose their levels.
+- Two tiles of different fineness leave cracks one sees the sky through, thin pale lines on the ground: wide sheets have a hem (`HEM`) that hangs down.
+- A leaf cut flat out of a scan looks like a coin. `worn()` in tiles.py narrows it, draws out the tip, bends the rib and folds one half.
+- Bark that is right from 4 m is a blur from 1 m: `bark_fine` lays a second, finer picture over it.
+- Water: bend what lies under it only as much as its depth does, and let the sky stand in it in torn pieces, or it turns to milk.
 
 ## Not good yet
-- Never run on a graphics card or on real Windows. The dots of changing shapes were looked at in stills only, not while moving.
-- Deep water is dull. Water and the beams in the mist still ask the roof's picture, not the crowns' own shade.
-- Only one grown oak and three grown beeches, so they come again. Toadstools are few. No horse to see. Sounds never heard by ear.
-- Nothing stays pressed where one walked.
+- Water and the beams in the mist still ask the roof's picture, not the crowns' own shade. Nobody has looked at it while really riding.
