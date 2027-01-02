@@ -281,14 +281,18 @@ def carve_world(w, b, log, k=4, seed=1, only=None):
     def to_lake(c, mid):
         if wet[c]: return
         code[c] = code[mid]; level[c], stand[c] = level[mid], stand[mid]; z[c] = min(z[c], level[mid] - 4 if code[mid] == 1 else stand[mid] - 1)
+        at, me = mid[0] * W * k + mid[1], c[0] * W * k + c[1]; way = at
+        for _ in range(12): way = down[way] if way >= 0 and way != me else way
+        if way != me: net[c] = at                                         # its water goes into the lake now, unless the lake runs out over it
     def to_flat(c, mid):
         if not wet[c] and code[c] == 0: code[c] = 3
     flow.no_plus(code % 3 > 0, worth, to_lake); flow.no_plus(code == 3, worth, to_flat); flow.no_plus(code > 0, worth, to_flat); fresh, salt, pan = code == 1, code == 2, code == 3
     seas = smaller(wet.astype('f4'), k) >= .5; much = smaller(wet.astype('f4'), k); flow.no_plus(~seas, -much, lambda c, mid: seas.__setitem__(c, False)); flow.no_plus(seas, much, lambda c, mid: None)
-    part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); flow.no_crossing(down, q.ravel(), H * k, DRAWN); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, flow.from_ends(down)).astype('f4').reshape(z.shape)
+    part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); flow.no_crossing(down, q.ravel(), H * k, DRAWN); order = flow.from_ends(down); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, order).astype('f4').reshape(z.shape)
+    level = np.where(salt, stand, np.where(fresh, level, z)).astype('f4'); flow.run_down(z.reshape(-1), level.reshape(-1), code.reshape(-1), wet.ravel(), down, order); level = np.where(salt | fresh, level, z)
     net, fl = flow.coarser(down, q.ravel(), seas.ravel(), H * k, k)
     f = dict(z=np.where(seas, part(np.where(wet, z, 0)) / np.maximum(1 - part(dry_), 1e-6), part(np.where(wet, 0, z)) / share), low=smaller(np.where(wet, 1e5, z), k, 'min'), high=np.where(seas, 0, np.maximum(smaller(np.where(wet, -1e5, z), k, 'max'), 1)), sea=seas, down=net, q=fl,
              fresh=part(fresh) / share, salt=part(salt) / share, pan=part(pan) / share, laid=part(paste(lambda i: g[i].laid, blank('f4'))), new=part(paste(lambda i: g[i].new, blank('f4')) * dry_), now=now, lie=lie, age=age, run=b['run'], dry=b['dry'])
     f['low'] = np.where(seas, np.minimum(f['z'], 0), np.where(f['low'] > 9e4, 1, f['low'])).astype('f4')
     log(f'  lakes and the river net: {time.time() - t0:.0f} s', flush=True)
-    return f, dict(z=z, q=q, sea=wet, lake=code, level=np.where(salt, stand, np.where(fresh, level, z)), down=down)
+    return f, dict(z=z, q=q, sea=wet, lake=code, level=level, down=down)

@@ -301,6 +301,19 @@ def no_crossing(down, q, h, least):
 
 
 @njit(cache=True, nogil=True)
+def run_down(z, level, lake, wet, down, order):
+    """The last word about the ground: no river climbs. Where ice, mud or the edge of a lake left a bar across a river, it has cut a gorge through it. level: the water's height in lakes (lake 1 or 2).
+    order from from_ends(). Changes z, gives how many cells were lowered."""
+    n = 0
+    for i in range(len(order) - 1, -1, -1):
+        c = order[i]; d = down[c]
+        if d < 0 or wet[c] or wet[d] or lake[d] == 1 or lake[d] == 2: continue
+        top = max(z[c], level[c]) if lake[c] == 1 or lake[c] == 2 else z[c]
+        if z[d] > top: z[d] = max(top, min(z[d], .1)); n += 1
+    return n
+
+
+@njit(cache=True, nogil=True)
 def open_rings(down, z):
     """Where two boxes of land were pasted together, a few cells at the seam can drain into each other. Every such ring ends in its lowest cell instead. Writes into down."""
     n = len(down); state = np.zeros(n, np.int32); rings = 0
