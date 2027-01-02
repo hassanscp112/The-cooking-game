@@ -212,7 +212,7 @@ def roots(seed):
             o = np.cross(UP, e) * (1 if g.random() < .5 else -1)
             q = smooth_way([p[m - 2], p[m] + e * .17 + o * .10, p[m] + e * .45 + o * .30 - UP * .05, p[m] + e * .74 + o * .40 - UP * .16, p[m] + e * 1.0 + o * .46 - UP * .46], .10)
             out.append((q, np.linspace(r[m] * .80, .028, len(q)), .07))
-    return [(p * [z * A.grip, z, z * A.grip], r * z, b * z) for p, r, b in out], ways
+    return [(p * [z * A.grip, z, z * A.grip] - UP * (A.more or {}).get('sink', 0), r * z, b * z) for p, r, b in out], ways
 
 
 def place(s, way, fixed, g):
@@ -288,6 +288,9 @@ def build(age):
     low = step(13.5, 12, h_) * is_trunk
     if THICK > .4 and not age.grow:
         much += low * bark.swell(marks, u_, h_, ROUND)
+    if 'flute' in m_:                                          # folded like a muscle: deep at the foot, gone where the crown begins. The bark's picture has its dark lines in the same folds
+        r_ = np.interp(h_, way[:, 1], thick)
+        much -= step(1.9, 1.35, rad / r_) * step(.06, .50, h_ * .17 / min(THICK, .25)) * step(1.25, .55, h_ / m_['trunk']) * (1 - bark.folds(u_, h_)) * m_['flute'] * np.minimum(r_, THICK * 1.3)
     if 'swell' in m_:
         much = m_['swell'](much, v, room)
     v = v + n * much[:, None]
@@ -382,7 +385,10 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
     u = uv[:, 0].reshape(-1, 3)
     u += np.round(u[:, :1] - u)                                # no triangle runs backwards round the trunk
     uv[:, 0] = u.ravel()
-    wide = np.where(tr, 1. if THICK > .3 else max(2 * np.pi * THICK, .12) / ROUND, np.maximum(2 * np.pi * rr[sg, 0], .12) / ROUND)
+    wide = 2 * np.pi * THICK / ROUND                           # the picture goes round a whole number of times, or a seam runs up the trunk
+    wide = np.where(tr, 1. if THICK > .3 and wide < 1.5 else round(wide) if wide > .6 else max(2 * np.pi * THICK, .12) / ROUND, np.maximum(2 * np.pi * rr[sg, 0], .12) / ROUND)
+    if (A.more or {}).get('stems'):
+        wide[np.array([k > 0 and s.p[c[1], 1] < BARE * .3 and s.r[c[1:]].max() > .5 * THICK for c, k in lines])[oo]] = 1.
     wide = wide.reshape(-1, 3).mean(1).repeat(3)
     uv[:, 0] *= wide
     VV, NN, UU, TT = [p], [no], [uv], [np.arange(len(p)).reshape(-1, 3)]

@@ -47,7 +47,7 @@ def _sheet(path, cut, tones, rib, wide, grow):
             l = l / l[a[..., 3] > .5].mean()
             l = 1 + (l - 1) * rib                              # the ribs must be seen in small dots too
             tone = np.array(tones[0]) * g.uniform(.80, 1.20) * (.72 + .40 * z)
-            tone = tone + (np.array(tones[1]) - tone) * (g.random() ** 4 * .7)
+            tone = tone + (np.array(tones[1]) - tone) * (g.random() ** 4 * .7 if what == 'leaf' else 1.)
             a[..., :3] = np.clip(l[..., None] * tone, 0, 1)
             leaf = Image.fromarray((a * 255).astype('u1'), 'RGBA')
             s = w * n
@@ -143,6 +143,24 @@ def _flat(g, todo, small, one=None):
                 todo.append((g.random(), 'leaf', q, a2 + side * g.uniform(.60, 1.05), one * g.uniform(.82, 1.14) * (1 - .18 * t)))
         todo.append((g.random(), 'leaf', pts[-1], a2 + g.normal(0, .2), one * g.uniform(.85, 1.1)))
     twig((.5, 1.0), np.pi / 2 + g.normal(0, .05), .90, .009, 0)
+
+
+def hornbeam(path):
+    """small pointed leaves with two rows of teeth, pleated along their ribs (a scan, ambientCG LeafSet011, CC0), and its fruit: short pale chains that hang between them"""
+    from functools import partial
+
+    def twigs(g, todo, small):
+        _flat(g, todo, small, one=(.100, .175))
+        k = 1.8 if small else 1.
+        ends = [(q, w) for _, what, p, q, w in todo if what == 'line' and q[1] < .75]
+        for i in g.choice(len(ends), 2 if small else 5, replace=False):
+            p = np.asarray(ends[i][0]) * 1.
+            a = -np.pi / 2 + g.normal(0, .7)                   # it hangs, so it mostly lies back along the twig
+            for j in range(7):
+                q = p + np.array([np.cos(a), -np.sin(a)]) * (.012 + .0125 * j) * k
+                for o in (-1, 1):
+                    todo.append((.80 + .01 * j, 'fruit', q, a + o * .75, .036 * k * (1 - .06 * j)))
+    _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet011'), 1.1, (1, 4, 5)), ([.275, .365, .125], [.47, .50, .22]), 2.1, (.86, 1.08), twigs)
 
 
 def oak(path):

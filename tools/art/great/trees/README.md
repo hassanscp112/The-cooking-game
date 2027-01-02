@@ -8,6 +8,7 @@ Hassan said yes to the oak (`oak_0`) on 2027-01-02. What came after it has not b
 | `oak.py` | `oak_0` (30 m), `oak_1` (slim, 31 m, leans a little), `oak_2` (thick, low heavy limbs), `oak_old` (1.6 m thick, a great limb torn off), `oak_wide` (22 m high, 30 m across: for clearings, give it 20 m of room, better 30), `oak_young` (14 m), `oak_small` (3.5 m) |
 | `hazel.py` | `hazel_0` (4 m), `hazel_1` (3 m), `beech_bush` (1.3 m, bitten low by deer) |
 | `alder.py` | `alder_0` (five trunks from one foot, 17 m), `alder_1` (three that lean to +x: turn +x to the water, 18 m), `alder_2` (one alone, 20 m, for wet hollows), `alder_young` (7 m, five thin stems) |
+| `hornbeam.py` | `hornbeam_0` (14 m, for the shade under oaks), `hornbeam_1` (11 m, leans and is bent), `hornbeam_old` (16 m, 66 cm thick), `hornbeam_young` (5 m) |
 | `deadwood.py` | `oak_dead` (stands, heavy bare limbs), `oak_stump`, `oak_stump_small` (felled with an axe), `oak_stump_old`, `beech_stump_old` (rotten, mossy), `beech_stump_torn` (broken by a storm), `oak_fallen` (16 m with its plate of roots), `beech_fallen` (13 m, broke off: belongs to `beech_stump_torn`), `oak_limb` (4 m) |
 
 They are the lines of AGES in each file; another line, or another seed, is another tree. The very first version of the beech, with a closed round crown, is commit 2405351e.
@@ -21,9 +22,10 @@ Dead limbs never stand opposite each other and always go up steeply, or trunk an
     python3 tools/art/great/trees/oak.py              # the same for the oak
     python3 tools/art/great/trees/hazel.py            # bushes; the word leaves makes only their sheet of leaves
     python3 tools/art/great/trees/alder.py            # the words leaves and bark make only those
+    python3 tools/art/great/trees/hornbeam.py         # the same
     python3 tools/art/great/trees/deadwood.py         # stumps and fallen wood; the word under makes only earth and rings
     godot --path game res://great/trees/tests/stage.tscn -- OUT_DIR "hour day; cam 4 1.65 7.2 0 4 0 66; shot a; cost"
-    ... "bake"                                                # the far pictures, after every change of a shape; then import again
+    ... "bake oak_0 alder_1"                                  # their far pictures anew, after a change of their shapes; without names all of them (two minutes: let it end by itself, a second one beside it spoils the files). Then import again
     ... "wood 110 7 60 mixed; cam 4 1.65 5 1 12 -2 84; shot up"     # THIS picture decides: a walker's eyes, in a group. "mixed oak all" puts oaks, bushes, stumps and fallen trunks among them; "first oak_wide 32" before it makes a clearing, "with oak_fallen 0 -3 25" puts one thing at a place
 
 | File | What |
@@ -64,10 +66,12 @@ Triangles, fine / plain / far: oak_0 30,000 / 4,800 / 910, oak_1 28,000 / 4,600 
 oak_small 5,600 / 930 / 360, oak_dead 11,000 / 1,300 / 460, hazel_0 7,800 / 2,600 / 510, hazel_1 3,500 / 1,100 / 260, beech_bush 6,300 / 1,000 / 90, stumps 1,500 to 6,500 / 260 to 900 / 60 to 160,
 oak_fallen 16,500 / 2,700 / 540, beech_fallen 9,500 / 1,300 / 300, oak_limb 3,900 / 910 / 210.
 A wood of 110 grown ones with everything in it ("mixed oak all"): 280,000 to 450,000 seen, 150,000 to 176,000 throwing shade (up to 4 times each), so about 1.15 million at worst, without the floor.
-The sheet of far pictures has 16 kinds now (`PICTURED`: the first 7 as ever, 7 to 12 the other oaks, 13 to 15 the alders), 16 x 18 cells of 128 dots, room for 24; `forms` has 24 places. Bushes, stumps and what lies have no picture, they end dot by dot with their far shape.
+The sheet of far pictures has 18 kinds now (`PICTURED`: the first 7 as ever, 7 to 12 the other oaks, 13 to 15 the alders, 16 hornbeam_0, 17 hornbeam_old), 16 x 18 cells of 128 dots, room for 24; `forms` has 24 places. Bushes, stumps and what lies have no picture, they end dot by dot with their far shape.
 What throws shade is drawn in by 17 cm at the trunk (`slim`, less for small ones: SLIM in grove.gd), or the plain shape lays dark patches on the fine one.
 Alders at a bank: put them where the ground is .1 to .3 m over the water and lift them .12 to .15 m, so the roots arch over and go down into it; on dry ground lift nothing. Looked at in the floor's own forest at its brook, day and evening.
 Triangles, fine / plain / far: alder_0 31,300 / 4,800 / 920, alder_1 24,700 / 4,200 / 870, alder_2 17,200 / 3,600 / 810, alder_young 14,500 / 2,100 / 550. Their bark is the oak's scan, half as big and dark; the leaves the hazel's scan, bent round.
+The hornbeam's trunk is folded like a muscle: `bark.folds` says where, for the shape (`flute` in AGES) and for the dark lines in its bark alike. Its bark's fine lines come from Poly Haven's japanese_zelkova_bark (CC0), its leaves from ambientCG LeafSet011 (CC0), pale chains of fruit hang among them.
+Triangles, fine / plain / far: hornbeam_0 30,000 / 4,400 / 720, hornbeam_1 25,500 / 3,800 / 640, hornbeam_old 32,700 / 5,900 / 910, hornbeam_young 11,300 / 1,100 / 400.
 A kind's name is what stands before the line in the tree's name: `oak_0` takes `oak_bark`, `oak_bark_way`, `oak_leaves`. The hazel takes the beech's bark with a brown tint. Its leaves are a scan of a broad beech's (ambientCG LeafSet015, CC0): as round and toothed, but not a hazel's.
 The earth is Poly Haven's farm_soil (CC0), the rings are drawn.
 

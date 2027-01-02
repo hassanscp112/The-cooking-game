@@ -251,6 +251,58 @@ def oak(out, wide, seed):
     _way(gaussian_filter(high, (.5, .9), mode=('nearest', 'wrap')), px, py).save(out + '/oak_bark_way.png')
 
 
+def folds(u, y):
+    """the muscles of a hornbeam's trunk: 1 on the back of one, 0 down in the fold between two. u: once round is 1. Five big ones that wind a little, and small ones on them that come and go"""
+    w = 2 * np.pi * u
+    a = 2.5 * w + .55 * np.sin(w + .9 * y + 1) + .42 * np.sin(2 * w - .55 * y) + .30 * np.sin(1.7 * y + 2) + .16 * y
+    b = 5.5 * w - .50 * np.sin(w - 1.1 * y) + .45 * np.sin(3 * w + .8 * y + 2) + .35 * np.sin(1.3 * y) + .22 * y
+    one, two = np.abs(np.sin(a)) ** .95, np.abs(np.sin(b)) ** .90
+    deep = .72 + .28 * np.sin(1.1 * y + 3 * w)                  # a fold is deep here and shallow there
+    return np.clip(1 - .90 * deep * (1 - one) - .34 * (1.3 - deep) * (1 - two), 0, 1)
+
+
+def hornbeam(out, wide, seed):
+    """A hornbeam's bark: smooth and grey as a beech's, with pale lines like a stretched net that run up along its muscles, dark in the folds. What is fine in it comes from a scan
+    (Poly Haven japanese_zelkova_bark, CC0: as smooth, with the same upright strips), without its orange"""
+    W, H = 1024, 4096
+    BIG = 1.1
+    hh = HIGH - (np.arange(H) + .5) / H * (HIGH - LOW)
+    px, py = wide / W, (HIGH - LOW) / H
+    U, Y = np.meshgrid((np.arange(W) + .5) / W, hh)
+    n = lambda metres, k, long=1.: waves((H, W), 1., seed * 100 + k, (metres * long / py, metres / px)).astype(np.float32)
+    f = '/mnt/project-files/cc0/scans-autumn/japanese_zelkova_bark/'
+    size = (int(BIG / px), int(BIG / py))
+    c = np.asarray(Image.open(f + 'colour.jpg').convert('RGB').resize(size, Image.LANCZOS), np.float32) / 255
+    soft = lambda a, m: gaussian_filter(a, (m / py, m / px), mode='wrap')
+    l = np.log(c @ np.array([.3, .59, .11], np.float32) + .02)
+    red = np.clip((c[..., 0] - c[..., 2]) * 3.2 - .55, 0, 1)   # where flakes came off it is orange: only a little paler here
+    l = l - soft(l, .20) - .25 * (red - soft(red, .20))
+    src = np.dstack([np.clip(l * 5, -4, 4), np.clip(soft(l, .012) * 7, -4, 4)]).astype(np.float32)
+    pw, ph = 200, 130
+    good = np.zeros(l.shape, bool)
+    good[:-ph, :-pw] = True
+    q = _quilt(src, good, W, H, pw, ph, 50, 34, seed)
+    fine = np.asarray(Image.fromarray(q[..., 0]).resize((W, H), Image.BICUBIC)) / 5
+    big, mid, small = n(.9, 1, 2.), n(.22, 2, 2.), n(.045, 3)
+    back = folds(U, Y).astype(np.float32)
+    net = np.minimum(np.abs(n(.085, 4, 9.) + .25 * n(.05, 5, 4.)), np.abs(n(.060, 6, 12.) + .25 * small))      # pale lines that meet and part again
+    line = step(.34, .10, net) * step(-1.2, .2, n(.5, 7, 2.)) * (.55 + .45 * step(-.6, .6, n(.05, 8, 3.)))
+    mix = lambda a, b, t: a + (np.asarray(b) - a) * np.clip(t, 0, 1)[..., None]
+    col = np.array([.300, .305, .298])[None, None] * (1 + .12 * big + .09 * mid + .05 * small)[..., None]
+    col = mix(col, [.335, .320, .285], .5 * step(0, 1, n(.6, 9, 2.)))
+    col = mix(col, np.array([.560, .565, .525]) * (1 + .08 * mid)[..., None], .72 * line * (.35 + .65 * back))
+    lich = step(.85, 1.0, .75 * n(.11, 11, 1.2) + .5 * n(.04, 12) + .8 * n(1.3, 13))
+    col = mix(col, np.array([.560, .590, .560]) * (1 + .10 * small)[..., None], .55 * lich)
+    col *= np.exp(np.clip(fine * .95, -1., .5))[..., None]
+    col = mix(col, [.290, .330, .170], .22 * step(5., .5, Y) * step(-.3, .9, n(.8, 14, 3.)))               # algae
+    col = mix(col, [.120, .112, .098], .80 * step(.60, .08, back) * step(6.5, 3., Y))                      # no light down in the folds
+    col = mix(col, [.200, .165, .120], .50 * step(.42, .0, Y + .14 * big + .08 * mid))
+    moss = .5 + .175 * big + .10 * mid + .042 * small + .10 * (.5 - back)
+    Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/hornbeam_bark.png')
+    high = (.55 * fine * 3 + .30 * line + .25 * mid + .12 * small) * .0016
+    _way(gaussian_filter(high, (.5, .9), mode=('nearest', 'wrap')), px, py).save(out + '/hornbeam_bark_way.png')
+
+
 def alder(out, wide, seed):
     """An alder's bark: nearly black, torn into small upright plates no longer than a finger. The same scan as the oak's, half as big.
     Young stems are smooth: higher up the cracks close and it gets greener and lighter"""
