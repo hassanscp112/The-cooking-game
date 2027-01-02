@@ -32,7 +32,7 @@ static func wide() -> void:
 		board = Vector3(-0.40, -0.49, 90), pot = Vector3(0.0, -0.22, 0), lid = Vector3(-0.38, 0.17, 0), jug = Vector3(-1.078, 0.05, 125), jug_2 = Vector3(-1.250, -0.005, 123),
 		salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90), eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
 		basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97), ladle = Vector3(0.08, 0.57, 0),
-		bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140), plates = Vector3(-0.58, 0.50, 0)}, true)
+		bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140), plates = Vector3(0.62, 0.52, 0)}, true)
 	Breads.PILE = Places.on_counter("breads")
 	Embers.BEDS = [Places.on_counter("pot").origin, Places.on_counter("pot_2").origin]
 
