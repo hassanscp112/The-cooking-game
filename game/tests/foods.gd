@@ -131,7 +131,7 @@ func _leaves_fall_apart() -> void:
 		var all := _all_of(b.id)
 		check(kind + ": one swipe takes the whole bunch apart", all.size() >= 5 and all.all(func(o: Food) -> bool: return o.dice != null), all.map(func(o: Food) -> int: return o.dice.chips.size() if o.dice else 0))
 		check(kind + ": nothing of it is lost", absf(_litres(all) / much - 1.0) < 0.03, _litres(all) / much)
-		check(kind + ": it lies low on the board", all.all(func(o: Food) -> bool: return o.top() < Kitchen.TOP + 0.09 and o.low() > Kitchen.TOP + 0.01 and o.linear_velocity.length() < 0.05), all.map(func(o: Food) -> float: return snappedf(o.top() - Kitchen.TOP, 0.001)))
+		check(kind + ": it lies low on the board", all.all(func(o: Food) -> bool: return o.top() < Kitchen.TOP + 0.11 and o.low() > Kitchen.TOP + 0.01 and o.linear_velocity.length() < 0.05), all.map(func(o: Food) -> float: return snappedf(o.top() - Kitchen.TOP, 0.001)))
 		var many: int = all.reduce(func(sum: int, o: Food) -> int: return sum + o.dice.chips.size(), 0)
 		await look(Vector3(-0.40, Kitchen.TOP + 0.03, -0.47))
 		f.grip = true

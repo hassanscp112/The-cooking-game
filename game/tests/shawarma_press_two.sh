@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-TAKE="go 4.58 .20; wait .4; to 5.20 .60 .88 .4; wait .4; click; wait 1.1; to 5.33 .78 .20 .4; wait .7; down; wait 2.8; up; wait .5"
+TAKE="go 4.58 .75; wait .4; to 5.20 .60 1.43 .4; wait .4; click; wait 1.1; to 5.33 .78 .75 .4; wait .7; down; wait 2.8; up; wait .5"
 play "start; roll 1 chicken 30; thin 1 .1 .6 .05; until 2; wait 12; $TAKE; wait 2; shaved; wait 4" a &
 sleep 0.5
 play "wait 2; join 127.0.0.1; until 2; wait 3; $TAKE; wait 10; shaved; wait 1" b &

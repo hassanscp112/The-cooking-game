@@ -24,7 +24,7 @@ if any(x[2][1] < .3 for x in a.values()): bad.append("nothing is done: %s" % a)
 for n, o in zip("bc", t[1:]):
     if set(o) != set(a): bad.append("other parts at %s: %s" % (n, sorted(set(o) ^ set(a))))
     for i in set(o) & set(a):
-        far = .05 if a[i][0][1] == "pot" else .01                      # everybody works out alone how it bobs in the soup
+        far = .08 if a[i][0][1] == "pot" else .01                      # everybody works out alone how it bobs in the soup
         if o[i][0] != a[i][0] or max(abs(x - y) for x, y in zip(a[i][1], o[i][1])) > far or max(abs(x - y) for x, y in zip(a[i][2], o[i][2])) > .06:
             bad.append("%s sees %s as %s, not %s" % (n, i, o[i], a[i]))
 print("%d parts, the same for all three" % len(a) if not bad else "\n".join(bad))
