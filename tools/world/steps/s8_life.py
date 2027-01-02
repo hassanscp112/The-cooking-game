@@ -21,7 +21,7 @@ from steps.s8_realms import realms
 from steps.s8_kinds import kinds, KINDS
 from steps.s8_ways import ways, thirst
 from steps.s8_book import teachers, page
-from steps.s8_shapes import round_, grown, uncross
+from steps.s8_shapes import round_, grown, uncross, unplus
 
 ln = math.log
 # ---- knobs ----
@@ -189,9 +189,9 @@ def run(w):
     X, row, col = grounds(w); S = suits(X); ids = [n[0] for n in NICHES]
     b = quiet(S, ids, row, col, X['ice']); lake = w.get('land') == 2
     if lake.any(): b[lake] = around(maximum_filter, b, 3)[lake]                            # lakes belong to the land around them (score and pictures leave them out)
-    w.put('biome', b)
+    unplus(b, w.get('land') > 0, NEVER); w.put('biome', b)                                # not even a plus of five cells
     full = lambda v, f=0.: (lambda a: (a.__setitem__((row, col), v), a)[1])(np.full((H, W), f, 'f4'))
-    k = kinds(w, X, row, col, b, suit); k[lake] = around(maximum_filter, k, 3)[lake]; w.put('kind', k)
+    k = kinds(w, X, row, col, b, suit); k[lake] = around(maximum_filter, k, 3)[lake]; unplus(k, w.get('land') > 0, home=b); w.put('kind', k)
     r, share, lonely = realms(w, full(X['cold']), full(X['moist']), w.get('land') == 1); w.put('realm', r)
     life, family = book(w, b, k, r, share, lonely); T = np.asarray(w.get('temp'), 'f4')
     go, sky = ways(w, T, np.asarray(w.get('rain'), 'f4'), thirst(T, full(X['pet'])), b, full(X['stream'], -9), full(X['flow']), r, family); life.update(go); w.tell('life', life)

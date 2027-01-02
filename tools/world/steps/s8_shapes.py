@@ -1,6 +1,7 @@
 """Shapes of lands on the map: wide instead of ribbons and specks, and never a cross seen from above. Used by s8_life and s8_kinds."""
 import numpy as np
 from scipy.ndimage import gaussian_filter, maximum_filter, maximum_filter1d, distance_transform_edt, label
+import no_cross
 from world import *
 
 MD = ('nearest', 'wrap')
@@ -81,3 +82,33 @@ def uncross(a, codes, on):
                 g = at[int(e.argmin())]; y, x = np.mgrid[-2 * R:2 * R + 1, -2 * R:2 * R + 1]; d = np.hypot(y, x); w = abs((np.degrees(np.arctan2(-y, x)) - g + 180) % 360 - 180); s = (w < 26) & (d > .3 * R) & (d < 2 * R); rr, cc = r + y[s], c + x[s]; ok = (rr >= 0) & (rr < H); gone[rr[ok], cc[ok] % W] = True
             gone &= a == k; p = np.pad(~gone & on & (a != k), ((0, 0), (40, 40)), mode='wrap'); i = distance_transform_edt(~p, return_distances=False, return_indices=True)[:, :, 40:-40]; a[gone] = a[i[0], (i[1] - 40) % W][gone]
     return n
+
+
+def unplus(a, on, never=(), home=None, rounds=8):
+    """Takes away the smallest pluses, with arms of one to three cells, which crosses() is too coarse to see: a corner is filled or an arm is taken off, whatever makes no impossible neighbours and no new plus.
+    never: pairs of codes that may not touch. home: another map (the biomes, while a is the kinds); a code only spreads to ground that is alike there, where that can be. Gives how many were changed and how many are left"""
+    bad = np.zeros((256, 256), bool); done = 0
+    for x, y in never: bad[x, y] = bad[y, x] = True
+    def touches(q, k): return sum(int(bad[k, a[(r + y), (c + x) % W]]) for r, c in q for y, x in ((0, 1), (0, -1), (1, 0), (-1, 0)) if 0 <= r + y < H)
+    def near(r, c):                                                                        # pluses of any code round this place
+        b = a[max(r - 7, 0):r + 8, np.arange(c - 7, c + 8) % W]; b = np.pad(b, 1); return sum(len(no_cross.find(b == k)) for k in np.unique(b) if k)
+    for turn in range(rounds):
+        todo = [(r, c, w, k) for k in np.unique(a[on]) if k for r, c, w in no_cross.find((a == k) & on)]; left = len(todo)
+        for r, c, w, k in todo:
+            ways = [([(r + y, (c + x) % W)], int(k)) for y in (-1, w) for x in (-1, w)]
+            for arm in ([(r - 1, (c + i) % W) for i in range(w)], [(r + w, (c + i) % W) for i in range(w)], [(r + i, (c - 1) % W) for i in range(w)], [(r + i, (c + w) % W) for i in range(w)]):
+                ways += [(arm, int(v)) for v in np.unique([a[min(max(y + i, 0), H - 1), (x + j) % W] for y, x in arm for i in (-1, 0, 1) for j in (-1, 0, 1)]) if v and v != k]
+            best = None; was = near(r, c)
+            for q, v in ways:
+                if not all(0 <= y < H and on[y, x] for y, x in q): continue
+                old = [a[t] for t in q]; worse = touches(q, v) - sum(touches([t], o) for t, o in zip(q, old)); alike = sum(int(a[min(max(y + i, 0), H - 1), (x + j) % W] == v) for y, x in q for i in (-1, 0, 1) for j in (-1, 0, 1)) / len(q)
+                far = 0 if home is None else sum(not any(a[min(max(y + i, 0), H - 1), (x + j) % W] == v and home[min(max(y + i, 0), H - 1), (x + j) % W] == home[y, x] for i in (-1, 0, 1) for j in (-1, 0, 1)) for y, x in q)
+                for t in q: a[t] = v
+                mark = (max(worse, 0), near(r, c) - was, far, len(q) - alike)
+                for t, o in zip(q, old): a[t] = o
+                if mark[0] == 0 and mark[1] < 0 and (best is None or mark < best[0]): best = (mark, q, v)
+            if best:
+                for t in best[1]: a[t] = best[2]
+                done += 1
+        if not todo: break
+    return done, sum(len(no_cross.find((a == k) & on)) for k in np.unique(a[on]) if k)
