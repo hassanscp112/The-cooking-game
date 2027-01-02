@@ -564,7 +564,7 @@ func _new_child(n: int, parent: int, kind: String, hand: int, along: float) -> T
 	t.belongs_on(-1, Paths.small_seat(seats[big.seat_no], along))      # a place of its own: no seat of the camp is taken by it
 	var road := Paths.way_in()
 	var a := Body.yaw_to(road[1] - road[0])
-	t.stand_at(road[0] + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[t.hand] * (t as Little).apart(), a)
+	_far_away(t, road[0] + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[t.hand] * (t as Little).apart(), a)
 	big.kids.append(t)
 	return t
 
@@ -607,7 +607,7 @@ func _new(n: int, seat: int, kind: String, parent: Traveler = null) -> Traveler:
 	t.taken = _on_its_seat.bind(t)
 	t.belongs_on(seat, seats[seat])
 	var road := Paths.way_in()
-	t.stand_at(road[0], Body.yaw_to(road[1] - road[0]))
+	_far_away(t, road[0], Body.yaw_to(road[1] - road[0]))
 	who[n] = t
 	t.took.connect(_on_took.bind(n))
 	t.sip.connect(_on_sip.bind(n))
@@ -624,6 +624,13 @@ func _new(n: int, seat: int, kind: String, parent: Traveler = null) -> Traveler:
 		var out := t.global_basis * (t.puppet.neck * Vector3(0, 0, -1))
 		add_child(Puff.new(t.global_transform * t.puppet.joint("head") + out * 0.16, out, smoke)))
 	return t
+
+
+## at the far end of the road
+func _far_away(t: Traveler, p: Vector3, yaw: float) -> void:
+	t.puppet.clothes.unseen = true
+	t.stand_at(p, yaw)
+	t.puppet.clothes.unseen = false
 
 
 func _nearest_cook(t: Traveler) -> Variant:

@@ -204,12 +204,25 @@ static func _net() -> AStarGrid2D:
 		_grid.offset = FROM
 		_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		_grid.update()
-		for y in _grid.region.size.y:
-			for x in _grid.region.size.x:
-				var i := Vector2i(x, y)
-				if not open(_grid.get_point_position(i)):
-					_grid.set_point_solid(i)
+		_read()                                               # everything marks the cells under it: the same as asking open() for each cell,
+		for c in _circles:                                    # but that took as long as a whole picture of the game, whenever a station was moved
+			_fill(Vector2(c.x, c.y), Vector2(c.x, c.y), c.z + ROOM)
+		for bar: Array in _bars:
+			_fill(bar[0], bar[1], bar[2] + ROOM)
 	return _grid
+
+
+## all cells of the grid that are nearer than `far` to this line
+static func _fill(a: Vector2, b: Vector2, far: float) -> void:
+	var box := Rect2(a, Vector2.ZERO).expand(b).grow(far)
+	var from := Vector2i(((box.position - FROM) / CELL).floor()).max(Vector2i.ZERO)
+	var to := Vector2i(((box.end - FROM) / CELL).ceil()).min(_grid.region.size - Vector2i.ONE)
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			var i := Vector2i(x, y)
+			var p := _grid.get_point_position(i)
+			if not _grid.is_point_solid(i) and Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < far:
+				_grid.set_point_solid(i)
 
 
 static func _cell(p: Vector2) -> Vector2i:

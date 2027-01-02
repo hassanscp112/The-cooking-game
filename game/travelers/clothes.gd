@@ -28,6 +28,7 @@ var _thigh := 0.150
 var lets := 0.12                        # so far the cloth gets in one step. On a galloping horse that has to be more, or it is dragged along like a board
 var room := Vector2(INF, INF)           # so far to its side and so far behind it the cloth may fly, metres from the middle: others walk there
 var fresh := true                       # it was put somewhere else, the cloth has to fall anew
+var unseen := false                     # where nobody sees it: then it has time to fall while it walks
 
 
 func _init(who: Body) -> void:
@@ -155,7 +156,7 @@ func _settle(g: Transform3D) -> void:
 			a += g.basis * Vector3(0, -1, 0.06).normalized() * _long[r]
 			_now[c * ROWS + r] = a
 	_old = _now.duplicate()
-	for i in 40:
+	for i in 0 if unseen else 40:
 		_fall(1.0 / 60.0, g, g.affine_inverse())
 
 
