@@ -243,9 +243,10 @@ def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=
     for t in range(len(pits)):
         p = pits[t]
         if catch[p] < least: continue
-        heap = [(z[p], np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; lake = -1
+        pr, px = p // w, p % w; ew = max(np.cos(np.pi / 2 - (pr + .5) / hh * np.pi), .1) if w == 2 * hh else 1.; s1, s2, s3 = p * .7 % 6.283, p * 1.3 % 6.283, p * 2.1 % 6.283      # on a dead flat floor the lake grows round its deepest spot with a wavy shore, not row by row
+        heap = [(z[p], 0., np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; lake = -1
         while heap:
-            h, c = heapq.heappop(heap)
+            h, _, c = heapq.heappop(heap)
             if h < lev - .01: break                                  # over the pass
             lev = max(lev, h)
             if lake < 0 and a + loss[c] > q[p]: lake = m             # the lake of today holds the cells before this one
@@ -256,7 +257,9 @@ def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=
                 rr = r + DY[k]
                 if rr < 0 or rr >= hh: continue
                 o = np.int32(rr * w + (x + DX[k]) % w)
-                if seen[o] != t + 1: seen[o] = t + 1; heapq.heappush(heap, (z[o], o))
+                if seen[o] != t + 1:
+                    seen[o] = t + 1; dy = float(rr - pr); dx = (((x + DX[k]) % w - px + w // 2) % w - w // 2) * ew; turn = np.arctan2(dy, dx)
+                    heapq.heappush(heap, (z[o], np.sqrt(dy * dy + dx * dx) * (1 + .28 * np.sin(2 * turn + s1) + .18 * np.sin(3 * turn + s2) + .1 * np.sin(5 * turn + s3)), o))
         if lake < 0: lake = m
         top = z[cells[lake - 1]] + .5 if lake > 0 else -1e9
         for i in range(m):
