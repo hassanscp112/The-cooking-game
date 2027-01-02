@@ -256,6 +256,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://ease/tests/more.tscn    # waiting alone, taking an order, showing, missing tools, tipping the big pot. `-- _waits _claims _shows _misses _tips _tips_round _tips_some`: only these
     ease/tests/waits_two.sh; ease/tests/show_two.sh; ease/tests/tip_two.sh; evening/tests/claim_two.sh      # the same with a friend, one after the other
     ease/tests/two.sh                                        # a friend sees things fly home, and smells what burns
+    godot --headless --fixed-fps 60 res://tests/sinks.tscn   # nothing sinks into what it lies on: every thing laid down, every food raw, fried, boiled and burnt thrown onto a table and a board, and heaps come to rest. `-- pan boards` for some, SEED=2 for other throws
     godot --headless --fixed-fps 60 res://tests/hills.tscn   # dropping, putting down and pouring out on the hills of the forest
     godot --headless --fixed-fps 60 res://tests/laying.tscn           # the outline of what you hold and turning it; names after -- run only those. Pictures: tests/laying_shots.tscn, film: tests/film_laying.tscn -- board (jug, tray, fire, stove, oven)
     godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table
@@ -277,6 +278,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/tea.tscn     # tea: steeping, strewing, the long pour, a glass in the other hand, a traveler who drinks it
     godot --headless --fixed-fps 60 res://tests/dolma.tscn   # rice and dolma from the raw leaf to the empty plate, by mouse and finger. Two minutes; quicker in parts: -- _rolling _chops
     godot --headless --fixed-fps 60 res://tests/dolma_hands.tscn -- check      # wrists, arms and jumps while dolma is made; a folder for `check` takes pictures
+    godot --headless --fixed-fps 60 res://tests/rice_hands.tscn -- check       # the same for rice, from the sack to the plate. The whole way with clicks only: tests/dolma.tscn -- _sack_to_plate
+    tests/rice_two.sh                                        # two players cook rice together and fill a plate from the same pot, a third one comes while rice is falling
     tests/dolma_two.sh                                       # two players roll, wash rice, turn the pot over together and serve; a third one comes late
     godot --headless --fixed-fps 60 res://tests/play.tscn -- /tmp "start; wait 1; spent"      # what every part of the kitchen takes a frame, in ms
     godot --headless --fixed-fps 60 res://noodles/tests/run.tscn   # ramen: pulling, boiling, lifting, toppings, the egg, a traveler eats it. Names behind -- run only those (`_egg _toppings`)
@@ -294,6 +297,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/kebab.tscn   # chopping, kneading, squeezing on, coals, turning, pieces, bread, a traveler who eats it. `-- _kneading _squashing` only some
     tests/kebab_two.sh                                       # three players at one manqal, two side by side, one comes late: all have the same meat, coals and bread at the end
     godot --headless --fixed-fps 60 res://tests/kebab_hands.tscn -- check   # the hands that roll a bread, and all that hands do at the manqal, from every side of it
+    godot --headless --fixed-fps 60 res://tests/wraps_held.tscn -- check    # a wrap in the hand, however it came there: a fist round its lower end every time (a word behind it: only that way)
+    tests/wraps_two.sh        # and as friends see it
     godot --headless --fixed-fps 60 res://tests/pot_journey.tscn   # the pot over the fire on a journey, hung any way round: ladle, buckets, bowls, water from the stream. ONLY="_stirs _stream" before it: just these. tests/pot_sides.tscn takes pictures of it from any side
     WHAT=knife godot --headless --fixed-fps 60 res://tests/pot_all_round.tscn   # the pot on its tripod the way people really point: past a pole, at its handle, over its rim, beside it, a step too far, still walking. WHAT: ladle knife hand onion, a minute each, side by side. MODE=endless or MODE=full before it
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
@@ -380,6 +385,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/shawarma_hands.tscn -- check    # the hands in every step of a wrap: 0 faults. A folder instead of `check` gives pictures
     godot --headless --fixed-fps 60 res://plates/tests/probe.tscn -- part=0 of=3      # every food in the game is laid on a plate; held: with the plate in the other hand; kinds=a,b: only these
     godot --headless --fixed-fps 60 res://plates/tests/eaten.tscn  # travelers eat from a plate and bring it back, it goes onto the pile, a guest sees the same
+    godot --headless --fixed-fps 60 res://plates/tests/journey.tscn  # on a journey they come after the kitchen cart, are filled there, and ride along
     plates/tests/two.sh                                          # three players, one fills it, one carries it off, one comes late (alone on the machine)
     xvfb-run -a godot --rendering-method gl_compatibility --fixed-fps 60 res://plates/tests/play.tscn -- OUT_DIR "start; hour 11; roll 1 red 61; panful 1 300; go 4.4 .2; plate left; handful 1; click; wait 2; shot a"      # a station's meal put on a plate, in pictures; play_pan, play_noodles and play_fish for those stations, words in plates/tests/plate_words.gd
     godot --headless --fixed-fps 60 res://fishing/tests/run.tscn # casting, bites, the bucket, the hood, the old carp and the giant alone, on the grass, dragged, through water, the kettle, bait, a new rod, also by finger. Names behind -- run only those

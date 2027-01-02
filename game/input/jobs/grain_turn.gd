@@ -15,9 +15,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _g == null or not held.cargo.is_empty():
 		return null
 	var v: Item = hit.collider if hit.collider is Item and hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
-	if v == null or v == held or v.holders or _g.ml(v) < 40.0 or _g.shut(v):
+	if v == null or v == held or v.holders or _g.ml(v) < 40.0 or _g.shut(v) or _g.ml(held) > Grains.LEAST:
 		return null
-	return v
+	var l := _g.lot(v)
+	return null if l.done > 0.5 and not l.set_hard() and held.card.has("scoops") and not l.dry() else v      # loose enough: now it is lifted out, see grain_scoop.gd
 
 
 func help() -> Item:
@@ -30,6 +31,9 @@ func _room() -> float:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if _own > 0.0:                                           # a click: once round by itself
+		_own -= dt
+		drag = alone(_t)
 	_at = (_at + drag * MOUSE * 0.8).limit_length(_room())
 	var a := Glide.ease_to(_shown.x, _v.x, _at.x, 0.17, dt)
 	var b := Glide.ease_to(_shown.y, _v.y, _at.y, 0.17, dt)
@@ -65,7 +69,8 @@ func _pose() -> Transform3D:
 	var down := smoothstep(0.0, 0.22, _t)
 	var wave := 0.5 - 0.5 * cos(_lift)
 	var steep := clampf(atan2(rim - low + 0.02, float(Grains.inside(_on)[-1][0]) - _shown.y) - 0.30, 0.10, 0.75)       # its handle clears the rim
-	var lean := see * Basis(Vector3.UP, -_shown.x * 2.2) * Basis(Vector3.RIGHT, -steep + 0.22 * wave)
+	var level := f._turned(_on.global_position, true)
+	var lean := Basis(Vector3.UP, -_shown.x * 2.2) * Basis(level.x, -steep + 0.22 * wave) * level
 	var deep := minf(high - low - 0.004, 0.030)
 	var y := high - deep * (1.0 - 0.75 * wave) * down + 0.05 * (1.0 - down)
 	var p := _on.global_position + see * Vector3(_shown.x, 0, _shown.y)
@@ -76,5 +81,13 @@ func near() -> float:
 	return 0.52
 
 
-func end(_moved: float, _seconds: float) -> void:
-	pass
+func end(moved: float, seconds: float) -> void:
+	_own = ONCE if moved < 0.03 and seconds < 0.30 else 0.0
+
+
+func busy() -> bool:
+	return _own > 0.0 and is_instance_valid(_on) and f.hand().held != null
+
+
+const ONCE := 1.1                # seconds a click goes on
+var _own := 0.0

@@ -39,7 +39,7 @@ void vertex() {
 			float hop = 0.10 + 0.14 * own.y;                     // some jump once more
 			float jump = step(own.z, 0.45) * alone;
 			float h = min(after, hop);
-			p.xz += way * (0.16 * h * jump + 0.020 * alone * (1.0 - exp(-after * 9.0)));
+			p.xz += way * (mix(0.05, 0.16, step(0.001, z.x)) * h * jump + 0.020 * alone * (1.0 - exp(-after * 9.0)));
 			p.y += jump * max(0.0, 4.9 * h * (hop - h)) + 0.0012;
 			lie = step(hop * jump, after);
 			float stays = max(z.x, hop * jump + 0.03);

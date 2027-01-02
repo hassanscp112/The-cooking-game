@@ -557,7 +557,7 @@ func _hints() -> void:
 		see = f.tray.next
 	elif see and f._job and f._job.title() == what and f._job.meant_one():
 		see = f._job.meant_one()
-	var says := f._job.says() if f._job and not f.working() else ""
+	var says := "" if f._job == null else f._job.tells() if f.working() else f._job.says()
 	var lost := Missing.look(f) if Settings.now.names and says == "" else {}
 	if lost:
 		hud.named(lost.word, f.at * hud.size / f.view_size if f.by_finger else Vector2.INF, lost.more, Cook.COLORS[lost.cook.seat % 4].lightened(0.45) if lost.cook else Marks.CHALK)

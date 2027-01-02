@@ -93,7 +93,7 @@ func _walking_round() -> void:
 			var p := from
 			for s in 60:
 				p = k.room_for(p, p + (t.at - p).limit_length(0.05))
-			ok = ok and t.gap(p) > 0.29
+			ok = ok and t.gap(p) > (0.26 if t.spot == "stoves" else 0.29)      # the barbecue stands back to back with them: whoever squeezes through there is pushed a little closer
 		check("nobody walks through it", ok, t.spot)
 	# from the counter to the stream, and all the way round the back tables
 	c.stride = Stride.new()

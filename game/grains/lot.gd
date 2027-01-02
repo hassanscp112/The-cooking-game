@@ -15,6 +15,7 @@ var crust := 0.0                 # how brown it is on the hot floor, see Brownin
 var toast := 0.0                 # and how brown all the rest: dry grains in a hot pan, once somebody stirs them
 var heat := 15.0
 var stands := 0.0                # turned over in one piece: 1 stands like a cake, 0 it is a heap like any other
+var clings := 0.0                # what it lies on is meant for lifting it: cooked rice stands at least so steep on it
 var sunk := 0.0                  # 1: water stands over it, there it lies flat
 var whole := 0.0                 # 1: turned over and nobody has touched it, a smooth round cake
 var round := 0.13                # and so wide, from its middle
@@ -55,6 +56,15 @@ func grains() -> float:
 	return g
 
 
+## the room it would take with no air in it, millilitres
+func solid() -> float:
+	var v := drunk
+	for k: String in parts:
+		if not k.begins_with("~"):
+			v += parts[k] / (1.42 if Grain.line(k).get("drinks", 0.0) > 0.0 else 1.05)
+	return v
+
+
 ## what it could still drink until it is done, grams
 func thirst() -> float:
 	var g := 0.0
@@ -86,6 +96,11 @@ static func volume_of(what: Dictionary, water: float, is_loose := 0.0) -> float:
 ## it takes the room it needs now
 func fit() -> void:
 	heap.swell(volume_of(parts, drunk, loose))
+
+
+## cooked and still one block: nobody has loosened it yet
+func set_hard() -> bool:
+	return done > 0.5 and loose < 0.60 * loosest()
 
 
 ## what the four shares and colours of this mix are
@@ -297,6 +312,11 @@ func mixes_toast(len: float) -> void:
 	crust = lerpf(crust, all, q)
 
 
+## so loose it can get at most: unwashed rice never quite does
+func loosest() -> float:
+	return 1.0 - 0.55 * starch * smoothstep(0.3, 1.0, starch)
+
+
 ## Dry rice runs like sand. Washed and cooked well it is loose again once it has been turned; unwashed it sticks; mush sinks flat
 func steep() -> float:
 	var l := look_of(parts)[0] as Color
@@ -304,7 +324,8 @@ func steep() -> float:
 	s = lerpf(s, 0.80 + 0.90 * starch - 0.36 * loose, smoothstep(0.25, 0.9, done))
 	s = lerpf(s, 1.7, clampf(l.g * 1.9, 0.0, 1.0) * (1.0 - 0.4 * smoothstep(0.3, 1.0, done)))      # minced meat holds together
 	s = lerpf(s, 0.35, smoothstep(1.35, 1.9, done))
-	s = lerpf(s, 0.10, sunk)
+	s = maxf(s, clings * smoothstep(0.4, 0.7, done))
+	s = lerpf(s, 0.015, sunk)                                # in water it lies flat
 	return lerpf(s, 14.0, stands * stands)
 
 

@@ -11,6 +11,7 @@ uniform sampler2D grit : filter_linear, repeat_enable;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float cloud = 0.6;
 uniform float murk = 200.0;          // how soon one can't see into it any more, 1 / metres
+uniform float chalk = 0.0;           // milky with starch: white all through
 uniform vec4 grain = vec4(0.0);      // rgb and how many of them: rice or lentils that come down with it
 #include "res://liquid/wet.gdshaderinc"
 varying vec3 at;
@@ -57,6 +58,7 @@ void fragment() {
 	float face = clamp(dot(n, v), 0.0, 1.0);
 	vec3 col = colour * colour * (0.6 + 0.4 * colour) * vec3(1.0, 0.95, 0.88);      // the same as its top in the pot has. Brighter, and a brown broth fell down as orange as a lamp
 	col *= mix(1.30, 1.0, cloud) + (g - 0.5) * 0.45;        // lit through from behind where it is clear
+	col = mix(col, vec3(0.80, 0.79, 0.74) * (0.90 + (g - 0.5) * 0.3), chalk);      // what washing took off the rice comes down as white as it is in the bowl
 	// a sheet is thick at both edges and a thin skin between them
 	col = calm_colour(col, 1.0 - smoothstep(0.12, 0.42, cloud));
 	float sheet = smoothstep(1.4, 3.0, half_.x / max(half_.y, 1e-4));

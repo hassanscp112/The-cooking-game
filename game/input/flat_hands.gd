@@ -509,14 +509,16 @@ func _turn(dt: float) -> void:
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
 		var y := Glide.ease_to(c.yaw, _yaw_v, to_yaw, 0.65, dt)
 		var p := Glide.ease_to(c.pitch, _pitch_v, atan2(d.y, Vector2(d.x, d.z).length()), 0.65, dt)
-		c.yaw = y.x
-		_yaw_v = y.y
-		c.pitch = p.x
-		_pitch_v = p.y
+		if not _eyes_stay:
+			c.yaw = y.x
+			_yaw_v = y.y
+			c.pitch = p.x
+			_pitch_v = p.y
 		_moved += drag.length()
 		_after = goal
 		_bend_was = c._bend
 	else:
+		_eyes_stay = false
 		_yaw_v = 0.0
 		_pitch_v = 0.0
 		_keep_looking()
@@ -609,6 +611,7 @@ func _look_in() -> Dictionary:
 
 
 var _peek := {}
+var _eyes_stay := false          # food comes onto the plate in your other hand: you go on looking into the pot, or the next click meant the ground behind it
 
 
 ## The head is still bending down or straightening up while you only aim: what you look at stays in the middle.
@@ -1493,7 +1496,10 @@ func _tucked(h: Hand, t: Transform3D, ready: float) -> Transform3D:
 		_tuck[h.number] = true
 	else:
 		_tuck[h.number] = false
-	return Transform3D(t.basis, t.origin + cook.facing() * TUCK) if _tuck[h.number] else t
+	if not _tuck[h.number]:
+		return t
+	var f := cook.facing()                                   # the shoulder stays where it is: the hand turns along with the arm, as when you lean
+	return Transform3D(f * Basis(Vector3.RIGHT, -TUCK.z * Cook.ALONG_ARM) * f.inverse() * t.basis, t.origin + f * TUCK)
 
 
 func _choose_grip(h: Hand, it: Item) -> void:
@@ -1879,7 +1885,7 @@ func _take(dt: float) -> void:
 		return
 	if is_instance_valid(_dish) and other().held == _dish:    # and straight onto the plate
 		var out := (_dish.global_position - cook.head) * Vector3(1, 0, 1)
-		_bed = Plates.place_on(_dish, it, _dish.global_basis.inverse() * _turned(_dish.global_position, true), _dish.global_position + out.normalized() * 0.03)
+		_bed = Plates.place_on(_dish, it, _dish.global_basis.inverse() * _turned(_dish.global_position, true), _dish.global_position + out.normalized() * (0.0 if it is Shavings else 0.03))      # shaved meat is heaped in the middle
 		_place = _dish.global_transform * _bed
 		_start_put()
 		_lays = true
@@ -2029,8 +2035,20 @@ func _turns_in_hand(h: Hand, use: Transform3D, secs: float) -> void:
 	if use.is_equal_approx(h.use):
 		return
 	h.aim = h.shown
-	_r.moved_to(cook.global_frame().affine_inverse() * h.shown * use.affine_inverse())
+	_ways[h.number].moved_to(cook.global_frame().affine_inverse() * h.shown * use.affine_inverse())
 	cook.kitchen.shift(h, use, secs, true)
+
+
+## What this hand has isn't held as it was any more, see Hand.holds_old: a fist goes round its new handle, and it turns into that. While a job has
+## the thing it sees to this by itself, and on its way down the hand lets go of it anyway
+func holds_anew(h: Hand) -> void:
+	var it := h.held
+	if it == null or it.card.has("two") or it.card.has("left") or it.holders.size() > 1 or h == hand() and (_on_top or state in [WORK, PUTTING]) or not h.holds_old():
+		return
+	var g := h.use
+	if Grips.handle(it.card, g * Fingers.hollow(0.013)).is_empty():      # it is flat again: by its edge
+		g = it.easy_grip(h.side, g.origin, it.global_basis.inverse() * _arm(it.global_position, h.side))
+	_turns_in_hand(h, _held_ready(it, g, h.side), 0.30)
 
 
 func _grip_from_top(at: Transform3D, secs: float) -> void:
@@ -2725,6 +2743,7 @@ func _use() -> void:
 			var p := _pair()
 			if p:
 				_start_pair(p)
+				_eyes_stay = true
 		"add":
 			tray.start(over)
 			_take_too(tray.next)
@@ -2989,8 +3008,8 @@ static func _outline(it: Item) -> Array:
 			c.radius = it.round_part()
 			c.height = float(s.wall[-1][1]) - float(s.get("base", 0.0))
 			out.append([c, Transform3D(Basis(), Vector3(0, float(s.get("base", 0.0)) + c.height * 0.5, 0))])
-	for c in it.get_children():
-		if c is CollisionShape3D and not (c.shape is ConvexPolygonShape3D and it.card.solid[0].has("wall")):
+	for c: CollisionShape3D in it.bedding():
+		if not (c.shape is ConvexPolygonShape3D and it.card.solid[0].has("wall")):
 			out.append([c.shape, c.transform])
 	return out
 

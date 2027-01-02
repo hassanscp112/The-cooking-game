@@ -313,8 +313,8 @@ func _salad() -> void:
 		var a := TAU * n / 6.0
 		bits.append(k.make(["onion", "mushroom"][n % 2], k.new_id(), Transform3D(Basis(Vector3.UP, a), v.global_position + Vector3(cos(a) * 0.05, 0.05 + 0.03 * n, sin(a) * 0.05))))
 	await wait(1.6)
-	pour(v, "lemon_juice", 12.0)
-	pour(v, "oil", 14.0)
+	pour(v, "lemon_juice", 30.0)                              # three onions alone take up to 50 ml
+	pour(v, "oil", 35.0)
 	drop(v, "sumac", 12)
 	await wait(0.6)
 	await grind(8, Mortars.FOLD, v)

@@ -56,6 +56,9 @@ const MORE := {chickpeas = 0.34}                             # and these more th
 const BEAKS := ["chickpeas"]                                 # with a small beak and a furrow
 const BALLS := ["chickpeas", "peas"]                         # round all over
 
+const SWIM := preload("res://liquid/swarm.gdshader")
+const DANCE := preload("res://grains/dancers.gdshader")
+
 static var _bean: ArrayMesh
 static var _string: ArrayMesh    # with more joints
 static var _ball: ArrayMesh      # rounder than a bean
@@ -94,7 +97,7 @@ func _init(side: int, dots: int) -> void:
 		mm.set_instance_custom_data(i, Color((x + 0.5) / dots, (y + 0.5) / dots, rng.randf(), i))               # a whole number: it only has 11 bits
 	mm.visible_instance_count = 0
 	multimesh = mm
-	mat.shader = preload("res://liquid/swarm.gdshader")
+	mat.shader = SWIM
 	mat.render_priority = 103
 	mat.set_shader_parameter("grains", float(_room))
 	material_override = mat
@@ -161,6 +164,30 @@ static func shape_of(food: String, done: float) -> Vector4:
 	return Vector4(s.x * big, s.y * big, s.z * big, s.w)
 
 
+## Rice lies on the bottom of a pot, but where the water boils some of it is thrown up and about: `n` grains of it, see Grains.
+## `bed`: metres the heap stands over the water
+func dance(food: String, done: float, n: float, bed: float, boil: float, dt: float) -> void:
+	_shown = lerpf(_shown, n, 1.0 - exp(-dt * 3.0))
+	visible = _shown > 1.5
+	multimesh.visible_instance_count = clampi(roundi(_shown), 0, _room)
+	if not visible:
+		return
+	if mat.shader != DANCE:
+		mat.shader = DANCE
+		layers = 1                                           # lit like the heap
+	_up = lerpf(_up, clampf(boil * 1.2, 0.0, 0.9), 1.0 - exp(-dt * 2.5))
+	_roll += dt * (0.10 + 0.42 * boil)
+	multimesh.mesh = _bean
+	var g := Grain.line(food)
+	var c := (g.raw as Color).lerp(g.done, clampf(done, 0.0, 1.0)).srgb_to_linear()
+	var s := shape_of(food, done)
+	mat.set_shader_parameter("grain", Vector3(c.r, c.g, c.b))
+	mat.set_shader_parameter("half_", Vector3(s.x, s.y, s.z))
+	mat.set_shader_parameter("bed", bed)
+	mat.set_shader_parameter("up", _up)
+	mat.set_shader_parameter("roll", _roll)
+
+
 ## `busy`: how much goes on in the soup, `f` may be null
 func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 	var all := maxf(b.amount(), 1.0)
@@ -169,6 +196,9 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 	if not visible:
 		_shown = 0.0
 		return
+	if mat.shader == DANCE:
+		mat.shader = SWIM
+		layers = Item.IN_A_POT | 4
 	var light := 0.0
 	for food: String in LIGHT:
 		light += b.grams_of(food) * 0.9 / maxf(b.swim_ml(), 0.1)

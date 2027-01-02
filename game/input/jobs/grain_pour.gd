@@ -5,11 +5,17 @@ extends "res://input/jobs/pour_soup.gd"
 const ALONE := 0.95              # seconds the click's pour takes
 const ASKEW := 0.50              # radians what two hands hold is turned to the left, over the edge between them. Any more, and the left elbow has to go over to the right
 const MOST := 2.4                # and at most, when there is a lot in it
+const STREAM := 420.0            # millilitres a second out of a bowl
+const LONGEST := 4.0
 
 var _g: Grains
 var _own := -1.0
 var _waits := 0.0
 var _rests := 0.0
+var _runs := false
+var _full := 0.0                 # so much was in it at the start
+var _had := 0.0                  # and a moment ago
+var _flow := 0.0                 # millilitres a second that run out now
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -22,6 +28,13 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if v == null or v == held or Grains.inside(v).is_empty():
 		return null
 	return v
+
+
+## cooked food on its way to somebody's plate
+func says() -> String:
+	var l := _g.lot(f.hand().held) if _g and f.hand().held else null
+	var v: Variant = f.over
+	return "Serve on %s" % Names.of(v).to_lower() if l and l.done > 0.5 and is_instance_valid(v) and v is Item and not v.card.get("packs", false) and v.round_part() < 0.16 else ""
 
 
 ## a scoop over the bowl in your other hand
@@ -40,6 +53,10 @@ func begin(on: Item, at: Vector3) -> void:
 	super.begin(on, at)
 	_own = -1.0
 	_rests = 0.0
+	_runs = false
+	_full = _g.ml(f.hand().held)
+	_had = _full
+	_flow = 0.0
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -48,8 +65,18 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_t = minf(_t, 0.1)
 		drag = Vector2.ZERO
 	var it := f.hand().held
-	var most := 2.35 if it.card.has("scoops") else 2.05
-	if _own >= 0.0:
+	var most := 2.35 if it.card.has("scoops") else 1.80
+	var ml := _g.ml(it)
+	_flow = lerpf(_flow, maxf(0.0, _had - ml) / maxf(dt, 0.001), 1.0 - exp(-dt * 12.0))
+	_had = ml
+	if _own >= 0.0 and it.card.has("two"):                     # a whole bowl: tipped as far as it takes for a good stream, and further the less there is in it
+		_waits += dt
+		if ml < 4.0 or _waits > LONGEST:
+			_tip = move_toward(_tip, 0.0, dt * 6.0)
+			_own = ALONE if _tip < 0.3 else 0.0
+		else:
+			_tip = minf(_tip + _more(dt), most)
+	elif _own >= 0.0:
 		_waits += dt
 		if _own < ALONE - 0.23 or _g.ml(it) < 4.0 or _waits > MOST:      # it stays tipped until all is out
 			_own += dt * (0.55 if _own < 0.30 else 1.0)      # it comes out one after the other, not all at once
@@ -58,10 +85,17 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		if drag.y < -0.0005:                                     # pushed up: then it waits there
 			_rests = 0.8
 		_rests -= dt
-		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1) + (dt * 0.75 if _t > 0.35 and _rests <= 0.0 and helped() else 0.0), 0.0, most)
+		_runs = _runs or ml < _full - 3.0                         # quickly to where it begins to run, and calmly from there
+		var goes := _more(dt) if it.card.has("two") else dt * (0.75 if _runs else 1.9)
+		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1) + (goes if _t > (0.35 if _runs else 0.18) and _rests <= 0.0 and helped() else 0.0), 0.0, most)
 	_g.aim(it, _on)
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.14, dt)
 	return _over(_shown.x)
+
+
+## so much further in this moment, for a good stream: none while it runs well
+func _more(dt: float) -> float:
+	return dt * lerpf(2.8, 0.0, clampf(_flow / maxf(STREAM, _full * 0.75), 0.0, 1.0))
 
 
 ## which way it runs out: to the left and towards you, so that you see it fall

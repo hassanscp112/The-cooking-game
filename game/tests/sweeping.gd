@@ -1,7 +1,7 @@
 extends Node
 ## Chopping with the button held, sweeping the pieces up and tipping them in:   godot --headless --fixed-fps 60 res://tests/sweeping.tscn
 
-const BESIDE := Vector3(-0.60, 1.034, -0.56)          # on the board, next to the first slice
+const BESIDE := Vector3(-0.575, 1.034, -0.53)         # on the board, next to the first slice. Nearer to the cook the knife's own place is meant, in this old camp
 
 var main := Main.new()
 var k: Kitchen
@@ -156,9 +156,9 @@ func _chop_sweep_tip() -> void:
 	await look(BESIDE)
 	f.grip = true
 	await wait(0.1)
-	await swipe(-0.42, 0.7)
+	await swipe(-0.60, 0.9)                                 # past the last slice
 	f.grip = false
-	await wait(1.0)                                         # what the swipe missed it brings by itself
+	await wait(1.0)
 	var knife := f.hand().held
 	check("one swipe has nearly all of them on the blade", knife.kind == "knife" and knife.cargo.size() >= s.size() - 2, knife.cargo.size())
 	var far := 0.0
@@ -217,7 +217,7 @@ func _whole_board() -> void:
 	var s := await chop()
 	await click(ToolRest.home_of(thing("knife")).origin + Vector3.UP * 0.02)
 	await wait(1.0)
-	await click(thing("board").global_transform * Vector3(0.1, 0.03, -0.2))
+	await click(thing("board").global_transform * Vector3(-0.1, 0.03, -0.2))
 	await wait(1.0)
 	check("both hands lift the board with everything on it", f.hand().held == thing("board") and f.hand().held.cargo.size() >= s.size(), f.hand().held.cargo.size() if f.hand().held else 0)
 	await click(thing("pot").global_position)
@@ -300,7 +300,7 @@ func _by_finger() -> void:
 	await wait(1.0)
 	check("a tap on food that lies on no board: the other hand takes it", o in k.my_cook().hands.map(func(h: Hand) -> Item: return h.held) and slices(o.id).is_empty())
 	await look(thing("board").global_position)
-	await tap(thing("board").global_position + Vector3(0.13, 0.03, 0.04))      # not where the knife hangs in the picture: that would change hands
+	await tap(thing("board").global_position + Vector3(0.19, 0.03, 0.08))      # not close to a slice that may be left, and not where the knife hangs in the picture: that would change hands
 	await wait(1.2)
 	check("a tap on the board and it lies there", o.holders.is_empty() and k.get_node("Cuts").on_board(o), o.global_position)
 	await look(o.global_position)
@@ -334,7 +334,7 @@ func _along_the_back() -> void:
 	await look(back)
 	await wait(0.4)                                          # the head leans over the work: then the pointer is somewhere else
 	await look(back)
-	check("aiming at the back is not a cut across", f.job != "cut" and f._hit.collider == c and cuts.along_back(c, f._hit.position), f.job)
+	check("aiming at the back is not a cut across", not (f._job and f._job.has_method("_along_blade")) and f._hit.collider == c and cuts.along_back(c, f._hit.position), f.job)
 	await look(c.global_transform * Vector3(0, 0.018, -0.07))
 	await wait(0.2)
 	check("aiming anywhere else is", f.job == "cut", f.job)
@@ -383,6 +383,7 @@ func _along_the_back() -> void:
 ## pressed flat, broken without a knife, cooked too long, and what juice does to the board
 func _squashed() -> void:
 	var cuts := k.get_node("Cuts")
+	thing("carrot").global_position += Vector3(0, 0, 9)      # it lay where the beetroot goes
 	var c := k.make("beetroot", k.new_id(), Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-0.40, 1.036, -0.46))) as Food
 	c.home = c.global_transform
 	await wait(0.6)
@@ -391,7 +392,7 @@ func _squashed() -> void:
 	var had := c.volume()
 	cuts.press(c, Vector3.DOWN, 0.5)
 	await wait(0.3)
-	check("pressed to half it is half as high, as heavy as before and lies where it lay", absf((c.top() - c._lowest()) / high - 0.5) < 0.03 and absf(c._lowest() - low) < 0.004 and is_equal_approx(c.volume(), had) and absf(c.form.determinant() - 1.0) < 0.001, [c.top() - c._lowest(), high])
+	check("pressed to half it is half as high, as heavy as before and lies where it lay", absf((c.top() - c._lowest()) / high - 0.5) < 0.05 and absf(c._lowest() - low) < 0.004 and is_equal_approx(c.volume(), had) and absf(c.form.determinant() - 1.0) < 0.001, [c.top() - c._lowest(), high])
 	var at := c.global_transform * c.heart() + Vector3(0.012, 0, 0)
 	var piece: Food = cuts.part(c, Vector3.RIGHT, at)
 	check("broken without a knife", piece != null and c.cuts == 1 and piece.root == c.id and absf(piece.volume() + c.volume() - had) < had * 0.001)

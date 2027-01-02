@@ -281,6 +281,10 @@ func _do(c: String) -> void:
 		"net":
 			print("NET %s hosting %s online %s code %s reaching %s cooks %d here %s note '%s' ways %s" % [w[1], Net.hosting, Net.online, Net.code, Net.reaching, main.kitchen.cooks.size(), main.cooking, main.hud._note.text,
 				Net._doors.doors.map(func(d: Doors.Door) -> String: return ("far" if d.far else "near") + str(d.who.size())) if Net._doors else []])
+		"meet":                                             # meet N NAME: goes on when N players have come to this word, all in the same moment
+			FileAccess.open(out.path_join("met_%s_%d" % [w[2], OS.get_process_id()]), FileAccess.WRITE).close()
+			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("met_%s_" % w[2])).size() < int(w[1]):
+				await get_tree().process_frame
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
@@ -463,9 +467,9 @@ func _do(c: String) -> void:
 					q.flame = 0.35
 					q.embers = 0.35
 					q.wood.clear()
-		"own":                                              # own NAME: it is in my hand
+		"own":                                              # own NAME [other]: it is in my hand, or in the other one
 			var it := thing(w[1])
-			var h := f.hand()
+			var h := f.other() if w.size() > 2 else f.hand()
 			it.shelve(false)
 			main.kitchen.grab(h, it, it.easy_grip(h.side, Vector3.ZERO, Vector3.BACK))
 		"seen":                                             # seen NAME S: how high it flies in that time
@@ -555,6 +559,13 @@ func _do(c: String) -> void:
 			await get_tree().process_frame
 		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
 			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
+		"fists":                                            # every hand with a bread in it, as it is seen here: is it round that bread's handle?
+			for who: Cook in main.kitchen.cooks.values():
+				for h in who.hands:
+					if h.held is Flatbread:
+						var g: Dictionary = h.held.card.grips[0]
+						var on := h.held.drawn().affine_inverse() * (h.shown * Fingers.hollow(float(g.get("r", 0.03))))
+						print("FIST %d %d closed %s off %.3f" % [who.peer, h.number, not h._bar.is_empty(), on.distance_to(Geometry3D.get_closest_point_to_segment(on, g.bar, g.to)) if g.has("bar") else -1.0])
 		"both":                                             # what is in the right and the left one, who leads, and what pressing would do
 			print("HANDS right %s left %s leads %s job %s over %s" % (main.kitchen.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-")
 				+ [["right", "left"][f.lead], f.job, f.over.kind if f.over else "-"]))
