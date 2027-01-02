@@ -200,21 +200,27 @@ func _check(out: String) -> void:
 	for i in 4:
 		await get_tree().process_frame
 	_shot(out, "walk_0")
+	RenderingServer.render_loop_enabled = false                # needs --fixed-fps 60
 	by_itself = Vector2(0, -1)
 	var least := 99.0
-	for i in 60:
+	for i in 240:
 		await get_tree().process_frame
 		for s: Array in wood.told.stems:
 			least = minf(least, at.distance_to(Vector2(s[0], s[1])) - s[2] * 0.5)
 	print("stands at ", at, "  feet ", feet_y, "  nearest to a trunk ", least, "  steps ", wood.feet.size(), "  sounds ", sounds.size(), " ", steps.size())
 	pitch = -0.7
+	RenderingServer.render_loop_enabled = true
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_shot(out, "walk_1")
 	raining = true
 	by_itself = Vector2.ZERO
 	pitch = -0.15
-	for i in 70:
+	RenderingServer.render_loop_enabled = false
+	for i in 600:
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
 		await get_tree().process_frame
 	_shot(out, "walk_2")
 	get_tree().quit()

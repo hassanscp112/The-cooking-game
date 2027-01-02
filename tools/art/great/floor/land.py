@@ -78,7 +78,7 @@ shore = nd.distance_transform_edt(~under) * CELL - nd.distance_transform_edt(und
 damp = np.clip(ask(RD, GX, GZ, 1) + .35 * np.exp(-np.clip(shore, 0, None) / 2.2), 0, 1)
 
 TREES = [  # x, z, thick at the height of a chest (m), kind, seed
-    (4.6, -3.6, .47, "beech", 3), (-2.3, -2.2, .40, "oak", 8), (7.7, 5.6, .15, "beech", 5), (1.9, 9.1, .19, "beech", 6), (9.3, -9.0, .22, "oak", 9), (.3, -9.4, .13, "beech", 12)]
+    (4.6, -3.6, .94, "beech", 3), (-2.3, -2.2, .40, "oak", 8), (7.7, 5.6, .15, "beech", 5), (1.9, 9.1, .19, "beech", 6), (9.3, -9.0, .22, "oak", 9), (.3, -9.4, .13, "beech", 12)]
 LOG = dict(a=np.array([-.3, 5.3]), long=8.6, r=.34)
 LOG["b"] = LOG["a"] + STORM * LOG["long"]
 WAY = np.array([[14, -13.], [10.2, -6.0], [8.0, -.9], [5.2, -.9], [2.4, .8], [-.6, 1.5], [-3.2, 1.0], [-6.0, 1.2]])      # where deer go down to drink
@@ -203,9 +203,47 @@ def tree_foot(x, z, t, kind, s, real=True):
 
 
 for t in TREES:
-    if os.environ.get("BEECH") and t[:2] == TREES[0][:2]:
-        continue
-    tree_foot(*t)
+    if t is not TREES[0]:
+        tree_foot(*t)
+
+
+def grown_beech(x, z, t, kind, s):
+    """the tree from tools/art/great/trees: it brings its trunk and eight root arms. What its roots do farther out is ours, and where nothing may grow."""
+    import trimesh
+    g = trimesh.load(OUT + "/../trees/beech.glb").geometry["wood_fine"]
+    v, _ = trimesh.sample.sample_surface(g.submesh([np.where(g.triangles_center[:, 1] < 1.0)[0]], append=True), 60000, seed=4)
+    y = float(ground(x, z)) - .05
+    v = v + [x, y, z]
+    v = v[v[:, 1] > ground(v[:, 0], v[:, 2]) - .01]
+    stamp(full, v[:, 0], v[:, 2], .035)
+    stamp(full, x, z, t * .5)
+    a = np.degrees(np.arctan2(v[:, 2] - z, v[:, 0] - x)); far = np.hypot(v[:, 0] - x, v[:, 2] - z)
+    r = np.random.default_rng(s)
+    found = []
+    for d in range(-180, 180, 6):                            # where its arms go under
+        k = np.abs((a - d + 180) % 360 - 180) < 4
+        if k.any():
+            found.append((float(np.percentile(far[k], 99)), d))
+    found.sort(reverse=True)
+    used = []
+    for reach, d in found:
+        if len(used) >= 5 or any(abs((d - o + 180) % 360 - 180) < 52 for o in used):
+            continue
+        used.append(d)
+        w = np.radians(d)
+        st = np.array([x, z]) + np.array([np.cos(w), np.sin(w)]) * (reach - .12)
+        p, q_, _ = F.root_line(st, w, r.uniform(1.8, 4.2), ground, r, r.uniform(.055, .085))
+        p[:3, 1] -= [.07, .035, .01]                         # it comes up again out of the ground
+        keep = p[:, 1] + q_ > ground(p[:, 0], p[:, 2]) - .10
+        last = len(keep) - np.argmax(keep[::-1])
+        if last > 5:
+            solid.append(("beech", coat(F.tube(p[:last], q_[:last], 10, .85, seed=s + len(used), rough=.16), base=.22, seed=s + 3 + len(used))))
+            show = p[:, 1] + q_ * .8 > ground(p[:, 0], p[:, 2])
+            stamp(full, p[show, 0], p[show, 2], q_[show] * .9)
+    return [x, y, z]
+
+
+BEECH = grown_beech(*TREES[0])
 
 
 def log():
@@ -369,9 +407,9 @@ counts["sorrel"] = sow("sorrel", 1600, S_(sorrelish), .07, bunch=(11, .26), big=
 counts["grass"] = sow("grass", 950, S_(grassish), .05, bunch=(9, .25), big=(.7, 1.25), lie=.5)
 counts["toad"] = sow("toad", 22, lambda x, z: sample(np.clip(2.5 * beside + .5 * foot, 0, 1) * (1 - trod) * smooth(.3, .6, shore), x, z), .05, bunch=(3, .22), big=(.7, 1.1), kinds=3)
 # twigs: along the storm's way, none over another
-for _ in range(900):
+for _ in range(1300):
     x, z = rnd.uniform(-16, 16, 2)
-    l = rnd.choice([.22, .4, .7], p=[.5, .35, .15])
+    l = rnd.choice([.25, .5, .95], p=[.45, .35, .20])
     if sample(shore, x, z) < .2 or sample(trod, x, z) > .5:
         continue
     yaw = np.arctan2(-STORM[1], STORM[0]) + rnd.normal() * .38
@@ -383,8 +421,8 @@ for _ in range(900):
     y = ground(px, pz)
     along_ = F.unit(np.array([px[-1] - px[0], y[-1] - y[0], pz[-1] - pz[0]]))
     up = F.unit(np.cross(along_, np.cross([0, 1, 0], along_)))
-    kind = {.22: 0, .4: 1, .7: 2}[l]
-    add(f"twig_{kind}", x, z, yaw, 1., up, y=float(y.mean()) + .004)
+    kind = {.25: 0, .5: 1, .95: 2}[float(l)]
+    add(f"twig_{kind}", x, z, yaw, 1., up, y=float(y.mean()) + .009)
 
 
 def leaves():
@@ -547,7 +585,7 @@ for k in range(4):
 for k in range(3):
     shapes[f"sedge_{k}"] = F.grass(20 + k, 46, .46, .008, (1.5, 2.6), .06)
     shapes[f"toad_{k}"] = F.toadstools(k, [5, 9, 3][k])
-    shapes[f"twig_{k}"] = F.twig(k, [.22, .4, .7][k])
+    shapes[f"twig_{k}"] = F.twig(k, [.25, .5, .95][k])
     w, l = F.spray(k)
     shapes[f"spray_{k}"], shapes[f"spray_{k}_wood"] = l, w
 for k in range(7):
@@ -629,7 +667,7 @@ M4 = lambda T: nd.zoom(T, .25, order=1)
 flow = np.stack(np.gradient(-nd.gaussian_filter(np.where(under, W - H, 0), 8)), 0)
 Image.fromarray((np.stack([M4(sky), M4(occ), M4(np.clip(-shore / 4, 0, 1)), M4(rush)], -1).clip(0, 1) * 255).astype("uint8")).save(OUT + "/spot.png")
 h16 = ((H + 8) / 16 * 65535).clip(0, 65535)
-told.update(wide=WIDE, middle=MIDDLE, level=LEVEL, trees=[list(map(float, t[:3])) for t in TREES], log=[LP[0].tolist(), LP[-1].tolist()], stems=[[float(q[0]), float(q[1]), float(q[2])] for q in STEMS], stones=[list(map(float, s[:3])) for s in STONES[:8]], n=N, height=give(H.astype(np.float32), "<f4"))
+told.update(beech=BEECH, wide=WIDE, middle=MIDDLE, level=LEVEL, trees=[list(map(float, t[:3])) for t in TREES], log=[LP[0].tolist(), LP[-1].tolist()], stems=[[float(q[0]), float(q[1]), float(q[2])] for q in STEMS], stones=[list(map(float, s[:3])) for s in STONES[:8]], n=N, height=give(H.astype(np.float32), "<f4"))
 open(OUT + "/floor.bin", "wb").write(b"".join(blob))
 json.dump(told, open(OUT + "/floor.json", "w"))
 print({k: len(v) for k, v in crowds.items()})

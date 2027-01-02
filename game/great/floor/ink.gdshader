@@ -79,5 +79,5 @@ void fragment() {
 	float depth = max(abs(place.x), abs(place.z)) < 31.5 ? textureLod(spot, place.xz / 64.0 + 0.5, 0.0).b : 0.0;
 	float drowned = step(0.004, depth) * step(place.y, 0.02);
 	ALBEDO = ink_color;
-	ALPHA = max(fade * depth_edge * strength, crease_fade * normal_edge * normal_strength) * rim.x * rim.y * (1.0 - drowned);
+	ALPHA = max(fade * depth_edge * strength, crease_fade * normal_edge * normal_strength) * rim.x * rim.y * (1.0 - drowned) * mix(1.0, 0.25, smoothstep(2.6, 4.5, place.y));      // and the roof is no lace of lines
 }

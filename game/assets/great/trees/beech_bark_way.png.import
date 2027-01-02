@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpvo5e8bopax8"
 path.s3tc="res://.godot/imported/beech_bark_way.png-a5386e8727cd9e29574feaaeca76e8ff.s3tc.ctex"
+path.etc2="res://.godot/imported/beech_bark_way.png-a5386e8727cd9e29574feaaeca76e8ff.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/great/trees/beech_bark_way.png"
-dest_files=["res://.godot/imported/beech_bark_way.png-a5386e8727cd9e29574feaaeca76e8ff.s3tc.ctex"]
+dest_files=["res://.godot/imported/beech_bark_way.png-a5386e8727cd9e29574feaaeca76e8ff.s3tc.ctex", "res://.godot/imported/beech_bark_way.png-a5386e8727cd9e29574feaaeca76e8ff.etc2.ctex"]
 
 [params]
 

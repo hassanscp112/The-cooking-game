@@ -89,6 +89,7 @@ func _ready() -> void:
 	mi.material_override = moss
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	_grown_beech(coat)
 	var leaf := picture("beech_leaf")
 	var green := {
 		fern = {paint = picture("fern"), through = 0.7, ends = Vector2(20, 30)},
@@ -98,7 +99,7 @@ func _ready() -> void:
 		sapling = {paint = leaf, through = 0.9, ends = Vector2(20, 30)},
 		spray = {paint = leaf, through = 0.9, gives = 0.0, ends = Vector2(30, 40), sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0, ends = Vector2(10, 17)},
-		twig = {paint = picture("dead"), cut = -1.0, tint = Color(.85, .74, .66), through = 0.0, sways = 0.0, gives = 0.0, ends = Vector2(10, 15)},
+		twig = {paint = picture("dead"), cut = -1.0, tint = Color(1.25, 1.14, 1.0), through = 0.0, sways = 0.0, gives = 0.0, ends = Vector2(10, 15)},
 		toad = {paint = picture("fungi"), cut = -1.0, through = 0.25, sways = 0.0, gives = 0.0, ends = Vector2(9, 12)},
 		shelf = {paint = picture("fungi"), cut = -1.0, through = 0.0, sways = 0.0, gives = 0.0, ends = Vector2(20, 25)},
 		bough = {paint = _bough(leaf), roof = 1.0, through = 1.1, gives = 0.0, sways = 0.0, cells = 2.0, ends = Vector2(85, 110), cut = 0.4},
@@ -193,6 +194,23 @@ func show_hour() -> void:
 	sun.visible = to.y > 0.02
 	if to.y > 0.02:
 		sun.look_at_from_position(Vector3.ZERO, -to, Vector3.FORWARD if absf(to.y) > 0.95 else Vector3.UP)
+
+
+## the first real tree, from great/trees. Its crown throws no shade of its own: that is the picture of the roof's gaps
+func _grown_beech(coat: Texture2D) -> void:
+	const TREE := "res://assets/great/trees/"
+	var all: Node = (load(TREE + "beech.glb") as PackedScene).instantiate()
+	for part: String in ["wood_fine", "leaves_fine"]:
+		var n := MeshInstance3D.new()
+		n.mesh = (all.find_child(part, true, false) as MeshInstance3D).mesh
+		n.position = Vector3(told.beech[0], told.beech[1], told.beech[2])
+		if part == "wood_fine":
+			n.material_override = _paint("tree_wood", {skin = load(TREE + "beech_bark.png"), skin_way = load(TREE + "beech_bark_way.png"), coat = coat})
+		else:
+			n.material_override = _paint("tree_leaves", {leaves = load(TREE + "beech_leaves.png")})
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+	all.free()
 
 
 ## Rain in streaks, and long after it the drops that the leaves let go, one here, one there. The box of them goes along with the eye.

@@ -519,7 +519,7 @@ def twig(seed, long):
     n = 7
     q = np.linspace(-.5, .5, n)
     c = np.stack([q * long, .008 + .012 * np.abs(np.sin(q * 5 + seed)), .05 * long * np.sin(q * 4 + seed)], 1)
-    R = np.interp(q, [-.5, .5], [.0075, .003]) * (1 + long * .7)
+    R = np.interp(q, [-.5, .5], [.011, .0045]) * (1 + long * .9)
     out = [tube(c, R, 5, seed=seed, rough=.1)]
     for k in range(r.integers(1, 4)):                        # side twigs all leave forwards, like a feather, never across
         b = c[2 + k]

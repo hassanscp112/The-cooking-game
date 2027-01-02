@@ -55,7 +55,7 @@ void fragment() {
 	}
 	float bright = wood_wet.x;
 	vec3 col = mix(m.rgb * 0.52, m.rgb * vec3(1.16, 1.14, 1.05) + vec3(0.012, 0.014, 0.004), up);
-	col *= mix(vec3(1.0), vec3(0.92, 1.28, 0.85), bright);
+	col *= mix(vec3(1.0), vec3(0.98, 1.20, 0.80), bright);
 	float free = mix(0.35, 1.0, COLOR.r) ;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + vec3(0.0, 0.3, 0.0)));
 	gate = sun_through(at) * mix(0.35, 1.0, up);
