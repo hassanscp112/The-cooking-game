@@ -1470,7 +1470,7 @@ func _along_blade(to: Vector3, n: Vector3) -> float:
 			continue
 		var span := food.span(n)
 		var over := food.span(_blade)
-		if (over.x + over.y) * 0.5 - here > 0.20 or here - (over.x + over.y) * 0.5 > 0.20:
+		if absf((over.x + over.y) * 0.5 - here) > 0.20 and food != _food:
 			continue
 		if s > span.x - 0.006 and s < span.y + 0.006:
 			all.append(over)

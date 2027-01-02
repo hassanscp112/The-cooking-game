@@ -157,6 +157,10 @@ func keep_still() -> void:
 func lie(bed: Item) -> void:
 	lies = true
 	_bed = bed
+	if bed and bed.card.has("tray"):
+		var into: float = bed.global_position.y + bed.card.tray.y - _lowest()
+		if into > 0.0 and into < 0.04:                          # the others had pressed it into the wood
+			global_position.y += into
 	_bed_seat = bed.global_transform.affine_inverse() * global_transform if bed else global_transform
 	_lain = 0.0
 	_heard = _left
