@@ -10,7 +10,8 @@ from world import *
 FALL = 6.0e-3        # C colder for every metre up, the same as in the whole system
 SPREAD = 4.5         # C, how much days of one month differ
 MELT = 7.            # mm of water that one degree melts in a day, snow and ice together
-DRYAIR = 200.        # mm of water a year that wind and sun take straight from snow at 0 C, less in the cold (the air of an ice age is dry: where hardly any snow falls no ice grows); more the higher it lies, and under the high sun of low latitudes, see sunny()
+DRYAIR = 400.        # mm of water a year that wind and sun take straight from snow at 0 C; in the cold as much less as the air holds less vapour, a tenth at -25 C (the air of an ice age is dry: where hardly any snow falls no ice grows); more the higher it lies, and under the high sun of low latitudes, see sunny()
+FULL = 30.           # C below zero at which the air is as good as full of vapour and takes nothing more: why the middle of Antarctica keeps its ice though hardly any snow falls there
 FLOW = 1.1e-5        # 1/(m3 a), 2 A (rho g)^3 / 5 for ice of about -8 C
 FASTEST = 4e7        # m2 a year: no ice spreads faster than this (200 m a year, 1 km thick, on a fall of 5 in 1000); keeps the steps of time long enough
 LEVELS = np.arange(-500, 9001, 250.)
@@ -25,7 +26,7 @@ def tables(temp, fall, ground, out, drier, spread, melt, dryair):
             for m in range(12):
                 t = temp[m, i] - up; p = fall[m, i] * (exp(-drier * max(up, 0.)) if up > 0 else 1.)
                 white = min(max((2.5 - t) / 5., 0.), 1.); warm = spread * exp(-t * t / (2 * spread * spread)) / sqrt(2 * pi) + t * .5 * erfc(-t / (spread * sqrt(2.)))
-                b += p * white - warm * 30.44 * melt[i] - dryair[i] * (1 + .21e-3 * max(z, 0.)) / 12 * exp(.06 * min(t, 0.))
+                b += p * white - warm * 30.44 * melt[i] - dryair[i] * (1 + .21e-3 * max(z, 0.)) / 12 * exp(22.46 * min(t, 0.) / (272.6 + min(t, 0.))) * max(1 + min(t, 0.) / FULL, .03)
             out[l, i] = b / 917.
 
 
