@@ -3,7 +3,7 @@
 Herds: grass grows with warmth and water, old grass is tough, snow hides it (packed hard by the wind in the open, soft in the woods). A herd belongs to a region and stands, each month, where the region's food is best; its way is the middle of that, month after month. Nobody tells it where to go. Walls of sea, ice and forest hold, because the region is spread over the land like heat in a plate. Close to the models that found the wildebeest of the Serengeti (Holdo 2009: herds look 80 km and more around them for young green grass) and the green wave of deer (Merkle 2016).
 Three ways of living: northern herds (tundra, and woods with lichen in winter), dry herds (steppe, desert), warm herds (savanna, wet plains).
 Birds: a land with a hard season has more food in its good season than those that stay there can eat. Travellers live on that gap: they breed in one and spend the winter in another, far enough to be fed and no farther (Somveille 2018). Big soaring birds need warm air that rises from land, so they go round the sea and cross it where it is narrow. Those places are the gates of the sky. On the Earth Panama, Veracruz, Batumi, Suez, Bab el Mandeb and the neck of Malaya come out by themselves.
-Salmon: climb rivers that reach a cool sea.
+Salmon: climb rivers that reach a cool sea (their own kin in every land).
 Two ways that failed first: the best round trip for one animal alone (everybody walks to the best place of the continent, because nobody is in the way), and moving the crowd as water flows (the herds of the steppe went backwards)."""
 import os, sys
 import numpy as np
@@ -29,9 +29,11 @@ COOL = (.5, 15.5, 22) # C: the sea's mean of the year for salmon, and its warmes
 SALMON = 150.         # m3/s a river needs
 DAYS = 30.44
 MONTHS = 'January February March April May June July August September October November December'.split()
-HERDS = {'europe': ('reindeer', 'saiga', 'gazelles'), 'east asia': ('reindeer', 'Mongolian gazelles', 'sika deer'), 'south asia': ('blue sheep', 'blackbucks', 'elephants'), 'africa': ('mountain antelopes', 'oryx and springbok', 'wildebeest and zebras'),
-         'north america': ('caribou', 'bison and pronghorn', 'deer'), 'south america': ('guanacos', 'guanacos and vicunas', 'rheas and pampas deer'), 'australia': ('wombats', 'emus', 'red kangaroos')}
+HERDS = {'europe': ('reindeer', 'saiga', 'gazelles'), 'east asia': ('reindeer', 'Mongolian gazelles', 'sika deer'), 'south asia': ('kiang wild asses', 'blackbucks', 'elephants'), 'africa': ('black wildebeest and blesbok', 'oryx and springbok', 'wildebeest and zebras'),
+         'north america': ('caribou', 'bison and pronghorn', 'white-tailed deer'), 'south america': ('guanacos', 'guanacos and vicunas', 'rheas and pampas deer'), 'australia': (None, 'emus', 'red kangaroos')}                                            # nobody wanders far in the cold hills of Australia
 BIRDS = {'europe': 'white storks, honey buzzards, cranes', 'east asia': 'grey-faced buzzards, white-naped cranes', 'south asia': 'demoiselle cranes', 'africa': 'Abdim\'s storks, bee-eaters', 'north america': 'broad-winged hawks, sandhill cranes, turkey vultures', 'south america': 'swallow-tailed kites, flycatchers', 'australia': 'bee-eaters, harriers'}
+
+CLIMBERS = {'europe': 'Atlantic salmon', 'east asia': 'chum and cherry salmon', 'north america': 'sockeye and king salmon', 'south asia': 'golden mahseer', 'south america': 'puye, the whitebait of the south', 'australia': 'southern grayling and whitebait', 'lonely islands': 'whitebait'}        # true salmon are only in the north of the real Earth; in the south small silver fish climb in their place
 
 
 def thirst(T, year):
@@ -147,12 +149,12 @@ def ways(w, T, P, pet, b, stream, flow, realm, family, seed=0):
     land = w.get('land') == 1; t, share = pool(T, 2, land); p, _ = pool(P, 2, land); e, _ = pool(pet, 2, land); grow, stand, snow = green(t, p, e); wide = np.stack([pool(b == k, 2, land)[0] for k in range(16)])
     wet = np.clip((t - 1) / 9, 0, 1) * .8 * (pool(np.where(land, stream, -9), 2, land)[0] > 2); grown = np.maximum(grow, wet), stand, snow                                                                                  # a wide wet plain stays green when the rain is over
     who = lambda r, c: int(realm[min(r * 4 + 2, H - 1), c * 4 + 2]) or int(np.bincount(realm[max(r * 4 - 8, 0):r * 4 + 12, max(c * 4 - 8, 0):c * 4 + 12].ravel(), minlength=1)[1:].argmax() + 1 if realm[max(r * 4 - 8, 0):r * 4 + 12, max(c * 4 - 8, 0):c * 4 + 12].any() else 0)
-    fam = lambda k: family.get(k, 'lonely islands'); H_, B_ = [], []
+    fam = lambda k: family.get(k, 'lonely islands').split(' and '); H_, B_ = [], []
     for life in LIVES:
         found = herds(w, t, share, grown, wide, life)
         for h in (pick_herds(w, found, life) if found else []):
-            k = who(h['r'][6], h['c'][6]); name = HERDS.get(fam(k))
-            if name: H_.append(dict(who=name[list(LIVES).index(life)], realm=k, km=h['km'], better=h['better'], path=[place(r, c) for r, c in zip(h['r'], h['c'])], worth=h['worth']))
+            k = who(h['r'][6], h['c'][6]); i = list(LIVES).index(life); two = fam(k); name = [n for n in (HERDS.get(f, (None,) * 3)[i] for f in two[::-1 if i == 1 else 1]) if n]                          # a mixed land: one animal from the one, the next from the other
+            if name: H_.append(dict(who=name[0], realm=k, km=h['km'], better=h['better'], path=[place(r, c) for r, c in zip(h['r'], h['c'])], worth=h['worth']))
     H_.sort(key=lambda h: -h['worth']); top = {h['who']: h['worth'] for h in H_[::-1]}; seen = {}; keep = []
     for h in H_:                                                                                                                      # of every animal in every realm the three greatest
         k = h['who'], h['realm']; seen[k] = seen.get(k, 0) + 1
@@ -162,8 +164,8 @@ def ways(w, T, P, pet, b, stream, flow, realm, family, seed=0):
     for (a, z), fs in sorted(groups.items(), key=lambda g: -len(g[1])):
         if len(fs) < .02 * FLOCKS: continue
         f = max(fs, key=lambda f: size.ravel()[f[0]].mean()); cells = f[0][np.unique(np.linspace(0, len(f[0]) - 1, 24).astype(int))]; s = f[1]                                                                             # the one that flies with most others stands for all
-        B_.append(dict(who=BIRDS.get(fam(a), 'sea birds'), share=round(len(fs) / FLOCKS, 2), summer=a, winter=z, leave=MONTHS[(s + 2) % 12], back=MONTHS[(s + 9) % 12], path=[place(*divmod(int(x), CW)) for x in cells]))
-    G_ = [dict(at=place(r, c), share=x) for r, c, x in gates(w, size)]; rivers = [dict(mouth=[round(float(lats(H)[r]), 1), round(float(lons(W)[c]), 1)], flow=int(q)) for r, c, q in salmon(w, flow)]
+        B_.append(dict(who=BIRDS.get(fam(a)[0], 'sea birds'), share=round(len(fs) / FLOCKS, 2), summer=a, winter=z, leave=MONTHS[(s + 2) % 12], back=MONTHS[(s + 9) % 12], path=[place(*divmod(int(x), CW)) for x in cells]))
+    G_ = [dict(at=place(r, c), share=x) for r, c, x in gates(w, size)]; fish = lambda r, c: next((CLIMBERS[f] for f in fam(who(r // 4, c // 4)) if f in CLIMBERS), None); rivers = [dict(mouth=[round(float(lats(H)[r]), 1), round(float(lons(W)[c]), 1)], flow=int(q), who=fish(r, c)) for r, c, q in salmon(w, flow) if fish(r, c)]
     return dict(herds=H_, birds=B_, gates=G_, salmon=rivers), size
 
 
