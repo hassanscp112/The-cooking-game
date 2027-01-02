@@ -408,9 +408,17 @@ func _together() -> void:
 	check("each of them says what it thinks", await until(func() -> bool: return four.all(func(t: Traveler) -> bool: return t.why == "pleased"), 10.0) and e.asked == 4, e.asked)
 	# their fingers really are at the fish when a piece comes off
 	var worst := [0.0]
+	var deep := [0.0, ""]
+	var looks := func() -> void:
+		var now := touching(four)
+		if now[0] > deep[0]:
+			deep.assign(now)
+	get_tree().process_frame.connect(looks)
 	for a: Traveler in four:
 		a.pulls.connect(func(place: Vector2) -> void: worst[0] = maxf(worst[0], (a.global_transform * a.puppet.joint("hand_R")).distance_to(fish.global_transform * fish.flat_spot(place))))
 	check("all of them get up again", await until(func() -> bool: return four.all(func(t: Traveler) -> bool: return t.kneeling == 0.0), 60.0), four.map(func(t: Traveler) -> String: return t.state))
+	get_tree().process_frame.disconnect(looks)
+	check("nobody in anybody else meanwhile", deep[0] < 0.02, deep)
 	check("the hand was at the fish each time", worst[0] > 0.0 and worst[0] < 0.24, worst)
 	check("seven handfuls each", fishery.bites.size() >= 28 and fishery.bites.size() < 32, fishery.bites.size())
 	print("    a fish for four: %.2f left" % fish.left())
@@ -494,6 +502,20 @@ func _together() -> void:
 	k.remove_item(tray.id)
 	k.tables.erase(low)
 	low.queue_free()
+
+
+## how deep two of these are in each other now, metres, and who
+func touching(some: Array) -> Array:
+	var out := [0.0, ""]
+	if Engine.get_process_frames() % 6 != 0:                         # that is a lot of work
+		return out
+	var fills := some.filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.visible).map(func(t: Traveler) -> Bulk: return Bulk.new(t))
+	for i in fills.size():
+		for j in range(i + 1, fills.size()):
+			var d := Bulk.deep(fills[i], fills[j])
+			if d.x > out[0]:
+				out = [d.x, "%s %s (%s) and %s %s (%s), %.2f m up" % [fills[i].t.kind, fills[i].t.state, fills[i].towards(fills[j], int(d.y)), fills[j].t.kind, fills[j].t.state, fills[j].towards(fills[i], int(d.y)), d.y * Bulk.BAND]]
+	return out
 
 
 func evening(says: Dictionary) -> Stand.SomeTill:
@@ -1461,6 +1483,9 @@ func _hand_in_hand() -> void:
 					break
 				for c: Little in t.here():
 					held[c.kind] = held.get(c.kind, 0.0) + get_process_delta_time() if not c._free else 0.0
+					if OS.get_environment("TRACE") and held[c.kind] > 0.0 and held[c.kind] < 4.0 and i % 6 == 0:
+						var rel := t.global_transform.affine_inverse() * c.spot
+						print("T %s %s %.1f: big %.2v yaw %.2f want %.2f v %.2f way %s; kid %.2v yaw %.2f v %.2f way %s; beside %.2v apart %.2f hands %.2f" % [way, c.kind, held[c.kind], t.spot, t.yaw, t.want_yaw, t.speed, t._way != null, c.spot, c.yaw, c.speed, c._way != null, rel, c.apart(), _hands_apart(c)])
 					if held[c.kind] > 0.6 and _hands_apart(c) > far.get(c.kind, 0.0):       # the arms have come up by then
 						far[c.kind] = _hands_apart(c)
 						at[c.kind] = c.spot.snappedf(0.1)
@@ -1562,12 +1587,12 @@ func _seat_not_free_yet() -> void:
 	two.stand_at(Vector3(0.2, 0, Traveler.BEFORE), 0.0)
 	two.arrive([])
 	await wait(1.0)
-	check("the next one is there too soon: it waits at the counter", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3 and one.state == "eating", [two.state, two.spot, one.state, from])
+	check("the next one is there too soon: it waits beside the counter", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 2.6 and one.state == "eating", [two.state, two.spot, one.state, from])
 	g.unpack(g.pack())
 	one = g.who[1] if g.who.has(1) else g.who.values()[0]
 	two = g.who.values()[1]
 	await wait(1.0)
-	check("a friend who comes now sees the same", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3, [two.state, two.spot])
+	check("a friend who comes now sees the same", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 2.6, [two.state, two.spot])
 	var near := INF
 	while is_instance_valid(one) and not (two.state == "waiting" and two.sitting >= 1.0):
 		near = minf(near, one.spot.distance_to(two.spot)) if one.state in ["eating", "done"] else near

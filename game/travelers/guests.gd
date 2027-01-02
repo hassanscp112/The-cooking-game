@@ -92,10 +92,11 @@ func call_one(gift := "") -> int:
 	var kind := next_kind if next_kind else _somebody(gift != "")
 	var small: Array = []
 	if gift == "" and _owners(seat).is_empty():
-		var beside := range(seats.size()).filter(func(i: int) -> bool: return _all_free(i) and [1.0, -1.0].any(_free_beside.bind(i)))      # where a child fits beside it
-		small = _children(kind, beside[0] if beside else seat)
-		if small:
-			seat = beside[0]
+		var kids := _kids_of(kind)
+		if kids:
+			var best := _family_seat(kids.size())
+			small = _children(kids, best) if best >= 0 else []
+			seat = best if small else seat
 	_next += small.size()
 	if small:
 		_all(_family, [n, seat, kind, small])
@@ -104,8 +105,8 @@ func call_one(gift := "") -> int:
 	return n
 
 
-## who comes along with it: [number, kind, at which hand, on which side of it on the log], ...
-func _children(kind: String, seat: int) -> Array:
+## what kind of children it brings along this time
+func _kids_of(kind: String) -> Array:
 	var kinds: Array = []
 	if next_kids is Array:
 		kinds = next_kids
@@ -114,6 +115,35 @@ func _children(kind: String, seat: int) -> Array:
 		kinds = [own if own else Figure.kids().pick_random()]
 		if _may_bring() > 1 and randf() < TWO:
 			kinds.append(kinds[0] if kind == "nest" else Figure.kids().filter(func(k: String) -> bool: return k != kinds[0]).pick_random())
+	return kinds
+
+
+## The seat with room for so many children beside it, and where they take the fewest seats away from others; -1: there is none
+func _family_seat(kids: int) -> int:
+	var best := -1
+	var least := INF
+	for i in seats.size():
+		var sides := [1.0, -1.0].filter(_free_beside.bind(i)) if _all_free(i) else []
+		if sides.is_empty():
+			continue
+		var taken := sides.map(func(along: float) -> int: return _crowded(Paths.small_seat(seats[i], along).at, i).size())
+		taken.sort()
+		var lost := 10.0 * maxi(0, kids - sides.size())
+		for n: int in taken.slice(0, kids):
+			lost += n
+		if lost < least:
+			least = lost
+			best = i
+	return best
+
+
+## the seats so near to this place that nobody can sit there as well, but for this one
+func _crowded(at: Vector3, but: int) -> Array:
+	return range(seats.size()).filter(func(i: int) -> bool: return i != but and (seats[i].at as Vector3).distance_to(at) < ELBOWS)
+
+
+## who comes along with it: [number, kind, at which hand, on which side of it on the log], ...
+func _children(kinds: Array, seat: int) -> Array:
 	var sides := [1.0, -1.0].filter(_free_beside.bind(seat))
 	sides.shuffle()
 	var out := []
@@ -131,12 +161,11 @@ func _may_bring() -> int:
 	return clampi(room, 0, e.may_bring() if e else 2)
 
 
-## no seat of anybody else is so near, or the child would sit half on their knees
+## nobody sits so near that the child would be half on their knees
 func _free_beside(along: float, seat: int) -> bool:
 	var s := Paths.small_seat(seats[seat], along)
-	for i in seats.size():
-		if i != seat and (seats[i].at as Vector3).distance_to(s.at) < ELBOWS:
-			return false
+	if not _crowded(s.at, seat).all(_all_free):
+		return false
 	return Paths.fits_on(s) and not _cook_on(s.on) and not who.values().any(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"] and (t.seat_spot.on as Vector3).distance_to(s.on) < 0.42)
 
 
@@ -166,9 +195,14 @@ func _all_free(seat: int) -> bool:
 	return _owners(seat).is_empty() and not _cook_on(seats[seat].at - Paths.dir_of(seats[seat]) * Body.BEHIND)
 
 
-## those a seat belongs to. The way out is long, and who only brings its bowl back doesn't need it any more
+## Those a seat belongs to, and a child so near beside it that there is no room for anybody else. The way out is long, and who only brings
+## its bowl back doesn't need it any more
 func _owners(seat: int) -> Array:
-	return who.values().filter(func(t: Traveler) -> bool: return t.seat_no == seat and not t.goes and t.state not in ["leaving", "away"])
+	return who.values().filter(func(t: Traveler) -> bool: return (t.seat_no == seat or t is Little and _sits_half_on(t, seat)) and not t.goes and t.state not in ["leaving", "away"])
+
+
+func _sits_half_on(t: Traveler, seat: int) -> bool:
+	return t.seat_spot and (not is_instance_valid(t.big) or t.big.seat_no != seat) and (seats[seat].at as Vector3).distance_to(t.seat_spot.at) < ELBOWS
 
 
 ## somebody who came earlier is still on the seat of this one

@@ -12,7 +12,7 @@ class_name Feast
 const MOST := 4
 const HANDFULS := 6                        # after the first one
 const FROM_EDGE := 0.33                    # the middle of whoever kneels there, from the edge of the table
-const APART := 0.50
+const APART := 0.74                         # elbow to elbow: nobody reaches through anybody
 const CLOSER := 0.12                       # a child stands so much nearer, on its own two feet
 const SHORT := 0.44                        # arms, metres
 const LOW := 0.80                          # a table lower than that is knelt at

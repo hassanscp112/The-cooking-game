@@ -26,6 +26,7 @@ const BACK := 0.48                                        # So far before it som
 const SIDLES := 0.90                                      # along the counter it goes sideways, if it isn't further than that
 const ARM := 0.085                                        # an arm over the counter needs so much on both sides
 const SITS := 0.20                                        # the middle of somebody who sits is so far behind its feet
+const OWN := 0.72                                         # and its arms and cloaks may come so much nearer to each other
 const KIN := 0.54                                         # a family sits closer, and stands closer on the road
 const REACH := 0.60                                       # so far beside its food it can stand at the counter and still get it
 const ONE := 0.70                                         # a gap between two at the counter that is narrower than this is of no use to anybody
@@ -176,9 +177,7 @@ func _others(t: Traveler) -> Array:
 		_seen = clock
 		_all_size = guests.who.size()
 		_everybody = guests.who.values().filter(func(o: Variant) -> bool: return is_instance_valid(o) and o.visible and o.puppet != null and not _led(o))
-	var out := _everybody.duplicate()
-	out.erase(t)
-	return out
+	return _everybody.filter(func(o: Variant) -> bool: return is_instance_valid(o) and o != t)
 
 
 var arms := {}                                            # Traveler -> where at the counter it has something to do: x, so far to both sides
@@ -366,10 +365,13 @@ var stuck := 0                                            # for the checks: how 
 ## Step by step beside all others: the first one where it would touch somebody, or -1
 func _meets(t: Traveler, trip: Trip) -> int:
 	var mine := _more(t, true)
+	var flying := mine.size() - _more(t, false).size()        # so many of them only while it walks
 	var my_all := _all_of_it(wide(t), mine)
 	for o: Traveler in _others(t):
 		var other: Trip = trips.get(o)
+		var own := OWN if kin(t, o) else 1.0
 		var its := _more(o, other != null)
+		var its_flying := its.size() - _more(o, false).size()
 		var all := my_all + _all_of_it(wide(o), its)
 		var k := 0
 		var d0 := middle(t).distance_to(middle(o))
@@ -391,16 +393,21 @@ func _meets(t: Traveler, trip: Trip) -> int:
 			if least < 0.0:
 				least = p.distance_to(q) - minf(apart(t, p, o, q) * squeeze, maxf(0.0, d0 - 0.02))
 				var n := 0
-				for a: Vector3 in [Vector3.ZERO] + mine:
+				var there := u == trip.at.size() - 1
+				var its_there := other and v == other.at.size() - 1
+				for i in mine.size() + 1:
+					var a := mine[i - 1] if i else Vector3.ZERO
 					var pa := trip.part(u, a) if a else p
-					for b: Vector3 in [Vector3.ZERO] + its:
-						if a or b:
+					for j in its.size() + 1:
+						var b := its[j - 1] if j else Vector3.ZERO
+						if i or j:
 							var qb := q if not b else other.part(v, b) if other else _part(q, o.yaw, b)
 							var r := (a.z if a else _room(t, p)) + (b.z if b else _room(o, q))
 							var d := pa.distance_to(qb)
 							if k == 0:
 								d1.append(d)
-							least = minf(least, d - minf(r * squeeze, maxf(0.0, (d1[n] if d1 else INF) - 0.02)))
+							if not (there and i > 0 and i <= flying) and not (its_there and j > 0 and j <= its_flying):
+								least = minf(least, d - minf(r * squeeze * own, maxf(0.0, (d1[n] if d1 else INF) - 0.02)))
 							n += 1
 			if least < -0.03:
 				return k
@@ -876,6 +883,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 	for u in w:
 		wide_[u] = _room(t, trip.at[u])
 	var mine := _more(t, true)
+	var flying := mine.size() - _more(t, false).size()        # so many of them only while it walks
 	var my_all := _all_of_it(wide(t), mine)
 	var parts: Array[PackedVector2Array] = [trip.at]          # where each of its circles is,
 	var half := PackedFloat32Array([0.0])                     # and how wide that one is
@@ -923,9 +931,11 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 					d = p.distance_to(q) - minf((KIN if near_kin and p.y > 2.0 else wide_[u] + rs[0]) * squeeze, d0)
 					if parts.size() + qs.size() > 2:
 						for i in parts.size():
+							if u == n and i > 0 and i <= flying:
+								continue
 							for j in qs.size():
 								if i or j:
-									d = minf(d, parts[i][u].distance_to(qs[j]) - minf(((half[i] if i else wide_[u]) + rs[j]) * squeeze, d1[i * (its.size() + 1) + (j + skip if j else 0)]))
+									d = minf(d, parts[i][u].distance_to(qs[j]) - minf(((half[i] if i else wide_[u]) + rs[j]) * (squeeze * OWN if near_kin else squeeze), d1[i * (its.size() + 1) + (j + skip if j else 0)]))
 				if d >= 0.0:
 					u += maxi(1, int(d / fastest))
 					continue

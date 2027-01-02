@@ -118,6 +118,9 @@ class SomeTill extends Node3D:
 		asked += 1
 		return says
 
+	func other_spot(_n: int, _fits: Callable) -> float:
+		return INF
+
 	func slip_place(n: int) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.0)), Vector3(-0.75 + 0.35 * (n % 5), 1.001, 0.62))
 

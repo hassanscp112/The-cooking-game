@@ -18,7 +18,7 @@ const KINDS := {
 	"squire": {file = "squire", kid = "kid_pot", behind = 0.145, pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0, visor_falls = -1.3},
 	"soldier": {file = "soldier", kid = "kid_pot", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.12, bottom = 0.10, carries = false},
 	"beekeeper": {file = "beekeeper", kid = "kid_bee", behind = 0.14, arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.145, bottom = 0.105},
-	"hatter": {file = "hatter", side = 0.36, behind = 0.18, tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.165, bottom = 0.105},
+	"hatter": {file = "hatter", side = 0.38, behind = 0.18, tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.165, bottom = 0.105},
 	# the travelers' children: they only come along with a grown-up, see little.gd (tools/travelers/hooded/kids.py)
 	"kid_egg": {file = "kid_egg", child = true, round = 0.30, side = 0.24, flies = 0.48, top = 0.38, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.095, -0.097)), face_wide = 0.150, arms = 0.13, back = 0.109, skirt = 0.121, thigh = 0.072, lap = 0.075, bottom = 0.063},
 	"kid_spoon": {file = "kid_spoon", child = true, round = 0.30, side = 0.24, flies = 0.48, top = 0.33, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.106, -0.108)), face_wide = 0.166, arms = 0.13, back = 0.122, skirt = 0.134, thigh = 0.080, lap = 0.083, bottom = 0.070},
@@ -63,7 +63,7 @@ const USUAL := {
 	top = 0.33,                    # its hood ends so far above the head's joint: there a hand pats it
 	kid = "",                      # what its child looks like. Empty: any of them
 	round = 0.43,                  # so much room it needs on all sides with its hat, its cloak and what it carries: nobody comes nearer, see berth.gd,
-	side = 0.35,                   # and so much on either side when it stands at the counter beside others,
+	side = 0.36,                   # and so much on either side when it stands at the counter beside others,
 	flies = 0.60,                  # and behind it while it walks: a cloak flies, but no further,
 	ahead = 0.56,                  # and before it: arms and legs swing
 	visor_falls = 0.0,             # a loose visor is always open, but now and then it falls shut: to here

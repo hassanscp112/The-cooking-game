@@ -74,7 +74,8 @@ func apart() -> float:
 	return clampf(Berth.side(big) + Berth.side(self) - 0.03, 0.50, 0.62) if is_instance_valid(big) else 0.56
 
 
-## the same way as its parent from here on, only a step to the side
+## The same way as its parent from here on, only a step to the side. In a bend the one on the inside waits and the one outside hurries:
+## `_steps` says how far it has to be when its parent is so far
 func _beside(way: Curve3D, from: float) -> Curve3D:
 	var out := Curve3D.new()
 	out.bake_interval = 0.08
@@ -82,6 +83,7 @@ func _beside(way: Curve3D, from: float) -> Curve3D:
 	var long := way.get_baked_length()
 	var n := maxi(1, ceili((long - from) / 0.3))
 	var last := spot
+	_steps = PackedVector2Array([Vector2(from, 0)])
 	for i in range(1, n + 1):
 		var g := lerpf(from, long, float(i) / n)
 		var p := way.sample_baked(g)
@@ -90,8 +92,20 @@ func _beside(way: Curve3D, from: float) -> Curve3D:
 		p += Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[hand] * apart()
 		if (p - last).dot(d) > 0.01:                                 # (on the inner side of a sharp bend it waits)
 			out.add_point(p)
+			_steps.append(Vector2(g, _steps[-1].y + last.distance_to(p)))
 			last = p
+		else:
+			_steps.append(Vector2(g, _steps[-1].y))
 	return out
+
+
+var _steps := PackedVector2Array()
+
+func _so_far(g: float) -> float:
+	for i in range(1, _steps.size()):
+		if _steps[i].x >= g:
+			return lerpf(_steps[i - 1].y, _steps[i].y, inverse_lerp(_steps[i - 1].x, _steps[i].x, maxf(g, _steps[i - 1].x)))
+	return _steps[-1].y if _steps else 0.0
 
 
 func _goes_along() -> void:
@@ -128,9 +142,12 @@ func _travel(dt: float) -> void:
 func _keeps_up() -> float:
 	if not is_instance_valid(big):
 		return pace
-	# its parent has made its step of this picture already, and it makes its own right after this: without that one counted it is a
-	# step too far ahead, and on a slow phone that is too far for its arm
-	return clampf(big.speed + ((big.spot - spot).dot(dir(big.yaw)) - big.speed * _since + 0.03) * 6.0, 0.0, FAST)
+	if big._way == null or _its_way != big._way or _way == null:
+		return clampf(big.speed + (big.spot - spot).dot(dir(big.yaw)) * 6.0, 0.0, FAST)
+	# its parent has made its step of this picture already, and it makes its own right after this, so it is there at the end of it
+	var now := _so_far(big._gone)
+	var ahead := (_so_far(big._gone + 0.25) - now) / 0.25                # so much faster or slower than that one in this bend
+	return clampf(big.speed * ahead + (now - big.speed * ahead * _since - _gone) * 8.0, 0.0, FAST)
 
 
 func _in_its_hand() -> Transform3D:
