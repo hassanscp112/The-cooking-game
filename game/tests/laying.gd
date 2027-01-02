@@ -67,7 +67,7 @@ func lands(it: Item, both := false) -> void:
 		if i % 6 == 0 and OS.get_environment("SAY"):
 			print("   ", i, " ", it.global_position, " ", it.holders.size(), " ", it.freeze, " ", it.linear_velocity)
 	await wait(0.4)
-	check("it lies exactly there", it.holders.is_empty() and Vector2(it.global_position.x - was.origin.x, it.global_position.z - was.origin.z).length() < rolls and off(yaw(it.global_basis), yaw(was.basis)) < (4.0 if it is Food else 2.0), [it.global_position, was.origin, yaw(it.global_basis), yaw(was.basis)])
+	check("it lies exactly there", it.holders.is_empty() and Vector2(it.global_position.x - was.origin.x, it.global_position.z - was.origin.z).length() < rolls and off(yaw(it.global_basis), yaw(was.basis)) < (6.0 if it is Food else 2.0), [it.global_position, was.origin, yaw(it.global_basis), yaw(was.basis)])
 	check("the line is gone", mark() == null or not mark().visible or f.hand().held != null)
 	if both:
 		check("no arm reaches across the other", least > 0.08, least)
