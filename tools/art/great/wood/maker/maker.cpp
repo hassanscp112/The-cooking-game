@@ -229,12 +229,12 @@ void Maker::piles() {
 		const float h = clampf((hollow[k] - H[k]) / .07f, -1, 2), be = beside[k] = clip01(beside[k] * 2.2f - full[k]), t = trod[k];
 		float open = std::max(sky[k], .30f); if (nob && s < 14) { float e = std::max(s + 3.2f, 0.f) / 4.5f; open = std::max(open, .30f + .55f * fexp(-e * e)); }
 		const float y = sky[k] = clip01(open + n50[k]);
-		float l = .74f + .34f * h + .5f * be + pat[k] - .55f * smooth(.55f, 1.1f, slope[k]) - .62f * t - .20f * ca - .34f * ru + .10f * cr + (ca > 0 ? .20f * ca * n17[k] : 0) - .36f * smooth(.62f, .95f, y + n23[k]) * smooth(7, 13, camp[k]) + .12f * smooth(.35f, .2f, y);
+		float l = .74f + .34f * h + .5f * be + pat[k] - .50f * smooth(.75f, 1.3f, slope[k]) - .62f * t - .20f * ca - .34f * ru + .10f * cr + (ca > 0 ? .20f * ca * n17[k] : 0) - .36f * smooth(.62f, .95f, y + n23[k]) * smooth(7, 13, camp[k]) + .12f * smooth(.35f, .2f, y);
 		l *= smooth(.02f, .45f, s + n22[k]);
 		const float crook = clip01(near3[k] * 1.8f) * smooth(.12f, .65f, foot[k]) * (1 - clip01(full[k]));      // between two roots, on the damp side
 		float m = smooth(.55f, 1.15f, -h * .55f * .8f + hump[k] + .95f * foot[k] + .55f * clip01(near3[k] * 1.5f) + .35f * crook + .9f * (d - .6f) + .30f * smooth(1.6f, .3f, s));
 		m *= smooth(.02f, .2f, s) * (1 - t) * (1 - .93f * ca) * (1 - .8f * smooth(.5f, 1.2f, h)) * (1 - .6f * smooth(.6f, .95f, y));
-		bare[k] = clip01(.5f * t + smooth(.45f, .9f, slope[k]) * smooth(0, .1f, s) + .25f * smooth(.9f, 1.6f, n33[k]) + .9f * b * smooth(.10f, -.02f, H[k] - W[k]));
+		bare[k] = clip01(.5f * t + smooth(.65f, 1.2f, slope[k]) * smooth(0, .1f, s) + .25f * smooth(.9f, 1.6f, n33[k]) + .9f * b * smooth(.10f, -.02f, H[k] - W[k]));
 		if (wet && nob) { bar[k] = std::fabs(s) < 9 ? smooth(.010f, .045f, bend[k]) * smooth(1.5f, .2f, s + n34[k]) : 0; gravel[k] = clip01(smooth(.14f, -.05f, s) + bar[k]); }
 		const float old = smooth(.5f, .95f, d + n35[k] + .22f * h);
 		l = clampf(l, 0, 1.3f) * (1 - .9f * gravel[k]) * (1 - .55f * m);
@@ -286,7 +286,7 @@ void Maker::grow() {
 					if (!inside(x, z, .4)) continue;
 					const int p = cell(x, z); if (shore[p] < .04f || off[p] < big * (q == 1 ? LITTLE[kind - SAPLING] : q == 6 ? .04f : REACH[q])) continue;
 					bool there = false; for (int a = -w; a <= w; a++) for (int b = -w; b <= w; b++) there |= busy[p + a * N + b] != 0;
-					if (there) continue;
+					if (there || (c && q < 6 && walked && std::max(trod[p], carriage[p]) > .45f)) continue;      // the first asked `much`; those round it must not stray into the road
 					if (keeps) for (int a = -w; a <= w; a++) for (int b = -w; b <= w; b++) busy[p + a * N + b] = 1;
 					if (!mine(x, z)) continue;
 					V3 up{0, 1, 0}; if (o.lie > 0) up = unit(up * (1 - o.lie) + way_up(x, z) * o.lie);
