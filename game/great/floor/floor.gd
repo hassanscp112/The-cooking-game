@@ -130,17 +130,17 @@ func _ready() -> void:
 	}
 	var leaf := picture("beech_leaf")
 	_green = {
-		fern = {paint = picture("fern"), through = 0.7},
+		fern = {paint = picture("fern"), through = 0.7, turns = 2.0},
 		sorrel = {paint = picture("sorrel"), through = 0.8, sways = 0.5},
 		grass = {plain = 1.0, tint = Color(.50, .60, .25), through = 0.8},
 		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6},
-		sapling = {paint = leaf, through = 0.9},
+		sapling = {paint = leaf, through = 0.9, turns = 1.0},
 		spray = {paint = leaf, through = 0.9, gives = 0.0, sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0},
 		twig = {paint = picture("dead"), cut = -1.0, tint = Color(.80, .74, .70), through = 0.0, sways = 0.0, gives = 0.0},
 		toad = {paint = picture("fungi"), cut = -1.0, through = 0.25, sways = 0.0, gives = 0.0},
 		shelf = {paint = picture("fungi"), cut = -1.0, through = 0.0, sways = 0.0, gives = 0.0},
-		bough = {paint = picture("bough"), roof = 1.0, through = 1.1, gives = 0.0, sways = 0.0, cells = 2.0, cut = 0.4},
+		bough = {paint = picture("bough"), turns = 1.0, roof = 1.0, through = 1.1, gives = 0.0, sways = 0.0, cells = 2.0, cut = 0.4},
 	}
 	_paint("plant", {paint = picture("ivy"), crowd = 0.0, gives = 0.0, sways = 0.4, through = 0.4, ends = Vector2(25, 32)}, "ivy")
 	for far in 2:

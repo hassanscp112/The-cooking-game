@@ -54,6 +54,8 @@ var _floor := PackedFloat32Array()                            # the mist's map, 
 var _floor_n := 0
 var _floor_at := Vector3(0, 0, 1)
 var _open: Callable
+signal thunder(away: float)                                 # it is heard now; the lightning was so many kilometres away
+var _strikes := 6.0
 var _shower := -1.0                                          # hours since somebody let one come
 
 
@@ -97,7 +99,9 @@ func over(overview: Dictionary, area: Vector3, ground: Callable, open: Callable)
 	_open = open
 	_sheet("sky", 60)                                          # after all that hides it: then only what shows between the leaves is worked out
 	_sheet("beams", 120)
-	_rain()
+	_crowd("rain", 2400, 105)
+	_crowd("fall", 260, 0)
+	_crowd("steam", 220, 110)
 	settle()
 	show_hour()
 
@@ -251,6 +255,7 @@ func _hold_shower(w: Dictionary) -> void:
 	w.heaps = lerpf(w.heaps, 0.97, smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.6, 0.9, s)))
 	w.wind = w.wind + 3.5 * smoothstep(0.02, 0.10, s) * (1.0 - smoothstep(0.15, 0.5, s))
 	w.mist = 0.0
+	w.thunder = maxf(w.thunder, 0.6 * smoothstep(0.05, 0.12, s) * (1.0 - smoothstep(0.5, 0.7, s)))
 
 
 # ---------------------------------------------------------------- the light
@@ -353,7 +358,7 @@ func show_hour() -> void:
 	var night := height < -8.0
 	var to := to_moon() if night else sun_to
 	to_light = to
-	var closed: float = w.grey
+	var closed: float = maxf(w.grey, w.fog)
 	var dark: float = w.dark
 	var fog: float = w.fog
 	if hour < 12.0 and height > -8.0:                         # the morning is cooler than the evening
@@ -364,10 +369,11 @@ func show_hour() -> void:
 	var direct := (1.0 - 0.985 * closed) * (1.0 - 0.30 * float(w.veil)) * (1.0 - 0.9 * fog)
 	var pale := func(v: Vector3, much: float, k: float) -> Vector3: return v.lerp(Vector3(0.93, 1.0, 1.04) * v.dot(Vector3(.3, .59, .11)) * k, much)
 	var shut := maxf(closed, dark * 0.9)
-	c.up = pale.call(c.up, shut * 0.7, 1.06) * (1.0 - 0.34 * dark)
-	c.down = pale.call(c.down, shut * 0.5, 1.0) * (1.0 - 0.34 * dark)
-	c.air = pale.call(c.air, shut * 0.8, 1.05) * (1.0 - 0.30 * dark)
+	c.up = pale.call(c.up, shut * 0.7, 1.10) * (1.0 - 0.08 * dark)
+	c.down = pale.call(c.down, shut * 0.5, 1.05) * (1.0 - 0.08 * dark)
+	c.air = pale.call(c.air, shut * 0.8, 1.05) * (1.0 - 0.16 * dark)
 	c.white = pale.call(c.white, shut * 0.6, 1.0) * (1.0 - 0.25 * dark)
+	c.air = c.air.lerp(c.white * 0.92, fog * 0.85)             # fog is pale, not dark
 	c.glow *= (1.0 - closed * 0.9) * (1.0 - dark * 0.9)
 	c.sun *= direct * smoothstep(0.0, 0.07, to.y)
 	shines = direct * (1.0 - smoothstep(-0.02, 0.10, cloud_at(Vector2(_at.x, _at.z) + Vector2(to.x, to.z) / maxf(to.y, 0.08) * float(w.high), w.heaps)))
@@ -387,6 +393,7 @@ func show_hour() -> void:
 	g.global_shader_parameter_set("wood_cloud", Vector4(_gone.x, _gone.y, w.heaps, 0.93 * float(w.heaps > 0.02) * smoothstep(0.0, 0.05, c.sun.x)))
 	var left := smoothstep(0.12, 0.9, leaf)
 	g.global_shader_parameter_set("wood_drops", Vector4(float(w.rain) * smoothstep(0.3, LEAVES_HOLD * 0.8, leaf), left, steam, w.high))
+	g.global_shader_parameter_set("wood_year", Vector4(smoothstep(253.0, 300.0, day), smoothstep(276.0, 326.0, day) * float(day < 340), 0, 0))
 	_say(w)
 	for k: String in sheets:
 		var m: ShaderMaterial = sheets[k]
@@ -395,12 +402,12 @@ func show_hour() -> void:
 				m.set_shader_parameter(q, c[q])
 			m.set_shader_parameter("real_sun", sun_to)
 			m.set_shader_parameter("moon", to_moon())
-			m.set_shader_parameter("state", Vector4(w.heaps, w.grey, w.veil, maxf(w.dark, w.grey * 0.25)))
+			m.set_shader_parameter("state", Vector4(w.heaps * (1.0 - fog), closed, w.veil, maxf(w.dark, w.grey * 0.25)))
 			m.set_shader_parameter("night", smoothstep(-5.0, -13.0, height))
 			m.set_shader_parameter("turn", (day + hour / 24.0) * TAU)
 			m.set_shader_parameter("wall", wall * (1.0 - clear_eye))
 			m.set_shader_parameter("flash", flash)
-	var strong := clampf(maxf(mist * 1.0, maxf(steam * 0.55, fog * 0.5)), 0.0, 1.0) * smoothstep(0.01, 0.08, c.sun.x * 0.25)
+	var strong := clampf(mist, 0.0, 1.0) * smoothstep(0.01, 0.08, c.sun.x * 0.25)
 	if sheets.has("beams"):
 		sheets.beams.set_shader_parameter("strong", strong)
 		sheets.beams.get_meta("node").visible = strong > 0.01      # no mist, no beams, and nothing to pay for
@@ -452,9 +459,19 @@ func _process(d: float) -> void:
 		_shower += on * 0.75
 		if _shower > 1.6:
 			_shower = -1.0
+	if sheets.has("rain"):
+		sheets.rain.get_meta("node").visible = float(now.rain) > 0.01 or leaf > 0.1
+		sheets.steam.get_meta("node").visible = steam > 0.03
 	if clock or _shower >= 0.0 or not hold.is_empty() or leaf > 0.01 or wet > 0.0:
 		_soak(now, on, t0)
-	flash = maxf(flash - d * 5.0, 0.0)
+	flash = maxf(flash - d * 4.0, 0.0)
+	if float(now.thunder) > 0.2 and float(now.dark) > 0.5:     # far lightning, only a glow in the clouds, and the thunder as much later as it is far
+		_strikes -= d * float(now.thunder)
+		if _strikes < 0.0:
+			_strikes = randf_range(9.0, 26.0)
+			var away := randf_range(1.2, 6.0)
+			flash = lerpf(0.55, 0.15, (away - 1.2) / 4.8)
+			get_tree().create_timer(away * 2.9).timeout.connect(func() -> void: thunder.emit(away))
 	show_hour()
 
 
@@ -477,16 +494,16 @@ func _sheet(shader: String, when: int) -> void:
 	sheets[shader] = m
 
 
-## Rain in streaks where the roof is open, heavy single drops under it, little crowns where they strike, and long after it the drops that the leaves let go.
-## The box of them goes along with the eye.
-func _rain() -> void:
+## Small things in a box that goes along with the eye, all of them moved by their shader alone. rain: streaks where the roof is open, heavy single drops under it, little
+## crowns where they strike, and long after it the drops that the leaves let go. fall: leaves coming down
+func _crowd(shader: String, many: int, when: int) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	var q := QuadMesh.new()
 	q.size = Vector2(1, 1)
 	mm.mesh = q
-	mm.instance_count = 2400
+	mm.instance_count = many
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
 	for i in mm.instance_count:
@@ -495,12 +512,12 @@ func _rain() -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	var m := ShaderMaterial.new()
-	m.shader = load("res://great/air/rain.gdshader")
-	m.render_priority = 105
+	m.shader = load("res://great/air/%s.gdshader" % shader)
+	m.render_priority = when
 	tell(m)
 	n.material_override = m
 	n.extra_cull_margin = 16384.0
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.set_meta("node", n)
 	add_child(n)
-	sheets.rain = m
+	sheets[shader] = m

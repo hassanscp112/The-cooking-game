@@ -7,8 +7,6 @@ uniform sampler2D sheet : source_color, filter_nearest_mipmap, repeat_disable;
 uniform sampler2D sheet_way : filter_nearest_mipmap, repeat_disable;
 uniform vec2 forms[12];                                         // how many metres each kind's picture is wide, how high its middle lies
 uniform vec2 cells = vec2(12.0, 9.0);
-uniform vec3 turned : source_color = vec3(0.75, 0.42, 0.10);
-uniform float turning = 0.0;
 uniform float lit = 0.62;                                      // leaves throw shade on each other. Whole trees show it, a picture only has this share of the sun
 varying vec2 uv_;
 varying flat vec2 first_;
@@ -63,12 +61,13 @@ void fragment() {
 	vec3 n = normalize(side_ * q.x + up_ * q.y + cross(side_, up_) * sqrt(max(1.0 - dot(q, q), 0.0)));
 	vec3 col = c.rgb;
 	if (leaf) {
-		float t = smoothstep(0.0, 1.0, turning * 1.5 - 0.5 * fract(level_.z * 0.137));
-		col = mix(col, turned * (0.35 + 2.0 * dot(c.rgb, vec3(0.3, 0.6, 0.1))), t);
-	}
-	if (leaf) {
+		float tree = fract(level_.z * 0.137);
+		float own = noise_dot(uv_ * 90.0 + level_.zw);
+		if (wood_year.y > 0.005 && fallen(tree, own)) {
+			discard;
+		}
 		col *= vec3(1.10, 1.0, 1.02);
-		col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72);
+		col = autumn(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72), tree, own);
 	}
 	col = by_dark(col);
 	ALBEDO = col;

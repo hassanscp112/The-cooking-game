@@ -15,6 +15,7 @@ uniform vec2 ends = vec2(20.0, 28.0);                          // goes dot by do
 uniform vec2 starts = vec2(-2.0, -1.0);                        // and comes dot by dot between these, where a fuller shape of it goes
 uniform float crowd = 1.0;
 uniform float plain = 0.0;                                     // 1: no picture, only tint
+uniform float turns = 0.0;                                     // 1: gold and copper in autumn, as a young beech. 2: rusty brown, as fern
 uniform float roof = 0.0;                                      // 1: leaves overhead, they stand in the sun themselves
 uniform float strewn = 0.0;                                    // 1: loose leaves by handfuls: each lies where this tile's tables let enough of them gather
 uniform sampler2D lay : filter_linear, repeat_disable;
@@ -55,7 +56,7 @@ void vertex() {
 	}
 	float t = wood_wet.w;
 	float w = COLOR.b * sways;
-	float gust = 0.35 + 0.65 * wood_wet.z;
+	float gust = 0.22 + 1.1 * gust_at(foot.xz);
 	at += w * gust * vec3(sin(t * 1.3 + foot.x * 1.1 + own.y * 6.0) + 0.5 * sin(t * 3.1 + at.z * 9.0), 0.25 * sin(t * 2.3 + at.x * 11.0), cos(t * 1.1 + foot.z * 1.3) + 0.5 * sin(t * 2.7 + at.x * 8.0)) * 0.016;
 	if (gives > 0.5) {
 		vec4 feet[4] = vec4[](wood_foot_0, wood_foot_1, wood_foot_2, wood_foot_3);
@@ -113,6 +114,10 @@ void fragment() {
 	col *= own.x;
 	if (roof > 0.5) {
 		col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.66) * vec3(1.0, 0.92, 0.97);
+	}
+	if (turns > 0.5 && COLOR.a > 0.5) {
+		float luck = fract(own.y * 0.37 + own.z * 3.1);
+		col = turns > 1.5 ? mix(col, vec3(0.300, 0.185, 0.085) * (0.25 + 3.0 * dot(col, vec3(0.3, 0.6, 0.1))), smoothstep(0.25, 0.95, wood_year.x * 1.3 - 0.35 * luck)) : autumn(col, 0.6 + 0.4 * luck, luck);
 	}
 	col = wetted(by_dark(col), gives > 1.5 ? 0.9 : 0.25);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);

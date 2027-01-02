@@ -25,6 +25,10 @@ void fragment() {
 #endif
 	vec4 c = texture(leaves, UV, -1.0);
 	vec2 wide = fwidth(UV) * vec2(textureSize(leaves, 0));
+	float tree = fract(level_.z * 0.137);
+	if (wood_year.y > 0.005 && fallen(tree, luck)) {
+		discard;
+	}
 	if (c.a * (1.0 + max(log2(max(wide.x, wide.y)), 0.0) * 0.07) < 0.45) {
 		discard;
 	}
@@ -32,7 +36,7 @@ void fragment() {
 	ALPHA = 1.0;
 #endif
 	vec3 col = c.rgb * vec3(0.72, 0.66, 0.70) * (0.84 + 0.32 * fract(luck * 7.3));
-	col = by_dark(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72));
+	col = by_dark(autumn(mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72), tree, fract(luck * 3.1)));
 	vec3 n = normalize(face);
 	float open = textureLod(spot, in_spot(at.xz), 0.0).r;
 	float lit = mix(0.42, 1.0, smoothstep(0.18, 0.75, open)) * mix(1.0, 1.15, smoothstep(8.0, 24.0, at.y - bed_at(at.xz).r));      // under a closed roof little is left

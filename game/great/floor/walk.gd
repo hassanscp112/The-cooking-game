@@ -74,8 +74,8 @@ func _ready() -> void:
 
 
 func _sounds() -> void:
-	for k: String in ["birds", "stream", "wind", "crickets", "rain"]:
-		var p := "res://assets/great/floor/sound/%s.ogg" % k
+	for k: String in ["birds", "stream", "wind", "crickets", "rain", "crowns"]:
+		var p := "res://assets/great/%s/sound/%s.ogg" % ["air" if k == "crowns" else "floor", k]
 		if not ResourceLoader.exists(p):
 			continue
 		var s: AudioStreamOggVorbis = load(p)
@@ -344,7 +344,8 @@ func _process(dt: float) -> void:
 	var w_: Dictionary = wood.air.now
 	var blows := wood.air.gust_at(at)                         # the same gust that bends these crowns
 	_loud("birds", day * 0.35 * (1.0 - 0.85 * wood.rain) * (1.0 - 0.5 * float(w_.dark)), dt)
-	_loud("wind", 0.05 + 0.50 * blows, dt)
+	_loud("wind", 0.06 + 0.22 * blows, dt)
+	_loud("crowns", 0.75 * maxf(blows - 0.10, 0.0), dt)        # the gust itself: first where it is, then here
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain) * smoothstep(7.0, 14.0, float(w_.temp)), dt)
 	_loud("rain", maxf(wood.rain * 0.5, smoothstep(0.1, 1.0, wood.air.leaf) * 0.10), dt)
 	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about 75 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]

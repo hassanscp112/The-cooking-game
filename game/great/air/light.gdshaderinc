@@ -19,6 +19,7 @@ global uniform vec4 wood_cloud;                                // how far the cl
 global uniform vec4 wood_wet;                                  // how wet everything is, rain that falls, wind, the time for the wind
 global uniform vec4 wood_drops;                                // what comes through the crowns while it rains, drops long after it, steam, how high the clouds are
 global uniform vec4 wood_gust;                                 // which way the wind goes (x, z), how far its gusts have come, how strong they are
+global uniform vec4 wood_year;                                 // how far the leaves have turned, how many have fallen, nothing, snow (not yet)
 global uniform sampler2D wood_sky : filter_linear_mipmap, repeat_enable;     // great/air/sky.png: heaps, small bulges, veils, where much is gathered
 uniform sampler2D gaps : filter_linear_mipmap, repeat_enable, hint_default_black;       // holes in the roof: r sharp, g blurred (12 m)
 global uniform vec4 wood_area;                                 // where the overview begins, how wide it is
@@ -103,7 +104,7 @@ float sky_at(vec3 at) {
 
 /// the sky's light through green leaves, and after sunset the warm side of it, on what looks to the west
 vec3 from_sky(vec3 face, float open) {
-	vec3 leafy = vec3(0.90, 1.0, 0.78);
+	vec3 leafy = mix(vec3(0.90, 1.0, 0.78), vec3(1.08, 0.98, 0.64), wood_year.x);
 	float west = smoothstep(0.12, -0.02, wood_sun_to.y) * (dot(face.xz, normalize(wood_sun_to.xz + vec2(1e-4))) * 0.5 + 0.35);
 	return (mix(wood_down, wood_up, face.y * 0.5 + 0.5) + wood_glow * 1.3 * max(west, 0.0)) * mix(leafy * 0.50, vec3(1.0), open);
 }
@@ -132,7 +133,7 @@ float mist_top(vec2 xz) {
 float mist_between(float eye_over, float at_over, float d) {
 	float s = wood_mist.w;
 	vec2 h = vec2(eye_over, at_over) / s;
-	vec2 f = h - log(1.0 + exp(clamp(h, -30.0, 30.0)));
+	vec2 f = min(h, vec2(0.0)) - log(1.0 + exp(-min(abs(h), vec2(30.0))));
 	float w = h.y - h.x;
 	return d * clamp(abs(w) > 0.02 ? (f.y - f.x) / w : 1.0 / (1.0 + exp(clamp(h.x, -30.0, 30.0))), 0.0, 1.0);
 }
@@ -162,6 +163,21 @@ float gust_at(vec2 xz) {
 	vec2 q = vec2(dot(xz, wood_gust.xy) - wood_gust.z, dot(xz, vec2(-wood_gust.y, wood_gust.x)));
 	float n = textureLod(wood_sky, vec2(q.x / 420.0, q.y / 900.0), 2.0).r;
 	return wood_gust.w * (0.25 + 0.75 * smoothstep(0.35, 0.95, n));
+}
+
+/// a leaf's green through the autumn: gold first, copper later. Every tree has its own day, every leaf nearly. tree, leaf: 0 to 1
+vec3 autumn(vec3 green, float tree, float leaf) {
+	if (wood_year.x < 0.005) {
+		return green;
+	}
+	float t = smoothstep(0.0, 1.0, wood_year.x * 2.1 - 0.85 * tree - 0.25 * leaf);
+	float old = smoothstep(0.55, 1.15, wood_year.x * 1.25 - 0.45 * tree + 0.25 * leaf);
+	return mix(green, mix(vec3(0.500, 0.405, 0.070), vec3(0.430, 0.252, 0.072), old) * (0.10 + 2.4 * dot(green, vec3(0.3, 0.6, 0.1))), t);
+}
+
+/// is this leaf down already?
+bool fallen(float tree, float leaf) {
+	return fract(leaf * 7.77 + 0.13) < wood_year.y * 1.35 - 0.35 * tree;
 }
 
 /// does a thing leave out this dot, because it isn't there yet, or not any more? One goes where the other comes
