@@ -81,9 +81,15 @@ def beech(path):
     _sheet(path, _leaves(), ([.300, .395, .120], [.42, .42, .13]), 1.5, (.76, 1.), _flat)
 
 
-def _flat(g, todo, small):
+def hazel(path):
+    """no scan of a hazel's leaf is free, but these of a broad beech are as round and have its teeth. They only get its green"""
+    from functools import partial
+    _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet015'), .3), ([.300, .385, .135], [.43, .41, .14]), 1.2, (.86, 1.06), partial(_flat, one=(.158, .225)))
+
+
+def _flat(g, todo, small, one=None):
     """a fan as flat as a hand"""
-    one = .172 if small else .090                              # how long a leaf is, in parts of the picture
+    one = (one or (.090, .172))[small]                         # how long a leaf is, in parts of the picture
 
     fan = lambda t: np.interp(t, [0, .12, .35, .60, .85, 1], [.30, .62, 1., .88, .50, .2])
 
@@ -100,7 +106,7 @@ def _flat(g, todo, small):
             pts.append(q)
             side = 1 if i % 2 else -1
             far = .42 * fan(t) * g.uniform(.84, 1.10) - one
-            if deep == 0 and t < .93 and far > one * 1.2:
+            if deep == 0 and t < .93 and far > one * (1.2 if one < .15 or small else .75):
                 twig(q, a2 + side * g.uniform(.80, 1.02), far / .86, thick * .5, 1)
             elif g.random() < .90:                         # here and there one is missing
                 todo.append((g.random(), 'leaf', q, a2 + side * g.uniform(.60, 1.05), one * g.uniform(.82, 1.14) * (1 - .18 * t)))
