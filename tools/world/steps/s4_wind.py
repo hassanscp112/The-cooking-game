@@ -17,6 +17,7 @@ from world import *
 
 MEMBERS = 4                 # runs side by side, one core each
 SETTLE = (21, 45, 365, 365)  # fineness of the globe (waves round it), minutes a step, days to get used to it, days that count: here the ground settles and the plants come, for every world begins bare
+AGAIN = (21, 45, 30, 365)   # the same when the ground has settled already and only the sea has changed: for short turns of wind and sea
 COUNT = (31, 30, 60, 365)   # the same for the winds that we keep
 KNEAD = dict(coast=1.0, slope=1.0, knead=8.0)
 KINDS = (dict(free=dict(KNEAD, stir=0.0), ground=dict(stirred=0.0)), dict(free=dict(KNEAD, sea_old=1.0), ground=dict(stirred=0.0)), dict(free=dict(KNEAD, land_old=1.0)), dict(free=KNEAD))
@@ -24,14 +25,16 @@ KINDS = (dict(free=dict(KNEAD, stir=0.0), ground=dict(stirred=0.0)), dict(free=d
                             # over hot land and the monsoons. So all four pairs of the two over sea and land, and their mean beats each, in the Americas as in the rest, like the mean of many models in the climate reports
 BLUR = 0.9                  # cells of the model's grid, takes the ripples of its waves away
 DRAIN = dict(deep=100.0, drag=3e-3, wide=2.0, calm=3.0)     # m, depth of the cold air that runs down slopes; its drag on the ground; cells of grid c over which a slope is taken; K of cold that the wind stirs away before anything runs
-FRESH = (-1.54, 0.32)       # K and share: air 2 m above water is as warm as the water, plus the first, plus this share of how much warmer the stirred air 400 m up is. Our model has that air too warm by
+FRESH = (-1.32, 0.34)       # K and share: air 2 m above water is as warm as the water, plus the first, plus this share of how much warmer the stirred air 400 m up is. Our model has that air too warm by
                             # a steady amount, because rain that dries up as it falls doesn't cool it. Measured on the seas round the Americas; on all other seas the error falls from 1.4 to 0.6 K
-NIGHT = 1.8                 # K, air over land is cooler by this than our model says: its sun shines evenly all day, so it has no still cold nights, and those pull the mean of the day down. Less on high ground, where the wind blows through the
+NIGHT = 2.0                 # K, air over land is cooler by this than our model says: its sun shines evenly all day, so it has no still cold nights, and those pull the mean of the day down. Less on high ground, where the wind blows through the
                             # night: full below 1000 m, nothing above 3000 m. Measured on the lands of the Americas
 PULL = dict(deep=300.0, drag=3e-5, wide=2.5)   # the wind near the sea blows toward warm water, because the lowest kilometre takes on its warmth and grows light (Lindzen and Nigam 1987). The model's thick lowest layers
                             # follow the water only to eight tenths: m of air that is missing, 1/s drag of ground and clouds, cells of smoothing. It puts the calm belt in its place
 BRISK = ((32, 48), (1.42, 1.22))     # the wind near the sea is stronger than the model's by this, for 32 and 48 rows from pole to pole: its lowest layer is 800 m thick, and the law that brings the wind down to 10 m holds only for the
                             # lowest hundred. It changes no direction. Measured on the seas of the Americas
+HUM = ((32, 48), (0.66, 0.53))       # hPa, again for 32 and 48 rows: a coarse model's clouds go on and off and shake the pressure a little everywhere. That is no storm, so it goes out of the storms (squares add up). Only felt where
+                            # there are none, near the equator. Measured on the Americas' side
 LAPSE = 0.006               # K a metre, how air is brought down to the height of the sea
 
 
@@ -82,14 +85,14 @@ def fine(M, still, landc, ice, height=None, sst=None):
     air = mix('tL', 'tI', 'tS') - 273.15
     if sst is not None and 'stir' in M: air += s * (sst + FRESH[0] + FRESH[1] * (up(M['stir']) - 273.15 - sst) - (up(M['tS']) - 273.15))
     if height is not None: air -= f * NIGHT * np.clip(1.5 - to_c(np.maximum(height, 0)) / 2000, 0, 1)
-    return dict(wind=wind, pressure=pressure, air=air, wind_top=up(np.stack([M['u3'][:, 2], M['v3'][:, 2]], 1)), rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']), 0) / 2), wind_up=up(M['up']))
+    return dict(wind=wind, pressure=pressure, air=air, wind_top=up(np.stack([M['u3'][:, 2], M['v3'][:, 2]], 1)), rain_rough=np.maximum(up(M['rain']), 0) * 86400 * 365 / 12, storms=np.sqrt(np.maximum(up(M['storm2']) / 2 - np.interp(G.n, *HUM) ** 2, .04)), wind_up=up(M['up']))
 
 
 def means(runs):
     n = np.maximum(sum(M['n'] for M, *_ in runs), 1); return {k: sum(M[k] for M, *_ in runs) / n.reshape((12,) + (1,) * (runs[0][0][k].ndim - 1)) for k in runs[0][0] if k != 'n'}, {k: sum(s[k] for _, s, _ in runs) / len(runs) for k in runs[0][1]}
 
 
-def run(w, rounds=None, members=MEMBERS, kinds=KINDS, **kw):
+def run(w, rounds=None, early=False, members=MEMBERS, kinds=KINDS, **kw):
     """The winds. Goes on from the ground that the last run on this world left, if its land is the same; else it lets the ground settle first."""
     from concurrent.futures import ProcessPoolExecutor; import multiprocessing as mp
     height, land, sst, ice = (np.asarray(w.get(k)) for k in ('height', 'land', 'sst', 'ice')); cores = sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else list(range(os.cpu_count()))
@@ -97,7 +100,7 @@ def run(w, rounds=None, members=MEMBERS, kinds=KINDS, **kw):
     if os.path.exists(kept):
         z = np.load(kept)
         if str(z['how']) == how and abs(z['shape'] - shape).mean() < 10: grounds = [{k[2:]: z[k] for k in z.files if k.startswith(f'{m}_')} for m in range(members)]
-    rounds = rounds or ((COUNT,) if grounds[0] else (SETTLE, COUNT))
+    old = grounds[0] is not None; rounds = rounds or ((AGAIN if old else SETTLE,) if early else (COUNT,) if old else (SETTLE, COUNT))
     jobs = [(cores[k % len(cores)], k, height, land, sst, ice, {**kw, **{p: {**kinds[k % len(kinds)].get(p, {}), **kw.get(p, {})} for p in ('free', 'ground')}}, rounds, grounds[k]) for k in range(members)]
     with ProcessPoolExecutor(min(members, len(cores)), mp_context=mp.get_context('spawn')) as pool: runs = list(pool.map(member, jobs))
     M, still = means(runs)
@@ -106,8 +109,8 @@ def run(w, rounds=None, members=MEMBERS, kinds=KINDS, **kw):
 
 
 def first(w, **kw):
-    """The first round, when heat and sea still wait for a wind: the ground settles on the coarse globe, and the wind of its last year is good enough for the sea."""
-    return run(w, rounds=(SETTLE,), **kw)
+    """The first round, when heat and sea still wait for a wind: the ground settles on the coarse globe, and the wind of its last year is good enough for the sea. Called again it takes half the time, for short turns of sea and wind."""
+    return run(w, early=True, **kw)
 
 
 # ------------------------------------------------------------------ the light way
