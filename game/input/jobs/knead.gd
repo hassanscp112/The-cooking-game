@@ -191,6 +191,11 @@ func _begin_fold() -> void:
 
 
 func _fold(dt: float, h: Hand) -> Transform3D:
+	if _d.bend.is_empty():                                   # a friend pressed it flat under the hand meanwhile
+		_high = h.aim.origin.y - 0.02
+		_high_v = 0.0
+		_go(SINK)
+		return _sink(dt, h)
 	h.mood = "steady"
 	h.push = 0.0
 	_by = clampf((_peak - _want.dot(_way)) * GAIN, 0.0, _d.fold_most())
