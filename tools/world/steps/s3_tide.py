@@ -112,16 +112,27 @@ def floor(height, land, n):
 def grow(a, k=2): return np.repeat(np.repeat(a, k, 0), k, 1)
 
 
+def threads(k):
+    """How many threads the algebra below scipy may use. -> as many as before. The pieces here are small: with more than one they only wait for each other, minutes long when the machine is busy."""
+    import ctypes, glob, os, scipy
+    was = k
+    for f in glob.glob(os.path.dirname(scipy.__file__) + '.libs/*openblas*'):
+        try: q = ctypes.CDLL(f); was = q.scipy_openblas_get_num_threads(); q.scipy_openblas_set_num_threads(k)
+        except (OSError, AttributeError): pass
+    return was
+
+
 def tides(height, land, rounds=5, tell=None):
     """-> range at spring tide on grid f (rows from the north), {wave: size in m} on the same grid."""
     from scipy.ndimage import distance_transform_edt, map_coordinates
     from concurrent.futures import ThreadPoolExecutor
-    n = height.shape[0] // 4; c = Sheet(*floor(height, land, n), n)
+    n = height.shape[0] // 4; was = threads(1); c = Sheet(*floor(height, land, n), n)
     for k in range(rounds):
         E, U, V = c.wave('M2'); c.rub(U, V, 1. if k < 1 else .6)
         if tell: tell(k, 'M2 mean', np.sqrt((np.abs(E[c.wet]) ** 2).mean()), 'largest', np.abs(E).max())
     F = Sheet(*floor(height, land, 2 * n), 2 * n); F.bu, F.bv = grow(c.bu * c.Hu) / np.maximum(F.Hu, 1), grow(c.bv * c.Hv) / np.maximum(F.Hv, 1); E, U, V = F.wave('M2'); F.rub(U, V, .8)
     with ThreadPoolExecutor(4) as ex: amp = dict(zip(WAVES, ex.map(lambda k: np.abs(F.wave(k)[0]), WAVES)))
+    threads(was)
     p = 64; i = distance_transform_edt(~np.pad(F.wet, ((0, 0), (p, p)), mode='wrap'), return_distances=False, return_indices=True); H_ = height.shape[0]
     Y, X = np.meshgrid(np.clip((np.arange(H_) + .5) / 2 - .5, 0, 2 * n - 1), (np.arange(2 * H_) + .5) / 2 - .5 + p, indexing='ij')
     out = {k: map_coordinates(np.pad(v, ((0, 0), (p, p)), mode='wrap')[tuple(i)], [Y, X], order=1)[::-1] for k, v in amp.items()}
