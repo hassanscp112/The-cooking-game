@@ -142,6 +142,11 @@ func _wiped(p: Item) -> void:
 ## Whatever is laid on a flatbread on a plate: the bread stays under it
 func _on_bread() -> void:
 	var p := k.thing(Plates.FIRST + Plates.MANY - 2)
+	for o: Item in k.items.duplicate():                      # what the parts before have left on that place would push the plate about
+		if is_instance_valid(o) and o != p and not o.shelved and o.holders.is_empty() and Vector2(o.global_position.x + 0.3, o.global_position.z - 0.24).length() < 0.32 and o.global_position.y > 0.9:
+			print("   lay there: ", o.kind, " ", o.global_position.snappedf(0.01))
+			k.vanish(o, false)
+	await wait(0.2)
 	for kind: String in ["meat", "lamb", "lamb_shank", "tomahawk", "goat_shoulder", "chicken_leg", "marinated_beef"]:
 		put(p, Vector3(-0.3, Kitchen.TOP + 0.004, 0.24))
 		var b := k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0, 3, 0)))
