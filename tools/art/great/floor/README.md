@@ -17,7 +17,7 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 4. Moss sits where leaves slide off: roots, logs, stones, the north foot. Camp: green stain painted on the ground.
 5. Growth stands in bunches with gaps between. Camp: single plants at even distance.
 6. Roots go in and out of the ground. Camp: they end.
-7. Sun comes in many small torn spots, in shade that is full of light. Measured, middle = 1: darkest tenth .4 to .6, sunniest tenth 2.5 to 3.2; here .3 to .4 and 3.3 to 3.9.
+7. Sun comes in many small torn spots, in shade that is full of light. Measured, middle = 1: darkest tenth .4 to .6, sunniest tenth 2.5 to 3.2; the first version had .3 to .4 and 3.3 to 3.9.
 8. Old things: a fallen trunk with young trees on it, the pit it left, leaves that were eaten. Camp: a log, new.
 9. One sees far between straight trunks until haze takes them. Camp: fog after 20 m.
 10. Water shows its stones, and cuts one bank while it lays gravel on the other. Camp: a flat pale band.
@@ -30,8 +30,17 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - A shell of moss hides single corners by staying at height 0, never by throwing them away (they pull curtains).
 - Unshaded materials write picture values in Compatibility: put light through `shown()`.
 
+- Load: REACH in floor.gd says up to where each shape of a thing stands (`name`, `name~1`, `name~2`); they change dot by dot, so no step shows. Crowds lie in squares of 8 m. Only the plain shape throws shade, and only up to 32 m.
+- Water: `over` (ground minus water level) decides what is wet, never the height alone, because the water slopes.
+- The ink line on a crest is lifted by noise and gets paler with the haze, or it looks like cut paper.
+- Trees far out: old ones apart, some of middle age between, the young in groups of one age; one real gap (GAP in land.py). Boughs are laid out of the grown beech's own sprays; leaves in even rows left and right look like fir.
+
+## Measured
+Triangles in the view plus shade at 640 x 360 (without a graphics card, so no frame rate): up to 1.23 + 0.30 million, most views 1.1 to 1.4 together, 300 to 800 draws. First version: about 3 + 4 million.
+In the walk, P stands at four places in two pictures sizes and writes `speed.txt` beside the program: pictures a second, the slowest in a hundred, the graphics card's own time, triangles.
+
 ## Not good yet
-- No frame rate measured. About 3 million triangles in a view and 4 more for shade: the far trunks need a plain shape, the stones are too fine.
-- Trees round about, the oak and all low boughs are stand-ins. Toadstools grow only on the log. The crown throws no shade of its own, the roof is a picture.
+- Never run on a graphics card or on real Windows. 800 draws are many; squares of 12 m for the small things would be the next step.
+- Trees round about and the oak are stand-ins. Toadstools grow only on the log. The crown throws no shade of its own, the roof is a picture.
 - Rain has no sound, there is no CC0 recording of it in the project yet. Loose leaves give way, the painted ones under them don't, and nothing stays pressed.
-- floor.bin (41 MB) is made by land.py; commit it rarely. The bend of the round world is not in these shaders.
+- floor.bin (38 MB) is made by land.py; commit it rarely. The bend of the round world is not in these shaders.

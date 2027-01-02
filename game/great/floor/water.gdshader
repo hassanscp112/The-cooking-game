@@ -69,12 +69,12 @@ void fragment() {
 	float gate = sun_through(at);
 	float net = pow(1.0 - min(abs(fold(p * 0.34 + vec2(t * 0.02, 0.0), seen).r + fold(p.yx * 0.29 - vec2(0.0, t * 0.023), seen).g) * 2.6, 1.0), 4.0);
 	bed *= 1.0 + net * gate * 0.8 * smoothstep(0.02, 0.10, deep) * exp(-deep * 1.6) * min(wood_sun.g, 1.0);
-	vec3 murk = shown(vec3(0.020, 0.026, 0.012) * (wood_up * 0.8 * open + wood_sun * 0.10 * gate));
-	bed = mix(murk, bed * exp(-thick * vec3(0.20, 0.19, 0.46)), exp(-thick * 0.34));
+	vec3 murk = shown(vec3(0.022, 0.023, 0.014) * (wood_up * 0.8 * open + wood_sun * 0.10 * gate));
+	bed = mix(murk, bed * exp(-thick * vec3(0.19, 0.21, 0.36)), exp(-thick * 0.24));
 	// what it mirrors: the far bank and the crowns, and the sky only where the roof is open above it
 	vec3 way = reflect(-see, face);
 	way.y = abs(way.y) + 0.02;
-	vec3 crowns = wood_up * vec3(0.095, 0.135, 0.050) + wood_sun * vec3(0.016, 0.020, 0.004);
+	vec3 crowns = wood_up * vec3(0.090, 0.110, 0.062) + wood_sun * vec3(0.016, 0.020, 0.004);
 	vec3 gap = wood_up * vec3(0.42, 0.50, 0.50);
 	float torn = smoothstep(0.35, 0.65, textureLod(gaps, (at.xz + way.xz / way.y * 9.0) / 15.0, 1.5).g + (open - 0.5) * 0.5);
 	vec3 mirrored = shown(mix(mix(crowns, wood_air, 0.45 * smoothstep(0.30, 0.02, way.y)), gap, torn * smoothstep(0.25, 0.8, way.y)));

@@ -24,7 +24,15 @@ void fragment() {
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= w.x + w.y + w.z;
 	vec4 m = texture(coat, here.zy / 1.5) * w.x + texture(coat, here.xz / 1.5 + 0.3) * w.y + texture(coat, here.xy / 1.5 + 0.6) * w.z;
-	float grows = smoothstep(0.42, 0.62, c.a + (m.a - 0.5) * 0.7 + 0.15 * n.y);
+	// north is where the sun never comes: algae colour that side, moss climbs it (as in great/trees/wood.gdshader)
+	vec3 wn = normalize(MODEL_NORMAL_MATRIX * n);
+	float north = 0.5 - 0.5 * wn.z / max(length(wn.xz), 0.25);
+	float rag = (c.a - 0.5) * 2.4;
+	float moss = smoothstep(-0.16, 0.20, -0.42 + 1.50 * pow(north, 1.2) + rag - here.y);
+	moss = max(moss, smoothstep(0.55, 0.95, rag * 1.3 + 0.5 * north) * smoothstep(3.6, 0.9, here.y) * smoothstep(0.25, 0.7, north) * 0.9);
+	float film = clamp(north * 1.05 - 0.42 + rag * 0.75, 0.0, 1.0) * mix(0.75, 0.35, smoothstep(2.0, 14.0, here.y));
+	c.rgb = mix(c.rgb, vec3(0.085, 0.108, 0.040) * (0.35 + 3.6 * c.g), film * 0.62);
+	float grows = smoothstep(0.42, 0.62, moss + (m.a - 0.5) * 0.7 + 0.15 * n.y);
 	n = normalize(n + (cross(round_, n) * k.y - round_ * k.x) * (1.0 - grows) * 0.6);
 	vec3 col = mix(wetted(c.rgb, 0.8), m.rgb * mix(vec3(1.0, 0.98, 0.88), vec3(1.0, 1.15, 0.72), wood_wet.x), grows);
 	float h = at.y - MODEL_MATRIX[3].y;

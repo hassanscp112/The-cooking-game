@@ -23,7 +23,7 @@ void fragment() {
 	if (c.a * (1.0 + max(log2(max(wide.x, wide.y)), 0.0) * 0.07) < 0.45) {
 		discard;
 	}
-	vec3 col = c.rgb * vec3(0.76, 0.74, 0.80) * (0.84 + 0.32 * fract(luck * 7.3));
+	vec3 col = c.rgb * vec3(0.66, 0.69, 0.79) * (0.84 + 0.32 * fract(luck * 7.3));
 	vec3 n = normalize(face);
 	float see = clamp(dot(normalize(at - CAMERA_POSITION_WORLD), wood_sun_to), 0.0, 1.0);
 	ALBEDO = col;

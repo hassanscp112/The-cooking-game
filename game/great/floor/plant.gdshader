@@ -88,7 +88,7 @@ void fragment() {
 	}
 	col *= own.x;
 	if (roof > 0.5) {
-		col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.78) * vec3(1.02, 0.94, 0.95);
+		col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.66) * vec3(1.0, 0.92, 0.97);
 	}
 	col = wetted(col, gives > 1.5 ? 0.9 : 0.25);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
@@ -102,7 +102,7 @@ void fragment() {
 	ALBEDO = col;
 	EMISSION = col * (0.35 + 0.65 * free) * from_sky(normalize(face + vec3(0.0, 0.8, 0.0)), min(open + 0.12, 1.0));
 	if (roof > 0.5) {
-		EMISSION += col * vec3(0.86, 0.90, 0.46) * wood_up * 0.34 * max(-face.y * 0.5 + 0.5, 0.0);      // the sky behind shines through
+		EMISSION += col * vec3(0.84, 0.86, 0.56) * wood_up * 0.30 * max(-face.y * 0.5 + 0.5, 0.0);      // the sky behind shines through
 	}
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

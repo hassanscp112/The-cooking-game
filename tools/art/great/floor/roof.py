@@ -3,7 +3,7 @@
     python3 roof.py             # some seconds, writes game/assets/great/floor/{gaps,bough,waves}.png
 """
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 import tiles as T
 
@@ -35,40 +35,50 @@ def gaps():
 
 
 def bough():
-    """four boughs' ends seen from above, 2 x 2, each with its leaves left and right of every twig"""
-    L = [(c, m) for c, m in T.cut("scans/leaves_beech")]
-    S = 512
+    """four boughs seen from above, 2 x 2, laid out of the grown beech's own sprays (great/trees/beech_leaves.png): a crooked limb, side twigs of uneven length, holes between"""
+    L = np.asarray(Image.open(T.OUT + "/../trees/beech_leaves.png").convert("RGBA"))
+    n = L.shape[0] // 2
+    L = [Image.fromarray(L[a * n:a * n + n, b * n:b * n + n]) for a in (0, 1) for b in (0, 1)]
+    S, B = 512, 1024
     im = np.zeros((2 * S, 2 * S, 4), np.float32)
     for k in range(4):
-        r = np.random.default_rng(k)
-        o = np.zeros((S, S, 4), np.float32)
-        for t in range(19):
-            s = .05 + .92 * t / 18
-            e = -1 if t % 2 else 1
-            y, x = S * (.99 - .93 * s), S / 2 + 12 * np.sin(s * 5 + k)
-            l = S * .46 * np.sin(np.clip(.25 + s * .72, 0, 1) * np.pi) ** .7 * r.uniform(.75, 1.05)
-            a = np.deg2rad(r.uniform(38, 62)) * e
-            for j in range(int(l / 11) + 1):
-                u = j * 11 + 5
-                g = -1 if j % 2 else 1
-                leaf(o, L[r.integers(len(L))], x + np.sin(a) * u, y - np.cos(a) * u, np.rad2deg(-a) - g * 48, r.uniform(21, 32), r)
+        r = np.random.default_rng(60 + k)
+        o = Image.new("RGBA", (B, B), (0, 0, 0, 0))
+        pen = ImageDraw.Draw(o)
+        bow = r.normal() * .10
+        limb = lambda s: np.array([.5 + bow * np.sin(s * 2.6) + .02 * np.sin(s * 9 + k), 1 - .74 * s])
+        todo = []
+        for a, b in zip(np.linspace(0, .94, 20), np.linspace(.07, 1, 20)):
+            pen.line([tuple(limb(a) * B), tuple(limb(b) * B)], fill=(84, 68, 50, 255), width=int(13 - 9 * a))
+        e = 1 if k % 2 else -1
+        for s in np.cumsum(r.uniform(.10, .21, 7)) + .05:
+            if s > .97:
+                break
+            e = -e if r.random() < .8 else e
+            turn = e * r.uniform(38, 72)
+            long = r.uniform(.05, .22) * (1.15 - .6 * abs(s - .45))
+            q = limb(s) + long * np.array([np.sin(np.radians(turn)), -np.cos(np.radians(turn))])
+            pen.line([tuple(limb(s) * B), tuple(q * B)], fill=(84, 68, 50, 255), width=5)
+            todo.append((q, turn + r.normal() * 12, r.uniform(.24, .36)))
+            if long > .13:
+                todo.append(((q + limb(s)) / 2, turn - e * r.uniform(35, 60), r.uniform(.18, .26)))
+        todo.append((limb(1.), np.degrees(-bow) + r.normal() * 10, .30))
+        for g in r.permutation(len(todo)):
+            (x, y), turn, w = todo[g]
+            w = int(w * B)
+            a = np.asarray(L[r.integers(4)].resize((w, w), Image.LANCZOS), float)
+            a = Image.fromarray(np.dstack([(a[..., :3] * r.uniform(.72, 1.1)).clip(0, 255), a[..., 3]]).astype("u1"))
+            pad = Image.new("RGBA", (2 * w, 2 * w), (0, 0, 0, 0))
+            pad.paste(a, (w // 2, 0))                         # its stalk in the middle, so it turns about that
+            pad = pad.rotate(-turn, Image.BICUBIC)
+            all_ = Image.new("RGBA", (B, B), (0, 0, 0, 0))
+            all_.paste(pad, (int(x * B) - w, int(y * B) - w))
+            o.alpha_composite(all_)
+        o = np.asarray(o.resize((S, S), Image.LANCZOS), np.float32) / 255
+        o = o.copy(); o[:2] = o[:, :2] = o[:, -2:] = 0
         im[k // 2 * S:k // 2 * S + S, k % 2 * S:k % 2 * S + S] = o
     T.bleed(im)
     T.save("bough", im[..., :3], im[..., 3])
-
-
-def leaf(o, l, x, y, turn, px, r):
-    c, m = T.turned((l[0], l[1], 0), turn, px)
-    g = (c @ T.GREY)[..., None]
-    c = np.array([.23, .30, .085]) * (g / max(.05, (g * m[..., None]).sum() / m.sum())) ** 1.4 * r.uniform(.7, 1.15)
-    h, w = m.shape
-    a = np.deg2rad(turn)
-    y0, x0 = int(y - h / 2 - np.cos(a) * px * .45), int(x - w / 2 - np.sin(a) * px * .45)
-    if y0 < 2 or x0 < 2 or y0 + h > o.shape[0] - 2 or x0 + w > o.shape[1] - 2:
-        return
-    s = np.s_[y0:y0 + h, x0:x0 + w]
-    k = (m > .5)[..., None]
-    o[s] = np.where(k, np.dstack([c, m]), o[s] * [.9, .9, .9, 1])
 
 
 def waves():

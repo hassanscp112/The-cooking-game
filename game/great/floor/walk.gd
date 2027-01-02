@@ -162,13 +162,13 @@ func measure(seconds := 4.0, to := "") -> void:
 			feet_y = _floor(at)
 			wood.hour = p[4]
 			wood.show_hour()
-			for i in 12:                                          # the first pictures of a new place don't count
+			for i in (12 if seconds > 0.0 else 2):                                          # the first pictures of a new place don't count
 				await get_tree().process_frame
 			var all := PackedFloat32Array()
 			var card := 0.0
 			var last := Time.get_ticks_usec()
 			var end := last + int(seconds * 1e6)
-			while last < end or all.size() < 3:
+			while last < end or all.size() < 2:
 				await get_tree().process_frame
 				var now := Time.get_ticks_usec()
 				all.append((now - last) / 1000.0)
@@ -296,7 +296,7 @@ func _check(out: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	_shot(out, "walk_2")
-	await measure(0.1, out.path_join("speed.txt"))
+	await measure(0.0, out.path_join("speed.txt"))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_shot(out, "walk_3")

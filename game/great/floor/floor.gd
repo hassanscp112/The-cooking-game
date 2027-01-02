@@ -5,8 +5,8 @@ extends Node3D
 
 const AT := "res://assets/great/floor/"
 ## up to how many metres each shape of a thing stands there: the full one, a plainer one, the plainest. They change dot by dot.
-const REACH := {fern = [7.5, 30.0], sapling = [9.0, 30.0], sedge = [7.0, 26.0], sorrel = [4.5, 15.0], grass = [5.0, 20.0], toad = [12.0], twig = [15.0], leaf = [4.5, 17.0], shelf = [25.0], spray = [40.0], trunk = [18.0, 45.0, 140.0], bough = [26.0, 110.0], pebble = [16.0]}
-const SHADES := {fern = 18.0, sapling = 18.0, trunk = 45.0}      # these throw the shade of their plainer shape, up to here
+const REACH := {fern = [7.5, 30.0], sapling = [9.0, 30.0], sedge = [7.0, 26.0], sorrel = [4.5, 15.0], grass = [5.0, 20.0], toad = [12.0], twig = [15.0], leaf = [4.5, 17.0], shelf = [25.0], spray = [40.0], trunk = [18.0, 45.0, 140.0], bough = [18.0, 110.0], pebble = [16.0]}
+const SHADES := {fern = 18.0, sapling = 18.0, trunk = 32.0}      # these throw the shade of their plainer shape, up to here
 const CHANGE := 1.5                                          # over so many metres one shape turns into the next
 const NORTH := 46.7                                          # degrees: where the land lies in world 8
 const LEANS := 5.0                                           # how high the sun stands over the equator on 10 September
@@ -101,7 +101,7 @@ func _ready() -> void:
 		grass = {plain = 1.0, tint = Color(.50, .60, .25), through = 0.8, ends = Vector2(13, 20)},
 		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6, ends = Vector2(18, 26)},
 		sapling = {paint = leaf, through = 0.9, ends = Vector2(20, 30)},
-		spray = {paint = leaf, through = 0.9, gives = 0.0, ends = Vector2(30, 40), sways = 1.6},
+		spray = {paint = load("res://assets/great/trees/beech_leaves.png"), tint = Color(.80, .82, .90), through = 0.9, gives = 0.0, ends = Vector2(30, 40), sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0, ends = Vector2(10, 17)},
 		twig = {paint = picture("dead"), cut = -1.0, tint = Color(1.25, 1.14, 1.0), through = 0.0, sways = 0.0, gives = 0.0, ends = Vector2(10, 15)},
 		toad = {paint = picture("fungi"), cut = -1.0, through = 0.25, sways = 0.0, gives = 0.0, ends = Vector2(9, 12)},
@@ -200,7 +200,7 @@ func show_hour() -> void:
 ## the first real tree, from great/trees. Its crown throws no shade of its own: that is the picture of the roof's gaps
 func _grown_beech(coat: Texture2D) -> void:
 	const TREE := "res://assets/great/trees/"
-	var all: Node = (load(TREE + "beech.glb") as PackedScene).instantiate()
+	var all: Node = (load(TREE + "beech_0.glb") as PackedScene).instantiate()
 	for part: String in ["wood_fine", "leaves_fine"]:
 		var n := MeshInstance3D.new()
 		n.mesh = (all.find_child(part, true, false) as MeshInstance3D).mesh

@@ -212,7 +212,7 @@ for t in TREES:
 def grown_beech(x, z, t, kind, s):
     """the tree from tools/art/great/trees: it brings its trunk and eight root arms. What its roots do farther out is ours, and where nothing may grow."""
     import trimesh
-    g = trimesh.load(OUT + "/../trees/beech.glb").geometry["wood_fine"]
+    g = trimesh.load(OUT + "/../trees/beech_0.glb").geometry["wood_fine"]
     v, _ = trimesh.sample.sample_surface(g.submesh([np.where(g.triangles_center[:, 1] < 1.0)[0]], append=True), 60000, seed=4)
     y = float(ground(x, z)) - .05
     v = v + [x, y, z]
@@ -572,7 +572,7 @@ def far_trees():
         q_ = np.random.default_rng(k)
         arms = [(a * 2.1 + q_.normal() * .3, .5, .3, .7) for a in range(3)]
         for end, sides, rows in (("", 14, (5, 30, 12)), ("~1", 8, (2, 7, 5)), ("~2", 5, (2, 2, 3))):
-            m = F.trunk(.25, 24., arms, 100 + k, sides=sides, ridges=.0, rows=rows, bow=[.15, .7, .3, 1.1, .5, 1.5][k])
+            m = F.trunk(.25, 24., arms, 100 + k, sides=sides, ridges=.0, rows=rows, bow=[.15, .7, .3, 1.1, .5, 1.5][k], tip=.9)
             m["c"][:, 1] = np.clip(1.0 - m["v"][:, 1] / .7 - .5 * m["n"][:, 2], 0, 1) * .9
             m["c"][:, 0] = np.clip(.55 + .6 * m["v"][:, 1], 0, 1)
             shapes[f"trunk_{k}" + end] = m

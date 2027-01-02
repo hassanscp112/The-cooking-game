@@ -116,7 +116,7 @@ def facing(m):
 
 # ---------------------------------------------------------------- trunks
 
-def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0., rows=(5, 30, 12), bow=.10):
+def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0., rows=(5, 30, 12), bow=.10, tip=0.):
     """a trunk that widens into its roots. arms: [(direction in radians, how far it reaches, how wide, how high it climbs)]"""
     r = rng(seed)
     y = np.r_[np.linspace(-.35, .0, rows[0]), np.geomspace(.03, 2.6, rows[1]), np.linspace(3.2, tall, rows[2])]
@@ -124,6 +124,7 @@ def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0., rows=(5, 30, 1
     Y, A = np.meshgrid(y, a, indexing="ij")
     u = np.maximum(Y, 0)
     R = r0 * (1 - .55 * np.clip(Y / tall, 0, 1) ** 1.1) * (1 + .18 * np.exp(-u / .9)) + .04 * np.exp(-u / .25)
+    R = R * (1 - tip * np.clip(Y / tall / .6 - .667, 0, 1))      # a young top runs out thin
     for (d, reach, wide, high) in arms:
         off = np.angle(np.exp(1j * (A - d)))
         w = wide * (1 + .5 * u / (high + .01))
@@ -426,30 +427,31 @@ def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False):
 
 
 def spray(seed, L=1.5):
-    """a bough's end of a grown beech, for the roof of leaves overhead and boughs that hang into the picture"""
+    """a bough's end of a grown beech that hangs into the picture: a crooked limb, and on it the tree's own sprays (great/trees/beech_leaves.png, 2 x 2) as bent leaves of paper"""
     r = rng(seed)
     out, wood = [], []
-    q = np.linspace(0, 1, 6)
-    main = np.stack([L * q, -.16 * L * q ** 2, .06 * L * np.sin(q * 4)], 1)
-    w = tube(main, np.interp(q, [0, 1], [.011, .002]), 4, cap=False)
-    wood.append(w)
-    for k in range(9):
-        s = .16 + .84 * (k + .5) / 9
-        b = np.array([np.interp(s, q, main[:, j]) for j in range(3)])
-        e = -1 if k % 2 else 1
-        l = L * (.44 - .28 * s) * r.uniform(.8, 1.2)
-        d = unit(np.array([.72, -.10 + r.normal() * .06, e * .8]))
-        line = b + d * l * np.linspace(0, 1, 3)[:, None] - [0, 1, 0] * (.10 * l * np.linspace(0, 1, 3)[:, None] ** 2)
-        wood.append(tube(line, [.004, .0025, .001], 3, cap=False))
-        sd = unit(np.cross(d, [0, 1, 0]))
-        m = max(3, int(l / .055))
-        for j in range(m):
-            u = (j + 1) / m
-            at = line[0] + (line[-1] - line[0]) * u
-            g = -1 if j % 2 else 1
-            o = d if j == m - 1 else d * .6 + sd * g
-            z = .078 * r.uniform(.75, 1.15)
-            out.append(leaf_card(at, o + [0, r.normal() * .15 - .1, 0], [0, 1, 0], z, z * .68, (r.integers(3), r.integers(3)), (3, 3), .1, .1, r.uniform(.7, 1.1), .6, rows=2))
+    q = np.linspace(0, 1, 8)
+    main = np.stack([L * q, .05 * L * np.sin(q * 5 + seed) - .20 * L * q ** 2, .07 * L * np.sin(q * 4 + seed)], 1)
+    wood.append(tube(main, np.interp(q, [0, 1], [.012, .002]), 5, cap=False))
+    e = 1
+    for s in list(np.cumsum(r.uniform(.10, .19, 6)) + .10) + [1.]:
+        b = np.array([np.interp(min(s, 1), q, main[:, j]) for j in range(3)])
+        tip = s >= 1
+        e = -e if r.random() < .85 else e
+        w = r.normal() * .2 if tip else e * r.uniform(.6, 1.2)
+        d = unit(np.array([np.cos(w), r.uniform(-.25, .12), np.sin(w)]))
+        l = 0 if tip else r.uniform(.06, .24)
+        wood.append(tube(b + d * l * np.linspace(0, 1, 3)[:, None], [.005, .003, .002], 3, cap=False))
+        z = r.uniform(.46, .66)
+        sd = unit(np.cross(d, unit(np.array([r.normal() * .22, 1, r.normal() * .22]))))
+        up = np.cross(sd, d)
+        u, v = np.meshgrid(np.linspace(0, 1, 4), np.linspace(-.5, .5, 3), indexing="ij")
+        P = b + d * l + z * (u[..., None] * d + v[..., None] * sd - (r.uniform(.12, .3) * u ** 2 + .35 * v ** 2)[..., None] * up)
+        k = r.integers(4)
+        m = sheet(P, np.stack([(k % 2 + .01 + .98 * (v + .5)) / 2, (k // 2 + .01 + .98 * (1 - u)) / 2], -1))
+        m["c"][:, 0] = r.uniform(.8, 1.0)
+        m["c"][:, 2] = .5 + .5 * u.reshape(-1)
+        out.append(m)
     W = join(wood)
     W["uv"] = W["uv"] * 0 + [.5, .5]
     W["c"][:, 3] = 0
