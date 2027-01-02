@@ -5,7 +5,7 @@ extends Node3D
 const FIRST := 38000             # numbers nobody else gives away
 const SEAT := 0.664              # the pot stands so high on it
 const BENCH_TOP := 0.72
-const PLATE_UP := 0.0130         # one plate in the other stands so much higher
+const PLATE_UP := 0.0086         # one plate in the other stands so much higher
 const PORTION := {plate = 8, turner = 6}                    # so many pieces go on it; in anything else five
 
 var STOVE: Vector2                # beside the table and turned with it: the clay counter grows out of it, see game/stations/
@@ -82,7 +82,7 @@ func _lay() -> void:
 		["filling_bowl", on.call(-0.170, 0.040)],              # behind the board at your right, so the arm that goes for it doesn't stand before the leaf
 		["water_jar", on.call(0.520, 0.280, 60)],
 		["veg_basket", on.call(0.720, 0.010)],
-		["pot_weight", on.call(0.765, -0.295, 30, 0.067)],         # on the wooden plates: it is used before they are
+		["pot_weight", on.call(0.765, -0.295, 30, PLATE_UP * 3.0 + 0.0225)],         # on the wooden plates: it is used before they are
 		["rib_dish", on.call(-0.690, -0.030)],
 		["roll_board", on.call(0.046, -0.275, 180)],
 		["leaf_dish", on.call(0.430, -0.285)],

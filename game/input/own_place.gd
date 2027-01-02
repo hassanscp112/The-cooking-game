@@ -10,6 +10,7 @@ const LEAST := 0.065             # a spoon's place is at least so wide to each s
 const STICKS := 0.03             # and so much more once it is meant: the head moves while one presses
 const FAR_ROUND := 1.4           # radians
 const TIE := 0.012               # when in doubt, its own place
+const WIDE := 0.6                # of its half width: who looks past that means the free table beside it
 
 var f: FlatHands
 var to: Variant = null           # Transform3D: meant right now
@@ -128,7 +129,33 @@ func _points_at(it: Item, at: Transform3D, a: Vector3, n: Vector3, more: float) 
 	var inv := at.affine_inverse()
 	if box.intersects_ray(inv * a, inv.basis * n) == null:
 		return INF
-	return _by(at * _box(it).get_center(), at.origin.y, a, n)
+	var by := _by(at * _box(it).get_center(), at.origin.y, a, n)
+	var stick := _stick(it)
+	if stick:                                                # a ladle leans: the box round it is mostly air
+		var one := at * (stick[0] as Vector3)
+		var two := at * (stick[1] as Vector3)
+		var foot := at.origin.y
+		var past := minf(_past(one, two, a, n), _past(Vector3(one.x, foot, one.z), Vector3(two.x, foot, two.z), a, n))      # one looks at the table under it, too
+		return by if past < maxf(float(stick[2]) + SLACK, LEAST) + more else INF
+	var wide := 0.0
+	for i in 3:
+		if up[i] < 0.7:
+			wide = maxf(wide, _box(it).size[i] * 0.5)
+	return by if by < maxf(wide * WIDE, LEAST) + more else INF
+
+
+## [end, other end, how thick] of what is little more than a long stick, like a ladle, or []
+static func _stick(it: Item) -> Array:
+	for s: Dictionary in it.card.get("solid", []):
+		if s.has("bar") and (s.bar as Vector3).distance_to(s.to) > 0.3 and not it.card.solid[0].has("tray"):
+			return [(s.bar as Vector3).lerp(s.to, -0.1), s.to, s.r]
+	return []
+
+
+## from the look to the line between these two
+static func _past(from: Vector3, end: Vector3, a: Vector3, n: Vector3) -> float:
+	var l := Geometry3D.get_closest_points_between_segments(a, a + n * 3.0, from, end)
+	return l[0].distance_to(l[1])
 
 
 ## from the look to the upright line through this middle, sideways
@@ -162,7 +189,7 @@ func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 		return false
 	if on == it:                                             # a sack that would be emptied there. Dough is pulled and rolled over its own place as anywhere, a saw waits at the very trunk it cuts
 		return not (it is Food or it is Dough or it is NoodleBundle or it is WoodTool)
-	if on and own.home and on.is_vessel() and it.kind == "ladle" and Vector2(own.at.origin.x - on.global_position.x, own.at.origin.z - on.global_position.z).length() < on.round_part():
+	if on and own.home and on.is_vessel() and it.kind == "ladle" and Vector2(own.at.origin.x - on.global_position.x, own.at.origin.z - on.global_position.z).length() < on.round_part() + 0.04:
 		return false                                         # a ladle that belongs into this very pot: held in there it stirs, and a click leaves it there anyway
 	if on == null or f._job and not own.home:                # you have just laid the rolling pin down on the dough: taken up again it is for rolling
 		return own.home and not it is Food
@@ -171,7 +198,11 @@ func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 	if f.job == "pour" and it.kind.ends_with("_sack") and on.kind.ends_with("_sack"):      # nobody means to mix two sacks that stand side by side
 		return true
 	var p := on.global_transform * _box(on).get_center()
-	return d < _by(p, on.global_position.y, a, n) + TIE
+	var by := _by(p, on.global_position.y, a, n)
+	var stick := _stick(on)
+	if stick:                                                # one takes a ladle by its end, far from its middle
+		by = minf(by, _past(on.global_transform * (stick[0] as Vector3), on.global_transform * (stick[1] as Vector3), a, n))
+	return d < by + (-TIE if f.by_finger else TIE)           # a finger taps what it sees through the empty place
 
 
 ## Nothing has come to stand there since. What touched it there before may do so again
