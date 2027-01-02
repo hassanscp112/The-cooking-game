@@ -13,11 +13,14 @@ mixture of soils within 100 km the same as in nature .52 | .47 (best .77 | .83);
 Still wrong: black earth of Ukraine and Russia is 20 % of the ground instead of 50 (the rest there is mostly its sisters, prairie and chestnut earth); the black clay of Sudan is missing (the Nile once flooded that plain); pale forest loam of
 Russia comes out as brown clay earth; too much frozen ground in Siberia, where the rivers' step lays too much ancient ice."""
 import os, sys, time, zlib
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 import numpy as np, numba as nb
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from scipy.special import ndtr
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from world import *
+from ground_flow import noise_at
 try: from .s7_ground import grounds; from .s7_kinds import *; from .s6_coast import FORMS
 except ImportError: from s7_ground import grounds; from s7_kinds import *; from s6_coast import FORMS
 
@@ -25,6 +28,8 @@ PATCH = 50.        # km: how wide the patches are
 PATCHY = .6        # 0: the likeliest soil everywhere, in wide even belts; 1: every soil exactly as often as its chance says
 LISTEN = .5        # how much a spot listens to the ground 20 km around it (water, dust and mud move)
 ICE = 20.          # m of ice on the ground that leave no soil to speak of
+CELL_ = 146.       # m of the game that a cell of the world is wide (ground.CELL)
+WAVER = .9         # of a cell of the world: how far the borders of rock and soil waver on fine ground
 md = ('nearest', 'wrap')
 
 
@@ -90,22 +95,48 @@ def run(w, log=print):
     log(f'soil: {len(row)} squares of land, {(n[1:30] > 0).sum()} kinds, commonest ' + ', '.join(f'{SOILS[k][1]} {100 * n[k] / n[1:30].sum():.0f} %' for k in np.argsort(-n[:30])[:5] if k) + f', {time.time() - t:.0f} s')
 
 
-def soil_on(w, row, col, ground, patch=None, floor=None):
+def soil_on(w, row, col, ground, patch=None, floor=None, at=None, rock=None):
     """Which soil lies where on one fine piece of ground (codes, same shape as ground.z): the laws of the whole world again, with the sun, the water and the steepness of every spot.
-    row, col: the square of the world it lies in. ground: s7_slopes.Ground. patch: the soil the world's map has there; it is favoured. floor: 0 to 1, flat ground that a river has laid, where the maker of the ground knows it; else it is guessed.
-    How often a soil is found on the whole Earth says nothing about the foot of one slope, so the soils that belong to a place in a valley come by what defines them (ISRIC, World Reference Base): thin stony soil where rock lies within 25 cm, river earth where floods still reach, wet grey earth or peat where the ground water stands within half a metre. Not measured against real soil maps of single slopes."""
-    X, r, c = _known(w); i = int(np.argmin((r - row) ** 2 + (c - col) ** 2)); n = ground.z.size; x = {k: np.full(n, v[i], v.dtype) for k, v in X.items()}; flat = lambda a: np.asarray(a, 'f4').ravel()
-    sun = np.mean([ground.share(m) for m in range(12)], 0) if row is not None else 1; damp = flat(np.mean([ground.damp(m) for m in range(12)], 0)); steep = flat(ground.slope); above = flat(ground.above)
-    warm = flat(np.mean([ground.warm(m) for m in range(12)], 0)); warm -= np.median(warm); x['mean'] += warm; x['cold'] += warm; x['hot'] += warm; x['frost'] = np.clip(x['frost'] - .02 * warm, 0, 1); x['moist'] = x['moist'] * np.clip(1.5 - .5 * flat(sun), .6, 1.4)
-    x['relief'] = np.maximum(8 * np.exp(steep / 6.5), 5); x['age'] = np.minimum(x['age'], np.log10(np.clip(flat(ground.deep) / (.01 + 2e-3 * steep) * 1000, 1e3, 1e6)))      # steep ground counts as mountain, level ground as plain
-    wet = np.clip((damp - .8) / .15, 0, 1); x['low'] = np.where(wet > 0, 60 * wet, np.where(above > 8, -40., 0.)); x['form'] = np.where(wet > .9, 7, np.where(np.isin(x['form'], (5, 6, 7)), 1, x['form'])); x['flood'] = np.exp(-above / 1.5) * (flat(ground.flow) > 0) * np.clip(x['ln_flow'] + 1, 0, 1)
-    L = wishes(features(x, FORMS), rock=x['rock']); L[:, [CODE['LP'], CODE['RG']]] += np.clip((steep - 30) / 5, 0, 4)[:, None]
-    if patch in FOOD: L[:, patch] += 1.
-    best = L.max(1); level = flat(ground.slope) < .08; near = flat(ground.water); runs = near < 300; give = lambda code, much: np.maximum(L[:, code], best + np.clip(much, -3, 3))
-    flood = np.where(level & runs, (1.8 - above) / .5, -3) if floor is None else (flat(floor) - .5) / .15
-    stands = np.where(level, np.minimum((damp - .95) / .015, (1.5 - above) / .4), -3); boggy = L[:, CODE['HS']] > L[:, CODE['GL']]
-    L[:, CODE['LP']] = give(CODE['LP'], np.where(x['rock'] == 8, -3, (.25 - flat(ground.deep)) / .05)); L[:, CODE['FL']] = give(CODE['FL'], flood); wet = np.where(boggy, CODE['HS'], CODE['GL']); L[np.arange(n), wet] = np.maximum(L[np.arange(n), wet], best + np.clip(stands, -3, 3) + .5)
-    out = L.argmax(1).astype('u1').reshape(ground.z.shape); out[ground.is_water] = CODE['WR']; return out
+    row, col: the square of the world it lies in. ground: s7_slopes.Ground. patch: the soil the world's map has there; it is favoured. floor: 0 to 1, flat ground that a river has laid, where the maker of the ground knows it (nan where not); else it is guessed.
+    at: (rows, columns), tables as big as z, where in the world every spot lies (with parts of cells). Then row, col and patch aren't needed: every spot gets the numbers and the soil map of its own place, so the soils change as softly as the world does and pieces of ground fit together. rock: codes of the rock below, as big as z, if the ground has its own (0 where not).
+    How often a soil is found on the whole Earth says nothing about the foot of one slope, so the soils that belong to a place in a valley come by what defines them (ISRIC, World Reference Base): thin stony soil where rock lies within 25 cm, river earth where floods still reach, wet grey earth or peat where the ground water stands within half a metre. Nothing else is tuned here."""
+    yes = lambda a: np.asarray(np.broadcast_to(a, ground.z.shape), 'f4'); mean = lambda f: yes(sum(ex.map(f, range(12))) / 12); ex = ThreadPoolExecutor(os.cpu_count())
+    warm = mean(ground.warm) - yes(np.mean(ground.T, 0)); tables = dict(sun=mean(ground.share), damp=mean(ground.damp), steep=ground.slope, above=ground.above, warm=warm - np.median(warm), deep=ground.deep, flow=ground.flow, water=ground.water); out = np.empty(ground.z.shape, 'u1')
+    if at is None: X, r, c = _known(w); i = int(np.argmin((r - row) ** 2 + (c - col) ** 2)); know = lambda s: ({k: np.full(ground.z[s].size, v[i], v.dtype) for k, v in X.items()}, None)
+    else: know = _place(w, *at)
+    def strip(a):                                             # strip by strip, for the memory
+        s = np.s_[a:a + 200]; x, here = know(s); g = {k: v[s].ravel() for k, v in tables.items()}; damp, steep, above, warm = g['damp'], g['steep'], g['above'], g['warm']; n = damp.size
+        if rock is not None: q = np.asarray(rock)[s].ravel().astype(int); x['rock'] = np.where(q > 0, q, x['rock']); x['basalt'] = np.isin(x['rock'], (6, 7)).astype('f4')
+        x['mean'] += warm; x['cold'] += warm; x['hot'] += warm; x['frost'] = np.clip(x['frost'] - .02 * warm, 0, 1); x['moist'] = x['moist'] * np.clip(1.5 - .5 * g['sun'], .6, 1.4)
+        x['relief'] = np.maximum(8 * np.exp(steep / 6.5), 5); x['age'] = np.minimum(x['age'], np.log10(np.clip(g['deep'] / (.01 + 2e-3 * steep) * 1000, 1e3, 1e6)))      # steep ground counts as mountain, level ground as plain
+        wet = np.clip((damp - .8) / .15, 0, 1); x['low'] = np.where(wet > 0, 60 * wet, np.where(above > 8, -40., 0.)); x['form'] = np.where(wet > .9, 7, np.where(np.isin(x['form'], (5, 6, 7)), 1, x['form'])); x['flood'] = np.exp(-above / 1.5) * (g['flow'] > 0) * np.clip(x['ln_flow'] + 1, 0, 1)
+        L = wishes(features(x, FORMS), rock=x['rock']); L[:, [CODE['LP'], CODE['RG']]] += np.clip((steep - 30) / 5, 0, 4)[:, None]
+        if here is not None:
+            for k, much in here.items(): L[:, k] += much
+        elif patch in FOOD: L[:, patch] += 1.
+        best = L.max(1); level = steep < .08; runs = g['water'] < 300; give = lambda code, much: np.maximum(L[:, code], best + np.clip(much, -3, 3)); flood = np.where(level & runs, (1.8 - above) / .5, -3)
+        if floor is not None: f = np.asarray(floor)[s].ravel(); flood = np.where(np.isfinite(f), (f - .5) / .15, flood)
+        stands = np.where(level, np.minimum((damp - .95) / .015, (1.5 - above) / .4), -3); boggy = L[:, CODE['HS']] > L[:, CODE['GL']]
+        L[:, CODE['LP']] = give(CODE['LP'], np.where(x['rock'] == 8, -3, (.25 - g['deep']) / .05)); L[:, CODE['FL']] = give(CODE['FL'], flood); wet = np.where(boggy, CODE['HS'], CODE['GL']); L[np.arange(n), wet] = np.maximum(L[np.arange(n), wet], best + np.clip(stands, -3, 3) + .5)
+        out[s] = L.argmax(1).reshape(out[s].shape)
+    list(ex.map(strip, range(0, len(out), 200))); ex.shutdown()
+    out[ground.is_water] = CODE['WR']; return out
+
+
+def _place(w, rows, cols):
+    """The world's numbers between its cells. Numbers run on softly; what has a name (rock, shape of the land, soil of the map) changes along a wavering line."""
+    X, r, c = _known(w); i, j = int(np.floor(rows.min())) - 4, int(np.floor(cols.min())) - 4; n, m = int(np.ceil(rows.max())) + 5 - i, int(np.ceil(cols.max())) + 5 - j; q = (c - j) % W; on = (r >= i) & (r < i + n) & (q < m)
+    if not on.any(): on = np.zeros(len(r), bool); on[np.argmin((r - rows.mean()) ** 2 + (c - cols.mean()) ** 2)] = True
+    which = np.full((n, m), -1); which[np.clip(r[on] - i, 0, n - 1), np.clip(q[on], 0, m - 1)] = np.flatnonzero(on); near = distance_transform_edt(which < 0, return_distances=False, return_indices=True); which = which[tuple(near)]      # the sea takes the numbers of the nearest land
+    few = {k: v[which].astype('f4') for k, v in X.items() if k not in ('rock', 'form')}; soil = np.asarray(w.get('soil'))[r[which], c[which]] if w.has('soil') else np.zeros((n, m), int); patch = {k: (soil == k).astype('f4') for k in np.unique(soil) if k in FOOD}
+    alone = Lock()
+    def know(s):
+        y, x = rows[s] - i, cols[s] - j; soft = lambda a, y, x: map_coordinates(a, [y, x], order=3, prefilter=False, mode='nearest').ravel().astype('f4'); out = {k: soft(v, y, x) for k, v in few.items()}
+        place = lambda long, k: noise_at((cols[s].ravel() * CELL_).astype('f8'), (rows[s].ravel() * CELL_).astype('f8'), long, 900 + k, 5).reshape(y.shape)
+        with alone: y, x = y + WAVER * place(500., 1), x + WAVER * place(500., 2)                 # numba may not be started from two threads at once
+        cell = tuple(np.clip(np.round(a).astype(int), 0, b - 1).ravel() for a, b in ((y, n), (x, m)))
+        out['rock'], out['form'] = (X[k][which[cell]] for k in ('rock', 'form')); return out, {k: soft(v, y, x) for k, v in patch.items()}
+    return know
 
 
 _last = {}
