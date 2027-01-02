@@ -1169,15 +1169,20 @@ func fire_under(v: Item) -> float:
 
 ## the bigger vessel this one stands in, if it does
 func stands_in(v: Item) -> Item:
-	var h := Hollow.of(v)
 	for w in _vessels:
-		if w == v or not is_instance_valid(w) or w.card.has("dips") or w.has_meta("shut"):      # the small teapot closes the kettle, it isn't in it
-			continue
-		var up := v.global_position.y - w.global_position.y
-		var g := Hollow.of(w)
-		if up > 0.004 and up < g.brim.y and h and g.brim.x > h.brim.x and Vector2(v.global_position.x - w.global_position.x, v.global_position.z - w.global_position.z).length() < g.brim.x - h.brim.x * 0.4:
+		if is_instance_valid(w) and w != v and _stands_within(v, w):
 			return w
 	return null
+
+
+## Asked for every pot and everything beside it in every picture, so what is far apart is told apart first
+static func _stands_within(v: Item, w: Item) -> bool:
+	var to := v.global_position - w.global_position
+	if to.y <= 0.004 or to.y > 0.6 or absf(to.x) > 0.5 or absf(to.z) > 0.5 or w.card.has("dips"):
+		return false
+	var h := Hollow.of(v)
+	var g := Hollow.of(w)
+	return h != null and g != null and to.y < g.brim.y and g.brim.x > h.brim.x and Vector2(to.x, to.z).length() < g.brim.x - h.brim.x * 0.4
 
 
 ## how hard it boils, 0..1: hot enough, and fire under it
@@ -1979,7 +1984,10 @@ func _who_swims() -> void:
 			for kz in range(from.y, to.y + 1):
 				if loose.has(Vector2i(kx, kz)):
 					near.append_array(loose[Vector2i(kx, kz)])
-		var bowls: Array = _vessels.filter(func(w: Variant) -> bool: return is_instance_valid(w) and w != v and w.holders.is_empty() and stands_in(w) == v) if near and not dry else []
+		var bowls: Array[Item] = []                          # that stand in this pot
+		for w in _vessels if near and not dry else []:
+			if is_instance_valid(w) and w != v and w.holders.is_empty() and _stands_within(w, v):
+				bowls.append(w)
 		for o in near:
 			var p := o.global_position
 			if bowls.any(func(w: Item) -> bool: return kitchen._lies_in(w, o)):      # it lies in a bowl that stands in this pot
