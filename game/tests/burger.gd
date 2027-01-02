@@ -13,6 +13,7 @@ var good := 0
 
 func _enter_tree() -> void:
 	OnTable.before()                                         # these checks were written for the cart's table as it was
+	Places.other.bowl_4 = Vector3(0.62, 0.56, 0)             # it stood where the burgers are piled up here
 
 
 func _ready() -> void:
@@ -24,13 +25,17 @@ func _ready() -> void:
 	b = k.get_node("Burger")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _stays, _stays_finger, _stays_too, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _ordered, _moved, _new_cart, _costs]:
+	for c: Callable in tests():
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
 		await c.call()
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+func tests() -> Array[Callable]:
+	return [_ball, _smash, _smash_late, _old_news, _smash_finger, _stays, _stays_finger, _stays_too, _off, _off_by_hand, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _ordered, _moved, _new_cart, _costs]
 
 
 func _fresh() -> void:
@@ -151,9 +156,19 @@ func whole(kind: String, at := Vector3(0.05, Kitchen.TOP + 0.012, -0.58)) -> Ite
 
 ## a pile on the counter, the lowest first
 func pile(things: Array[Item]) -> Tower:
+	for i in range(1, things.size()):
+		things[i].shelve(true)
 	things[0].global_position = Vector3(0.05, Kitchen.TOP + 0.012, -0.58)
 	await wait(0.4)
-	for i in range(1, things.size()):
+	return await heap_on(things, 1)
+
+
+## the rest of them onto the first one, from number `from` on
+func heap_on(things: Array[Item], from: int) -> Tower:
+	for i in range(from, things.size()):
+		things[i].shelve(true)                                # they wait, and don't roll under the pile
+	for i in range(from, things.size()):
+		things[i].shelve(false)
 		b.towers.put(things[0], b.towers.arrange(things[0], [things[i]] as Array[Item], Vector2(sin(i * 2.4), cos(i * 1.7)) * 0.006))
 		await wait(0.12)
 	await wait(0.6)
@@ -255,7 +270,7 @@ func _smash() -> void:
 	var was := p.high
 	await _with_iron()
 	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.02)
-	check("the iron waits over the ball", f.job == "smash", f.job)
+	check("the iron waits over the ball", f.job == "press flat", f.job)
 	var seen: Array[float] = []
 	f.grip = true
 	await wait(0.15)
@@ -521,6 +536,101 @@ func _stays_too() -> void:
 
 # ---------------------------------------------------------------- frying and cheese
 
+func _brown(p: Patty) -> void:
+	b.frying().sears[p.id].brown.fill(0.4)
+	p.look(1.0, PackedFloat32Array([0.4, 0.4, 0.4, 0.4, 0.4, 0.4]))
+
+
+## From the ball on the iron to the patty off it, by clicks alone: the words say when, and the last click takes it off
+func _off() -> void:
+	hot(0.3)
+	await stand(1.0, -1.15)
+	var p := await on_plate(110.0, 0.0095)
+	var tool := kind_of("pan_turner")
+	await take(tool)
+	await look(func() -> Vector3: return p.global_position)
+	var said := []
+	var flips := 0
+	var at := []
+	for i in 60:
+		b.frying().irons[b.plate.id].heat = 0.86
+		await wait(0.5)
+		var w := Names.inside(p)
+		if said.is_empty() or said[-1] != w:
+			said.append(w)
+			at.append(i * 0.5)
+			print("  ", i * 0.5, " ", w, " ", f.job, " ", f._job.more() if f._job else "", " heats ", p.heats, " done ", p.done, " brown ", p.sides[1], " ", p.sides[4])
+		if w == "brown below":
+			check("brown below: a click turns it over", f.job == "flip once", f.job)
+			await click()
+			flips += 1
+			await wait(1.0)
+		elif w == "done":
+			break
+	check("the words lead from raw to done with one flip", said == ["raw below", "pale below", "brown below", "raw below", "pale below", "done"] and flips == 1, [said, at])
+	check("done: now the click takes it off, and that is what it says", f.job == "take off" and Deeds.line(f.job, Names.of(p), Names.inside(p)) == "Take off, done", [f.job, f._job.more() if f._job else ""])
+	await click()
+	await wait(1.0)
+	check("one click, and it lies on the turner", p in tool.cargo, [tool.cargo, p.inside])
+	await look(func() -> Vector3: return Vector3(0.10, Kitchen.TOP, -0.60))
+	await click()
+	await wait(1.0)
+	check("another one lays it on the table", p not in tool.cargo and p.inside == null and p.global_position.y < Kitchen.TOP + 0.05, [p.global_position, p.inside])
+	k.vanish(p)
+	# held on a done one it still turns over
+	p = await on_plate(110.0, 0.0095, 1.0)
+	_brown(p)
+	var up := p.global_basis.y.y > 0.0
+	await look(func() -> Vector3: return p.global_position)
+	f.grip = true
+	await wait(0.9)
+	f.grip = false
+	await wait(0.6)
+	check("held, a done one is turned over instead", up != (p.global_basis.y.y > 0.0) and p not in tool.cargo, p.inside)
+
+
+## the bare hand takes it, with all that lies on it
+func _off_by_hand() -> void:
+	hot(0.86)
+	await stand(1.0, -1.15)
+	var p := await on_plate(110.0, 0.0095, 1.0)
+	_brown(p)
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.006)
+	check("an empty hand over it means the patty", f.over == p and f.job == "take", [f.over, f.job])
+	await click()
+	await wait(0.7)
+	check("and a click takes it off", hold() == p and p.inside == null and b.frying().pans[b.plate.id].find(p.id) == null, [hold(), p.inside])
+	k.release(f.hand())
+	k.vanish(p)
+	await wait(0.3)
+	p = await on_plate(110.0, 0.0095, 1.0)
+	b.frying().sears[p.id].done = 1.0
+	_brown(p)
+	var c := slice("cheese_block")
+	b.towers.put(p, b.towers.arrange(p, [c] as Array[Item], Vector2.ZERO))
+	for i in 5:
+		b.frying().irons[b.plate.id].heat = 0.86
+		await wait(1.0)
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.012)
+	await click()
+	await wait(0.7)
+	check("with melted cheese on it both come", hold() == p and b.towers.base_of(c) == p, [hold(), b.towers.base_of(c)])
+	k.release(f.hand())
+	k.vanish(p)
+	k.vanish(c)
+	await wait(0.3)
+	p = await on_plate(110.0, 0.0095, 1.0)
+	c = slice("cheese_block")
+	b.towers.put(p, b.towers.arrange(p, [c] as Array[Item], Vector2.ZERO))
+	var tool := kind_of("pan_turner")
+	await take(tool)
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.012)
+	check("with cheese on it the turner's click lifts", f.job == "take off", f.job)
+	await click()
+	await wait(1.0)
+	check("and brings the cheese along", p in tool.cargo and b.towers.base_of(c) == p, [tool.cargo, b.towers.base_of(c)])
+
+
 func _fries() -> void:
 	hot()
 	var p := await on_plate(110.0, 0.0095)
@@ -623,14 +733,16 @@ func _shaken() -> void:
 
 ## a high one does fall, and nothing gets lost
 func _toppled() -> void:
-	var things: Array[Item] = []
-	for i in 3:
-		things.append_array(burger())
+	var things := burger()
 	var t := await pile(things)
+	for i in 2:                                              # one burger after the other: fifteen things at once push each other under the pile
+		things.append_array(burger())
+		t = await heap_on(things, things.size() - 5)
 	await stand(0.10, -1.05)
 	await look(func() -> Vector3: return things[0].global_position + Vector3.UP * 0.055)
 	await click()
-	await wait(0.8)
+	await wait(1.6)
+	check("picking it up throws nothing down", hold() == things[0] and t.layers.size() == 14, [hold(), t.layers.size(), t.sway])
 	var ids := things.filter(func(o: Item) -> bool: return not o.one_of_many()).map(func(o: Item) -> int: return o.id)      # slices are gone when they fall on the ground
 	for i in 12:
 		t.sway_v += Vector2(1.6, 0.7) * (1.0 if i % 2 else -1.0)

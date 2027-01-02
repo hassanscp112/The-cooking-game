@@ -180,7 +180,7 @@ func _do(line: String) -> void:
 					n[it.kind] = n.get(it.kind, 0) + 1
 			n.sort()
 			print("COUNT ", n)
-			print("BOWL %.0f" % (k.items.filter(func(o: Item) -> bool: return o is Basin)[0] as Basin).mix.grams())
+			print("BOWL %.0f" % (k.items.filter(func(o: Item) -> bool: return o is Basin and not o.card.get("ready", false))[0] as Basin).mix.grams(), " ready %.0f" % ((k.get_node("Burger") as Burgers)._mince().mix.grams()))
 		"shake":                                             # shakes the first pile as nobody carries a burger
 			var t: Tower = (k.get_node("Burger") as Burgers).towers.all.values()[0]
 			for i in 12:
@@ -193,6 +193,16 @@ func _do(line: String) -> void:
 			var t: Tower = ts[int(w[1]) if w.size() > 1 else 0]
 			var p := k.thing(t.base).global_position + Vector3.UP * (t.high + 0.03)
 			await super._do("to %f %f %f .4" % [p.x, p.y, p.z])
+		"until_word":                                        # until_word WORD [S]: waits until the word under the dot has this in it, S seconds at most
+			var t := 0.0
+			while t < (float(w[2]) if w.size() > 2 else 20.0) and not main.hud._word.contains(w[1]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+		"orders_on":                                         # wishes, judging and coins, as in the game itself
+			(main.kitchen.get_node("Evening") as Evening).on = true
+		"dish":                                              # dish NAME: what somebody who eats it gets, and what they would say
+			var d := Dish.of(main.kitchen, thing(w[1]))
+			print("SEE DISH ", d, " face ", Taste.face_for(d))
 		"flip":
 			for b: Tumble.Bit in _fry().pans[_plate().id].bits:
 				_fry().pans[_plate().id].turn_over(b, Vector3.BACK)

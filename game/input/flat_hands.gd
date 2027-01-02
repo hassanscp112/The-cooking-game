@@ -1021,6 +1021,7 @@ func _see_for_plate(it: Item) -> bool:
 				job = "take"
 				_spot = _hit.position
 				return true
+	it = Burgers.meant(cook.kitchen, it)
 	var o := it if Plates.fits_on(v, it) else _find_small()
 	if o is Food and o.on_body or not _for_plate(v, o):
 		return false

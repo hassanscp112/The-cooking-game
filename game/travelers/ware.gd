@@ -52,6 +52,11 @@ static func can(it: Item) -> bool:
 
 ## it gets smaller bite by bite, in the hand as well as on a plate: nobody takes it whole. A kebab, an egg, a steak, a leg
 static func shrinks(o: Item) -> bool:
+	return _knows(o) or _piled(o)
+
+
+## it does its own biting
+static func _knows(o: Item) -> bool:
 	return o.has_method("eaten_to") or o is Food and o.by_bites()
 
 
@@ -158,7 +163,7 @@ static func big_ones(it: Item) -> Array[Food]:
 	if it is Food or not it.is_vessel() and not it.card.has("tray"):
 		return out
 	for o: Variant in it.cargo if it.cargo else it.kitchen.riders(it):
-		if is_instance_valid(o) and o is Food and o.by_bites():
+		if is_instance_valid(o) and o is Food and (o.by_bites() or _piled(o)):
 			out.append(o)
 	return out
 
@@ -181,7 +186,14 @@ static func less(it: Item, share: float) -> void:
 		it.bitten_to(share)
 	var big := big_ones(it)                                  # a steak on a plate: first the one, then the next
 	for i in big.size():
-		big[i].bitten_to(clampf(share * big.size() - i, 0.0, 1.0))
+		var s := clampf(share * big.size() - i, 0.0, 1.0)
+		if not _piled(big[i]):
+			big[i].bitten_to(s)
+		elif s > 0.0 or big[i].has_meta("eaten"):            # a burger on a plate: bite by bite through all of it
+			bite_off(big[i], minf(s, 0.96))
+			if s > 0.97:
+				less(big[i], 1.0)
+				big[i].skin.visible = false
 	for p in it.kitchen.parts:
 		if p.has_method("eaten_from"):
 			p.eaten_from(it, share)
@@ -191,7 +203,7 @@ static func less(it: Item, share: float) -> void:
 ## and it looks the same on every device
 static func bite_off(it: Item, share: float) -> void:
 	less(it, share)
-	if shrinks(it) or of(it).how != "bite":
+	if _knows(it) or of(it).how != "bite":
 		return
 	if not it.has_meta("whole"):
 		it.set_meta("whole", it.skin.mesh)

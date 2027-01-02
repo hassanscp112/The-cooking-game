@@ -239,6 +239,9 @@ func _slopping() -> void:
 
 func _whirling() -> void:
 	var bowl := thing("bowl", 1)
+	bowl.global_transform = Transform3D(Basis(), Vector3(0.08, 1.003, 0.32))      # on free wood: a bowl that leans on something is not brimful
+	bowl.linear_velocity = Vector3.ZERO
+	await wait(0.6)
 	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
 	await stand(0.0)
 	aside()

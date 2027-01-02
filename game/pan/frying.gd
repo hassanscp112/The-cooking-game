@@ -339,7 +339,7 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 	o.ride(null)
 	o.inside = pan
 	o.afloat = true                                        # somebody else moves it, everywhere alike
-	o.by_spoon = not irons[pan.id].open                    # hot: a hand means the pan, not what is in it. From a grate one takes it by its bone
+	o.by_spoon = not by_hand(pan)                          # hot: a hand means the pan, not what is in it
 	o.settle()
 	_shaded(o, not irons[pan.id].open)
 	if not sears.has(o.id):
@@ -363,6 +363,11 @@ static func _shaded(o: Item, yes: bool) -> void:
 			g.layers = Item.IN_A_POT | 4
 		elif not yes and g.layers == Item.IN_A_POT | 4:
 			g.layers = 1
+
+
+## An iron that stays where it is, a grate or the burgers' plate: nobody lifts that, so a hand there means what lies on it, and takes it
+static func by_hand(pan: Item) -> bool:
+	return pan.card.get("hangs", false)
 
 
 func _free(t: Tumble, id: int) -> void:

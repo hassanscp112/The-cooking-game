@@ -100,7 +100,7 @@ const COUNTER := {
 	sticks = ["stoves", Vector3(-0.810, 0.215, 177)],
 	pot_2 = ["stoves", Vector3(-0.560, -0.090, 8)], jug_2 = ["stoves", Vector3(-0.660, 0.235, 123)], irons = ["stoves", Vector3(-0.390, 0.198, 0)],
 	pan = ["stoves", Vector3(-0.130, 0.040, 0)], turner = ["stoves", Vector3(0.120, -0.120, 0)],
-	burgers = ["stoves", Vector3(0.560, -0.120, 0)], eggs = ["stoves", Vector3(0.420, 0.200, 29)], falafel = ["stoves", Vector3(0.250, 0.190, 132)],
+	burgers = ["stoves", Vector3(0.560, -0.120, 0)], mince = ["stoves", Vector3(0.905, 0.022, 25)], eggs = ["stoves", Vector3(0.420, 0.200, 29)], falafel = ["stoves", Vector3(0.250, 0.190, 132)],
 }
 const TRAY_FLOOR := 0.010                    # so much higher stands what is on the tray
 ## raked embers for the skin of a fish and for a kettle

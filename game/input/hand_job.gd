@@ -180,7 +180,7 @@ func glass() -> String:
 
 const BY_HAND := ["stir big", "knead", "mix", "roll", "pull off", "shake up", "stretch", "turn", "coins", "pet", "cut", "tend", "wind", "saw", "hold on", "press", "unhood"]
 const CLICKS := ["take", "put", "give", "plate", "dish up", "lift", "feed", "lay", "lay over", "embers", "boil", "stand", "bait", "pack", "fill", "sit", "eat", "cheers", "drink", "taste", "dip", "dip out",
-		"empty", "pay", "hot", "stack", "more", "press in", "pile", "claim", "fire"]      # one press is all there is to them
+		"empty", "pay", "hot", "stack", "lay in", "more", "press in", "pile", "handful", "claim", "fire"]      # one press is all there is to them
 const UPWARDS := ["toss", "turn over", "fold", "stove door", "raise"]
 const POURS_DOWN := ["pour", "tip", "draw"]
 

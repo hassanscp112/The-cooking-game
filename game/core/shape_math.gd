@@ -141,6 +141,8 @@ static func _vessel(s: Dictionary, body: CollisionObject3D) -> void:
 	_put(body, fl, Transform3D())
 	var spread := PI / WEDGES
 	var out := 1.0 / cos(spread)
+	# the rim of a plate lies nearly flat: with its thickness only towards the side it would be as thin as paper, and a pile of plates pushed through itself
+	var under: float = s.thick if float(w[-1][1]) - float(w[0][1]) < (float(w[-1][0]) - float(w[0][0])) * 0.6 else 0.0
 	for i in w.size() - 1:
 		for k in WEDGES:
 			var pts := PackedVector3Array()
@@ -150,6 +152,8 @@ static func _vessel(s: Dictionary, body: CollisionObject3D) -> void:
 				for row in [w[i], w[i + 1]]:
 					pts.append(dir * float(row[0]) + Vector3(0, row[1], 0))
 					pts.append(dir * (float(row[0]) + float(s.thick)) + Vector3(0, row[1], 0))
+					if under:
+						pts.append(dir * float(row[0]) + Vector3(0, maxf(float(row[1]) - under, base), 0))
 			var h := ConvexPolygonShape3D.new()
 			h.points = pts
 			_put(body, h, Transform3D())

@@ -165,6 +165,7 @@ func set_boss(who: int) -> void:
 
 func hold_changed() -> void:
 	laid = false
+	_heard_since = 0
 	_eased = -1
 	if holders.is_empty() and mine() and card.get("dips", false):
 		for o in kitchen.items:                              # let go in a pot: a hand holds it a little into the wall, and it would jump out
@@ -278,7 +279,11 @@ func fly(v: Vector3, spin: Vector3) -> void:
 
 ## how fast it goes, also when a friend threw it
 func pace() -> Vector3:
-	return linear_velocity if mine() else _goal_v
+	return linear_velocity if mine() else _goal_v if _heard_since > 1 else Vector3.ZERO
+
+
+var _heard_since := 9            # so often we heard from it since a friend took it or let it go. The first may still tell how fast the hand was: what a friend
+                                 # lays on the iron beside you is nothing that flies past you, and your hand doesn't catch it
 
 
 ## news from the boss
@@ -286,6 +291,7 @@ func hear(at: Transform3D, v: Vector3) -> void:
 	_goal = at
 	_goal_v = v
 	_goal_age = 0.0
+	_heard_since += 1
 
 
 func _physics_process(dt: float) -> void:
