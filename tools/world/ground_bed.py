@@ -136,6 +136,34 @@ def _stubs(p, to, up, row, keep):
     return gone
 
 
+def _crowd(p, to, up, big, gap=30.):
+    """Bends can bring two mouths together again that `apart` has moved away from each other. Where two side streams still come in from both banks within gap metres, the smaller brook goes, with all that runs into it"""
+    me = np.arange(len(p)); at = {}; step = np.where(to >= 0, np.hypot(*(p[to] - p).T), 0.); drop = []
+    for i in np.flatnonzero((to >= 0) & (up[np.maximum(to, 0)] != me)): at.setdefault(int(to[i]), []).append(int(i))
+
+    def bank(i):
+        q = to[i]; a, b = up[q] if up[q] >= 0 else q, to[q] if to[q] >= 0 else q; l = 0.; x = i
+        while up[x] >= 0 and l < 25: x = up[x]; l += step[x]
+        t, v = p[b] - p[a], p[x] - p[q]; return t[0] * v[1] > t[1] * v[0]
+
+    for q in sorted(at):
+        near = list(at[q]); x, l = q, 0.
+        while to[x] >= 0 and up[to[x]] == x and l + step[x] <= gap: l += step[x]; x = int(to[x]); near += at.get(x, [])
+        for i in at[q]:
+            for j in near:
+                if i != j and i not in drop and j not in drop and max(i, j) >= big and bank(i) != bank(j): drop.append(max(i, j) if min(i, j) < big else min(i, j, key=lambda k: (_long(up, step, k), k)))
+    gone = np.zeros(len(p), bool); gone[drop] = True
+    for i in _rows(to)[::-1]:
+        if to[i] >= 0 and gone[to[i]]: gone[i] = True
+    to[gone] = -1; up[gone] = -1; return len(drop)
+
+
+def _long(up, step, i):
+    l = step[i]
+    while up[i] >= 0: i = up[i]; l += step[i]
+    return l
+
+
 @njit(cache=True)
 def _fall(level, to, row):
     for i in row:
@@ -163,7 +191,7 @@ class Bed:
         b = np.flatnonzero(np.arange(n) >= big); s.z[b] = np.minimum(s.z[b], ndimage.map_coordinates(g['z'], [(s.p[b, 1] - g['Z'][0]) / g['dx'], (s.p[b, 0] - g['X'][0]) / g['dx']], order=1, mode='nearest'))
         same = s.up[s.to[small]] == np.flatnonzero(small)      # where a brook meets a bigger one it stays as it is
         for _ in range(20): y = s.q.copy(); y[small] = .5 * s.q[small] + .25 * np.where(same, s.q[s.to[small]], s.q[small]) + .25 * s.q[s.up[small]]; s.q = np.where(s.to >= 0, np.minimum(y, 1.5 * s.q), s.q)
-        apart(s.p, s.z, s.to, s.up, width(s.q), s.q, np.arange(n) < big); wander(s, np.arange(n) < big, seed + 70); s.turn[:big] = R.turn; s.pools[:big] = R.pools; gone = _meet(s.p, s.to, s.up, s.w, _rows(s.to)); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[:] = -1; s.up[s.to[o]] = o; keep = np.zeros(n, bool); keep[:big] = R.born if big else False; _stubs(s.p, s.to, s.up, _rows(s.to), keep)
+        apart(s.p, s.z, s.to, s.up, width(s.q), s.q, np.arange(n) < big); wander(s, np.arange(n) < big, seed + 70); s.turn[:big] = R.turn; s.pools[:big] = R.pools; gone = _meet(s.p, s.to, s.up, s.w, _rows(s.to)); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[:] = -1; s.up[s.to[o]] = o; keep = np.zeros(n, bool); keep[:big] = R.born if big else False; _stubs(s.p, s.to, s.up, _rows(s.to), keep); _crowd(s.p, s.to, s.up, big)
         stair = soft_step((s.S - .03) / .05); l = s.w * np.minimum(2.5, .25 / np.maximum(s.S, .02)); r = s.steps % 1.; s.level = s.z - s.bank; s.stair = stair; s.lift = stair * s.S * l * (soft_step((r - .72) / .28) - r)
 
     def fall(s, level):
