@@ -14,6 +14,8 @@ var _born := {}
 var alone := {}                            # number -> how far it has moved by itself, metres
 var _watch := false
 var say := false
+var _watch_arms := true
+var _arms := {}                 # job and hand -> [wrist, reaching round, cm in the wood, .., where that was]
 var _sunk := {}                 # number -> how deep a piece was in the wood, or below it, metres
 var _gone := {}
 const BONES := ["bone", "chicken_bone", "pomegranate_rind"]      # not for this knife, and what is bigger than a board
@@ -42,6 +44,10 @@ func _ready() -> void:
 		await t.call()
 		check("nothing sinks into the wood or under it", _sunk.is_empty(), _sunk)
 		_sunk.clear()
+		for w in _arms:
+			print("   ARM %-22s wrist %3.0f  round %3.0f  %4.1f cm in the wood  at %.2v" % [w, _arms[w][0], _arms[w][1], _arms[w][2], _arms[w][5]])
+		check("no wrist bends too far, no arm reaches round or lies in the wood", _arms.values().all(func(w: Array) -> bool: return w[0] <= 70.0 and w[1] <= 110.0 and w[2] < 1.5))
+		_arms.clear()
 		f.grip = false
 		await wait(0.5)
 		if f.hand().held:
@@ -136,7 +142,32 @@ func patch() -> Vector3:
 	return Vector3(a.size.x, a.end.y - board.global_position.y - 0.035, a.size.z)
 
 
+## how far the wrists bend, how far a hand reaches round the far side and how deep an arm is in the wood, as in tests/hands_sheet.gd: per job the worst
+func _look_at_arms(dt: float) -> void:
+	var c := k.my_cook() if k else null
+	if c == null or not _watch_arms or f._job == null or f.state != FlatHands.WORK:
+		return
+	var what: String = f._job.get_script().resource_path.get_file().get_basename()
+	for h: Hand in c.hands:
+		if h.held == null and h.mood in ["rest", "reach"]:
+			continue
+		var w: Array = _arms.get_or_add(what + (" right" if h == f.hand() else " left"), [0.0, 0.0, 0.0, 0.0, 0.0, Vector3.ZERO])
+		var bend := rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go))
+		var over := rad_to_deg(h.shown.basis.z.angle_to(c.shoulder(h.side) - h.shown * Hand.WRIST))
+		w[3] = w[3] + dt if bend > 70.0 else 0.0
+		w[4] = w[4] + dt if over > 110.0 else 0.0
+		if say and bend > 72.0:
+			print("   BEND %s %s %.0f round %.0f hand %.2v arm %.2v wrist %.2v from the head %.2v low %.2f tight %s dodge %.2v" % [what, "right" if h == f.hand() else "left", bend, over, board.to_local(h.shown.origin), c.facing() * h._go, h.shown.basis.z, c.facing().inverse() * (h.shown.origin - c.head), h._low, h._tight, h._dodge])
+		if (bend <= 70.0 or w[3] > 0.3) and bend > w[0]:
+			w[0] = bend
+			w[5] = board.to_local(h.shown.origin)
+		if over <= 110.0 or w[4] > 0.2:
+			w[1] = maxf(w[1], over)
+		w[2] = maxf(w[2], HandShots.sunk(h, k) * 100.0)
+
+
 func _process(dt: float) -> void:
+	_look_at_arms(dt)
 	if not _watch:
 		return
 	var hands: Array[Vector3] = []

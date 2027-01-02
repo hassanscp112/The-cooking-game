@@ -160,8 +160,10 @@ const RIM := 6.0                    # so many seconds after the last cut nothing
 const TUMBLE := 0.4                 # a slice has so long to tip over. After that it doesn't roll about
 const WOOD := 0.006                 # metres: so far inside the edge the middle of a piece stays, or it would tip over the edge
 const OVER_EDGE := 0.05             # and a piece whose middle is this far out was cut on the board all the same
+const AWAY := 0.20                  # and one that is further out doesn't belong to it any more,
+const GONE := 0.10                  # nor one that was put somewhere else, so far in one step: the table was tidied
 const POP := 0.0015                 # metres in one step, more than it was going: others have pushed it out of themselves
-var _rims := {}                     # number -> [board, seconds left, seconds since its own last cut, where its middle was: x, z of the board, where it was a step ago, and with which middle, seconds in the wood]
+var _rims := {}                     # number -> [board, seconds left, seconds since its own last cut, where its middle was: x, z of the board, where it was a step ago, and with which middle, seconds in the wood, its place a step ago]
 
 ## What was just cut stays on its board: where its side reaches the edge, it stops, as if the wood were a little rough there, and its
 ## middle never goes past it. `parts`: what there is now of the food. Whoever wants it off the board pushes it off later
@@ -171,10 +173,10 @@ func _stay_on_board(parts: Array[Food]) -> void:
 	for it in kitchen.items:
 		if it.kind == "board" and it.holders.is_empty() and parts.any(func(o: Food) -> bool: return _lies_on(it, o)):      # a slice from the end that hung over the edge belongs there, too
 			for o in parts:
-				_rims[o.id] = [it, RIM, 0.0, _rims[o.id][3] if _rims.has(o.id) else Vector2.INF, null, null, 0.0]
+				_rims[o.id] = [it, RIM, 0.0, _rims[o.id][3] if _rims.has(o.id) else Vector2.INF, null, null, 0.0, Vector3.INF]
 			for o: Food in kitchen.every(Food):                      # and what waits there for the knife isn't pushed down by the others
 				if not _rims.has(o.id) and o.mine() and o.holders.is_empty() and o.inside == null and o.carrier == null and _lies_on(it, o):
-					_rims[o.id] = [it, RIM, 9.0, Vector2.INF, null, null, 0.0]
+					_rims[o.id] = [it, RIM, 9.0, Vector2.INF, null, null, 0.0, Vector3.INF]
 			return
 
 
@@ -193,6 +195,10 @@ func _physics_process(dt: float) -> void:
 		if r[1] <= 0.0 or piece == null or not is_instance_valid(r[0]) or piece.holders or piece.inside or piece.carrier or not piece.mine():
 			_rims.erase(id)
 			continue
+		if _past_edge(r[0], piece) > AWAY or r[7] != Vector3.INF and piece.global_position.distance_to(r[7]) > GONE:
+			_rims.erase(id)                                      # or the edge would pull it back across the whole table
+			continue
+		r[7] = piece.global_position
 		if piece.freeze:
 			r[3] = Vector2.INF
 			r[4] = null
