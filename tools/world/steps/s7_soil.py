@@ -95,12 +95,12 @@ def run(w, log=print):
     log(f'soil: {len(row)} squares of land, {(n[1:30] > 0).sum()} kinds, commonest ' + ', '.join(f'{SOILS[k][1]} {100 * n[k] / n[1:30].sum():.0f} %' for k in np.argsort(-n[:30])[:5] if k) + f', {time.time() - t:.0f} s')
 
 
-def soil_on(w, row, col, ground, patch=None, floor=None, at=None, rock=None):
+def soil_on(w, row, col, ground, patch=None, floor=None, at=None, rock=None, hands=None):
     """Which soil lies where on one fine piece of ground (codes, same shape as ground.z): the laws of the whole world again, with the sun, the water and the steepness of every spot.
     row, col: the square of the world it lies in. ground: s7_slopes.Ground. patch: the soil the world's map has there; it is favoured. floor: 0 to 1, flat ground that a river has laid, where the maker of the ground knows it (nan where not); else it is guessed.
     at: (rows, columns), tables as big as z, where in the world every spot lies (with parts of cells). Then row, col and patch aren't needed: every spot gets the numbers and the soil map of its own place, so the soils change as softly as the world does and pieces of ground fit together. rock: codes of the rock below, as big as z, if the ground has its own (0 where not).
     How often a soil is found on the whole Earth says nothing about the foot of one slope, so the soils that belong to a place in a valley come by what defines them (ISRIC, World Reference Base): thin stony soil where rock lies within 25 cm, river earth where floods still reach, wet grey earth or peat where the ground water stands within half a metre. Nothing else is tuned here."""
-    yes = lambda a: np.asarray(np.broadcast_to(a, ground.z.shape), 'f4'); mean = lambda f: yes(sum(ex.map(f, range(12))) / 12); ex = ThreadPoolExecutor(os.cpu_count())
+    yes = lambda a: np.asarray(np.broadcast_to(a, ground.z.shape), 'f4'); mean = lambda f: yes(sum(ex.map(f, range(12))) / 12); ex = ThreadPoolExecutor(hands or os.cpu_count())
     warm = mean(ground.warm) - yes(np.mean(ground.T, 0)); tables = dict(sun=mean(ground.share), damp=mean(ground.damp), steep=ground.slope, above=ground.above, warm=warm - np.median(warm), deep=ground.deep, flow=ground.flow, water=ground.water); out = np.empty(ground.z.shape, 'u1')
     if at is None: X, r, c = _known(w); i = int(np.argmin((r - row) ** 2 + (c - col) ** 2)); know = lambda s: ({k: np.full(ground.z[s].size, v[i], v.dtype) for k, v in X.items()}, None)
     else: know = _place(w, *at)
