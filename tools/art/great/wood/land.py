@@ -68,6 +68,8 @@ for a, b, *_ in RO["bridges"].astype(int):
     on[a + 1:b - 1] = False
 for l in S["WAYS"]:
     l = l[::4] + M; ways.append(np.c_[l[:-1], l[1:], np.zeros(len(l) - 1)])
+if "path" in RO.files and len(RO["path"]) > 1:
+    l = RO["path"][::4]; ways.append(np.c_[l[:-1], l[1:], np.zeros(len(l) - 1)])
 ways.append(np.c_[road[:-1, :2], road[1:, :2], np.ones(len(road) - 1)][on[:-1] & on[1:]]); ways = np.concatenate(ways).astype("<f4")
 # trees, in the order of the tiles of 32 m
 T = PL["trees"]; T = T[(T[:, :2] >= 0).all(1) & (T[:, :2] < n).all(1)]; tile = (T[:, 1] // 32).astype(int) * (n // 32) + (T[:, 0] // 32).astype(int); px, pz = ((T[:, :2] % 32) * 16).astype(int).T
@@ -89,7 +91,7 @@ for k in LIE:
 # the floor of each hollow, for the mist: every 16 m the lowest ground within 45 m, smoothed
 q = z.reshape(n // 4, 4, n // 4, 4).min((1, 3)); y, x = np.ogrid[-11:12, -11:12]; mist = nd.gaussian_filter(nd.minimum_filter(q, footprint=x * x + y * y <= 128), 5.6).reshape(n // 16, 4, n // 16, 4).mean((1, 3)) - LEVEL
 told_ = dict(kinds=NAMES, camp=(camp - M).tolist(), **{k: (np.array(places[k]) - M).tolist() for k in ("village", "bay", "hill", "north", "wood")}, houses=[dict(at=(np.array(v["at"]) - M).tolist(), turn=v["turn"], walls=v["walls"], name=v["name"]) for v in places["houses"]], road_wide=places["road_wide"],
-    road=np.round(road - [*M, LEVEL], 2).tolist(), bridges=[dict(a=int(a), b=int(b), level=round(float(l - LEVEL), 2), top=round(float(t - LEVEL), 2)) for a, b, l, t in RO["bridges"]])
+    road=np.round(road - [*M, LEVEL], 2).tolist(), path=np.round(RO["path"] - M, 2).tolist() if "path" in RO.files else [], bridges=[dict(a=int(a), b=int(b), level=round(float(l - LEVEL), 2), top=round(float(t - LEVEL), 2)) for a, b, l, t in RO["bridges"]])
 pack = zstandard.ZstdCompressor(level=19); parts = []
 
 

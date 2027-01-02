@@ -62,6 +62,9 @@ for h in houses:
 # brook meadows: where the ground by a brook lies flat and low, sedge and grass, and light down to the water
 mead = np.where((ds > 60) & ~home(XX, YY, 20), np.minimum(np.minimum((noise(95, 3) - .55) * 30, 24 + 8 * noise(30, 4) - dw), (.13 - steep) * 200), -99); glade = np.maximum(glade, np.where(dw > -1, mead, -99).astype("f4"))
 strip = 13 + 5 * noise(40, 5); glade = np.maximum(glade, np.where(ds < 60, strip - ds, -99).astype("f4"))      # the shore itself is open
+# where the road goes along a river, every other stretch of its bank is open, so that one rides beside the water and sees over it
+big = nd.binary_opening(wet, np.hypot(*np.mgrid[-3:4, -3:4]) < 3.3); db = four(nd.distance_transform_edt(~big).astype("f4")); ra = RT.query(np.c_[XX.ravel(), YY.ravel()], distance_upper_bound=90)[1].reshape(m, m).astype("f4"); win = np.sin(ra / 27 + 1.4 * np.sin(ra / 71)) + .25 * noise(20, 41)
+view = np.where((win > -.15) & (road4 < 20) & (db < 24) & ~home(XX, YY, 8), np.minimum(np.minimum(13 - road4, 22 - db), (win + .15) * 20), -99); glade = np.maximum(glade, view.astype("f4")); say("open bank by the road", int(((view > 0) & land).sum() * 16), "m2"); del big, ra
 open_ = (glade > 0) & land; say("glades", len(glades), "open ground", (open_.sum() / land.sum()).round(3), "of it by brooks", ((mead > 0) & land).sum() / land.sum())
 
 # ---------------------------------------------------------------- stands
@@ -146,6 +149,7 @@ for a, (x, y) in enumerate(T0[:, :2]):
     w = S["TURN"].get((round(x, 3), round(y, 3)))
     if w is not None: tt[a] = turned(w)
 tt[0] = 255                                                  # land.py's old beech: as it was made
+free = RT.query(T0[:, :2] + MIDDLE)[0] > 2.3 + .7 * THICK[kk] * T0[:, 5] + np.isin(kk, [K["oak_limb"]]) * 3; free[0] = True; say("home trees in the way of the road", int((~free).sum())); T0, kk, tt = T0[free], kk[free], tt[free]
 c0 = np.where(TALL[kk] * T0[:, 5] > 20, 0, np.where(TALL[kk] > 7, 1, 2)); x, y = (T0[:, :2] + MIDDLE).T; a = set_(x, y, c0, (0, 0, 0, 0)); keep(x[a], y[a], kk[a], T0[a, 5], tt[a]); n_home = a.sum()
 outside = lambda x, y, e=0.: ~home(x, y, e)
 
@@ -157,7 +161,7 @@ low = 62.; GI = []
 i, j = np.mgrid[:int(n / low), :int(n / low)].reshape(2, -1); x, y = (j + rng.uniform(.12, .88, len(j))) * low, (i + rng.uniform(.12, .88, len(i))) * low; w = np.arctan2(STORM[1], STORM[0]) + rng.normal(size=len(x)) * .2
 p = np.array([.34, .5, .36, .34, .10, .95])[see(stand, x, y)]; ok = (rng.random(len(x)) < p) & outside(x, y, 18) & (see(glade, x, y) < -6) & (fine(dwf, x, y) > 8) & (see(steep, x, y) < .5) & (see(road4, x, y) > 13) & (see(ds, x, y) > 30)
 e = np.stack([x + np.cos(w) * 15, y + np.sin(w) * 15], 1); ok &= (fine(dwf, *e.T) > 4) & (see(road4, *e.T) > 6) & (fine(bog, x, y) < .2); x, y, w = x[ok], y[ok], w[ok]; torn = rng.random(len(x)) < .55; r = rng.uniform(7.2, 10.5, len(x))
-home_g = np.array([(*(np.array(g[:2]) + MIDDLE), g[4]) for g in S["GIANT"]]); g_r = np.array([g[2] for g in S["GIANT"]]); x, y, w, r, torn = np.r_[home_g[:, 0], x], np.r_[home_g[:, 1], y], np.r_[home_g[:, 2], w], np.r_[g_r, r], np.r_[np.arange(len(home_g)) % 5 < 3, torn]; fresh = np.arange(len(x)) >= len(home_g)
+S["GIANT"] = [g for g in S["GIANT"] if RT.query(np.array(g[:2]) + MIDDLE + np.arange(0, 17)[:, None] * [np.cos(g[4]), np.sin(g[4])])[0].min() > 3]; home_g = np.array([(*(np.array(g[:2]) + MIDDLE), g[4]) for g in S["GIANT"]]); g_r = np.array([g[2] for g in S["GIANT"]]); x, y, w, r, torn = np.r_[home_g[:, 0], x], np.r_[home_g[:, 1], y], np.r_[home_g[:, 2], w], np.r_[g_r, r], np.r_[np.arange(len(home_g)) % 5 < 3, torn]; fresh = np.arange(len(x)) >= len(home_g)
 set_(x[fresh], y[fresh], 3, (0, 0, 0, 0), r[fresh])
 for d in np.arange(1.5, 16.6, 1.5):
     set_(x + np.cos(w) * d, y + np.sin(w) * d, 3, (0, 0, 0, 0), 2.2)
@@ -172,6 +176,16 @@ dz_, dx_ = np.gradient(nd.gaussian_filter(dwf, 1)); o = np.stack([fine(dx_, x, y
 row_ = see(noise(55, 11), x, y); bare = see(mead, x, y) > 0; ok = (rng.random(len(x)) < np.where(bare, .05, .30) * smooth(-.5, .6, row_)) & outside(x, y, 2) & (see(road4, x, y) > 5) & (see(ds, x, y) > 25); x, y, o = x[ok], y[ok], o[ok]
 k = np.array([K["alder_0"], K["alder_1"], K["alder_young"]])[rng.choice(3, len(x), p=[.34, .42, .24])]; a = set_(x, y, np.where(k == K["alder_young"], 1, 0), columns(4.2, 3, 1.4, 1.5)); keep(x[a], y[a], k[a], rng.uniform(.82, 1.12, a.sum()), turned(np.arctan2(o[a, 1], -o[a, 0]) + rng.normal(size=a.sum()) * .35)); banks = a.sum()
 q = np.argwhere(bog > .35); q = q[rng.random(len(q)) < .25]; y, x = (q + rng.uniform(0, 1, q.shape)).T; ok = outside(x, y, 2) & (see(noise(22, 12), x, y) > -.1) & (see(glade, x, y) < 2); x, y = x[ok], y[ok]; a = set_(x, y, 0, (3.2, 2.5, 1.5, 1.5)); keep(x[a], y[a], np.full(a.sum(), K["alder_2"]), rng.uniform(.75, 1.05, a.sum())); say("alders by the water", banks, "in hollows", a.sum())
+
+# grey willow: round heaps where the bank lies in the light, between the alders
+q = np.argwhere((dwf > .8) & (dwf < 6) & (over > .35) & (over < 1.)); q = q[rng.permutation(len(q))[:len(q) // 3]]; y, x = (q + rng.uniform(0, 1, q.shape)).T
+ok = (rng.random(len(x)) < .05 * smooth(-.4, .9, see(noise(40, 31), x, y)) * np.where((see(mead, x, y) > 0) | (see(glade, x, y) > -3), 3., .25)) & outside(x, y, 6) & (see(road4, x, y) > 6) & (see(ds, x, y) > 12); x, y = x[ok], y[ok]
+k = np.where(rng.random(len(x)) < .5, K["willow_0"], K["willow_1"]); a = set_(x, y, 1, columns(5, np.where(k == K["willow_0"], 4.5, 3), 2.2, 1.8)); keep(x[a], y[a], k[a], rng.uniform(.75, 1.15, a.sum())); say("willows", a.sum())
+
+# birches came first where the wood had fallen or was young: a handful together, white against the dark
+x, y = anywhere(.0016); g = see(glade, x, y); t = see(stand, x, y); p = np.array([.0, .03, .10, .03, .22, .34])[t] * (.4 + .6 * see(gap4, x, y)) + .30 * smooth(-16, -6, g); ok = (rng.random(len(x)) < p) & (g < -3) & outside(x, y, 12) & (see(ds, x, y) > 30) & (see(noise(160, 33), x, y) > -.3); x, y = x[ok], y[ok]
+q = np.repeat(np.arange(len(x)), rng.integers(4, 9, len(x))); d = np.abs(rng.normal(size=len(q))) * 4.2; w = rng.uniform(0, 2 * np.pi, len(q)); x, y = x[q] + d * np.cos(w), y[q] + d * np.sin(w); k = np.array([K["birch_0"], K["birch_1"], K["birch_young"]])[rng.choice(3, len(x), p=[.42, .24, .34])]
+ok = outside(x, y, 3) & (fine(dwf, x, y) > 2) & (fine(bog, x, y) < .5) & (see(road4, x, y) > 3) & (see(steep, x, y) < .7); x, y, k = x[ok], y[ok], k[ok]; a = set_(x, y, np.where(k == K["birch_young"], 2, 1), columns(3.4, 2.4, 1.1, 1.3)); keep(x[a], y[a], k[a], rng.uniform(.8, 1.18, a.sum())); say("birches", a.sum())
 
 # wide old oaks that had room all their life: at the edge of open places, some alone in them
 x, y = anywhere(.004); g = see(glade, x, y); ok = outside(x, y, 6) & (((g > -7) & (g < 1)) | ((g > 13) & (rng.random(len(x)) < .22))) & (see(ds, x, y) > 18) & (fine(dwf, x, y) > 4) & (fine(bog, x, y) < .2) & (see(road4, x, y) > 6.5) & (see(steep, x, y) < .4) & (rng.random(len(x)) < .12)
@@ -215,7 +229,7 @@ x, y = anywhere(.017); g = see(glade, x, y); t = mix(x, y); p = np.array([.05, .
 # stumps: felled by the road and round the houses, old and rotten elsewhere; limbs under old oaks
 c = int(len(road) * .22); q = road[rng.integers(len(road), size=c), :2] + rng.normal(size=(c, 2)) * 6; u = houses[rng.integers(len(houses), size=40)] + rng.normal(size=(40, 2)) * 26; x, y = np.r_[q, u].T; k = np.where(rng.random(len(x)) < .4, K["oak_stump"], K["oak_stump_small"]); X, Y = anywhere(.0006); x, y, k = np.r_[x, X], np.r_[y, Y], np.r_[k, np.array([K["oak_stump_old"], K["beech_stump_old"], K["beech_stump_torn"]])[rng.choice(3, len(X), p=[.42, .46, .12])]]
 s = rng.uniform(.75, 1.15, len(x)); ok = grow(x, y) & (see(road4, x, y) > 2.9 + THICK[k]) & (see(glade, x, y) < 12); x, y, k, s = x[ok], y[ok], k[ok], s[ok]; a = set_(x, y, 2, columns(THICK[k] * .5 + 1.3, 1.5, 1.3, 1.6)); keep(x[a], y[a], k[a], s[a]); stumps = a.sum()
-T = np.concatenate(OUT); q = T[np.isin(T[:, 2], [K[a] for a in ("oak_2", "oak_old", "oak_0", "oak_wide", "oak_dead")])]; q = q[rng.random(len(q)) < .38]; w = rng.uniform(0, 2 * np.pi, len(q)); d = rng.uniform(2.6, 6, len(q)); x, y = q[:, 0] + np.cos(w) * d, q[:, 1] + np.sin(w) * d; ok = grow(x, y) | home(x, y); ok &= (fine(dwf, x, y) > 1.6) & (see(road4, x, y) > 3.6) & (np.hypot(x - camp[0], y - camp[1]) > 13) & (see(steep, x, y) < .4); x, y = x[ok], y[ok]; a = set_(x, y, 2, (1.9, 1.5, 1.5, 2.6)); keep(x[a], y[a], np.full(a.sum(), K["oak_limb"]), rng.uniform(.6, 1.05, a.sum()), turned(rng.uniform(0, 6.28, a.sum())))
+T = np.concatenate(OUT); q = T[np.isin(T[:, 2], [K[a] for a in ("oak_2", "oak_old", "oak_0", "oak_wide", "oak_dead")])]; q = q[rng.random(len(q)) < .38]; w = rng.uniform(0, 2 * np.pi, len(q)); d = rng.uniform(2.6, 6, len(q)); x, y = q[:, 0] + np.cos(w) * d, q[:, 1] + np.sin(w) * d; ok = grow(x, y) | home(x, y); ok &= (fine(dwf, x, y) > 1.6) & (see(road4, x, y) > 6.5) & (np.hypot(x - camp[0], y - camp[1]) > 13) & (see(steep, x, y) < .4); x, y = x[ok], y[ok]; a = set_(x, y, 2, (1.9, 1.5, 1.5, 2.6)); keep(x[a], y[a], np.full(a.sum(), K["oak_limb"]), rng.uniform(.6, 1.05, a.sum()), turned(rng.uniform(0, 6.28, a.sum())))
 T = np.concatenate(OUT); say("stumps", stumps, "limbs", a.sum(), "; all", len(T), "at home", n_home); c = np.bincount(T[:, 2].astype(int), minlength=len(kinds.NAMES)); print({k: int(v) for k, v in zip(kinds.NAMES, c)})
 np.savez(sys.argv[6], trees=T.astype("f4"), stand=stand, glade=glade, bog=bog.astype("f4"), gaps=gaps.astype("f4"), cells=C, kind=kind)
 if len(sys.argv) > 7:                                        # a map: stands as colours, open places light, water blue

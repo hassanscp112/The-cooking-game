@@ -11,6 +11,7 @@ var maker: RefCounted
 var size := 0                                                # metres a side
 var made := {near = [0, 0, 0], far = [0, 0, 0]}              # how many pieces, microseconds of one core for all of them, for the longest
 var late := 0                                                # pieces that were not there yet when they ought to have been seen
+var bridges: Array[ForestBridge] = []
 var _names: PackedStringArray = []
 var _ground_of := {}                                         # Vector2i: the heights of a piece, asked before it stood there
 var _count := Mutex.new()
@@ -52,6 +53,33 @@ func _land() -> void:
 				maker.take({1: 21, 2: 22}.get(p[0], p[0]), b)
 	told.merge({x0 = 0, z0 = 0, x = -MIDDLE.x, z = -MIDDLE.y, wide = size, hollows = hollows, stems = [], logs = [], fords = []})
 	_layers(Image.FORMAT_RGF)
+
+
+func _ready() -> void:
+	super()
+	var old: ShaderMaterial = _things.dead.duplicate()           # grey old wood
+	old.set_shader_parameter("deep", 0.7)
+	old.set_shader_parameter("ends", Vector2(150, 195))
+	paints.bridge = old
+	for b: Dictionary in told.bridges:
+		var way := PackedVector3Array()
+		for i in range(b.a, b.b + 1):
+			way.append(Vector3(told.road[i][0], told.road[i][2], told.road[i][1]))
+		var n := ForestBridge.new()
+		n.make(way, old, high, b.a)
+		add_child(n)
+		bridges.append(n)
+	_ground_of.clear()
+	late = 0
+
+
+## what one stands on: the ground, or the planks of a bridge
+func stand(p: Vector2) -> float:
+	for b in bridges:
+		var h := b.high(p)
+		if not is_nan(h):
+			return h
+	return high(p)
 
 
 func _want(p: Vector3) -> void:
