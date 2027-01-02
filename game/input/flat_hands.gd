@@ -669,8 +669,8 @@ func _find() -> Dictionary:
 	var a := cook.camera.project_ray_origin(at)
 	var n := cook.camera.project_ray_normal(at)
 	var own := _own()
+	own.append_array(_pile())
 	var hit := _past_poles(a, n, _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, own)), own)
-	hit = _past_pile(a, n, hit, own)
 	var big: Item = hit.collider if hit and hit.collider is Item else null
 	if hand().held is RoofPart:                             # what is still missing up there is only an outline, and yet you point at it
 		return (cook.kitchen.get_node("Journey") as Journey).pointed(a, n, hit)
@@ -733,20 +733,18 @@ func _past_poles(a: Vector3, n: Vector3, hit: Dictionary, own: Array[RID]) -> Di
 	return on
 
 
-## With a full bowl or plate in the hand nobody means the pile of empty plates: you look past it, at the travelers' strip behind
-func _past_pile(a: Vector3, n: Vector3, hit: Dictionary, own: Array[RID]) -> Dictionary:
+## With a full bowl or plate in the hand nobody means the pile of empty plates: you look past it, at the travelers' strip behind.
+## These are its plates then, else nothing
+func _pile() -> Array[RID]:
+	var out: Array[RID] = []
 	var held := hand().held
-	if held == null or hit.is_empty() or not hit.collider is Item or hit.collider.kind != "dinner_plate" or held.kind != "bowl" and not held.card.has("eaten") or not held.is_vessel():
-		return hit
+	if held == null or held.kind != "bowl" and not held.card.has("eaten") or not held.is_vessel() or held.cargo.is_empty() and not cook.kitchen.ask("pours", held):
+		return out
 	var plates := Plates.at(cook.kitchen)
-	if plates == null or not plates.piled(hit.collider) or held.cargo.is_empty() and not cook.kitchen.ask("pours", held):
-		return hit
-	var but := own.duplicate()
-	for o in plates.own():
+	for o in plates.own() if plates else []:
 		if plates.piled(o):
-			but.append(o.get_rid())
-	var on := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, but))
-	return on if on else hit
+			out.append(o.get_rid())
+	return out
 
 
 static func _is_pole(what: Object) -> bool:
@@ -1234,6 +1232,7 @@ func _find_small() -> Item:
 	s.shape = ball
 	s.collision_mask = Item.LAYER | Item.CARRIED
 	var own := _own()
+	own.append_array(_pile())
 	if _hit and _hit.collider is Item:
 		own.append(_hit.collider.get_rid())
 	s.exclude = own
