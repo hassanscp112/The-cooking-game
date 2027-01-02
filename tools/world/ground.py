@@ -171,8 +171,8 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
             z = gf.cut(z, order, to, far, A, s.soft(rise, X, Z, 1) * dt, K * dt, th, ST, shut, SP); z = gf.creep(z, DD, dx, ST, fixed, k); z = gf.round_tops(z, top, fixed, dx, 6); miss = steer(z.ravel(), cell, one, dt)
         tell(f'{dx:4.0f} m: {n} x {m}, {steps} steps, {time.time() - t0:5.1f} s, off the world by {np.sqrt((miss[yes] ** 2).mean()):.2f} m, rise {np.percentile(rise[yes], (10, 50, 90)).round(2)}')
     fixed = lines; f, order = gf.flood(z, fixed); z = np.maximum(z, f)           # land without a way out fills up
-    f, order = gf.flood(z, fixed); to, far = gf.down(f, fixed, ox, oz, dx); A = gf.gather(order, to, own)
-    flow = gf.gather(order, to, own * s.soft(s.run, X, Z, 1)); return dict(z=z, area=A, flow=flow, to=to, fixed=fixed, floor=wide, rim=edge(n, m), jitter=np.stack([ox, oz], -1).reshape(-1, 2) * dx, X=X, Z=Z, dx=dx, rise=rise, miss=miss, seen=yes)
+    f, order = gf.flood(z, fixed); to, far = gf.down(f, fixed, ox, oz, dx); A = gf.gather_all(to, own)
+    flow = gf.gather_all(to, own * s.soft(s.run, X, Z, 1)); return dict(z=z, area=A, flow=flow, to=to, fixed=fixed, floor=wide, rim=edge(n, m), jitter=np.stack([ox, oz], -1).reshape(-1, 2) * dx, X=X, Z=Z, dx=dx, rise=rise, miss=miss, seen=yes)
 
 
 def rocks_at(s, X, Z, dx, seed):

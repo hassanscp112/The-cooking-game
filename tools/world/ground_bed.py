@@ -111,7 +111,10 @@ def _meet(p, to, up, w, row, most=120.):
             while a != q and a >= 0: b = to[a]; gone[a] = True; goes[a] = meet; a = b
     for i in range(n):
         if gone[i]: to[i] = -1; up[i] = -1
-        elif to[i] >= 0: to[i] = goes[to[i]]
+        elif to[i] >= 0:
+            for _ in range(99):                                 # what took its place may be left over as well
+                if goes[to[i]] == to[i]: break
+                to[i] = goes[to[i]]
     for i in range(n):
         if up[i] >= 0 and (gone[up[i]] or to[up[i]] != i): up[i] = -1
     return gone
@@ -176,11 +179,11 @@ class Bed:
     def __init__(s, R, spot, g, seed, brook):
         """R: ground_rivers.Rivers, g: what ground.grow gives, brook: m3/s of the Earth from which on a stream has a bed of its own"""
         s.R, s.settled, s.row = R, False, None; P, Z, Q, A, to = (R.p, R.z, R.q, R.a, R.to) if len(R.p) else (np.zeros((0, 2)), np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0, int)); big = len(P)
-        q = g['flow'].ravel(); f = g['fixed'].ravel(); m = g['z'].shape[1]; use = (q >= brook) & ~f; use &= ~g['rim'].ravel(); use &= ~s.near_rivers(R, g).ravel(); use = s.long(use, g, 80. / g['dx']); more = np.flatnonzero(use & (g['area'].ravel() > 3 * R.least)) if big else []
+        q = g['flow'].ravel(); f = g['fixed'].ravel(); m = g['z'].shape[1]; use = (q >= brook) & ~f; use &= ~g['rim'].ravel(); near = s.near_rivers(R, g).ravel(); use &= ~near; use = s.long(use, g, 80. / g['dx']); more = np.flatnonzero(use & (g['area'].ravel() > 3 * R.least)) if big else []
         if len(more): use[more[cKDTree(P).query(np.stack([g['X'][more % m], g['Z'][more // m]], 1))[0] < 80]] = False       # so much water only comes out of a river that is there already
         idx = np.flatnonzero(use); new = np.full(len(q), -1); new[idx] = np.arange(len(idx)) + big; t = g['to'][idx]
         pts = np.stack([g['X'][idx % m], g['Z'][idx // m]], 1) + g['jitter'][idx]; T = new[t]; end = T < 0
-        if end.any() and big: d, i = cKDTree(P).query(pts[end]); T[end] = np.where(d < np.where(use[t[end]] | (g['area'].ravel()[t[end]] < 3 * R.least), 11 + .8 * R.w[i], 90), i, -1)                # the others end in the sea or a lake
+        if end.any() and big: d, i = cKDTree(P).query(pts[end]); T[end] = np.where(d < np.where(near[t[end]] | (g['area'].ravel()[t[end]] >= 3 * R.least), 90, 11 + .8 * R.w[i]), i, -1)                # the others end in the sea or a lake
         s.big = big; s.p = np.concatenate([P, pts]).astype('f8'); s.z = np.concatenate([Z, g['z'].ravel()[idx]]); s.q = np.concatenate([np.maximum(Q, .05), q[idx]]); s.a = np.concatenate([A, g['area'].ravel()[idx]]); s.to = np.concatenate([to, T]).astype(np.int64)
         far = np.flatnonzero(end) + big; far = far[s.to[far] >= 0]; k = np.maximum(np.ceil(np.hypot(*(s.p[s.to[far]] - s.p[far]).T) / 2.).astype(int) - 1, 0); own = np.repeat(far, k); at = np.arange(len(own)) - np.repeat(np.cumsum(k) - k, k) + 1     # the last stretch down to the river has points of its own, so that it runs down the slope and not through the air
         if len(own): p = s.p[own] + (s.p[s.to[own]] - s.p[own]) * (at / (np.repeat(k, k) + 1))[:, None]; new = np.arange(len(own)) + len(s.p); last = at == np.repeat(k, k); on = np.where(last, s.to[own], new + 1); s.to[far[k > 0]] = new[at == 1]; s.p = np.concatenate([s.p, p]); s.z = np.concatenate([s.z, s.z[own]]); s.q = np.concatenate([s.q, s.q[own]]); s.a = np.concatenate([s.a, s.a[own]]); s.to = np.concatenate([s.to, on])

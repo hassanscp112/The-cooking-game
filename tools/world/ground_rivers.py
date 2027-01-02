@@ -197,8 +197,8 @@ def _untie(I, J, p, to, w, size, place, more):
     return gone, cuts
 
 
-def untie(p, z, to, w, size, more=1.5):
-    """Every stream has one way down, and none runs over another: where two touch that don't meet there, the smaller one ends in the bigger one, and the rest of its old way falls dry. Changes to and z; gives which points are left over"""
+def untie(p, z, to, w, size, more=4.):
+    """Every stream has one way down, and none runs over another: where two touch that don't meet there, the smaller one ends in the bigger one, and the rest of its old way falls dry. more: m of bank between two waters that are too little to hold. Changes to and z; gives which points are left over"""
     from scipy.spatial import cKDTree
     gone = np.zeros(len(p), bool)
     for _ in range(20):
@@ -264,12 +264,12 @@ class Rivers:
         s._join(32.); apart(s.p, s.z, s.to, s.up, width(s.q), s.a); s.q = np.maximum(s.q * np.where(s.up < 0, .25, 1), .05); k = (s.to >= 0) & (s.up >= 0); k[k] &= s.up[s.to[k]] == np.flatnonzero(k)     # a side stream learns nothing from the big one
         for _ in range(60): y = s.q.copy(); y[k] = .5 * s.q[k] + .25 * s.q[s.to[k]] + .25 * s.q[s.up[k]]; s.q = y           # a river doesn't grow wide in one step
         s.to = s.to.astype(np.int64); s.up = s.up.astype(np.int64); s.born = np.zeros(len(s.p), bool); lean = (ndimage.maximum_filter(H, 5) - ndimage.minimum_filter(H, 5)) / (4 * cell); s.lean = .06 + 1.3 * ndimage.map_coordinates(lean, spot.cells(s.p), order=1, mode='nearest')
-        wander(s, np.zeros(len(s.p), bool), seed + 50); s._drop(untie(s.p, s.z, s.to, s.w, s.a))
+        wander(s, np.zeros(len(s.p), bool), seed + 50); s._drop(untie(s.p, s.z, s.to, s.w, s.a, 1.5))
         for _ in range(3):                                      # what has ended in another one may have brought two mouths together again
             go = apart(s.p, s.z, s.to, s.up, s.w, s.a)
             if go is None: break
             for v in (s.axis, s.before, s.past): v += go
-            s._drop(untie(s.p, s.z, s.to, s.w, s.a))
+            s._drop(untie(s.p, s.z, s.to, s.w, s.a, 1.5))
 
     def settle(s, ground, big=130000., step=12., still=None):
         """The world's net comes from cells of 36 m, so a stream may lie across a slope or on a ridge. Where the ground beside it is lower, a small stream is given up from there on upwards (the ground finds its own), a big one digs itself in.

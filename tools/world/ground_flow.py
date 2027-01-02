@@ -107,6 +107,23 @@ def down(f, fixed, ox, oz, dx, open_edge=True):
 
 
 @njit(cache=True)
+def gather_all(to, own):
+    """like `gather`, but nothing gets lost on flat ground: a point passes its water on only when all from above has come in. For the finished ground; slower"""
+    a = own.ravel().astype(np.float64).copy(); n = len(to); wait = np.zeros(n, np.int32); row = np.empty(n, np.int64); k = 0
+    for p in range(n):
+        if to[p] != p: wait[to[p]] += 1
+    for p in range(n):
+        if wait[p] == 0: row[k] = p; k += 1
+    j = 0
+    while j < k:
+        p = row[j]; j += 1; q = to[p]
+        if q == p: continue
+        a[q] += a[p]; wait[q] -= 1
+        if wait[q] == 0: row[k] = q; k += 1
+    return a.reshape(own.shape)
+
+
+@njit(cache=True)
 def gather(order, to, own):
     """everything that comes past a point: own rain and what runs in from above"""
     a = own.ravel().astype(np.float64).copy()
