@@ -16,10 +16,16 @@ const STICKS := {egg_white = [1.9, 0.1], egg_yolk = [1.7, 0.1], egg = [1.8, 0.1]
 const TONES := {shrimp = Color(0.80, 0.69, 0.60), egg_white = Color(0.90, 0.86, 0.72), egg_yolk = Color(0.94, 0.72, 0.28), egg = Color(0.93, 0.78, 0.42), flour = Color(0.90, 0.86, 0.76)}
 const DONE_TONES := {shrimp = Color(0.92, 0.68, 0.52), egg_white = Color(0.94, 0.90, 0.80), egg_yolk = Color(0.92, 0.76, 0.40), egg = Color(0.92, 0.80, 0.50), flour = Color(0.86, 0.78, 0.60)}
 
+const SETS := 76.0               # degrees: enough egg or flour in it, and nobody stirs, and it is one soft piece
+const CALM := 3.0                # seconds
+const SET_MOST := 700.0          # grams
+
 var kitchen: Kitchen
 var turnovers: Turnovers
 var _known := {}                 # number of a vessel -> [time, what inside() said]
 var _from := {}                  # number of one that is just coming -> the vessel it was made in
+var _calm := {}                  # number of a vessel -> seconds since something moved in there
+var _look_in := 0.0
 var _owes := {}                  # number of a vessel -> {kind: grams that were taken from pieces which still lie there}
 
 
@@ -103,11 +109,25 @@ func _inside(v: Item) -> Dictionary:
 	if soups and soups.brews.has(v.id):
 		var b: Brew = soups.brews[v.id]
 		heat = b.heat
+		var drops := []
+		var raw := Vector3.ZERO                              # what is stirred into each other has one colour
+		var hot := Vector3.ZERO
+		var g_all := 0.0
 		for k: String in b.parts:
 			var g := float(b.parts[k]) * Crusts.dense(k)
 			free += float(b.parts[k]) * _wets(k)
 			var drop := _bite(k, g, b.heat)
-			all.append([drop, Color(), Vector2.ZERO, _tones(drop)])
+			drops.append(drop)
+			var tone: Array = _tones(drop)[0]
+			var strong := g * (0.15 if k in ["water", "broth", "egg_white"] else 1.0)
+			raw += Vector3(tone[0].r, tone[0].g, tone[0].b) * strong
+			hot += Vector3(tone[1].r, tone[1].g, tone[1].b) * strong
+			g_all += strong
+		if drops:
+			raw /= maxf(g_all, 0.001)
+			hot /= maxf(g_all, 0.001)
+			for drop: Dictionary in drops:
+				all.append([drop, Color(), Vector2.ZERO, [[Color(raw.x, raw.y, raw.z), Color(hot.x, hot.y, hot.z), 1.0]]])
 		for k: String in b.loose:                            # flour that nobody has stirred in yet
 			if k in ["%flour", "%lump"]:
 				var drop := _bite("flour", b.loose[k], b.heat)
@@ -257,6 +277,65 @@ static func made_of(w: Dictionary, grams: float, flat: float, long: float) -> Di
 	for k: String in w.mix:
 		mix[k] = snappedf(float(w.mix[k]) * grams / maxf(w.grams, 0.01), 0.01)
 	return {form = TurnoverForm.ball(grams / 1.05 * 1e-6, flat, long).pack(), mix = mix, puff = 0.0, kneaded = 1.0, specks = {}, colours = w.colours, coarse = w.coarse, grams = grams}
+
+
+# ---------------------------------------------------------------- it sets in its vessel
+
+func _physics_process(dt: float) -> void:
+	_look_in += dt
+	if _look_in < 0.5:
+		return
+	if kitchen and kitchen.host():
+		_let_set(_look_in)
+	_look_in = 0.0
+
+
+## Is that something that sets in the heat as one piece, when it is left alone? Beaten egg, batter, a cake. Not a soup with an egg in it
+static func could_set(b: Brew) -> bool:
+	if b.amount() < LEAST or b.amount() > SET_MOST:
+		return false
+	var what := b.parts.merged(b.loose)
+	var set_ := Batter.of(what)
+	return not set_.is_empty() and Batter.egg_in(what) + Batter.flour_in(what) > b.amount() * 0.2
+
+
+func _let_set(dt: float) -> void:
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups == null:
+		return
+	for id: int in soups.brews:
+		var b: Brew = soups.brews[id]
+		if b.heat < SETS or not could_set(b):
+			_calm.erase(id)
+			continue
+		var v := kitchen.thing(id)
+		var f: Flow = soups.flows.get(id)
+		if v == null or v.card.has("pool") or not v.holders.is_empty() or f and f.wild > 0.3:
+			_calm[id] = 0.0
+			continue
+		_calm[id] = float(_calm.get(id, 0.0)) + dt
+		if _calm[id] > CALM:
+			_calm.erase(id)
+			_sets(v, b)
+
+
+func _sets(v: Item, b: Brew) -> void:
+	_known.erase(v.id)
+	var w := inside(v)
+	if w.is_empty() or w.grams > SET_MOST:
+		return
+	var h := Hollow.of(v)
+	var made := made_of(w, w.grams, 1.0, 0.0)
+	var ml: float = w.grams / 1.05
+	var high := h.level(minf(ml, h.room), 0.0)
+	var f := TurnoverForm.cake(ml * 1e-6, h.at((h.floor_at(0.0) + high) * 0.5) - 0.003)
+	made.form = f.pack()
+	made.puff = 0.5 * smoothstep(0.1, 0.3, Batter.flour_in(b.parts) / maxf(b.amount(), 1.0))
+	_out(v, w, 1.0)
+	_known.erase(v.id)
+	var id := kitchen.new_id()
+	_from[id] = v.id
+	_born(id, Transform3D(Basis(), v.global_transform * Vector3(0, h.floor_at(0.0) + f.high * 0.5 + 0.002, 0)), made, {tastes = w.tastes, heat = w.heat, done = 0.55}, kitchen.me())
 
 
 # ---------------------------------------------------------------- one is made

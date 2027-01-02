@@ -1118,7 +1118,7 @@ func steamer(of := "basket") -> Item:
 		if it != b and it.card.get("food", false) and main.kitchen._lies_in(b, it):
 			main.kitchen.vanish(it, false)
 	await wait(0.2)
-	on_._drop(b, v.global_position + Vector3(0, 0.20, 0))
+	on_._drop(b, v.global_position + Vector3(0, 0.20 if b.round_part() > 0.1 else 0.03, 0))
 	await wait(1.5)
 	print("   %s over the pot: %s, %.2f upright" % [b.kind, b.global_position - v.global_position, b.global_basis.y.y])
 	return b
@@ -1178,6 +1178,61 @@ func d_steamed_plate() -> void:
 	for n in 2:
 		await boil(20)
 		await say(b, "steamed_plate_%d" % (n + 1))
+
+
+## beaten egg and water in a bowl over the steam, with a few shrimps
+func d_steamed_egg() -> void:
+	var b := await steamer("bowl")
+	soups().fill(b, {"egg_white": Egg.WHITE * 2, "egg_yolk": Egg.YOLK * 2, "broth": 90.0, "~salt": 1.0}, 20.0)
+	for o in on_.pieces("shrimp", "sliced", 3):
+		on_._drop(o, b.global_position + Vector3(0.0, 0.08, 0.0))
+		await wait(0.3)
+	await say(b, "steamed_egg_0")
+	for n in 3:
+		soups().brews[on_.pot().id].heat = 99.0
+		await boil(20)
+		print("      bowl x1 heat %.0f %s" % [soups().brews[b.id].heat, soups().brews[b.id].parts])
+		for o in main.kitchen.items:
+			if o is Clump:
+				print("      clump x1 at %s in %s afloat %s holders %s riders %s food %s of %s" % [b.to_local(o.global_position), o.inside, o.afloat, o.holders, main.kitchen.riders(b), o.card.get("food"), OneDish.of(main.kitchen, b)])
+		await say(b, "steamed_egg_%d" % (n + 1))
+
+
+## flour, egg, honey, cream and carrots in a clay bowl in the oven: a cake
+func d_cake() -> void:
+	var oven: Oven = main.kitchen.get_node("Oven")
+	await on_.put("oven", [] as Array[Item])
+	var b := clean_one("bowl")
+	b.set_boss(main.kitchen.me())
+	b.global_transform = Transform3D(Basis(), oven.room.to_global(Vector3(0.12, 0.004, 0.10)))
+	b.fly(Vector3.ZERO, Vector3.ZERO)
+	await wait(0.5)
+	soups().fill(b, {"flour": 60.0 / Brew.DENSE, "egg_white": Egg.WHITE, "egg_yolk": Egg.YOLK, "honey": 30.0, "cream": 30.0, "oil": 8.0, "~salt": 0.3}, 20.0)
+	for o in on_.pieces("carrot", "chopped", 3):
+		on_._drop(o, b.global_position + Vector3(0.0, 0.08, 0.0))
+		await wait(0.1)
+	var see := func(name_: String) -> void:
+		var c := b.global_position
+		await super._do("cam %f %f %f %f %f %f 40" % [c.x - 0.02, c.y + 0.16, c.z + 0.42, c.x, c.y + 0.02, c.z])
+		await super._do("shot %s" % name_)
+		await super._do("mycam")
+	await see.call("cake_0")
+	for n in 80:
+		oven.hot = 0.6
+		main.kitchen.get_node("Liquids")._warm(b, soups().brews[b.id], 1.0)
+		(main.kitchen.get_node("Morsels") as Morsels)._in_pots(1.0)
+		for o in oven.roaster.in_bowls():
+			oven.roaster.bake(o, 1.0)
+		await wait(0.1)
+		if n % 20 == 19:
+			await say(b, "cake_s%d" % n)
+			await see.call("cake_%d" % (n / 20 + 1))
+			print("      bowl x1 heat %.0f %s at %s" % [soups().brews[b.id].heat, soups().brews[b.id].parts, oven.room.to_local(b.global_position)])
+	for o in main.kitchen.items.duplicate():
+		if o is Clump:
+			await close(o, "cake_out")
+			await halved(o, "cake_cut")
+			break
 
 
 func t_vessels() -> void:

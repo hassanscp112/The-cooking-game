@@ -258,7 +258,7 @@ func _in_pots(dt: float) -> void:
 			continue
 		var m := _own(it)
 		m.done = Larder.cook(it.kind, m.done, thickness(it), hot, dt)
-		if m.how in ["", "none", "pot"] or b.amount() > 300.0:      # fried meat that lies in the sauce of a bowl stays fried
+		if m.how in ["", "none", "pot"] or m.how == "steam" and m.done < 0.3 or b.amount() > 300.0:      # fried meat that lies in the sauce of a bowl stays fried
 			m.how = "pot"
 		m.gave = maxf(m.gave, float(Larder.line(it.kind).gives) * clampf(m.done, 0.0, 1.0))
 		_ages(it, m, hot, dt)
@@ -280,10 +280,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 	for v in soups._vessels:
 		if not is_instance_valid(v) or not soups.brews.has(v.id) or v.kind == "ladle" or v.card.has("pool"):
 			continue
-		var fire := soups.embers.under(v)
-		for p in kitchen.parts:
-			if p.has_method("heat_under"):
-				fire = maxf(fire, p.heat_under(v))
+		var fire := soups.fire_under(v)
 		var was: float = _iron.get(v.id, 0.0)
 		if fire <= 0.0 and was <= 0.0:
 			continue
@@ -293,7 +290,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 			continue
 		out[v.id] = true
 		_iron[v.id] = move_toward(was, fire * HOTTEST, dt * (WARMS if fire * HOTTEST > was else COOLS))
-		if not kitchen.host() or _iron[v.id] < 0.2:
+		if not kitchen.host() or _iron[v.id] < 0.2 or kitchen.ask("bakes", v):
 			continue
 		var oil := smoothstep(2.0, 12.0, b.amount())
 		var calm := smoothstep(4.0, 9.0, now - float(_stirred.get(v.id, -99.0)))

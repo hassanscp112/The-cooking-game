@@ -23,7 +23,7 @@ static func pots(soups: Liquids) -> Array:
 		var h := Hollow.of(v)
 		var s := smoothstep(84.0, 98.0, b.heat) * (0.25 + 0.75 * soups.boils(v))
 		if s > 0.05:
-			var top: float = soups.tops[v.id].high if soups.tops.has(v.id) and soups.tops[v.id].visible else v.global_position.y + h.floor_at(0.0)
+			var top := v.global_position.y + h.floor_at(0.0)      # what lies in the water itself is afloat there, and no business of this
 			out.append([v, v.global_position, h.brim.x + 0.02, top, s, v.global_position.y + h.brim.y])
 	return out
 
@@ -70,10 +70,11 @@ static func step(all: Morsels, soups: Liquids, dt: float) -> void:
 				break
 	for v in soups._vessels:                                     # what stands in a bowl over it gets hot, and gently
 		if is_instance_valid(v) and soups.brews.has(v.id) and not v.card.has("pool") and soups.brews[v.id].amount() > 1.0:
+			var mid := v.global_position + Vector3.UP * Hollow.of(v).brim.y * 0.6      # it may well stand in the water
 			for w in some:
-				if v != w[0] and reaches(w, v.global_position):
+				if v != w[0] and reaches(w, mid):
 					var b: Brew = soups.brews[v.id]
-					b.heat = maxf(b.heat, move_toward(b.heat, HOT - 3.0, dt * at(w, v.global_position, covers) * 3.0 * clampf(400.0 / maxf(b.amount(), 100.0), 0.5, 3.0)))
+					b.heat = maxf(b.heat, move_toward(b.heat, HOT - 3.0, dt * at(w, mid, covers) * 3.0 * clampf(400.0 / maxf(b.amount(), 100.0), 0.5, 3.0)))
 					break
 
 

@@ -184,6 +184,10 @@ func from_above(place: Vector3) -> float:
 	return clampf(hot * 0.62 + burns * 0.10, 0.0, 1.0) if inside(place) and room.to_local(place).z < 0.46 else 0.0
 
 
+func bakes(v: Item) -> bool:                                  # what lies in it gets its heat from all round, see Roaster
+	return inside(v.global_position)
+
+
 func heat_under(v: Item) -> float:
 	var p := v.global_position
 	return clampf(hot * 0.62 + (burns * 0.8 + hearth.embers * 0.2) * 0.12, 0.0, 1.0) if inside(p) and room.to_local(p).z < 0.46 else 0.0

@@ -60,6 +60,20 @@ static func ball(all: float, flat: float, long: float) -> TurnoverForm:
 	return f
 
 
+## so much of it in the shape of the round thing it set in, `r` wide at most
+static func cake(all: float, r: float) -> TurnoverForm:
+	var f := ball(all, 1.0, 0.0)
+	if f.wide < r:                                           # it ran out to the wall
+		f.wide = r
+		f.deep = r
+		f._solve(all, func(k: float) -> void: f.high = k, 0.002, 0.2)
+	elif f.wide > r:
+		f.wide = r
+		f.deep = r
+		f._solve(all, func(k: float) -> void: f.high = k, 0.002, 0.4)
+	return f
+
+
 ## can it be closed at all round so much?
 static func closes(as_what: int, r: float, dough: float, inside: float) -> bool:
 	match as_what:

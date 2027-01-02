@@ -1158,7 +1158,24 @@ func fire_under(v: Item) -> float:
 	var fire := embers.under(v)
 	for f in _fires:
 		fire = maxf(fire, f.heat_under(v))
+	if fire > 0.0:
+		var round_it := stands_in(v)
+		if round_it:                                         # a bowl in a pot gets no fire, only what the pot has: see Steaming
+			return 0.0 if brews.has(round_it.id) and brews[round_it.id].liquid() > 30.0 else fire * 0.6
 	return fire
+
+
+## the bigger vessel this one stands in, if it does
+func stands_in(v: Item) -> Item:
+	var h := Hollow.of(v)
+	for w in _vessels:
+		if w == v or not is_instance_valid(w) or w.card.has("dips"):
+			continue
+		var up := v.global_position.y - w.global_position.y
+		var g := Hollow.of(w)
+		if up > 0.004 and up < g.brim.y and h and g.brim.x > h.brim.x and Vector2(v.global_position.x - w.global_position.x, v.global_position.z - w.global_position.z).length() < g.brim.x - h.brim.x * 0.4:
+			return w
+	return null
 
 
 ## how hard it boils, 0..1: hot enough, and fire under it
@@ -1959,8 +1976,11 @@ func _who_swims() -> void:
 			for kz in range(from.y, to.y + 1):
 				if loose.has(Vector2i(kx, kz)):
 					near.append_array(loose[Vector2i(kx, kz)])
+		var bowls: Array = _vessels.filter(func(w: Variant) -> bool: return is_instance_valid(w) and w != v and w.holders.is_empty() and stands_in(w) == v) if near and not dry else []
 		for o in near:
 			var p := o.global_position
+			if bowls.any(func(w: Item) -> bool: return kitchen._lies_in(w, o)):      # it lies in a bowl that stands in this pot
+				continue
 			if (dry or p.y > top.high) and o is Food and not _slipping.has(o.id) and Vector2(p.x - mid.x, p.z - mid.y).length() < v.round_part():      # it must not end up dry on the ladle that stands in there
 				var lies := _on_ladle(o)
 				if lies or not dry:

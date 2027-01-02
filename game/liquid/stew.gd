@@ -301,7 +301,7 @@ func _split(v: Item, b: Brew, dt: float) -> void:
 
 ## A raw egg in hot soup sets at once. What was stirred in becomes ribbons; one that nobody touched stays whole, see SoftEgg
 func _eggs(v: Item, b: Brew, dt: float) -> void:
-	if b.heat < SETS:
+	if b.heat < SETS or Clumps.could_set(b):                # so much of it that it sets as one piece, see Clumps
 		return
 	for k: String in ["egg_white", "egg_yolk"]:
 		if b.parts.has(k):

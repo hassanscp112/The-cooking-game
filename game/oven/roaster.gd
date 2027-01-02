@@ -149,9 +149,13 @@ func _process(dt: float) -> void:
 			pieces.append_array((it as Animal).here())
 		elif takes(it):
 			pieces.append(it as Food)
+	for f: Variant in _in_bowls:
+		if is_instance_valid(f) and f.holders.is_empty():
+			pieces.append(f)
 	_count += dt
 	if _count > 0.4:
 		_count = 0.0
+		_in_bowls = in_bowls()
 		_sum(pieces)
 	_sizzle(dt)
 	for id: int in _last.keys():
@@ -175,6 +179,20 @@ func _process(dt: float) -> void:
 		var l := pieces[_told] as Limb
 		if l and l.crust.touched:
 			_say_crust.rpc(l.id, l.crust.pack(), l.seared)
+
+
+## what lies in a bowl or on a plate that somebody has put in here bakes as well
+func in_bowls() -> Array:
+	var out := []
+	for v in oven.standing():
+		if not v.card.has("pool"):                           # a pan looks after its own
+			for o in oven.kitchen.riders(v):
+				if o is Food and not o is Animal:
+					out.append(o)
+	return out
+
+
+var _in_bowls := []
 
 
 ## so many seconds in the heat, wherever it lies
