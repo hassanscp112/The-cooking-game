@@ -1,0 +1,876 @@
+"""The first forest on 200 x 200 m round its camp: nothing in it is placed by hand but the 20 m of land.py, which lie in its middle unchanged.
+
+    python3 land.py && python3 wood.py        # two minutes, writes game/assets/great/floor/wood/ : one file a tile, the shapes, the overview
+    python3 wood.py map OUT.png               # and a map to look at
+
+Every number here is a law and its constants; what lies where comes out of the real ground (height, water, damp), the trees of the grey ride and noise that
+belongs to the place on the planet, not to this cut of it. So any other 200 m can be made by changing the box.
+x goes east, z south, metres from land.py's MIDDLE. Tiles are 32 m. SEEN is the wood round about that one only looks into.
+"""
+import json, os, sys, zlib, shutil, time
+import numpy as np
+from scipy import ndimage as nd
+from scipy.spatial import cKDTree
+import forms as F
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "../../../../game/assets/great/floor/wood")
+LAND = os.environ.get("GROUND", "/mnt/project-files/world-system/ground/land-world8-246_1209")
+MIDDLE = (2494, 4950)
+CAMP = np.array([24., -52.])
+TILE = 32
+X0, Z0, NT = -96, -160, 7                                    # where one walks: 7 x 7 tiles
+RING = 3                                                     # so many tiles of wood round about
+C, EDGE = 1 / 8, 8                                           # the cells of the fields, metres of margin round the walked part
+N = int((NT * TILE + 2 * EDGE) / C)
+BX, BZ = X0 - EDGE, Z0 - EDGE
+SX, SZ, SEEN = X0 - RING * TILE, Z0 - RING * TILE, (NT + 2 * RING) * TILE
+STORM = np.array([.80, -.60])
+t00 = time.time()
+
+
+def say(*a):
+    print("%5.1f s" % (time.time() - t00), *a, flush=True)
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# ---------------------------------------------------------------- the land
+
+def read():
+    box = json.load(open(LAND + "/land.json"))["box"]
+    p = json.load(open(LAND + "/3_6/ground.json"))
+    z = np.load(LAND + "/3_6/ground.npz")
+    i = int(MIDDLE[1] + box[1] - p["box"][1] + p["margin"]) + SZ - 24
+    j = int(MIDDLE[0] + box[0] - p["box"][0] + p["margin"]) + SX - 24
+    n = SEEN + 49
+    s = np.s_[i:i + n, j:j + n]
+    h, w = z["z"][s].astype(float), z["water"][s].astype(float)
+    assert h.shape == (n, n)
+    wet = np.isfinite(w) & (w > h - .02)
+    k = nd.distance_transform_edt(~wet, return_distances=False, return_indices=True)
+    w = nd.gaussian_filter(w[tuple(k)], 4)
+    h = nd.gaussian_filter(h, .9)
+    a, b = -(SZ - 24), -(SX - 24)
+    return h - w[a, b], w - w[a, b], z["damp"][s] / 250., wet, w[a, b]
+
+
+RH, RW, RD, RWET, LEVEL = read()
+
+
+def of_land(T, x, z, order=1):
+    v = nd.map_coordinates(T, [np.atleast_1d(z).astype(float) - (SZ - 24), np.atleast_1d(x).astype(float) - (SX - 24)], order=order, mode="nearest")
+    return v if np.ndim(x) else v[0]
+
+
+def noise(long, seed, x0=BX, z0=BZ, n=N, cell=C):
+    """noise that belongs to the place: white noise per block of 32 m of the land, blurred. -1 to 1 is its usual step"""
+    while long / cell > 24:                                  # wide waves need no small cells
+        k = 4
+        m = n // k + 2 * 40
+        T = noise(long, seed, x0 - 40 * cell * k, z0 - 40 * cell * k, m, cell * k)
+        i = (np.arange(n) + .5) / k - .5 + 40
+        return nd.map_coordinates(T, np.meshgrid(i, i, indexing="ij"), order=1)
+    s = long / cell / 3
+    pad = int(4 * s) + 2
+    a, b = int(round(z0 / cell)) - pad, int(round(x0 / cell)) - pad
+    m, B = n + 2 * pad, int(round(32 / cell))
+    W = np.empty((m, m), np.float32)
+    for i in range(a // B, (a + m - 1) // B + 1):
+        for j in range(b // B, (b + m - 1) // B + 1):
+            w = np.random.default_rng([seed, i + 5000, j + 5000, B]).standard_normal((B, B), np.float32)
+            i0, j0 = i * B - a, j * B - b
+            p, q = max(0, -i0), max(0, -j0)
+            e, f = min(B, m - i0), min(B, m - j0)
+            W[i0 + p:i0 + e, j0 + q:j0 + f] = w[p:e, q:f]
+    return nd.gaussian_filter(W, s)[pad:-pad, pad:-pad] * (2 * np.sqrt(np.pi) * s)
+
+
+g = (np.arange(N) + .5) * C
+GX, GZ = np.meshgrid(BX + g, BZ + g)
+GX, GZ = GX.astype(np.float32), GZ.astype(np.float32)
+
+
+def sample(T, x, z):
+    i = np.clip((np.asarray(z, float) - BZ) / C - .5, 0, N - 1.001); j = np.clip((np.asarray(x, float) - BX) / C - .5, 0, N - 1.001)
+    a, b = i.astype(int), j.astype(int)
+    u, v = i - a, j - b
+    return (T[a, b] * (1 - v) + T[a, b + 1] * v) * (1 - u) + (T[a + 1, b] * (1 - v) + T[a + 1, b + 1] * v) * u
+
+
+def line_far(P, x, z):
+    """metres to a line, and which of its points is nearest"""
+    d, i = cKDTree(P).query(np.stack([np.ravel(x), np.ravel(z)], 1))
+    return d.reshape(np.shape(x)), i.reshape(np.shape(x))
+
+
+def finely(P, step=.25):
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    t = np.arange(0, s[-1], step)
+    return np.stack([np.interp(t, s, P[:, k]) for k in (0, 1)], 1)
+
+
+def cheapest(cost, a, b, cell, x0, z0):
+    """the way from a to b that costs least over a table of costs"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    n, m = cost.shape
+    I = np.arange(n * m).reshape(n, m)
+    r, c, w = [], [], []
+    for di, dj in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        p = np.s_[:n - di, max(0, -dj):m - max(0, dj)]; q = np.s_[di:, max(0, dj):m + min(0, dj)]
+        e = (cost[p] + cost[q]) * .5 * np.hypot(di, dj)
+        r += [I[p].ravel(), I[q].ravel()]; c += [I[q].ravel(), I[p].ravel()]; w += [e.ravel(), e.ravel()]
+    G = coo_matrix((np.concatenate(w), (np.concatenate(r), np.concatenate(c))), (n * m, n * m)).tocsr()
+    to = lambda p: int(np.clip((p[1] - z0) / cell, 0, n - 1)) * m + int(np.clip((p[0] - x0) / cell, 0, m - 1))
+    _, pre = dijkstra(G, indices=to(a), return_predecessors=True)
+    out, k = [], to(b)
+    while k >= 0:
+        out.append((x0 + (k % m + .5) * cell, z0 + (k // m + .5) * cell)); k = pre[k]
+    P = np.array(out[::-1])
+    return finely(np.stack([nd.gaussian_filter1d(P[:, k], 2.5) for k in (0, 1)], 1))
+
+
+# the brook's own line, which way it runs, how it bends
+wetd = nd.distance_transform_edt(RWET)
+lab, _ = nd.label(RWET)
+near_it = np.argwhere(RWET); main = lab == lab[tuple(near_it[np.argmin(((near_it - [24 - SZ, 24 - SX]) ** 2).sum(1))])]      # the one that runs through the middle
+ends_ = np.argwhere(main & (wetd > wetd.max() * .3))
+half = ends_[:, 0] - ends_[:, 1] * 0
+a, b = ends_[np.argmin(ends_.sum(1))], ends_[np.argmax(ends_.sum(1))]
+BROOK = cheapest(np.where(main, 1 + 30. / (.3 + wetd) ** 2, 900.), (b[1] + 0., b[0] + 0.), (a[1] + 0., a[0] + 0.), 1., 0., 0.)[::-1] + [SX - 24 - .5, SZ - 24 - .5]
+if of_land(RW, *BROOK[0]) < of_land(RW, *BROOK[-1]):
+    BROOK = BROOK[::-1]
+BROOK = np.stack([nd.gaussian_filter1d(BROOK[:, k], 14) for k in (0, 1)], 1)
+RUN = F.unit(np.gradient(BROOK, axis=0))
+turn = nd.gaussian_filter1d((RUN[:, 0] * np.gradient(RUN[:, 1]) - RUN[:, 1] * np.gradient(RUN[:, 0])) / .25, 16)      # + : to the right of where it runs (z goes south)
+RIFFLE = np.where(np.diff(np.sign(turn)) != 0)[0]            # a brook is shallow between two bends and deep in them
+keep = []
+for k in RIFFLE:
+    if not keep or (k - keep[-1]) * .25 > 16:
+        keep.append(k)
+RIFFLE = np.array(keep)
+say("brook", len(BROOK) * .25, "m, riffles at", BROOK[RIFFLE].round().tolist())
+
+ROAD = finely(np.load(HERE + "/from_grey.npz")["road"].astype(float))
+
+# ---------------------------------------------------------------- the shape of the ground
+H = nd.map_coordinates(RH, [GZ - (SZ - 24), GX - (SX - 24)], order=3, mode="nearest")
+W = of_land(RW, GX, GZ)
+inner = smooth(27., 31.5, np.maximum(np.abs(GX), np.abs(GZ)))      # 0: land.py's own piece, which has its ground already
+camp_far = np.hypot(GX - CAMP[0], GZ - CAMP[1])
+flat = smooth(13, 5, camp_far) * .75                         # carts need a level place
+near_ = camp_far < 6
+H = H * (1 - flat) + flat * (H[near_].mean() + .02 * (GX - CAMP[0]))
+side = H - W
+under = side < 0
+shore = nd.distance_transform_edt(~under) * C - nd.distance_transform_edt(under) * C
+bf, bi = line_far(BROOK, GX[::4, ::4], GZ[::4, ::4])
+up4 = lambda T: nd.zoom(T, 4, order=1, grid_mode=True, mode="nearest")
+bi4 = np.repeat(np.repeat(bi, 4, 0), 4, 1)
+which = np.sign((GX - BROOK[bi4, 0]) * RUN[bi4, 1] - (GZ - BROOK[bi4, 1]) * RUN[bi4, 0]) * -1     # + : right bank
+bend = turn[bi4] * which                                     # + : inside of a bend
+s_along = bi4 * .25
+rush = np.zeros((N, N), np.float32)
+for k in RIFFLE:
+    rush = np.maximum(rush, np.exp(-((s_along - k * .25) / 3.6) ** 2))
+rush = nd.gaussian_filter(rush, 3) * (np.abs(shore) < 9)
+# wet hollows: where the land is dented and water stands close under it
+dent = nd.gaussian_filter(RH, 13) - RH
+bog = nd.gaussian_filter(smooth(.57, .62, RD) * smooth(.03, .13, dent), 2.5)
+slope1 = np.hypot(*np.gradient(nd.gaussian_filter(RH, 3)))
+bog *= smooth(.16, .07, slope1)
+bog = of_land(bog, GX, GZ) * smooth(12, 24, shore) * smooth(20, 30, camp_far) * inner
+WB = of_land(nd.gaussian_filter(RH, 3.5), GX, GZ) - .07
+dry = smooth(.0, .5, shore)
+H += dry * (.050 * noise(2.6, 1) + .022 * noise(.9, 2) + .008 * noise(.35, 3))
+H += bog * (.13 * noise(2.4, 5) + .05 * noise(.8, 6))
+cut = smooth(.012, .05, -bend) * smooth(1.6, .0, np.abs(shore - .1))
+H = np.where(cut > 0, H + cut * (.34 * smooth(.0, .32, shore) * np.exp(-np.clip(shore - .35, 0, None) / 1.1) - .16 * smooth(.0, -.5, shore)), H)
+deep = np.clip(W - H, 0, None)
+H = np.where(shore < 0, W - np.minimum(deep, .55 * deep + .12) * (1 - rush) - rush * (.05 + .10 * smooth(0, -2.5, shore)) + .035 * noise(.5, 4) * smooth(0, -.6, shore), H)
+H += np.exp(-(shore / .55) ** 2) * (.055 * noise(.7, 41) + .040 * noise(.28, 42)) * (1 - .4 * cut) * (bog < .01)
+W = np.where(bog > .02, np.maximum(W, WB - (1 - np.clip(bog * 1.6, 0, 1)) * .5), W)
+
+# ways: the road, a path from it into the camp, and where deer and cooks go down to the fords
+cell = 2.
+cx = np.arange(BX + cell / 2, BX + N * C, cell); CXX, CZZ = np.meshgrid(cx, cx - BX + BZ)
+sl = np.hypot(*np.gradient(of_land(nd.gaussian_filter(RH, 1.5), CXX, CZZ), cell))
+cost = 1 + 60 * sl ** 2 + 40 * (sample(shore, CXX, CZZ) < 1) * (1 - sample(rush, CXX, CZZ)) + 6 * sample(bog, CXX, CZZ)
+road_d, _ = line_far(ROAD, *CAMP)
+fords = BROOK[RIFFLE]
+fords = fords[np.abs(fords - [X0 + 112, Z0 + 112]).max(1) < 100]
+fords = fords[np.argsort(np.hypot(*(fords - CAMP).T))]
+WAYS = [cheapest(cost, CAMP, ROAD[np.argmin(np.hypot(*(ROAD - CAMP).T))], cell, BX, BZ)]
+WAYS.append(cheapest(cost, CAMP + [-6, 8], (14., -13.), cell, BX, BZ))
+far_side = lambda f: f + (f - CAMP) / np.hypot(*(f - CAMP)) * 16
+other = [f for f in fords if np.abs(f).max() > 30][0]
+WAYS.append(cheapest(cost, CAMP + [-8, 0], far_side(other), cell, BX, BZ))
+say("fords", fords.round().tolist(), "way to", other.round())
+WAY = np.concatenate(WAYS)
+way_far, _ = line_far(WAY, GX[::2, ::2], GZ[::2, ::2]); way_far = nd.zoom(way_far, 2, order=1, grid_mode=True, mode="nearest")
+road_far, _ = line_far(ROAD, GX[::2, ::2], GZ[::2, ::2]); road_far = nd.zoom(road_far, 2, order=1, grid_mode=True, mode="nearest")
+trod = smooth(.50, .18, way_far + .06 * noise(.5, 9)) * smooth(-.4, .1, shore) * smooth(6, 9, camp_far)
+rut = smooth(.42, .12, np.abs(road_far - .80) + .05 * noise(.7, 10))      # two ruts, and green between them
+trod = np.maximum(trod, np.maximum(rut, .45 * smooth(1.75, 1.2, road_far + .12 * noise(1.1, 11)))) * inner
+H -= trod * (.045 + .05 * rut + .07 * smooth(1.5, .2, shore))
+say("ground")
+
+# ---------------------------------------------------------------- the trees: where the grey ride has them
+MADE = json.load(open(HERE + "/made/floor.json")); BLOB = open(HERE + "/made/floor.bin", "rb").read()
+take = lambda q, t="<f4": np.frombuffer(BLOB[q[0]:q[0] + q[1]], t)
+OLD = {k: np.concatenate([take(q).reshape(-1, 16) for q in v]) for k, v in MADE["crowds"].items()}
+rnd = np.random.default_rng(2461209)
+T = np.load(HERE + "/from_grey.npz")["trees"].astype(float)
+T = T[(T[:, 0] > SX + 1) & (T[:, 0] < SX + SEEN - 1) & (T[:, 1] > SZ + 1) & (T[:, 1] < SZ + SEEN - 1)]
+KIND = ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "beech_pole", "beech_sapling"]      # the order of floor/trees.gd: the first seven have a picture for far away, in the order of its sheet
+TALL_ = [28.5, 28.6, 28.4, 31.8, 16.3, 14.4, 30.2, 7.7, 2.0]       # how high they are made, and how thick
+THICK = [1.03, 1.02, .99, 1.25, .25, .91, 1.15, .09, .04]
+
+
+def form(h, oak=False):
+    """which of the made trees stands for one of this height, how big, how thick"""
+    k = 8 if h < 3.6 else 7 if h < 11.5 else 4 if h < 21.5 and not oak else 6 if oak else int(rnd.choice([0, 1, 2, 3, 5], p=[.31, .31, .31, .05, .02]))
+    s = float(np.clip(h / TALL_[k], .74, 1.62)) if k != 5 else rnd.uniform(.8, 1.2)
+    return k, s, THICK[k] * s
+
+
+GIANT = []                                                   # gaps: every hectare or two an old one has fallen, and light comes in
+for i in range(-5, 4):
+    for j in range(-4, 5):
+        r = np.random.default_rng([77, i + 50, j + 50])
+        if r.random() > .55:
+            continue
+        p = np.array([j, i]) * 62. + r.uniform(8, 54, 2); q = r.uniform(7.5, 11)
+        if (np.abs(p).max() < 44 or np.hypot(*(p - CAMP)) < 32 or not (SX + 12 < p[0] < SX + SEEN - 12 and SZ + 12 < p[1] < SZ + SEEN - 12)):
+            continue
+        if of_land(RH - RW, *p) < .8 or np.hypot(*(ROAD - p).T).min() < q + 3 or np.hypot(*(BROOK - p).T).min() < 14:
+            continue
+        GIANT.append((p[0], p[1], q, r.uniform(9, 14), r.uniform(.33, .48), int(r.integers(1 << 30))))
+# the age and closeness of a wood go in patches of half a hectare. South slopes are light and warm, north slopes and plains close up
+gx, gz = np.arange(SX, SX + SEEN, 2) + 1., np.arange(SZ, SZ + SEEN, 2) + 1.
+ZX, ZZ = np.meshgrid(gx, gz)
+south = np.gradient(of_land(nd.gaussian_filter(RH, 5), ZX, ZZ), 2, axis=0)      # + : falls to the north
+close = noise(52, 70, SX, SZ, len(gx), 2.) + 2.2 * np.clip(south, -.35, .35)
+at_close = lambda x, z: nd.map_coordinates(close, [(np.atleast_1d(z) - SZ) / 2 - .5, (np.atleast_1d(x) - SX) / 2 - .5], order=1, mode="nearest")
+x, z, h, kind = T.T
+k = at_close(x, z)
+light, dark = smooth(.35, 1.0, -k), smooth(.35, 1.1, k)
+thick = np.where(h < 21.5, .2, .9)
+out = (rnd.random(len(h)) < light * np.where(kind == 0, .25, .62)) | (np.abs(T[:, :2]).max(1) < 32)
+out |= (np.hypot(x - CAMP[0], z - CAMP[1]) < 11.5 + 3 * (h > 20)) | (line_far(ROAD, x, z)[0] < 1.9 + thick * .6) | (line_far(WAY, x, z)[0] < .7 + thick * .6)
+out |= of_land(RH - RW, x, z) < .12
+for p in GIANT:
+    d = np.hypot(x - p[0], z - p[1])
+    u = (x - p[0]) * STORM[0] + (z - p[1]) * STORM[1]; v = np.abs((z - p[1]) * STORM[0] - (x - p[0]) * STORM[1])
+    out |= (d < p[2]) | ((u > -2) & (u < p[3] + 1.5) & (v < .9))
+FORM = [form(a, b == 0) for a, b in zip(h, kind)]; thick = np.array([f[2] for f in FORM])
+put = [(x[i], z[i], thick[i], h[i], *FORM[i][:2]) for i in np.flatnonzero(~out)]
+old = []                                                     # the trees round land.py's 20 m: turn, size and lean as they are
+for name, rows in OLD.items():
+    if name.startswith("trunk_"):
+        for r in rows:
+            h_ = r[5] * 24 * (1 + .25 * (np.hypot(r[0], r[8]) * .5 > .3)); k_ = form(h_, r[13] > .5 and h_ > 15); old.append((r[3], r[11], k_[2], h_, *k_[:2]))
+grid = {}
+
+
+def room(x, z, t, gap):
+    i, j = int(x // 8), int(z // 8)
+    return not any((x - a) ** 2 + (z - b) ** 2 < (gap + .9 * (c + t)) ** 2 for p in range(i - 1, i + 2) for q in range(j - 1, j + 2) for a, b, c in grid.get((p, q), ()))
+
+
+def stand(x, z, t):
+    grid.setdefault((int(x // 8), int(z // 8)), []).append((x, z, t))
+
+
+TREES0 = [tuple(t) for t in MADE["trees"]]
+for a, b, c in TREES0:
+    stand(a, b, c)
+for p in old:
+    stand(*p[:3])
+put = [p for p in sorted(put, key=lambda p: -p[2]) if room(*p[:3], .55) and not stand(*p[:3])]
+n0 = len(put)
+free = lambda x, z, e: (np.hypot(x - CAMP[0], z - CAMP[1]) > 14.5 and np.maximum(abs(x), abs(z)) > 32.3 and SX + 1 < x < SX + SEEN - 1 and SZ + 1 < z < SZ + SEEN - 1 and of_land(RH - RW, x, z) > .25
+        and np.hypot(*(ROAD - [x, z]).T).min() > 2.2 and np.hypot(*(WAY - [x, z]).T).min() > .8 and not any(np.hypot(x - p[0], z - p[1]) < p[2] - e for p in GIANT))
+for x, z in np.c_[rnd.uniform(SX, SX + SEEN, 14000), rnd.uniform(SZ, SZ + SEEN, 14000)]:      # a young closed wood: trunk by trunk, none has won yet
+    if rnd.random() < .8 * smooth(.35, 1.1, at_close(x, z)[0]):
+        h_ = rnd.uniform(12.5, 21); k_ = form(h_); t = k_[2]
+        if room(x, z, t, 1.9) and free(x, z, 0):
+            stand(x, z, t); put.append((x, z, t, h_, *k_[:2]))
+n1 = len(put)
+for x, z in np.c_[rnd.uniform(SX, SX + SEEN, 1500), rnd.uniform(SZ, SZ + SEEN, 1500)]:        # and where light comes in the young stand in groups of one age
+    if rnd.random() > .10 + .75 * smooth(.3, 1., -at_close(x, z)[0]) + .5 * any(np.hypot(x - p[0], z - p[1]) < p[2] for p in GIANT):
+        continue
+    age, wide = rnd.choice([1.9, 2.6, 6.5, 9.5], p=[.3, .2, .3, .2]), rnd.uniform(1.3, 3.4)
+    for _ in range(int(rnd.integers(3, 13))):
+        d, w = abs(rnd.normal()) * wide, rnd.uniform(0, 6.28)
+        a, b, h_ = x + d * np.cos(w), z + d * np.sin(w), age * rnd.uniform(.75, 1.25) * (1.2 - .25 * min(d / wide, 2)); k_ = form(h_); t = k_[2]
+        if room(a, b, t, .55 + .05 * h_) and free(a, b, 4):
+            stand(a, b, t); put.append((a, b, t, h_, *k_[:2]))
+TREES = np.array([(MADE['beech'][0], MADE['beech'][2], .99, 28.5, 0, 1.)] + old + put)
+say("trees", len(TREES), "of the grey ride", n0, "close", n1 - n0, "young", len(put) - n1, "gaps", [(round(p[0]), round(p[1])) for p in GIANT])
+
+# ---------------------------------------------------------------- shapes of trunks and stones, one for many
+ARMS, FEET, SHAPES = {}, {}, {}
+TALL = 24.
+
+
+def plain_coat(m, base=0., high=.6, seed=1, north=True, low=True):
+    """moss as in land.py, for a shape that will stand in many places"""
+    v, n = m["v"], m["n"]
+    nn = -n[:, 2] if north else 0 * n[:, 2]
+    k = base + .75 * smooth(.15, .85, n[:, 1]) + .25 * smooth(-.2, .8, nn) * (n[:, 1] > -.3)
+    if low:
+        k = k + 1.15 * smooth(high * (1.0 + .6 * np.clip(nn, -1, 1)), .0, v[:, 1]) * (.45 + .55 * smooth(-.6, .5, nn)) - .45
+    k = k + .30 * F.lump(v, seed + 40, .55) + .16 * F.lump(v, seed + 41, .17)
+    m["c"][:, 1] = np.clip((k - .42) * 2.2, 0, 1)
+    m["c"][:, 0] *= np.clip(.50 + 1.7 * np.clip(v[:, 1] - (0 if low else v[:, 1].min() + .17), 0, .3), 0, 1)
+    return m
+
+
+def shells(m, least=.12):
+    k = m["c"][:, 1][m["i"]].max(1) > least
+    u, j = np.unique(m["i"][k], return_inverse=True)
+    return dict(v=m["v"][u], n=m["n"][u], uv=m["uv"][u], c=m["c"][u], i=j.reshape(-1, 3))
+
+
+def grown(k):
+    """a made tree: where its wood stands on the ground, and roots of our own where its arms go under (they ride on its turn and size)"""
+    import trimesh
+    g = trimesh.load(HERE + "/../../../../game/assets/great/trees/" + KIND[k] + ".glb").geometry["wood_0"]
+    v, _ = trimesh.sample.sample_surface(g.submesh([np.where(g.triangles_center[:, 1] < .8)[0]], append=True), 30000, seed=4)
+    v = v[v[:, 1] > -.03]
+    FEET[k] = np.unique(np.round(v[:, [0, 2]] / .1), axis=0) * .1
+    if k > 3 and k != 6:
+        return
+    a = np.degrees(np.arctan2(v[:, 2], v[:, 0])); far = np.hypot(v[:, 0], v[:, 2])
+    r = np.random.default_rng(40 + k)
+    found = sorted(((float(np.percentile(far[q], 99)), d) for d in range(-180, 180, 6) if (q := np.abs((a - d + 180) % 360 - 180) < 4).any()), reverse=True)
+    used, parts, plain, furry, flat = [], [], [], [], lambda x, z: np.zeros(np.shape(x))
+    for reach, d in found:
+        if len(used) >= 6 or any(abs((d - o + 180) % 360 - 180) < 44 for o in used):
+            continue
+        used.append(d); w = np.radians(d)
+        p, q, _ = F.root_line(np.array([np.cos(w), np.sin(w)]) * (reach - .12), w, r.uniform(1.8, 4.2), flat, r, r.uniform(.055, .085))
+        p[:3, 1] -= [.07, .035, .01]
+        keep = p[:, 1] + q > -.08
+        last = len(keep) - np.argmax(keep[::-1])
+        if last > 5:
+            parts.append(plain_coat(F.tube(p[:last], q[:last], 10, .85, seed=k + len(used), rough=.16), .2, seed=k + len(used), north=False, low=False))
+            e = np.unique(np.r_[np.arange(0, last, 3), last - 1])
+            o = np.unique(np.r_[np.arange(0, last, 2), last - 1])
+            furry.append(plain_coat(F.tube(p[o], q[o] * 1.04, 6, .85, seed=k, cap=False), .2, seed=k + len(used), north=False, low=False))
+            plain.append(plain_coat(F.tube(p[e], q[e], 5, .85, seed=k), .2, seed=k + len(used), north=False, low=False))
+            show = p[:last, 1] + q[:last] * .8 > 0
+            FEET[k] = np.r_[FEET[k], p[:last][show][:, [0, 2]]]
+    SHAPES[f"roots_{k}"] = F.join(parts)
+    SHAPES[f"roots_{k}~1"] = F.join(plain)
+    SHAPES[f"roots_{k}_coat"] = shells(F.join(furry))
+
+
+for k in range(9):
+    grown(k)
+for k in range(7):
+    m = F.stone(50 + k, 4)
+    SHAPES[f"stone_{k}"] = plain_coat(F.plainer(m, 700), .02, seed=k, north=False, low=False)
+    SHAPES[f"stone_{k}~1"] = plain_coat(F.plainer(m, 130), .02, seed=k, north=False, low=False)
+    SHAPES[f"stone_{k}_coat"] = shells(SHAPES[f"stone_{k}"])
+say("shapes", {k: len(m["i"]) for k, m in SHAPES.items() if k in ("roots_0", "roots_0_coat", "stone_0")})
+
+# ---------------------------------------------------------------- everything solid, and where nothing grows
+full = np.zeros((N, N), np.float32)
+CROWD = {}                                                   # name: rows of 16: turn and place (12), then four numbers of its own
+
+
+def add(name, row):
+    CROWD.setdefault(name, []).append(row)
+
+
+def stamp(x, z, r):
+    for a, b, c in zip(np.atleast_1d(x), np.atleast_1d(z), np.broadcast_to(r, np.shape(np.atleast_1d(x)))):
+        i, j, k = int((b - BZ) / C), int((a - BX) / C), int(c / C) + 1
+        if i + k < 0 or j + k < 0 or i - k >= N or j - k >= N:
+            continue
+        s = np.s_[max(0, i - k):i + k + 1, max(0, j - k):j + k + 1]
+        full[s] = np.maximum(full[s], np.hypot(GX[s] - a, GZ[s] - b) < c)
+
+
+inside = lambda x, z, e=0.: (x > BX + e) & (x < -BX + 2 * (X0 + 112) - e) & (z > BZ + e) & (z < BZ + N * C - e)
+
+
+def ground(x, z):
+    return np.where(inside(np.asarray(x), np.asarray(z), .3), sample(H, x, z), of_land(RH, x, z))
+
+
+def way_up(x, z, e=.15):
+    return F.unit(np.stack([ground(x - e, z) - ground(x + e, z), np.full(np.shape(x), 2 * e), ground(x, z - e) - ground(x, z + e)], -1))
+
+
+def turned(yaw, big, up=None):
+    u = np.array([0., 1, 0]) if up is None else up
+    t = np.array([np.cos(yaw), 0, -np.sin(yaw)]); t = F.unit(t - u * (t @ u))
+    return np.stack([t, u, np.cross(t, u)], 1) * big
+
+
+def row(M, p, own):
+    return np.r_[M[0], p[0], M[1], p[1], M[2], p[2], own]
+
+
+OPEN1 = np.zeros((SEEN, SEEN), np.float32)                   # leaves overhead, by the metre
+yy, xx = np.mgrid[0:SEEN, 0:SEEN] + .5
+ROWS = []                                                    # the trees: turn and place, and the numbers their paints want
+for x, z, t, h, k, s in TREES:
+    k = int(k)
+    yaw = 0. if k == 0 and (x, z) == (MADE["beech"][0], MADE["beech"][2]) else rnd.uniform(0, 6.28)
+    y = MADE["beech"][1] if yaw == 0 else float(ground(x, z)) - .04
+    M = turned(yaw, s, F.unit(np.array([0, 1., 0]) + rnd.normal(size=3) * [1, 0, 1] * (.012 if t > .3 else .03 if rnd.random() < .8 else .10)))
+    ROWS.append(np.r_[row(M, (x, y, z), ((x * 7.13 + z * 3.7) % 1, (x * 3.31 - z * 5.9) % 1, k / 255., (yaw / 6.28318) % 1)), k])
+    if inside(x, z, 0):
+        c, d = np.cos(yaw) * s, np.sin(yaw) * s
+        p = FEET[k]; i, j = ((z - d * p[:, 0] + c * p[:, 1] - BZ) / C).astype(int), ((x + c * p[:, 0] + d * p[:, 1] - BX) / C).astype(int)
+        q = (i >= 0) & (j >= 0) & (i < N) & (j < N); full[i[q], j[q]] = 1
+        if (k < 4 or k == 6) and yaw != 0:
+            add(f"roots_{k}", row(turned(yaw, s), (x, y + .03, z), (rnd.uniform(.85, 1.1), 0, 0, 0)))
+    if k == 5:
+        continue
+    wide = [7.4, 8.2, 8.2, 8.6, 3.9, 0, 7.4, 2.0, 1.2][k] * s
+    i, j = int(z - SZ), int(x - SX); e = int(wide * 1.5) + 1
+    q = np.s_[max(0, i - e):i + e + 1, max(0, j - e):j + e + 1]
+    OPEN1[q] += np.exp(-((xx[q] - (x - SX)) ** 2 + (yy[q] - (z - SZ)) ** 2) / (.60 * wide) ** 2) * [1, 1, 1, .9, .9, 0, .8, .6, .25][k]
+ROWS = np.array(ROWS, np.float32)
+for r in OLD["bough"]:                                       # the small trees and the oak of land.py
+    add("bough", r)
+say("feet")
+
+# fallen trees
+BAKED = []                                                   # (paint, shape)
+LOGS = [dict(a=MADE["log"][0], b=MADE["log"][1], r=[.34, .21])]
+
+
+def coat(m, base=0., seed=1):
+    v, n = m["v"], m["n"]
+    k = base + .75 * smooth(.15, .85, n[:, 1]) + .25 * smooth(-.2, .8, -n[:, 2]) * (n[:, 1] > -.3) + .30 * F.lump(v, seed + 40, .55) + .16 * F.lump(v, seed + 41, .17)
+    m["c"][:, 1] = np.clip((k - .42) * 2.2, 0, 1)
+    m["c"][:, 0] *= np.clip(.50 + 1.7 * np.clip(v[:, 1] - ground(v[:, 0], v[:, 2]), 0, .3), 0, 1)
+    return m
+
+
+def fallen(x, z, L, r0, seed):
+    """the log of land.py: pit and mound where it stood, the trunk sunk into the leaves, torn at its end, and what lives on it"""
+    global H
+    r = np.random.default_rng(seed)
+    a = np.array([x, z]); q = np.array([-STORM[1], STORM[0]]); k_ = r0 / .34
+    for c, much, al, ac in ((a - STORM * 1.55 * k_, -.42 * k_, .75 * k_, 1.2 * k_), (a - STORM * .25 * k_, .46 * k_, .62 * k_, 1.45 * k_)):
+        u = (GX - c[0]) * STORM[0] + (GZ - c[1]) * STORM[1]; v = (GX - c[0]) * q[0] + (GZ - c[1]) * q[1]
+        H += (much * np.exp(-(u / al) ** 2 - (v / ac) ** 2)).astype(H.dtype)
+    n = 44
+    s = np.linspace(.35, L, n)
+    c = a + STORM * s[:, None] + q * (r.uniform(.1, .22) * np.sin(s * r.uniform(.35, .6) + r.uniform(0, 3)))[:, None]
+    rad = r0 * np.interp(s, [0, L], [1.0, .60])
+    y = nd.gaussian_filter1d(ground(c[:, 0], c[:, 1]), 5) + rad * .52 - .30 * smooth(1.3, .2, s) - .10 * smooth(L - 1.6, L, s)
+    p = np.stack([c[:, 0], y, c[:, 1]], 1)
+    m = coat(F.splintered(F.tube(p, rad, 24, .92, seed=seed % 997, rough=.10, cap=False), p, rad, .92, seed % 991), .20, seed % 983)
+    m["c"][:, 1] *= smooth(L - .1, L - .9, (m["v"][:, [0, 2]] - a) @ STORM)
+    BAKED.append(("dead", m))
+    for k in range(3):
+        u, e, l = r.uniform(.3, .9) * L, r.choice([-1, 1]), r.uniform(.35, .8)
+        i = int(np.argmin(np.abs(s - u)))
+        d = F.unit(np.array([STORM[0] * .7 - STORM[1] * e * .6, .55, STORM[1] * .7 + STORM[0] * e * .6]))
+        BAKED.append(("dead", coat(F.tube(p[i] + d * np.linspace(rad[i] * .6, rad[i] + l, 6)[:, None], np.linspace(.07, .045, 6), 9, seed=k, rough=.2), .1, k)))
+    stamp(c[:, 0], c[:, 1], rad * .9)
+    LOGS.append(dict(a=p[0].tolist(), b=p[-1].tolist(), r=[float(rad[0]), float(rad[-1])]))
+    u = 1.2
+    while u < L - .6:                                        # young trees in a row
+        i = int(np.argmin(np.abs(s - u)))
+        add(f"sapling_{r.integers(5)}", row(turned(r.uniform(0, 6.28), r.uniform(.45, 1.25)), (p[i, 0], p[i, 1] + rad[i] * .85, p[i, 2]), (r.uniform(.9, 1.1), r.random(), 0, 0)))
+        u += r.uniform(.5, 1.3)
+    for name, many in (("sorrel", int(3 * L)), ("toad", 5)):
+        for k in range(many):
+            i = r.integers(3, n - 2); e = np.clip(r.normal() * .4, -.85, .85)
+            o = F.unit(np.array([-STORM[1] * e, np.sqrt(1 - e * e), STORM[0] * e])); b = p[i] + o * rad[i] * .93
+            add(f"{name}_{r.integers(4 if name == 'sorrel' else 3)}", row(turned(r.uniform(0, 6.28), r.uniform(.6, 1.1), o if name == "sorrel" else F.unit(o + [0, 1.5, 0])), b, (1.05, r.random(), 0, 0)))
+    o = np.array([-STORM[1], 0, STORM[0]])
+    for k in range(r.integers(4, 9)):                        # shelves, in rows one over the other
+        i = int(np.argmin(np.abs(s - r.uniform(.2, .75) * L))); hh = r.uniform(-.08, .18)
+        b = p[i] + o * rad[i] * np.cos(np.arcsin(np.clip(hh / rad[i], -.8, .8))) * .92 + [0, hh, 0]
+        add("shelf_1", row(np.stack([np.cross([0, 1., 0], o), [0, 1., 0], o], 1) * r.uniform(.5, 1.1), b, (1.1, 0, 0, 0)))
+
+
+for p in GIANT:
+    if inside(p[0], p[1], 16):
+        fallen(p[0], p[1], p[3], p[4], p[5])
+shore = np.where(bog > .02, nd.distance_transform_edt(H >= W) * C - nd.distance_transform_edt(H < W) * C, shore)
+
+# stones: most in the riffles, some in the brook, a few where a bank is steep enough to lose them
+STONES = []
+slope = np.hypot(*np.gradient(nd.gaussian_filter(H, 3), C))
+
+
+def stones():
+    kd = {}
+    near = lambda x, z: [q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in kd.get((int(x // 2) + i, int(z // 2) + j), ())]
+    P = BROOK[rnd.integers(len(BROOK), size=26000)] + rnd.normal(size=(26000, 2)) * 3.4
+    P = np.r_[P, np.c_[rnd.uniform(X0, X0 + 224, 9000), rnd.uniform(Z0, Z0 + 224, 9000)]]
+    for n, (x, z) in enumerate(P):
+        if not inside(x, z, EDGE) or max(abs(x), abs(z)) < 32:
+            continue
+        s, k = float(sample(shore, x, z)), float(sample(rush, x, z))
+        if n < 26000:
+            big = rnd.choice([.16, .26, .42, .62], p=[.5, .3, .15, .05]); ok = -6 < s < .25 and rnd.random() < .05 + .8 * k
+        else:
+            big = rnd.choice([.35, .6, 1.0, 1.5], p=[.4, .32, .2, .08]); ok = s > .5 and rnd.random() < .012 + .5 * smooth(.32, .6, float(sample(slope, x, z)))
+        if not ok or any(np.hypot(x - a, z - b) < (big + c) * .46 for a, b, c in near(x, z)):
+            continue
+        kd.setdefault((int(x // 2), int(z // 2)), []).append((x, z, big)); f = rnd.integers(7)
+        low = SHAPES[f"stone_{f}"]["v"][:, 1].min()
+        y = float(ground(x, z)) - low * big - big * .17
+        add(f"stone_{f}", row(turned(rnd.uniform(0, 6.28), big), (x, y, z), (rnd.uniform(.85, 1.1), 0, 0, 0)))
+        stamp(x, z, big * .42); STONES.append((x, z, big))
+
+
+stones()
+say("stones", len(STONES), "logs", len(LOGS))
+
+# ---------------------------------------------------------------- what lies where: the rules of land.py
+cover = nd.gaussian_filter(OPEN1, 1.2)
+at1 = lambda T, x, z: nd.map_coordinates(T, [z - SZ - .5, x - SX - .5], order=1, mode="nearest")
+open1 = np.exp(-2.1 / np.median(cover) * cover)               # half the wood lies under a closed roof
+open1 = np.clip(.14 + 1.15 * open1, 0, 1)
+damp = np.clip(of_land(RD, GX, GZ) + .35 * np.exp(-np.clip(shore, 0, None) / 2.2) + .35 * bog, 0, 1)
+hollow = np.clip((nd.gaussian_filter(H, .9 / C) - H) / .07, -1, 2)
+slope = np.hypot(*np.gradient(nd.gaussian_filter(H, 1.), C))
+beside = np.clip(nd.gaussian_filter(full, .16 / C) * 2.2 - full, 0, 1)
+sky = at1(open1, GX, GZ).astype(np.float32)
+sky = np.clip(np.maximum(sky, .30 + .55 * np.exp(-(np.clip(shore + 3.2, 0, None) / 4.5) ** 2) * (bog < .02)) + .06 * noise(2.5, 50), 0, 1)
+patchy = noise(1.7, 20) * .6 + noise(.6, 21) * .4
+litter = .74 + .34 * hollow + .5 * beside + .17 * patchy - .55 * smooth(.55, 1.1, slope) - .62 * trod - .52 * smooth(.62, .95, sky + .12 * noise(1.6, 23)) * smooth(7, 13, camp_far) + .12 * smooth(.35, .2, sky)
+litter *= smooth(.02, .45, shore + .10 * noise(.4, 22))
+humps = -hollow * .55 + .5 * noise(1.2, 30) + .25 * noise(.35, 31)
+foot_ = np.zeros((N, N), np.float32)
+for x, z, t in TREES[:, :3]:
+    i, j, k = int((z - t * .7 - BZ) / C), int((x - BX) / C), int((t * 3.2 + .6) / C)
+    if -k < i < N + k and -k < j < N + k:
+        s = np.s_[max(0, i - k):i + k + 1, max(0, j - k):j + k + 1]
+        foot_[s] = np.maximum(foot_[s], smooth(t * 3.2 + .5, t, np.hypot(GX[s] - x, GZ[s] - z + t * .7)))
+moss = smooth(.55, 1.15, humps * .8 + .95 * foot_ + .55 * np.clip(nd.gaussian_filter(full, .3 / C) * 1.5, 0, 1) + .9 * (damp - .6) + .30 * smooth(1.6, .3, shore) + .25 * noise(9, 32))
+moss *= smooth(.02, .2, shore) * (1 - trod) * (1 - .8 * smooth(.5, 1.2, hollow)) * (1 - .6 * smooth(.6, .95, sky))
+bare = np.clip(.9 * trod + smooth(.45, .9, slope) * smooth(.0, .1, shore) + .25 * smooth(.9, 1.6, noise(1.1, 33)) + .9 * bog * smooth(.10, -.02, H - W), 0, 1)
+bar = smooth(.010, .045, bend) * smooth(1.5, .2, shore + .25 * noise(.8, 34)) * (bog < .02) * (np.abs(shore) < 9)
+gravel = np.clip(smooth(.14, -.05, shore) * (bog < .02) + bar, 0, 1)
+old_ = smooth(.5, .95, damp + .18 * noise(1.4, 35) + .22 * hollow)
+litter = np.clip(litter, 0, 1.3) * (1 - .9 * gravel) * (1 - .55 * moss)
+LAYERS = np.stack([litter * (1 - old_), litter * old_, moss, gravel], -1).clip(0, 1)
+H += .035 * beside * dry * inner + .018 * moss * dry * inner
+occ = np.clip(1 - .75 * nd.gaussian_filter(full, .10 / C) - .55 * nd.gaussian_filter(full, .38 / C) - .10 * np.clip(hollow, 0, 2), .25, 1)
+say("layers; sky", np.percentile(sky, [5, 25, 50, 75, 95]).round(2))
+
+# land.py's piece goes in as it is; only from 27 m on it turns into its neighbours
+n16 = MADE["n"]
+P_LAY = take(MADE["tables"]["layers"], "u1").reshape(n16, n16, 4) / 255.
+P_MORE = take(MADE["tables"]["more"], "u1").reshape(n16, n16, 4) / 255.
+P_HIGH = take(MADE["tables"]["high"]).reshape(n16, n16, 2)
+P_RUSH = take(MADE["tables"]["rush"]).reshape(n16, n16)
+g16 = (np.arange(n16) + .5) / 16 - 32
+PX, PZ = np.meshgrid(g16, g16)
+mix = smooth(27., 31.5, np.maximum(abs(PX), abs(PZ)))
+blend = lambda a, b: a * (1 - (mix[..., None] if a.ndim > 2 else mix)) + b * (mix[..., None] if a.ndim > 2 else mix)
+fine = lambda T: np.stack([sample(T[..., k], PX, PZ) for k in range(T.shape[-1])], -1) if T.ndim > 2 else sample(T, PX, PZ)
+MORE = np.stack([bare, damp, occ, sky], -1).clip(0, 1)
+P_LAY, P_MORE = blend(P_LAY, fine(LAYERS)), blend(P_MORE, fine(MORE))
+P_HIGH = np.stack([blend(P_HIGH[..., 0], sample(H, PX, PZ)), blend(P_HIGH[..., 1], sample(H - W, PX, PZ))], -1)
+s = np.s_[int((-32 - BZ) / C):int((32 - BZ) / C), int((-32 - BX) / C):int((32 - BX) / C)]
+half = lambda T: T.reshape(n16 // 2, 2, n16 // 2, 2, *T.shape[2:]).mean((1, 3))
+LAYERS[s], MORE[s] = half(P_LAY), half(P_MORE)
+W[s] = half(P_HIGH[..., 0] - P_HIGH[..., 1]); H[s] = half(P_HIGH[..., 0]); rush[s] = half(blend(P_RUSH, sample(rush, PX, PZ)))
+sky = MORE[..., 3]
+
+# ---------------------------------------------------------------- what grows and lies about
+busy = nd.maximum_filter(full, 3) > .5
+here = np.maximum(np.abs(GX), np.abs(GZ)) < 32
+busy |= here                                                 # there it has been sown
+bare_ = lambda e: 1 - np.clip(trod * e, 0, 1)
+at_camp = smooth(9, 15, camp_far)
+wood_edge = smooth(1.3, .3, shore) * smooth(.10, .2, shore)
+fernish = np.clip(smooth(.35, 1.1, noise(3.2, 60) + .6 * noise(17, 64) + 2.2 * (damp - .58) + .5 * (sky - .4)) * bare_(1.5) * smooth(.25, .7, shore) * (1 - bar) * at_camp, 0, 1)
+sorrelish = np.clip(smooth(.0, .8, 1.1 * LAYERS[..., 2] + .6 * foot_ + .35 * noise(1.5, 61) + .3 * noise(14, 65) + .5 * (damp - .5) - .35 * sky) * bare_(2) * smooth(.15, .5, shore) * (1 - bar), 0, 1)
+grassish = np.clip(smooth(.60, .95, sky + .18 * noise(1.3, 62) + .10 * noise(6, 66)) * smooth(.08, .3, shore) * bare_(1.5) * (1 - .8 * bar) * (.55 + .45 * at_camp), 0, 1)
+young = np.clip(smooth(.3, 1.2, noise(4, 63) + 1.1 * sky) * smooth(.5, 1, shore) * bare_(2) * smooth(11, 17, camp_far), 0, 1)
+sedgish = np.clip(wood_edge * (1 - bar * .6) + 1.2 * bog * smooth(-.04, .05, H - W) * smooth(.30, .10, H - W), 0, 1)
+COUNT = {}
+
+
+def sow(name, much, per, space, kinds=4, big=(.8, 1.2), lie=0., bunch=None, sink=0., tint=(.85, 1.12)):
+    """per: so many bunches on a square metre where it grows best"""
+    n = 0
+    M = rnd.poisson(per * 224 * 224)
+    X = np.c_[rnd.uniform(X0, X0 + 224, M), rnd.uniform(Z0, Z0 + 224, M)]
+    X = X[rnd.random(M) < sample(much, X[:, 0], X[:, 1])]
+    w = max(1, int(space / C + .5)) - 1
+    for p in X:
+        for j in range(1 if bunch is None else rnd.integers(1, bunch[0] + 1)):
+            x, z = p + (rnd.normal(size=2) * bunch[1] if j else 0)
+            i, l = int((z - BZ) / C), int((x - BX) / C)
+            if not inside(x, z, EDGE) or busy[i - w:i + w + 1, l - w:l + w + 1].any() or shore[i, l] < .04:
+                continue
+            if space >= .1:
+                busy[i - w:i + w + 1, l - w:l + w + 1] = True
+            up = F.unit(np.array([0, 1., 0]) * (1 - lie) + way_up(x, z) * lie)
+            add(f"{name}_{rnd.integers(kinds)}", row(turned(rnd.uniform(0, 6.28), rnd.uniform(*big), up), (x, float(ground(x, z)) - sink, z), (rnd.uniform(*tint), rnd.random(), 0, 0)))
+            n += 1
+    COUNT[name] = n
+
+
+sow("fern", fernish, .42, .22, bunch=(4, .55), big=(.7, 1.4), lie=.35)
+sow("sapling", young, .11, .12, bunch=(4, .6), big=(.6, 1.5), kinds=7)
+sow("sedge", sedgish, 1.6, .12, big=(.8, 1.25), kinds=3, lie=.3, bunch=(4, .22))
+sow("sorrel", sorrelish, .95, .07, bunch=(11, .26), big=(.8, 1.25), lie=.9, sink=.004)
+sow("grass", grassish * (.35 + .65 * smooth(.72, 1, sky)), 5.5, .05, bunch=(9, .25), big=(.75, 1.5), lie=.5)
+sow("toad", np.clip(2.5 * beside + .5 * foot_, 0, 1) * bare_(1) * smooth(.3, .6, shore), .05, .07, bunch=(3, .22), big=(.7, 1.1), kinds=3)
+say("sown", COUNT)
+
+
+def brook_bits():
+    P = BROOK[rnd.integers(len(BROOK), size=60000)] + rnd.normal(size=(60000, 2)) * 3.6
+    n = [0, 0]
+    for x, z in P:
+        if not inside(x, z, EDGE) or max(abs(x), abs(z)) < 32:
+            continue
+        d = float(sample(shore, x, z))
+        if not -.9 < d < .5:
+            continue
+        b = .5 + .5 * np.sin(z * 1.7 + 2.2 * np.sin(z * .61 + x)); q = float(sample(rush, x, z)); y0 = float(ground(x, z))
+        if rnd.random() < .45 * b + .35 * q + .30 * float(sample(bar, x, z)):
+            size = float(np.clip(rnd.lognormal(-2.45, .45), .035, .24)); n[0] += 1
+            add(f"pebble_{rnd.integers(4)}", row(turned(rnd.uniform(0, 6.28), size), (x, y0 + size * .10, z), (rnd.uniform(.75, 1.2), 0, 0, 0)))
+        elif -.45 < d < .03 and rnd.random() < .42 * (1 - b) * (1 - q) + .02:
+            y = float(sample(W, x, z)) + .006
+            if y > y0 - .01:
+                n[1] += 1
+                add(f"leaf_{rnd.integers(0, 2)}", row(turned(rnd.uniform(0, 6.28), .072 * rnd.uniform(.75, 1.2)), (x, y, z), (rnd.uniform(.6, 1.), rnd.integers(8) if rnd.random() < .7 else rnd.integers(8, 16), rnd.random(), 0)))
+    return n
+
+
+def twigs():
+    n = 0
+    for x, z in np.c_[rnd.uniform(X0, X0 + 224, 42000), rnd.uniform(Z0, Z0 + 224, 42000)]:
+        k = rnd.choice(3, p=[.45, .35, .20]); l = [.25, .5, .95][k]
+        if sample(shore, x, z) < .2 or sample(trod, x, z) > .5 or rnd.random() < .6 * (sample(sky, x, z) > .8):
+            continue
+        yaw = np.arctan2(-STORM[1], STORM[0]) + rnd.normal() * .38
+        px, pz = x + np.linspace(-.5, .5, 9) * l * np.cos(yaw), z - np.linspace(-.5, .5, 9) * l * np.sin(yaw)
+        i, j = ((pz - BZ) / C).astype(int), ((px - BX) / C).astype(int)
+        if busy[i, j].any():
+            continue
+        busy[i, j] = True
+        y = ground(px, pz); a = F.unit(np.array([px[-1] - px[0], y[-1] - y[0], pz[-1] - pz[0]]))
+        add(f"twig_{k}", row(turned(yaw, 1., F.unit(np.cross(a, np.cross([0, 1, 0], a)))), (x, float(y.mean()) + .009, z), (1, 0, 0, 0))); n += 1
+    return n
+
+
+say("pebbles and leaves at the brook", brook_bits(), "twigs", twigs())
+OLD_LEAF = 16.
+for name, rows in OLD.items():
+    if name.startswith(("trunk", "bough")):
+        continue
+    rows = rows[np.maximum(abs(rows[:, 3]), abs(rows[:, 11])) < OLD_LEAF] if name.startswith("leaf") else rows
+    CROWD.setdefault(name, []).extend(rows)
+# loose leaves elsewhere: four handfuls for 8 x 8 m, laid down again and again in four turns. Each leaf has its number, and the shader lets it lie where enough gather
+for k in range(4):
+    r = np.random.default_rng(900 + k); rows = []
+    for a, b in r.uniform(-4, 4, (3280, 2)):
+        cell_ = r.integers(8) if r.random() < .72 else r.integers(8, 16)
+        big = (.070 if cell_ < 8 else .092 if cell_ < 14 else .07) * r.uniform(.75, 1.2)
+        rows.append(row(turned(r.uniform(0, 6.28), big, F.unit(np.array([0, 1, 0]) + r.normal(size=3) * [.16, 0, .16])), (a, .002, b), (r.uniform(.62, 1.12), cell_, r.random(), r.random())))
+    SHAPES[f"_handful_{k}"] = np.array(rows, np.float32)
+
+# ---------------------------------------------------------------- out
+shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
+
+
+class File:
+    def __init__(self):
+        self.parts, self.at, self.told = [], 0, {}
+
+    def give(self, a, t="<f4"):
+        b = np.ascontiguousarray(a, t).tobytes()
+        b += b"\0" * (-len(b) % 4)
+        self.parts.append(b); self.at += len(b)
+        return [self.at - len(b), len(b)]
+
+    def shape(self, m):
+        d = dict(v=self.give(m["v"]), n=self.give(m["n"]), uv=self.give(m["uv"]), c=self.give(m["c"]), i=self.give(m["i"], "<i4"))
+        return d
+
+    def rows(self, a):
+        """as the engine wants them: turn and place, a colour of ones, its own numbers. And the box they fill"""
+        a = np.asarray(a, np.float32)
+        p = a[:, [3, 7, 11]]
+        return self.give(np.c_[a[:, :12], np.ones((len(a), 4), np.float32), a[:, 12:]]) + [len(a), *p.min(0).round(2).tolist(), *p.max(0).round(2).tolist()]
+
+    def block(self, a, fine):
+        """the same, sorted by small squares, so that the full shapes need only be drawn from those close by: [..., [first, how many, box], ...]"""
+        q = np.floor(a[:, [3, 11]] / fine).astype(int)
+        u, k = np.unique(q, axis=0, return_inverse=True)
+        k = k.ravel(); o = np.argsort(k, kind="stable"); a, k = a[o], k[o]
+        subs = []
+        for j in range(len(u)):
+            e = np.flatnonzero(k == j); p = a[e][:, [3, 7, 11]]
+            subs.append([int(e[0]), len(e), *p.min(0).round(2).tolist(), *p.max(0).round(2).tolist()])
+        return self.rows(a) + [subs]
+
+    def save(self, name):
+        raw = b"".join(self.parts)
+        head = json.dumps(self.told, separators=(",", ":")).encode()
+        head += b" " * (-len(head) % 4)
+        z = zlib.compress(head + raw, 6)
+        open(f"{OUT}/{name}.bin", "wb").write(np.array([len(head), len(head) + len(raw)], "<i4").tobytes() + z)
+        return len(z), len(raw)
+
+
+def old_shape(name):
+    d = MADE["shapes"][name]
+    return dict(v=take(d["v"]).reshape(-1, 3), n=take(d["n"]).reshape(-1, 3), uv=take(d["uv"]).reshape(-1, 2), c=take(d["c"]).reshape(-1, 4), i=take(d["i"], "<i4").reshape(-1, 3))
+
+
+f = File()
+f.told["shapes"] = {}
+for name in MADE["shapes"]:
+    if not name.startswith(("solid", "moss@", "ivy", "trunk")) and not (name.startswith("leaf") and "~" in name):
+        m = old_shape(name)
+        if name.startswith("leaf") and not name.endswith("~1"):   # full, half as fine, and from five metres on two triangles
+            P, U = m["v"].reshape(5, 5, 3), m["uv"].reshape(5, 5, 2)
+            f.told["shapes"][name + "~1"] = f.shape(F.sheet(P[::2, ::2], U[::2, ::2])); f.told["shapes"][name + "~2"] = f.shape(F.sheet(P[::4, ::4], U[::4, ::4]))
+        f.told["shapes"][name] = f.shape(m)
+for k in range(4):                                           # wood sorrel from eight metres on: half as many leaves, and larger
+    f.told["shapes"][f"sorrel_{k}~2"] = f.shape(F.sorrel(k, [10, 13, 8, 15][k], [.11, .14, .09, .15][k], plain=True, big=1.4))
+for k in range(4):                                           # grass and sedge from some metres on: fewer and wider blades
+    f.told["shapes"][f"grass_{k}~2"] = f.shape(F.grass(k, [4, 5, 3, 6][k], [.20, .27, .16, .24][k] * 1.05, .0155, parts=2))
+for k in range(3):
+    f.told["shapes"][f"sedge_{k}~2"] = f.shape(F.grass(20 + k, 11, .48, .026, (1.5, 2.6), .06, parts=2))
+for k, l in enumerate((.25, .5, .95)):                       # a twig seen from some metres: a little roof of two strips
+    u = np.linspace(-.5, .5, 4) * l; w = .010 * np.array([-1, 0, 1.]); U, V = np.meshgrid(u, w, indexing="ij")
+    f.told["shapes"][f"twig_{k}~1"] = f.shape(F.facing(F.sheet(np.stack([U, .008 - abs(V) * .8 + 0 * U, V], -1), np.stack([V * 8, U], -1))))
+for name, m in SHAPES.items():
+    if name[0] != "_":
+        f.told["shapes"][name] = f.shape(m)
+f.told["handfuls"] = [f.block(SHAPES[f"_handful_{k}"], 4.) for k in range(4)]
+say("shapes", f.save("shapes"))
+
+FINE = {"sorrel": 4., "grass": 4., "leaf": 4., "bough": 16., "spray": 16.}      # the small squares for full shapes; 8 m for all others
+squared = {}
+for name, rows in CROWD.items():
+    a = np.array(rows, np.float32)
+    sq = np.floor((a[:, [3, 11]] - [X0, Z0]) / TILE).astype(int)
+    for t in np.unique(sq, axis=0):
+        squared.setdefault(tuple(t), {})[name] = a[(sq == t).all(1)]
+olds = {}
+for name in MADE["shapes"]:
+    if name.startswith(("solid", "moss@", "ivy")):
+        m = old_shape(name)
+        c = m["v"][m["i"]].mean(1)[:, [0, 2]]; q = np.floor((c - [X0, Z0]) / TILE).astype(int)
+        for t in np.unique(q, axis=0):
+            olds.setdefault(tuple(t), {})[name.split("@")[0]] = olds.get(tuple(t), {}).get(name.split("@")[0], []) + [dict(m, i=m["i"][(q == t).all(1)])]
+
+
+def trimmed(m):
+    u, j = np.unique(m["i"], return_inverse=True)
+    return {k: (m[k][u] if k != "i" else j.reshape(-1, 3)) for k in ("v", "n", "uv", "c", "i")}
+
+
+for paint, m in BAKED:
+    t = tuple(np.floor((m["v"][:, [0, 2]].mean(0) - [X0, Z0]) / TILE).astype(int))
+    olds.setdefault(t, {}).setdefault("solid_" + paint, []).append(m); olds[t].setdefault("moss", []).append(shells(m))
+sizes = np.zeros((2, 2), int)
+TILES = []
+for tj in range(-RING, NT + RING):
+    for ti in range(-RING, NT + RING):
+        mine = squared.get((ti, tj), {})
+        x0, z0 = X0 + ti * TILE, Z0 + tj * TILE
+        walked = 0 <= ti < NT and 0 <= tj < NT
+        f = File()
+        a = ROWS[(np.floor((ROWS[:, 3] - X0) / TILE) == ti) & (np.floor((ROWS[:, 11] - Z0) / TILE) == tj)]
+        f.told["trees"] = []                                 # by squares of 16 m and kind
+        q = np.floor((a[:, [3, 11]] - [x0, z0]) / 16).astype(int)
+        for u in np.unique(np.c_[q, a[:, 16]], axis=0).astype(int):
+            f.told["trees"].append([int(u[2]), *f.rows(a[(q == u[:2]).all(1) & (a[:, 16] == u[2])][:, :16])])
+        sizes[0] += f.save(f"far_{ti}_{tj}")
+        TILES.append([ti, tj, int(walked)])
+        if not walked:
+            continue
+        f = File(); f.told.update(crowds={}, baked={})
+        for name, a in mine.items():
+            q = np.floor((a[:, [3, 11]] - [x0, z0]) / 16.).astype(int)
+            f.told["crowds"][name] = [f.block(a[(q == s).all(1)], FINE.get(name.split("_")[0], 8.)) for s in np.unique(q, axis=0)]
+        for name, ms in olds.get((ti, tj), {}).items():
+            f.told["baked"][name] = f.shape(trimmed(F.join([{k: m[k] for k in ("v", "n", "uv", "c", "i")} for m in ms])))
+        piece = -32 <= x0 < 32 and -32 <= z0 < 32
+        c, L_, M_, Hh, A = (1 / 16, P_LAY, P_MORE, P_HIGH, -32.) if piece else (C, LAYERS, MORE, None, None)
+        n = int(TILE / c) + 2
+        if piece:                                            # its own fine cells, and a cell of the neighbour round it
+            i, j = np.arange(n) - 1 + int((z0 + 32) * 16), np.arange(n) - 1 + int((x0 + 32) * 16)
+            i, j = i.clip(0, n16 - 1), j.clip(0, n16 - 1)
+            lay, more, hi = L_[np.ix_(i, j)], M_[np.ix_(i, j)], Hh[np.ix_(i, j)].copy()
+        else:
+            s = np.s_[int((z0 - BZ) / C) - 1:int((z0 - BZ) / C) - 1 + n, int((x0 - BX) / C) - 1:int((x0 - BX) / C) - 1 + n]
+            lay, more, hi = L_[s], M_[s], np.stack([H[s], H[s] - W[s]], -1)
+        base = round(float(hi[..., 0].mean()), 2)
+        hi[..., 0] -= base
+        step = .125 if piece else .25
+        k = int(8 / step)
+        mm = lay[1:-1, 1:-1, 2] * (1 - .6 * np.clip(lay[1:-1, 1:-1, 0], 0, 1))
+        mm = nd.maximum_filter(mm, 3).reshape(int(TILE / step), 2, int(TILE / step), 2).max((1, 3)) > .30
+        mossy = [f.give(np.flatnonzero(mm[a * k:a * k + k, b * k:b * k + k]), "<i4") for a in range(4) for b in range(4)]
+        f.told.update(n=n, base=base, step=step, moss=mossy, low=float(hi[..., 0].min()), top=float(hi[..., 0].max()), leaves=[int(not (piece and max(abs(x0 + b * 8 + 4), abs(z0 + a * 8 + 4)) < OLD_LEAF)) for a in range(4) for b in range(4)],
+                layers=f.give(lay * 255 + .5, "u1"), more=f.give(more.clip(0, 1) * 255 + .5, "u1"), high=f.give(hi, "<f2"))
+        sizes[1] += f.save(f"near_{ti}_{tj}")
+say("tiles", len(TILES), "far", sizes[0] // 1000000, "MB, near", sizes[1] // 1000000, "MB")
+
+# the overview: what whole-picture paints and plain far ground ask. High at 1/4 m, the rest at 1/2
+n = SEEN * 4
+q = (np.arange(n) + .5) / 4
+OX, OZ = np.meshgrid(SX + q, SZ + q)
+oh = of_land(RH, OX, OZ); ow = of_land(RW, OX, OZ)
+oh = np.where(oh < ow, ow - np.minimum(ow - oh, .55 * (ow - oh) + .12), oh)
+two = lambda T, k: T.reshape(T.shape[0] // k, k, T.shape[1] // k, k, *T.shape[2:]).mean((1, 3))
+e = int(EDGE / C)
+s4 = np.s_[RING * TILE * 4:-RING * TILE * 4, RING * TILE * 4:-RING * TILE * 4]
+fade = smooth(0, 6, np.minimum.reduce([OX - X0, X0 + 224 - OX, OZ - Z0, Z0 + 224 - OZ]))[s4]
+oh[s4] = oh[s4] * (1 - fade) + fade * two(H, 2)[32:-32, 32:-32]; ow[s4] = ow[s4] * (1 - fade) + fade * two(W, 2)[32:-32, 32:-32]
+f = File()
+n2 = SEEN * 2
+olay = np.zeros((n2, n2, 4)); olay[:] = [.60, .28, .10, 0]
+wet2 = two(oh - ow, 2) < 0; olay[wet2] = [0, 0, 0, 1]
+spot = np.zeros((n2, n2, 4)); q2 = two(np.stack([OX, OZ], -1), 2)
+spot[..., 0] = np.maximum(at1(open1, q2[..., 0], q2[..., 1]), .85 * wet2); spot[..., 1] = 1; spot[..., 2] = .05
+s2 = np.s_[RING * TILE * 2:-RING * TILE * 2, RING * TILE * 2:-RING * TILE * 2]
+fade = fade[::2, ::2, None]; c4 = lambda T: two(T, 4)[16:-16, 16:-16]
+olay[s2] = olay[s2] * (1 - fade) + fade * c4(LAYERS)
+spot[s2] = spot[s2] * (1 - fade) + fade * np.stack([c4(sky), c4(MORE[..., 2]), c4(bare), c4(rush)], -1)
+_, bi2 = line_far(BROOK, q2[..., 0], q2[..., 1])
+run = np.where((_ < 11)[..., None], RUN[bi2], 0)             # other water stands
+f.told.update(x=SX, z=SZ, wide=SEEN, tile=TILE, x0=X0, z0=Z0, nt=NT, high_n=n, n=n2, level=LEVEL, middle=MIDDLE, camp=CAMP.tolist(), beech=MADE["beech"], tiles=TILES,
+    high=f.give(np.stack([oh, oh - ow], -1), "<f2"), layers=f.give(olay.clip(0, 1) * 255 + .5, "u1"), spot=f.give(spot.clip(0, 1) * 255 + .5, "u1"), heights=f.give(two(H, 2)[32:-32, 32:-32], "<f4"),
+    run=f.give((np.stack([run[..., 0], run[..., 1]], -1) * .5 + .5) * 255, "u1"), logs=LOGS, stems=np.round(TREES[:, :3], 3).tolist() + [list(t) for t in TREES0],
+    fords=fords.tolist(), gaps=[p[:3] for p in GIANT], stones=[list(map(float, s)) for s in STONES if s[2] > .55] + [s for s in MADE["stones"] if s[2] > .55])
+# water only where there is some: one sheet of 1 m squares for each tile that has it
+say("overview", f.save("all"))
+np.savez_compressed(HERE + "/made/map.npz", sky=sky[::4, ::4], layers=LAYERS[::4, ::4], H=H[::4, ::4], W=W[::4, ::4], bog=bog[::4, ::4], trod=trod[::4, ::4], rush=rush[::4, ::4], close=close)
+
+if "map" in sys.argv:
+    from PIL import Image
+    c = (LAYERS[..., :1] * [.6, .4, .2] + LAYERS[..., 1:2] * [.35, .22, .12] + LAYERS[..., 2:3] * [.2, .5, .1] + LAYERS[..., 3:] * [.5, .5, .5]) * MORE[..., 2:3] * (.25 + 1.0 * sky[..., None])
+    c += bare[..., None] * [.25, .2, .15]
+    u = H < W; c[u] = c[u] * .5 + [0, .12, .35]
+    c = c[::2, ::2]
+    for n_, col in (("fern", (0, 1, 0)), ("sorrel", (.6, 1, .5)), ("grass", (1, 1, 0)), ("sapling", (0, 1, 1)), ("sedge", (1, .5, 0)), ("roots", (1, 0, 0))):
+        for k, rows in CROWD.items():
+            if k.startswith(n_):
+                a = np.array(rows); i, j = ((a[:, 11] - BZ) * 4).astype(int), ((a[:, 3] - BX) * 4).astype(int)
+                e = 2 if n_ == "roots" else 0
+                for p in range(-e, e + 1):
+                    for q in range(-e, e + 1):
+                        c[(i + p).clip(0, N // 2 - 1), (j + q).clip(0, N // 2 - 1)] = col
+    Image.fromarray((c.clip(0, 1) * 255).astype("uint8")).save(sys.argv[2])

@@ -361,7 +361,7 @@ def fern(seed, fronds, long, plain=False):
     return join(out)
 
 
-def sorrel(seed, many, wide=.16, plain=False):
+def sorrel(seed, many, wide=.16, plain=False, big=1.):
     """wood sorrel: three hearts on every thin stalk, each folded like a little roof. A mat of them"""
     r = rng(seed)
     out, put = [], []
@@ -375,7 +375,7 @@ def sorrel(seed, many, wide=.16, plain=False):
             put.append(p)
     for p in put:
         h = r.uniform(.035, .075)
-        size = r.uniform(.016, .024)
+        size = r.uniform(.016, .024) * big
         top = np.array([p[0] + r.normal() * .008, h, p[1] + r.normal() * .008])
         st = tube([[p[0], -.01, p[1]], [(p[0] + top[0]) / 2 + .003, h * .55, p[1]], top], .0011, 3, cap=False)
         st["uv"][:] = [.5, .96]

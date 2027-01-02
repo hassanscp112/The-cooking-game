@@ -1,0 +1,141 @@
+// see ground.gdshader (near, out of a tile's own tables) and ground_far.gdshader (out of the overview)
+#include "light.gdshaderinc"
+uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray tile_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 mean[6];                                          // the middle colour of each pile
+uniform sampler2D layers : filter_linear, repeat_disable;      // dry leaves, wet leaves, moss, gravel
+uniform sampler2D more_ : filter_linear, repeat_disable;       // bare, damp, how free, how much sky
+uniform sampler2D high : filter_linear, repeat_disable;       // this tile's own ground
+uniform vec4 tile;                                            // where it begins, how high its zero lies, how many cells
+uniform vec2 starts = vec2(-2.0, -1.0);
+uniform vec2 ends = vec2(1e6, 2e6);
+const float WIDE = 1.5;
+varying vec3 at;
+
+vec2 in_tile(vec2 xz) {
+	return ((xz - tile.xy) / 32.0 * (tile.w - 2.0) + 1.0) / tile.w;
+}
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef PLAIN
+	at.y = bed_at(at.xz).r;
+#else
+	at.y = textureLod(high, in_tile(at.xz), 0.0).r + tile.z;
+#endif
+	VERTEX = at - vec3(0.0, drop(at.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz), 0.0) - MODEL_MATRIX[3].xyz;
+}
+
+vec2 stray(float k) {
+	return fract(vec2(sin(k * 127.1 + 3.1), sin(k * 311.7 + 1.7)) * 43758.5453);
+}
+
+varying float gate;
+
+void fragment() {
+	float away = length(at.xz - CAMERA_POSITION_WORLD.xz);
+	if (gone(FRAGCOORD.xy, away, starts, ends)) {
+		discard;
+	}
+	vec4 s = textureLod(spot, in_spot(at.xz), 0.0);
+	vec2 bed = bed_at(at.xz);
+#ifdef PLAIN
+	vec4 lie = textureLod(layers, in_spot(at.xz), 0.0);
+	vec2 more = vec2(s.b, 0.5);
+	vec2 free_ = s.gr;
+	vec2 CELL = vec2(0.35, 0.0);
+	vec3 side = normalize(vec3(bed_at(at.xz - CELL.xy).r - bed_at(at.xz + CELL.xy).r, 0.7, bed_at(at.xz - CELL.yx).r - bed_at(at.xz + CELL.yx).r));
+#else
+	vec2 t = in_tile(at.xz);
+	vec4 lie = textureLod(layers, t, 0.0);
+	vec4 o = textureLod(more_, t, 0.0);
+	vec2 more = o.rg;
+	vec2 free_ = o.ba;
+	vec2 CELL = vec2(1.0 / tile.w, 0.0);
+	vec2 here = textureLod(high, t, 0.0).rg;
+	bed.g = here.g;
+	vec3 side = normalize(vec3(textureLod(high, t - CELL.xy, 0.0).r - textureLod(high, t + CELL.xy, 0.0).r, 64.0 / (tile.w - 2.0), textureLod(high, t - CELL.yx, 0.0).r - textureLod(high, t + CELL.yx, 0.0).r));
+#endif
+	float w[6] = float[](0.30, lie.r, lie.g, lie.b, lie.a, more.x);
+	// far away the piles are told apart by their share alone
+	vec2 uv = at.xz / WIDE;
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	float l = textureLod(gaps, at.xz * 0.047 + 0.2, 1.0).g * 9.0 + sin(at.x * 0.9 + 1.7 * sin(at.z * 0.63)) * 0.9;
+	float la = floor(l);
+	float lf = smoothstep(0.35, 0.65, fract(l));
+	vec2 oa = stray(la);
+	vec2 ob = stray(la + 1.0);
+	float best = -1.0;
+	float next = -1.0;
+	vec3 col = vec3(0.0);
+	vec2 bump = vec2(0.0);
+	float what = 0.0;
+	for (int i = 0; i < 6; i++) {
+		if (w[i] < 0.04) {
+			continue;
+		}
+#ifdef PLAIN
+		if (away > 62.0) {                                     // out there only its colour is left
+			break;
+		}
+#endif
+		vec4 a = lf < 0.999 ? textureGrad(tiles, vec3(uv + oa, float(i)), dx, dy) : vec4(0.0);
+		vec4 b = lf > 0.001 ? textureGrad(tiles, vec3(uv + ob, float(i)), dx, dy) : vec4(0.0);
+		bool second = a.a * (1.0 - lf) < b.a * lf;
+		vec4 c = second ? b : a;
+		float h = w[i] * 1.25 + c.a * 0.55 * smoothstep(0.0, 0.25, w[i]);
+		if (h > best) {
+			next = best;
+			best = h;
+			col = c.rgb;
+			what = float(i);
+			vec3 n = textureGrad(tile_n, vec3(uv + (second ? ob : oa), float(i)), dx, dy).rgb;
+			bump = n.xy * 2.0 - 1.0;
+		} else {
+			next = max(next, h);
+		}
+	}
+#ifdef PLAIN
+	if (away > 50.0) {
+		vec3 c = vec3(0.0);
+		float all = 0.0;
+		for (int i = 0; i < 6; i++) {
+			c += mean[i] * w[i] * w[i];
+			all += w[i] * w[i];
+		}
+		col = mix(col, c / all * 0.9, smoothstep(50.0, 61.0, away));
+		best = mix(best, next + 1.0, smoothstep(50.0, 61.0, away));
+		what = 0.0;
+	}
+#endif
+	float d = length(at - CAMERA_POSITION_WORLD);
+	col *= mix(0.62, 1.0, smoothstep(0.0, 0.07, best - next));                       // the lower pile lies in the upper one's shade
+	float tone = textureLod(gaps, at.xz * 0.021, 2.0).g;
+	col *= 0.80 + 0.45 * tone;                                                        // no two places are of the same brown
+	float depth = max(-bed.g, 0.0);
+	float over = bed.g;
+	if (what > 4.5) {                                                                 // grey mud belongs to the brook; bare earth up in the wood is brown
+		col = mix(col, col * mean[0] / max(mean[5], vec3(0.01)), 0.8 * smoothstep(0.3, 0.9, over));
+	}
+	float edge = smoothstep(0.20, 0.03, over + 0.09 * (tone - 0.5) + 0.06 * (textureLod(gaps, at.xz * 0.31, 1.0).g - 0.5));      // earth drinks: a dark band above the water
+	float soaked = max(max(wood_wet.x, edge), smoothstep(0.0, 0.05, depth) + more.y * 0.15 * (1.0 - step(2.5, what) * step(what, 3.5)));
+	col *= mix(vec3(1.0), what > 2.5 && what < 3.5 ? vec3(0.95, 1.25, 0.90) : vec3(0.60, 0.57, 0.55), clamp(soaked, 0.0, 1.0));
+	col *= free_.x;
+	vec3 face = normalize(side + vec3(bump.x, 0.0, bump.y) * 1.1 * exp(-d * 0.05));
+	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
+	float open = free_.y * (0.35 + 0.65 * free_.x);
+	gate = sun_through(at);
+	ALBEDO = col;
+	vec3 shine = vec3(0.0);
+	if (soaked > 0.1) {
+		vec3 see = normalize(CAMERA_POSITION_WORLD - at);
+		shine = wood_up * 0.10 * open * soaked * pow(1.0 - max(dot(see, face), 0.0), 3.0);
+	}
+	EMISSION = col * from_sky(face, open) + shine;
+	FOG = air_to(at, CAMERA_POSITION_WORLD);
+}
+
+void light() {
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * gate * wood_sun;
+}

@@ -10,6 +10,15 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 `tiles.py` ground, leaves and bark out of CC0 scans. `green.py` leaves. `roof.py` the gaps in the roof, the waves. `forms.py` shapes. `land.py` shapes the ground and decides what lies where.
 `game/great/floor/floor.gd` (ForestFloor) puts it up: `hour`, `wet`, `rain`, `wind`, `feet`, `high(xz)`. The shaders share `light.gdshaderinc`. project.godot holds its `[shader_globals]` (wood_*).
 
+## The same forest on 200 x 200 m (wood.py)
+    python3 land.py; python3 wood.py; (or `python3 wood.py map OUT.png`)      # 15 s and 110 s, writes game/assets/great/floor/wood/ (61 MB, commit it rarely)
+- Middle as above, the camp at (24, -52). Walked: x -96..128, z -160..64 in 7 x 7 tiles of 32 m, three more tiles round about only to look into. land.py's 20 m lie in the middle, blended in between 27 and 31.5 m.
+- By rule: brook bends and riffles (where the bend changes sign, there one can cross), bog where water gathers, ways (the cheapest over the ground), old trees and gaps, light from the crowns' cover, then layers, then plants out of light, damp and noise. Each tile comes out the same whoever is made first (`noise()` is tied to the world).
+- `all.bin` the overview (ground 1/4 m, layers 1/2 m, trunks, logs), `shapes.bin` shared shapes, `far_i_j` trees by squares of 16 m, `near_i_j` own ground tables, moss, crowds. Near ones are there within 52 m, far ones within 210 m.
+- floor.gd: `see(cam)` once a picture. Files are read beside the picture, and handed over in jobs for at most `budget` microseconds; sorting the trees counts into it. `see(cam, true)` waits (start, leaps). Free nodes with free() inside a job, never queue_free by the hundred.
+- trees.gd sorts the trees by distance into the tree thread's four shapes. Keep physics interpolation off for all of it, or every crowd is held twice.
+- Measuring a ride with drawing switched off: make and free one RenderingServer instance a picture, or all new ones pile up and one picture seems to take 0.2 s.
+
 ## What makes a wood real, and where today's camp wood falls short
 1. The floor is made of leaves, not of brown with leaves on it. Camp: bare earth with a few single bright leaves.
 2. Leaves gather: thick in hollows and against roots and logs, thin on ridges and ways. Camp: evenly strewn.
@@ -37,12 +46,12 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - Trees far out: old ones apart, some of middle age between, the young in groups of one age; one real gap (GAP in land.py). Boughs are laid out of the grown beech's own sprays; leaves in even rows left and right look like fir.
 - A tree's top must sit in leaves, and the crown must follow the bow of its trunk: a bare top with one bough through it draws a cross on the sky.
 
-## Measured
-Triangles in the view plus shade (without a graphics card, so no frame rate): most views 0.9 to 1.5 million together, the heaviest found 1.28 + 0.42 (evening, place 3 of the measure), 490 to 780 draws. First version: about 3 + 4 million.
-In the walk, P stands at four places in two picture sizes and writes `speed.txt` beside the program: pictures a second, the slowest in a hundred, the graphics card's own time, triangles.
+## Measured (no graphics card here)
+- Triangles plus those for the shade, draws, at 11:00: dark part 1.17 + .19 M, 560; camp 1.30 + .17, 510; brook 1.42 + .26, 620; fallen tree 1.43 + .20, 600; ford 1.54 + .21, 720; hollow 1.61 + .34, 650; light part 1.78 + .46 (.58 in the evening), 620. The goal (1.5 M together, under 500 draws) is met only in the dark part and at the camp, and there not in draws.
+- A gallop of 12.5 m/s, three rides of 12 s, drawing left out: middle picture 2 to 4 ms, slowest in a hundred 7.5 ms, slowest 12 ms; the fine floor was always there in time. A leap takes about a second.
 
 ## Not good yet
-- Never run on a graphics card or on real Windows. 700 draws are many; squares of 12 m for the small things would be the next step.
-- Trees round about and the oak are stand-ins. Toadstools grow only on the log. The crown throws no shade of its own, the roof is a picture.
-- Rain has no sound, there is no CC0 recording of it in the project yet. Loose leaves give way, the painted ones under them don't, and nothing stays pressed.
-- floor.bin (37 MB) is made by land.py; commit it rarely. The bend of the round world is not in these shaders.
+- Never run on a graphics card or on real Windows. The dots of changing shapes were looked at in stills only, not while moving.
+- The crown throws no shade of its own on the floor, sun spots come from a picture; in low sun they make stripes on pale trunks. Deep water is dull.
+- Only one grown oak and three grown beeches, so they come again. Toadstools are few. No horse to see. Sounds never heard by ear.
+- Nothing stays pressed where one walked.

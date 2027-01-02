@@ -21,10 +21,11 @@ void fragment() {
 	vec3 way = mat3(INV_VIEW_MATRIX) * normalize(v.xyz);
 	float shuffle = noise_dot(FRAGCOORD.xy);
 	float sum = 0.0;
+	float foot = bed_at(CAMERA_POSITION_WORLD.xz).r;
 	for (int i = 0; i < 20; i++) {
 		float t = far * (float(i) + shuffle) / 20.0;
 		vec3 p = CAMERA_POSITION_WORLD + way * t;
-		sum += sun_through(p) * exp(-max(p.y, 0.0) * 0.10) * exp(-t * 0.035);
+		sum += sun_through(p) * exp(-max(p.y - foot, 0.0) * 0.10) * exp(-t * 0.035);
 	}
 	sum *= far / 20.0;
 	float towards = 0.25 + 1.6 * pow(max(dot(way, wood_sun_to), 0.0), 3.0);

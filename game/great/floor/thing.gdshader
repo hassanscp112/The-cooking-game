@@ -10,7 +10,7 @@ uniform float all_round = 0.0;                                 // 1: laid on fro
 uniform float crowd = 0.0;                                     // 1: many of a kind, INSTANCE_CUSTOM.x how bright, .y 1: an oak
 uniform sampler2D other : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform float deep = 1.0;
-uniform sampler2D high_map : filter_linear, repeat_disable;
+uniform float follows = 0.0;                                   // 1: made for level ground, each corner goes along with the ground under it
 uniform vec2 ends = vec2(1e6, 2e6);                            // a crowd goes dot by dot between these distances
 uniform vec2 starts = vec2(-2.0, -1.0);                        // and comes between these
 varying float far_;
@@ -23,15 +23,19 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	side = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	own = crowd > 0.5 ? INSTANCE_CUSTOM : vec4(1.0, 0.0, 0.0, 0.0);
-	far_ = crowd > 0.5 ? length(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD) : 0.0;
+	far_ = away_from(crowd > 0.5 ? MODEL_MATRIX[3].xyz : at, MAIN_CAM_INV_VIEW_MATRIX);
+	if (follows > 0.5) {
+		at.y += bed_at(at.xz).r - bed_at(MODEL_MATRIX[3].xz).r;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	}
+	VERTEX = on_planet(VERTEX, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	if (crowd > 0.5 && (far_ > ends.y || far_ < starts.x)) {
-		VERTEX = vec3(0.0, -500.0, 0.0);
+		VERTEX = vec3(0.0);
 	}
 }
 
 void fragment() {
-	float dotted = noise_dot(FRAGCOORD.xy);
-	if (dotted < smoothstep(ends.x, ends.y, far_) || dotted >= smoothstep(starts.x, starts.y, far_)) {
+	if (gone(FRAGCOORD.xy, far_, starts, ends)) {
 		discard;
 	}
 	vec3 face = normalize(side);
@@ -64,12 +68,13 @@ void fragment() {
 	vec3 gb = abs(normalize(cross(dFdx(at), dFdy(at)) + vec3(1e-9)));
 	vec2 mu = (gb.y > max(gb.x, gb.z) * 0.9 ? at.xz : gb.x > gb.z ? at.zy : at.xy) / 1.5;
 	vec4 m = textureGrad(coat, mu, dFdx(at.xz + at.yy) / 1.5, dFdy(at.xz + at.yy) / 1.5);
-	float k = COLOR.g + (m.a - 0.5) * 0.7 * step(0.02, COLOR.g) - h * 0.25;
+	vec2 bed = bed_at(at.xz);
+	float grows = COLOR.g * smoothstep(0.05, 0.13, at.y - bed.r + bed.g);      // none under water
+	float k = grows + (m.a - 0.5) * 0.7 * step(0.02, grows) - h * 0.25;
 	float green = step(0.34, k);
 	col *= mix(1.0, 0.55, smoothstep(0.16, 0.34, k) * (1.0 - green));
 	col = mix(wetted(col, 0.9), m.rgb * mix(vec3(1.0), vec3(0.95, 1.25, 0.9), wood_wet.x), green) * own.x;
 	// in the brook: wet, dark, a line of slime where the water stands
-	vec2 bed = max(abs(at.x), abs(at.z)) < 31.0 ? textureLod(high_map, in_spot(at.xz), 0.0).rg : vec2(0.0, 1.0);
 	float wet = smoothstep(0.20, 0.0, bed.g) * smoothstep(0.13, 0.03, at.y - bed.r + bed.g);
 	col *= mix(vec3(1.0), vec3(0.46, 0.47, 0.43), wet);
 	NORMAL = v;

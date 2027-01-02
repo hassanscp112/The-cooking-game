@@ -1,9 +1,11 @@
 extends Control
-## To walk through the first 20 x 20 m. WASD and mouse, Shift fast, C crouch, X sit, Space hop, 1 to 4 the hour, T lets the hour run, R rain.
+## To walk and ride through the first forest, 200 x 200 m round its camp. WASD and mouse, Shift fast, Q on the horse's back and off it, C crouch, X sit, Space hop,
+## 1 to 4 the hour, T lets the hour run, R rain, 5 to 0 places, P measures the speed.
 ##   walk.tscn -- OUT_DIR : walks by itself and takes pictures (the check)
 const EYE := [1.65, 0.95, 0.72]                              # standing, crouching, sitting
 const TIMES := [7.1, 11.0, 17.6, 19.1]
-const LIMIT := 15.0
+const RIDES := 2.35                                         # the eye on horseback
+const STOPS := [["the brook", 1.5, -5.5, PI], ["the camp's place", 32.0, -40.0, 0.55], ["the dark part", 79.0, -148.0, 2.3], ["the light part", 75.0, 4.0, -0.75], ["the wet hollow", 48.0, -88.0, 0.2], ["the ford", -25.0, -36.0, 1.95]]      # keys 5 to 0: where, which way
 var pix := PixelView.new()
 var wood := ForestFloor.new()
 var cam := Camera3D.new()
@@ -18,12 +20,18 @@ var going := Vector2.ZERO
 var fall := 0.0
 var walked := 0.0
 var left := false
+var rides := false
+var stems := {}                                              # trunks by squares of 8 m, or one would ask thousands
 var runs := false
 var raining := false
 var text := Label.new()
 var sounds := {}
 var steps: Array[AudioStreamPlayer] = []
 var by_itself := Vector2.ZERO
+var gallops := false
+var ridden := 0.0
+var heard := 0.0
+var near := 30.0
 
 
 func _ready() -> void:
@@ -32,15 +40,16 @@ func _ready() -> void:
 	pix.view.add_child(wood)
 	pix.view.add_child(cam)
 	cam.near = 0.05
-	cam.far = 200.0
+	cam.far = 320.0
 	cam.fov = 66.0
 	cam.current = true
 	pix.use_camera(cam)
 	var ink := pix.ink.material_override as ShaderMaterial
 	ink.shader = preload("res://great/floor/ink.gdshader")
-	ink.set_shader_parameter("spot", ForestFloor.picture("spot"))
-	ink.set_shader_parameter("gaps", ForestFloor.picture("gaps"))
-	ink.set_shader_parameter("high_map", wood.high_map)
+	wood.tell(ink)
+	for t: Array in wood.told.stems:
+		var k := Vector2i(floori(t[0] / 8.0), floori(t[1] / 8.0))
+		stems[k] = stems.get(k, []) + [t]
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	text.position = Vector2(20, 16)
@@ -48,6 +57,8 @@ func _ready() -> void:
 	text.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	add_child(text)
 	feet_y = _floor(at)
+	_eye()
+	wood.see(cam, true)
 	_sounds()
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0:
@@ -87,16 +98,30 @@ func _loud(k: String, much: float, dt: float) -> void:
 ## what the feet stand on: the ground, or the fallen trunk, nobody has to walk round it
 func _floor(p: Vector2) -> float:
 	var h := wood.high(p)
-	var a := Vector3(wood.told.log[0][0], wood.told.log[0][1], wood.told.log[0][2])
-	var b := Vector3(wood.told.log[1][0], wood.told.log[1][1], wood.told.log[1][2])
-	var on := Vector2(a.x, a.z)
-	var along := Vector2(b.x, b.z) - on
-	var t := (p - on).dot(along) / along.length_squared()
-	if t > 0.0 and t < 1.0:
-		var off := (p - on - along * t).length()
-		var r := lerpf(0.34, 0.21, t)
-		h = maxf(h, lerpf(a.y, b.y, t) + r * 0.95 - maxf(off - r * 0.5, 0.0) * 1.6)
+	for l: Dictionary in wood.told.logs:
+		var a := Vector3(l.a[0], l.a[1], l.a[2])
+		var b := Vector3(l.b[0], l.b[1], l.b[2])
+		var on := Vector2(a.x, a.z)
+		var along := Vector2(b.x, b.z) - on
+		var t := (p - on).dot(along) / along.length_squared()
+		if t > 0.0 and t < 1.0:
+			var off := (p - on - along * t).length()
+			var r := lerpf(l.r[0], l.r[1], t)
+			h = maxf(h, lerpf(a.y, b.y, t) + r * 0.95 - maxf(off - r * 0.5, 0.0) * 1.6)
 	return h
+
+
+func _eye() -> void:
+	cam.position = Vector3(at.x, feet_y + eye, at.y)
+	cam.rotation = Vector3(pitch, yaw, 0)
+
+
+## to somewhere else at once: waits until the forest stands there
+func leap(x: float, z: float, way: float) -> void:
+	at = Vector2(x, z); yaw = way; pitch = -0.08; going = Vector2.ZERO
+	feet_y = _floor(at)
+	_eye()
+	wood.see(cam, true)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -117,6 +142,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				wood.hour = TIMES[e.physical_keycode - KEY_1]
 				wood.show_hour()
+			KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
+				var k: Array = STOPS[(e.physical_keycode - KEY_5) if e.physical_keycode != KEY_0 else 5]
+				leap(k[1], k[2], k[3])
+			KEY_Q:
+				rides = not rides
+				pose = 0
 			KEY_P:
 				measure()
 			KEY_T:
@@ -138,7 +169,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					fall = 3.4
 
 
-const PLACES := [[1.5, -6.0, PI, -0.12, 11.0], [-2.2, -5.6, 2.55, -0.14, 11.0], [7.5, 2.5, 0.45, -0.10, 7.1], [1.0, 3.2, 2.57, -0.35, 17.6]]      # where, which way, hour
+const PLACES := [[1.5, -6.0, PI, -0.12, 11.0], [79.0, -148.0, 2.3, -0.05, 11.0], [75.0, 4.0, -0.75, -0.05, 17.6], [48.0, -88.0, 0.2, -0.10, 7.1], [32.0, -40.0, 0.55, -0.05, 11.0]]      # where, which way, hour
 var measuring := false
 
 
@@ -152,13 +183,13 @@ func measure(seconds := 4.0, to := "") -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	RenderingServer.viewport_set_measure_render_time(v, true)
 	var was := [at, yaw, pitch, wood.hour, pix.look, pose]
-	var out := PackedStringArray(["First forest floor, speed", "%s, %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name()], "window %s, %s" % [get_window().size, OS.get_name()], ""])
+	var out := PackedStringArray(["First forest, 200 x 200 m, speed", "%s, %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name()], "window %s, %s" % [get_window().size, OS.get_name()], ""])
 	for look: int in [0, 2]:
 		pix.choose(look, false)
 		for k in PLACES.size():
 			var p: Array = PLACES[k]
 			at = Vector2(p[0], p[1]); yaw = p[2]; pitch = p[3]; pose = 0
-			feet_y = _floor(at)
+			leap(p[0], p[1], p[2]); pitch = p[3]
 			wood.hour = p[4]
 			wood.show_hour()
 			for i in (12 if seconds > 0.0 else 2):                                          # the first pictures of a new place don't count
@@ -206,23 +237,26 @@ func _process(dt: float) -> void:
 		text.text = "measuring ..."
 		cam.position = Vector3(at.x, feet_y + EYE[0], at.y)
 		cam.rotation = Vector3(pitch, yaw, 0)
+		wood.see(cam)
 		return
 	var w := by_itself
 	if by_itself == Vector2.ZERO:
 		w = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	if w != Vector2.ZERO and pose == 2:
 		pose = 0
-	var fast := 1.1 if pose == 1 else 4.4 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.3
+	var fast := (12.5 if Input.is_physical_key_pressed(KEY_SHIFT) or gallops else 5.5) if rides else 1.1 if pose == 1 else 4.4 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.3
 	var deep := clampf(-wood.over(at) / 0.6, 0.0, 1.0)
-	going = going.lerp(w.limit_length(1.0).rotated(-yaw) * fast * lerpf(1.0, 0.45, deep), 1.0 - exp(-dt * 11.0))
+	going = going.lerp(w.limit_length(1.0).rotated(-yaw) * fast * lerpf(1.0, 0.45, deep), 1.0 - exp(-dt * (2.2 if rides else 11.0)))
 	var was := at
 	at += going * dt
-	for s: Array in wood.told.stems:                          # not through a trunk
-		var to := at - Vector2(s[0], s[1])
-		var room: float = s[2] * 0.5 + 0.30
-		if to.length_squared() < room * room:
-			at = Vector2(s[0], s[1]) + to.normalized() * room
-	at = at.clamp(Vector2.ONE * -LIMIT, Vector2.ONE * LIMIT)
+	var c := Vector2i(floori(at.x / 8.0), floori(at.y / 8.0))
+	for q in 9:
+		for s: Array in stems.get(c + Vector2i(q % 3 - 1, q / 3 - 1), []):      # not through a trunk, but round it
+			var to := at - Vector2(s[0], s[1])
+			var room: float = s[2] * 0.55 + (0.55 if rides else 0.30)
+			if to.length_squared() < room * room:
+				at = Vector2(s[0], s[1]) + to.normalized() * room
+	at = at.clamp(Vector2(-84, -148), Vector2(116, 52))
 	feet_y = lerpf(feet_y, _floor(at), 1.0 - exp(-dt * 14.0))
 	fall -= 11.0 * dt
 	var high_was := up_
@@ -233,10 +267,12 @@ func _process(dt: float) -> void:
 	if walked > (0.95 if fast > 3.0 else 0.72):
 		walked = 0.0
 		_tread(0.6 if pose == 1 else 1.0)
-	eye = lerpf(eye, EYE[pose], 1.0 - exp(-dt * 7.0))
-	var bob := sin(walked / 0.72 * PI) * 0.022 * clampf(going.length() / 2.0, 0.0, 1.0)
+	ridden += going.length() * dt
+	eye = lerpf(eye, RIDES if rides else EYE[pose], 1.0 - exp(-dt * 7.0))
+	var bob := sin(ridden * 2.2) * 0.05 * clampf(going.length() / 6.0, 0.0, 1.0) if rides else sin(walked / 0.72 * PI) * 0.022 * clampf(going.length() / 2.0, 0.0, 1.0)
 	cam.position = Vector3(at.x, feet_y + up_ + eye + bob, at.y)
 	cam.rotation = Vector3(pitch, yaw, 0)
+	wood.see(cam)
 	if runs:
 		wood.hour += dt * 0.12
 		if wood.hour > 19.6:
@@ -246,13 +282,21 @@ func _process(dt: float) -> void:
 	if runs or (wood.rain > 0.0 and wood.rain < 1.0) or not raining:
 		wood.show_hour()
 	var day := smoothstep(5.2, 6.6, wood.hour) * (1.0 - smoothstep(18.2, 19.4, wood.hour))
-	var brook := clampf(1.0 - (at.x + 5.0) / 20.0, 0.12, 1.0)
+	heard -= dt
+	if heard <= 0.0:                                           # how near the water is: looked for now and then
+		heard = 0.4
+		near = 30.0
+		for k in 64:
+			var far := 1.5 * pow(1.38, k / 8)
+			if far < near and wood.over(at + Vector2.from_angle(k % 8 * TAU / 8.0) * far) < 0.0:
+				near = far
+	var brook := clampf(1.0 - near / 24.0, 0.06, 1.0)
 	_loud("stream", brook * brook * 0.55, dt)
 	_loud("birds", day * 0.35 * (1.0 - 0.85 * wood.rain), dt)
 	_loud("wind", 0.16 + 0.1 * wood.rain, dt)
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain), dt)
 	_loud("rain", wood.rain * 0.5, dt)
-	text.text = result if result else "WASD walk   Shift fast   Space hop   C crouch   X sit\n1 morning   2 midday   3 evening   4 dusk   T time runs   R rain\nP measures the speed, about 40 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%02d:%02d   %d pictures a second" % [int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), Engine.get_frames_per_second()]
+	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   T time runs   R rain\nP measures the speed, about 50 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%02d:%02d   %d pictures a second" % [int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), Engine.get_frames_per_second()]
 
 
 ## a foot comes down: the loose leaves give way there, and it is heard
@@ -270,37 +314,48 @@ func _tread(hard: float) -> void:
 	s.play()
 
 
+## walks a bit, measures, then gallops right across the land and writes down the longest wait of any picture (drawing left out: here is no graphics card)
 func _check(out: String) -> void:
-	for i in 4:
+	for i in 3:
 		await get_tree().process_frame
 	_shot(out, "walk_0")
 	RenderingServer.render_loop_enabled = false                # needs --fixed-fps 60
 	by_itself = Vector2(0, -1)
-	var least := 99.0
-	for i in 240:
+	for i in 180:
 		await get_tree().process_frame
-		for s: Array in wood.told.stems:
-			least = minf(least, at.distance_to(Vector2(s[0], s[1])) - s[2] * 0.5)
-	print("stands at ", at, "  feet ", feet_y, "  nearest to a trunk ", least, "  steps ", wood.feet.size(), "  sounds ", sounds.size(), " ", steps.size())
-	pitch = -0.7
-	RenderingServer.render_loop_enabled = true
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_shot(out, "walk_1")
-	raining = true
+	print("stands at ", at, "  feet ", feet_y, "  sounds ", sounds.size(), " ", steps.size())
+	rides = true
+	gallops = true
+	for leg: Array in [[-60.0, 45.0, 5.69], [110.0, 40.0, 0.6], [100.0, -140.0, 2.36]]:
+		leap(leg[0], leg[1], leg[2])
+		for i in 5:
+			await get_tree().process_frame
+		wood.longest = 0
+		var from := at
+		var all := PackedInt32Array()
+		var late := 0
+		var last := Time.get_ticks_usec()
+		for i in 60 * 12:
+			yaw += sin(i * 0.02) * 0.01
+			await get_tree().process_frame
+			RenderingServer.free_rid(RenderingServer.instance_create())      # makes the engine take in what is new, as every drawn picture does; else it piles up
+			var now := Time.get_ticks_usec()
+			if i:                                                   # the first one still has the leap in it
+				all.append(now - last)
+			if now - last > 14000 and OS.has_environment("WHY"):
+				print("  ", i, " ", now - last - 6000, " ", wood.took)
+			last = now
+			var here := Vector2i(floori((at.x - float(wood.told.x0)) / 32.0), floori((at.y - float(wood.told.z0)) / 32.0))
+			if wood.tiles[here].near != 2:
+				late += 1
+			OS.delay_usec(6000)                                       # as if the picture took its time
+		all.sort()
+		print("rode from ", from, " to ", at, "  middle ", all[all.size() / 2] - 6000, " us, slowest in a hundred ", all[int(all.size() * 0.99)] - 6000, ", slowest ", all[-1] - 6000, ", longest job ", wood.longest, ", pictures without the fine floor ", late)
+	gallops = false
+	rides = false
 	by_itself = Vector2.ZERO
-	pitch = -0.15
-	RenderingServer.render_loop_enabled = false
-	for i in 600:
-		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
-	for i in 3:
-		await get_tree().process_frame
-	_shot(out, "walk_2")
 	await measure(0.0, out.path_join("speed.txt"))
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_shot(out, "walk_3")
 	print(result)
 	get_tree().quit()
 

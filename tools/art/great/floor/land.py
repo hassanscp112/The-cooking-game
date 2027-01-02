@@ -1,6 +1,6 @@
 """Twenty metres of the first forest: the real ground of world 8 by the brook, and everything that lies and grows on it, by rule.
 
-    python3 land.py             # about a minute, writes game/assets/great/floor/floor.bin and floor.json
+    python3 land.py             # about a minute, writes made/floor.bin and floor.json. Then wood.py
 
 x goes east, z goes south, metres from MIDDLE, which is a spot of the land (metres from its north-west corner). The sun stands in the south.
 The final piece is 20 x 20 m round the middle; the same rules, sown thinner, go on to WIDE, and bare ground with trunks to FAR.
@@ -11,7 +11,9 @@ from scipy import ndimage as nd
 import forms as F
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "../../../../game/assets/great/floor")
+TREES_AT = os.path.join(HERE, "../../../../game/assets/great/trees")
+OUT = os.path.join(HERE, "made")                            # not for the game: wood.py lays it into the tiles of the land round it
+os.makedirs(OUT, exist_ok=True)
 LAND = os.environ.get("GROUND", "/mnt/project-files/world-system/ground/land-world8-246_1209")
 MIDDLE = (2494, 4950)
 WIDE, FAR, CELL = 32., 112., 1 / 16
@@ -217,7 +219,7 @@ for t in TREES:
 def grown_beech(x, z, t, kind, s):
     """the tree from tools/art/great/trees: it brings its trunk and eight root arms. What its roots do farther out is ours, and where nothing may grow."""
     import trimesh
-    g = trimesh.load(OUT + "/../trees/beech_0.glb").geometry["wood_fine"]
+    g = trimesh.load(TREES_AT + "/beech_0.glb").geometry["wood_0"]
     v, _ = trimesh.sample.sample_surface(g.submesh([np.where(g.triangles_center[:, 1] < 1.0)[0]], append=True), 60000, seed=4)
     y = float(ground(x, z)) - .05
     v = v + [x, y, z]
@@ -335,35 +337,6 @@ GAP = np.array([-21., 17.]); GAP_R = 11.                     # an old giant fell
 in_gap = smooth(GAP_R + 3, GAP_R - 4, np.hypot(GX - GAP[0], GZ - GAP[1]))
 sky = np.clip(.30 + .5 * in_gap + .55 * np.exp(-(np.clip(shore + 3.2, 0, None) / 4.5) ** 2) + .42 * gaps, 0, 1)
 busy = nd.maximum_filter(full, 3) > .5
-
-
-def put_ground():
-    def axis():
-        a = [0.]
-        while a[-1] < FAR:
-            d = a[-1]
-            a.append(d + (.11 if d < 11 else min(.11 + (d - 11) * .07, 5.)))
-        a = np.array(a)
-        return np.r_[-a[:0:-1], a]
-    x = axis(); z = axis()
-    X, Z = np.meshgrid(x, z)
-    Y = ground(X, Z)
-    blend = smooth(WIDE - 4, WIDE - .5, np.maximum(abs(X), abs(Z)))
-    Y = Y * (1 - blend) + (ask(RH, X, Z) - LEVEL) * blend
-    P = np.stack([X, Y, Z], -1)
-    m = F.sheet(P, np.zeros(X.shape + (2,)))
-    if m["n"][:, 1].mean() < 0:
-        m["n"] = -m["n"]
-    m = F.facing(m)
-    near = np.maximum(abs(X), abs(Z)) < WIDE - .5
-    far_shore = water(X, Z) - Y
-    c = np.stack([np.where(near, sample(LAYERS[..., k], X, Z), np.where(far_shore > 0, [0, 0, 0, 1][k], [.72, .22, .05, 0][k])) for k in range(4)], -1)
-    b = np.where(near, sample(bare, X, Z), .05)
-    dm = np.where(near, sample(damp, X, Z), .5)
-    m["c"] = c.reshape(-1, 4)
-    m["uv"] = np.stack([b, dm], -1).reshape(-1, 2)
-    m["uv2"] = np.stack([np.where(near, sample(occ, X, Z), .95), np.where(near, sample(sky, X, Z), np.where(far_shore > -2, .75, .36))], -1).reshape(-1, 2)
-    return m
 
 
 # ---------------------------------------------------------------- what grows and lies about
@@ -585,6 +558,7 @@ def far_trees():
             m["c"][:, 0] = np.clip(.55 + .6 * m["v"][:, 1], 0, 1)
             shapes[f"trunk_{k}" + end] = m
     for (x, z, t, lx, lz) in wood_round():
+        boughs = len(crowds.get("bough", []))
         k = rnd.integers(6)
         w = t / .5
         h = float(np.clip(.45 + 1.1 * t, .4, 1.25))
@@ -595,6 +569,9 @@ def far_trees():
             bx, bz = F.bowed(q * 24., 24., (0, 0), BOWS[k], 100 + k)
             return c * bx + s * bz + lx * 24 * q, -s * bx + c * bz + lz * 24 * q
         crown(x, z, t, 24 * h, rnd, line)
+        del crowds["bough"][boughs:]                         # wood.py puts real trees on these places
+        if max(abs(x), abs(z)) > WIDE - .6:
+            crowds[f"trunk_{k}"].pop()
     for (x, z, t, _, _) in TREES[1:]:                        # the first one brings its own
         crown(x, z, t, 21. if t > .3 else 13., rnd, LINES[(x, z)])
     return shapes
@@ -687,7 +664,6 @@ def squares(m, wide):
     return out
 
 
-G = put_ground()
 by = {}
 for k, m in solid:
     by.setdefault(k, []).append(m)
@@ -703,29 +679,9 @@ def lay(name, m, wide):
 for k, v in by.items():
     lay("solid_" + k, F.join(v), 12. if k == "rock" else 200.)
 coats = [shells(m) for _, m in solid if np.abs(m["v"][:, [0, 2]].mean(0)).max() < 16]
-near = (np.abs(G["v"][:, [0, 2]]).max(1) < 12)
-gm = dict(G, c=np.stack([G["uv2"][:, 0], G["c"][:, 2] * near * (1 - .6 * np.clip(G["c"][:, 0], 0, 1)), 0 * near, 1. * near], 1))
-coats.append(shells(gm, .30))
 lay("moss", F.join([c for c in coats if c is not None]), 4.)
-lay("ground", G, 12.)
 shapes["ivy"], shapes["ivy_wood"] = IL, IW
 
-
-def put_water():
-    a = np.arange(-FAR, FAR + .1, 1.0); a = a[(abs(a) <= 100)]
-    X, Z = np.meshgrid(a, a)
-    Y = water(X, Z)
-    m = F.sheet(np.stack([X, Y, Z], -1), np.stack([X, Z], -1))
-    if m["n"][:, 1].mean() < 0:
-        m["n"] = -m["n"]
-    m = F.facing(m)
-    low = Y - (ask(RH, X, Z) - LEVEL) > -.45                 # only where there is water, and a little under the bank
-    low = nd.binary_dilation(low & (nd.distance_transform_edt(~RWET[R - 100:R + 101, R - 100:R + 101]) < 5))
-    m["i"] = m["i"][low.reshape(-1)[m["i"]].all(1)]
-    return m
-
-
-shapes["water"] = put_water()
 
 # ---------------------------------------------------------------- out
 from PIL import Image
@@ -754,12 +710,8 @@ for name, rows in crowds.items():
     for s in np.unique(np.c_[sq, far_], axis=0):
         told["crowds"].setdefault(name, []).append(give(a[(sq == s[:2]).all(1) & (far_ == s[2])], "<f4"))
     total += len(a) * len(shapes[name]["i"])
-M4 = lambda T: nd.zoom(T, .25, order=1)
-flow = np.stack(np.gradient(-nd.gaussian_filter(np.where(under, W - H, 0), 8)), 0)
-Image.fromarray((np.stack([M4(sky), M4(occ), M4(np.clip(-shore / 4, 0, 1)), M4(rush)], -1).clip(0, 1) * 255).astype("uint8")).save(OUT + "/spot.png")
-h16 = ((H + 8) / 16 * 65535).clip(0, 65535)
 told["parts"] = parts
-told["tables"] = dict(layers=give((LAYERS * 255 + .5).astype("u1"), "u1"), more=give((np.stack([bare, damp, occ, sky], -1).clip(0, 1) * 255 + .5).astype("u1"), "u1"), high=give(np.stack([H, H - W], -1), "<f2"))
+told["tables"] = dict(layers=give((LAYERS * 255 + .5).astype("u1"), "u1"), more=give((np.stack([bare, damp, occ, sky], -1).clip(0, 1) * 255 + .5).astype("u1"), "u1"), high=give(np.stack([H, H - W], -1), "<f4"), rush=give(rush, "<f4"))
 told.update(beech=BEECH, wide=WIDE, middle=MIDDLE, level=LEVEL, trees=[list(map(float, t[:3])) for t in TREES], log=[LP[0].tolist(), LP[-1].tolist()], stems=[[float(q[0]), float(q[1]), float(q[2])] for q in STEMS], stones=[list(map(float, s[:3])) for s in STONES[:8]], n=N, height=give(H.astype(np.float32), "<f4"))
 open(OUT + "/floor.bin", "wb").write(b"".join(blob))
 json.dump(told, open(OUT + "/floor.json", "w"))

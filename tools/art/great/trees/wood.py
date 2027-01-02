@@ -205,7 +205,10 @@ def faces_out(v, t):
 def plainer(v, t, many):
     if len(t) <= many:
         return v, t
-    v, t = fast_simplification.simplify(v.astype(np.float32), t.astype(np.int32), target_count=many, agg=3)
+    for agg in (3, 5, 7, 8, 9, 9, 9, 9):                       # it stops early where the skin is narrow: then again, and less careful
+        v, t = fast_simplification.simplify(v.astype(np.float32), t.astype(np.int32), target_count=many, agg=agg)
+        if len(t) < many * 1.05:
+            break
     return v.astype(float), t.astype(np.int64)
 
 

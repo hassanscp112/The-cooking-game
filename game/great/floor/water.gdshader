@@ -6,11 +6,14 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_dis
 uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D waves : filter_linear_mipmap, repeat_enable, hint_default_black;
-uniform sampler2D high_map : filter_linear, repeat_disable;     // the bed: r its height, g how high it lies over the water
+uniform sampler2D run_map : filter_linear, repeat_disable;      // which way it runs; 0.5, 0.5: it stands
 varying vec3 at;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 bed = bed_at(at.xz);
+	at.y = bed.r - bed.g;
+	VERTEX = at - vec3(0.0, drop(at.xz - CAMERA_POSITION_WORLD.xz), 0.0) - MODEL_MATRIX[3].xyz;
 }
 
 float far_at(vec2 uv, mat4 back) {
@@ -27,21 +30,39 @@ vec3 fold(vec2 q, float lod) {
 	return textureLod(waves, q, lod).rgb - 0.5;
 }
 
-void fragment() {
-	vec4 s = textureLod(spot, clamp(in_spot(at.xz), 0.001, 0.999), 0.0);
-	bool near = max(abs(at.x), abs(at.z)) < 31.0;
-	float deep = near ? max(-textureLod(high_map, in_spot(at.xz), 0.0).g, 0.0) : 0.5;
-	float rush = near ? smoothstep(0.35, 0.85, s.a) : 0.0;
-	float t = TIME;
-	vec2 run = normalize(vec2(0.32, 1.0));                     // it runs to the south-south-east
-	vec2 p = at.xz;
+/// three sizes of folds, drawn out along the way the water runs
+void folds(vec2 p, vec2 run, float t, float seen, float much, inout vec3 a, inout vec3 b, inout vec3 c) {
 	vec2 q = vec2(dot(p, vec2(run.y, -run.x)), dot(p, run));
+	a += much * fold(vec2(q.x * 0.55, q.y * 0.30 - t * 0.10), seen - 1.0);
+	b += much * fold(vec2(q.x * 0.9 + 0.3, q.y * 0.5 - t * 0.17), seen - 0.3);
+	c += much * fold(vec2(q.x * 1.7 + 0.6, q.y * 0.8 - t * 0.42), seen + 0.5);
+}
+
+void fragment() {
+	vec2 bed_ = bed_at(at.xz);
+	if (bed_.g > 0.10) {
+		discard;
+	}
+	vec4 s = textureLod(spot, clamp(in_spot(at.xz), 0.001, 0.999), 0.0);
+	float deep = max(-bed_.g, 0.0);
+	float rush = smoothstep(0.35, 0.85, s.a);
+	float t = TIME;
+	vec2 p = at.xz;
+	vec2 runs = textureLod(run_map, in_spot(p), 0.0).rg * 2.0 - 1.0;
 	vec3 see = normalize(CAMERA_POSITION_WORLD - at);
 	float away = length(CAMERA_POSITION_WORLD - at);
 	float seen = log2(max(away * away / max(abs(CAMERA_POSITION_WORLD.y - at.y), 0.3) * 0.0042 * 256.0 * 0.5, 1.0));
-	vec3 a = fold(vec2(q.x * 0.55, q.y * 0.30 - t * 0.10), seen - 1.0);
-	vec3 b = fold(vec2(q.x * 0.9 + 0.3, q.y * 0.5 - t * 0.17), seen - 0.3);
-	vec3 c = fold(vec2(q.x * 1.7 + 0.6, q.y * 0.8 - t * 0.42), seen + 0.5);
+	// its way turns with the brook: in steps of a sixteenth, each running straight, and one fades into the next
+	float turn = (atan(runs.y, runs.x) / TAU + 1.0) * 16.0;
+	float t_ = t * step(0.35, length(runs));
+	vec3 a = vec3(0.0);
+	vec3 b = vec3(0.0);
+	vec3 c = vec3(0.0);
+	float one = floor(turn) * TAU / 16.0;
+	float other = one + TAU / 16.0;
+	float share = smoothstep(0.25, 0.75, fract(turn));
+	folds(p, vec2(cos(one), sin(one)), t_, seen, 1.0 - share, a, b, c);
+	folds(p, vec2(cos(other), sin(other)), t_, seen, share, a, b, c);
 	vec2 tilt = (a.xy + b.xy) * mix(0.045, 0.34, rush) + c.xy * rush * 0.60;      // a pool is nearly a mirror, over the stones it runs in folds
 	float drop = max(wood_wet.y, 0.07 * smoothstep(0.3, 0.7, wood_wet.x));      // after the rain the leaves still drip
 	if (drop > 0.01) {                                         // rings of the rain
@@ -64,7 +85,7 @@ void fragment() {
 	}
 	float thick = max(under - mine, 0.0) * length(VERTEX) / mine;
 	vec3 bed = textureLod(picture, uv, 0.0).rgb;
-	float open = near ? s.r : 0.6;
+	float open = s.r;
 	// the sun writes moving nets of light on the bed
 	float gate = sun_through(at);
 	float net = pow(1.0 - min(abs(fold(p * 0.34 + vec2(t * 0.02, 0.0), seen).r + fold(p.yx * 0.29 - vec2(0.0, t * 0.023), seen).g) * 2.6, 1.0), 4.0);

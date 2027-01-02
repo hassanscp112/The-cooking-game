@@ -1,8 +1,9 @@
 extends Node
 ## One tree of the great world on a round of forest floor, in the game's own small picture.
 ##   godot res://great/trees/tests/stage.tscn -- OUT_DIR "hour day; tree new; cam X Y Z TX TY TZ FOV; shot NAME; ..."
-## hour: day (a clear morning in September, 10:30), evening (17:20), dull. tree: new, new1, new2 (the three beeches), old (today's beech of the test map), both (the old one 24 m to the east).
-## wood MANY APART REACH: a wood round the first tree, out of all three beeches in turn
+## hour: day (a clear morning in September, 10:30), evening (17:20), dull. tree: a name of Grove.KINDS, old (today's beech of the test map), both (the old one 24 m to the east).
+## wood MANY APART REACH [mixed]: a wood round the first tree. mixed: with old, young, dead ones and saplings
+## row APART NAMES..., steps FINE PLAIN FAR, bent 1 (the round world), bake (the far pictures), ride DX DZ SECONDS NAME [still]
 ## film SECONDS NAME (still camera, wind), wind STRENGTH, autumn MUCH, full MUCH, plain (big and smooth, to look for faults), cost
 const DIR := "res://assets/great/trees/"
 const HOURS := {
@@ -18,6 +19,7 @@ var mats: Array[ShaderMaterial] = []
 var trees := {}
 var sky := ShaderMaterial.new()
 var clock := 3.0
+var grove: Grove
 
 
 func _mat(shader: String, pictures := {}) -> ShaderMaterial:
@@ -31,6 +33,7 @@ func _mat(shader: String, pictures := {}) -> ShaderMaterial:
 
 func _ready() -> void:
 	RenderingServer.render_loop_enabled = false
+	Grove.globals()
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
@@ -60,14 +63,31 @@ func _ready() -> void:
 	env.environment.sky.sky_material = sky
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	world.add_child(env)
-	var bark := _mat("res://great/trees/wood.gdshader", {skin = DIR + "beech_bark.png", skin_way = DIR + "beech_bark_way.png", moss = DIR + "moss.png"})
-	var green := _mat("res://great/trees/leaves.gdshader", {leaves = DIR + "beech_leaves.png"})
-	for i in 3:
-		_tree(["new", "new1", "new2"][i], DIR + "beech_%d.glb" % i, ["wood_fine"], ["leaves_fine"], bark, green)
-		trees[["new", "new1", "new2"][i]].visible = i == 0
+	var bark := Grove.bark()
+	var green := Grove.leaves(true)
+	var shade := Grove.leaves(false)
+	mats.append_array([bark, green, shade])
+	for k: String in Grove.KINDS:
+		if ResourceLoader.exists(DIR + k + ".glb"):
+			var all: Node = (load(DIR + k + ".glb") as PackedScene).instantiate()
+			var n := Node3D.new()
+			for part: Array in [["wood_0", bark, 1], ["leaves_0", green, 0], ["leaves_1", shade, 3]]:
+				var q: MeshInstance3D = all.find_child(part[0], true, false)
+				if q:
+					var o := MeshInstance3D.new()
+					o.mesh = q.mesh
+					o.material_override = part[1]
+					o.cast_shadow = part[2]
+					o.extra_cull_margin = 2.0
+					n.add_child(o)
+			all.free()
+			n.visible = k == "beech_0"
+			world.add_child(n)
+			trees[k] = n
+	trees.new = trees.beech_0
 	if ResourceLoader.exists("res://assets/lands/meadow/kinds.glb"):
 		_tree("old", "res://assets/lands/meadow/kinds.glb", ["beech_0"], ["beech_l0"], _mat("res://great/trees/tests/old_bark.gdshader", {tiles = "res://great/trees/tests/old_bark.png"}),
-			_mat("res://great/trees/leaves.gdshader", {leaves = "res://assets/lands/meadow/plants.png", tint = Color(0.88, 0.93, 0.98), dots = 512.0}))
+			_mat("res://great/trees/leaves.gdshader", {leaves = "res://assets/lands/meadow/plants.png", tint = Color(0.88, 0.93, 0.98)}))
 		trees.old.visible = false
 	var g := MeshInstance3D.new()
 	var p := PlaneMesh.new()
@@ -103,7 +123,11 @@ func _tree(name_: String, file: String, wood: Array, leaves: Array, m1: ShaderMa
 	trees[name_] = n
 
 
+var hour := "day"
+
+
 func _hour(w: String) -> void:
+	hour = w
 	var h: Dictionary = HOURS[w]
 	var to: Vector3 = h.sun.normalized()
 	sun.basis = Basis.looking_at(-to)
@@ -120,7 +144,96 @@ func _all(k: String, v: Variant) -> void:
 		m.set_shader_parameter(k, v)
 
 
+func _grove(list: Array, steps := []) -> void:
+	for k: String in trees:
+		trees[k].visible = false
+	if grove:
+		for m in grove.paints:
+			mats.erase(m)
+		grove.free()
+	grove = Grove.new()
+	if steps.size():
+		grove.steps = steps
+	world.add_child(grove)
+	grove.plant(list)
+	mats.append_array(grove.paints)
+	_hour(hour)
+
+
+## the far pictures: PICTURED from four sides, and from 0, 25 and 50 degrees up
+func _bake() -> void:
+	const DOTS := 256
+	var cells := Vector2i(12, 9)
+	var forms := []
+	var size := Vector2i(cells.x, cells.y) * DOTS
+	var sheets := [Image.create(size.x, size.y, false, Image.FORMAT_RGBA8), Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)]
+	var sv := SubViewport.new()
+	sv.size = Vector2i(DOTS, DOTS) * 2
+	sv.transparent_bg = true
+	sv.own_world_3d = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sv)
+	var eye := Camera3D.new()
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	eye.far = 300.0
+	sv.add_child(eye)
+	for k in Grove.PICTURED.size():
+		var all: Node = (load(DIR + Grove.PICTURED[k] + ".glb") as PackedScene).instantiate()
+		var n := Node3D.new()
+		sv.add_child(n)
+		var high := 0.0
+		var wide := 0.0
+		var paints := []
+		for part: String in ["wood_0", "leaves_0"]:
+			var q: MeshInstance3D = all.find_child(part, true, false)
+			if q == null:
+				continue
+			var o := MeshInstance3D.new()
+			o.mesh = q.mesh
+			var m := ShaderMaterial.new()
+			m.shader = load("res://great/trees/shot.gdshader")
+			m.set_shader_parameter("leaf", part == "leaves_0")
+			m.set_shader_parameter("tint", Vector3(0.62, 0.66, 0.78))
+			m.set_shader_parameter("picture", load(DIR + (Grove.PICTURED[k].get_slice("_", 0) + ("_leaves.png" if part == "leaves_0" else "_bark.png"))))
+			o.material_override = m
+			paints.append(m)
+			n.add_child(o)
+			var b := q.mesh.get_aabb()
+			high = maxf(high, b.end.y)
+			wide = maxf(wide, maxf(maxf(absf(b.position.x), b.end.x), maxf(absf(b.position.z), b.end.z)) * 2.0)
+		all.free()
+		var form := [maxf(high * 1.03, wide * 1.15), high * 0.5]
+		forms.append(form)
+		eye.size = form[0]
+		for side in 4:
+			for row in 3:
+				eye.basis = Basis(Vector3.UP, side * PI / 2.0) * Basis(Vector3.RIGHT, -deg_to_rad(row * 25.0))
+				eye.position = Vector3(0, form[1], 0) + eye.basis.z * 120.0
+				for way in 2:
+					for m: ShaderMaterial in paints:
+						m.set_shader_parameter("way", way)
+					for i in 2:
+						RenderingServer.force_draw(true, 0.03)
+						await get_tree().process_frame
+					var img := sv.get_texture().get_image()
+					img.convert(Image.FORMAT_RGBA8)
+					img.resize(DOTS, DOTS, Image.INTERPOLATE_BILINEAR if way == 0 else Image.INTERPOLATE_NEAREST)
+					var number := k * 4 + side
+					sheets[way].blit_rect(img, Rect2i(0, 0, DOTS, DOTS), Vector2i(number % cells.x, number / cells.x * 3 + row) * DOTS)
+		n.free()
+	sv.queue_free()
+	for way in 2:
+		sheets[way].fix_alpha_edges()
+		sheets[way].save_png(DIR + ["pictures.png", "pictures_way.png"][way])
+	var f := FileAccess.open(DIR + "pictures.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(forms))
+	print("shot pictures ", forms)
+
+
 func _draw_one() -> void:
+	if grove:
+		var to := -cam.global_basis.z
+		grove.look(cam.position, to, atan(tan(deg_to_rad(cam.fov * 0.5)) * 16.0 / 9.0), sun.global_basis.z)
 	_all("clock", clock)
 	_all("parts", float(PixelView.parts))
 	_all("rim", Vector2(0.28, 0.72) if PixelView.parts > 1 else Vector2(0.35, 0.49))
@@ -144,6 +257,9 @@ func _act(w: PackedStringArray) -> void:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 5
 			var at: Array[Vector2] = [Vector2.ZERO]
+			var mixed := w.size() > 4
+			var oaks := "oak" in w
+			var list := [[Transform3D(), "oak_0" if oaks else "beech_0"]]
 			var apart := float(w[2]) if w.size() > 2 else 9.0
 			var wide := float(w[3]) if w.size() > 3 else 95.0
 			for i in 6000:
@@ -153,11 +269,38 @@ func _act(w: PackedStringArray) -> void:
 					ok = ok and o.distance_to(q) > apart
 				if ok and at.size() < int(w[1]):
 					at.append(q)
-					var t: Node3D = trees[["new", "new1", "new2"][at.size() % 3]].duplicate()
-					t.visible = true
-					t.basis = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.72, 1.06))
-					t.position = Vector3(q.x, -0.1, q.y)
-					world.add_child(t)
+					var k := "oak_0" if oaks and at.size() % 3 == 0 else "beech_%d" % (at.size() % 3)
+					var big := rng.randf_range(0.82, 1.08)
+					if mixed:
+						var z := rng.randf()
+						k = "beech_old" if z > 0.93 else "beech_dead" if z > 0.89 else "beech_young" if z > 0.72 else k
+					list.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * big), Vector3(q.x, -0.1, q.y)), k])
+			if mixed:
+				for i in at.size() * 2:                         # the young ones between them
+					var q := Vector2(rng.randf_range(-wide, wide), rng.randf_range(-wide, wide))
+					list.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.3)), Vector3(q.x, 0.0, q.y)), "beech_sapling" if i % 4 else "beech_pole"])
+			_grove(list)
+		"row":                                                 # row APART NAMES...: beside each other
+			var list := []
+			for i in range(2, w.size()):
+				list.append([Transform3D(Basis(), Vector3((i - 1 - w.size() * 0.5) * float(w[1]), 0, 0)), w[i]])
+			_grove(list)
+		"steps":                                               # steps FINE PLAIN FAR: metres
+			for i in 3:
+				grove.steps[i] = [float(w[i + 1]) * 0.8, float(w[i + 1])]
+			var l := grove._trees.map(func(t: Array) -> Array: return [t[0], t[1]])
+			_grove(l, grove.steps)
+		"bent": RenderingServer.global_shader_parameter_set("world_bent", float(w[1]) * PI / 300000.0)
+		"bake": await _bake()
+		"ride":                                                # ride DX DZ SECONDS NAME: the camera goes so far
+			DirAccess.make_dir_recursive_absolute(out.path_join(w[4]))
+			var from := cam.position
+			var all := int(float(w[3]) * 30.0)
+			for i in all:
+				clock += 1.0 / 30.0 if w.size() < 6 else 0.0
+				cam.position = from + Vector3(float(w[1]), 0, float(w[2])) * i / all
+				await _draw_one()
+				get_window().get_texture().get_image().save_png(out.path_join("%s/%04d.png" % [w[4], i]))
 		"wind": _all("wind", Vector3(0.77, -0.64, float(w[1])))
 		"autumn": _all("turning", float(w[1]))
 		"full": _all("full", float(w[1]))
@@ -172,6 +315,8 @@ func _act(w: PackedStringArray) -> void:
 			var v := view.view.get_viewport_rid()
 			for t in 2:
 				print("cost ", ["seen ", "shade "][t], RenderingServer.viewport_get_render_info(v, t, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), " triangles, ", RenderingServer.viewport_get_render_info(v, t, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " draws")
+			if grove:
+				print("cost ", grove.counted, " triangles of trees ", grove.triangles)
 		"shot":
 			for i in 3:
 				await _draw_one()

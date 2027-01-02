@@ -1,22 +1,41 @@
 // The grown beech of tools/art/great/trees in this wood's light. Bark and moss as in great/trees/wood.gdshader, sun and sky as for everything here.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
-#include "light.gdshaderinc"
+#include "tree.gdshaderinc"
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D skin_way : filter_linear_mipmap, repeat_enable;
 uniform sampler2D coat : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 here;
 varying vec3 at;
 varying vec3 face;
+uniform float slim = 0.0;                                     // metres: what throws the shade is thinner than what is seen, or it would stand out of it
 varying float gate;
+varying flat mat3 stands;
+varying flat float foot_;
 
 void vertex() {
 	here = VERTEX;
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
+	stands = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
+	vec3 foot = MODEL_MATRIX[3].xyz;
+	vec3 v = (MODEL_MATRIX * vec4(VERTEX - NORMAL * slim * smoothstep(13.0, 9.0, VERTEX.y), 0.0)).xyz;
+	at = foot + v + blown(foot, v, COLOR.a, 0.0);
+	float low = smoothstep(1.3, 0.1, v.y);
+	if (low > 0.0) {                                           // its arms lie on the slope it stands on
+		at.y += low * clamp(bed_at(at.xz).r - bed_at(foot.xz).r, -1.2, 1.2);
+	}
+	foot_ = foot.y;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	level_ = level_of(foot, INSTANCE_CUSTOM, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+	VERTEX = on_planet(VERTEX, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 }
 
 void fragment() {
+#ifndef SHADOW_PASS
+	if (elsewhere(FRAGCOORD.xy, level_)) {
+		discard;
+	}
+#endif
 	vec4 c = texture(skin, UV);
 	vec3 n = normalize(face);
 	vec3 round_ = normalize(cross(n, abs(n.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
@@ -25,7 +44,7 @@ void fragment() {
 	w /= w.x + w.y + w.z;
 	vec4 m = texture(coat, here.zy / 1.5) * w.x + texture(coat, here.xz / 1.5 + 0.3) * w.y + texture(coat, here.xy / 1.5 + 0.6) * w.z;
 	// north is where the sun never comes: algae colour that side, moss climbs it (as in great/trees/wood.gdshader)
-	vec3 wn = normalize(MODEL_NORMAL_MATRIX * n);
+	vec3 wn = normalize(stands * n);
 	float north = 0.5 - 0.5 * wn.z / max(length(wn.xz), 0.25);
 	float rag = (c.a - 0.5) * 2.4;
 	float moss = smoothstep(-0.16, 0.20, -0.42 + 1.50 * pow(north, 1.2) + rag - here.y);
@@ -35,9 +54,16 @@ void fragment() {
 	float grows = smoothstep(0.42, 0.62, moss + (m.a - 0.5) * 0.7 + 0.15 * n.y);
 	n = normalize(n + (cross(round_, n) * k.y - round_ * k.x) * (1.0 - grows) * 0.6);
 	vec3 col = mix(wetted(c.rgb, 0.8), m.rgb * mix(vec3(1.0, 0.98, 0.88), vec3(1.0, 1.15, 0.72), wood_wet.x), grows);
-	float h = at.y - MODEL_MATRIX[3].y;
+	float bare = COLOR.b;                                       // broken, or the bark has fallen: wood with its grain up and down
+	if (bare > 0.01) {
+		float grain = texture(skin_way, vec2(UV.x * 5.0, UV.y * 0.35)).x - 0.5 + (texture(skin, vec2(UV.x * 3.0, UV.y * 0.22)).a - 0.5) * 0.8;
+		vec3 timber = mix(vec3(0.150, 0.118, 0.082), vec3(0.160, 0.148, 0.128), smoothstep(-0.2, 0.2, grain)) * (1.0 + 1.3 * grain) * (1.0 - 0.4 * wood_wet.x);
+		col = mix(col * mix(1.0, 0.45, smoothstep(0.25, 0.42, bare + 0.25 * grain)), timber, smoothstep(0.42, 0.50, bare + 0.25 * grain) * (1.0 - 0.8 * grows));
+	}
+	float h = at.y - foot_;
 	float free = mix(0.68, 1.0, smoothstep(-0.05, 0.45, h));
 	ALBEDO = col;
+	n = normalize(stands * n);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 	gate = sun_through(at) * mix(0.7, 1.0, free);
 	EMISSION = col * from_sky(n, sky_at(at)) * free;

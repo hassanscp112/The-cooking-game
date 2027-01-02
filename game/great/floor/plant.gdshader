@@ -16,12 +16,21 @@ uniform vec2 starts = vec2(-2.0, -1.0);                        // and comes dot 
 uniform float crowd = 1.0;
 uniform float plain = 0.0;                                     // 1: no picture, only tint
 uniform float roof = 0.0;                                      // 1: leaves overhead, they stand in the sun themselves
-uniform vec4 feet[4];                                          // where somebody treads: place and how wide
+uniform float strewn = 0.0;                                    // 1: loose leaves by handfuls: each lies where this tile's tables let enough of them gather
+uniform sampler2D lay : filter_linear, repeat_disable;
+uniform sampler2D more_ : filter_linear, repeat_disable;
+uniform sampler2D high_ : filter_linear, repeat_disable;
+uniform vec4 tile;
 varying vec3 at;
 varying vec3 side;
 varying vec4 own;
 varying float gate;
 varying float far_;
+varying float low_;
+
+vec2 in_tile(vec2 xz) {
+	return ((xz - tile.xy) / 32.0 * (tile.w - 2.0) + 1.0) / tile.w;
+}
 
 void vertex() {
 	own = crowd > 0.5 ? INSTANCE_CUSTOM : vec4(1.0, 0.0, 0.0, 0.0);
@@ -29,11 +38,27 @@ void vertex() {
 	vec3 foot = crowd > 0.5 ? MODEL_MATRIX[3].xyz : vec3(0.0);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	side = normalize(m * NORMAL);
+	bool away = false;
+	low_ = 1.0;
+	if (strewn > 0.5) {
+		vec2 q = in_tile(foot.xz);
+		vec4 l = textureLod(lay, q, 0.0);
+		vec2 h = textureLod(high_, q, 0.0).rg;
+		low_ = textureLod(more_, q, 0.0).b;
+		away = own.w > (l.r + l.g) * 0.85 + 0.10 + 0.5 * (0.95 - low_) - 2.0 * smoothstep(0.03, 0.0, h.g) || low_ < 0.42;
+		at.y += textureLod(high_, in_tile(at.xz), 0.0).r + tile.z;
+		foot.y += h.r + tile.z;
+		own.x *= 0.88 - 0.26 * l.g;
+		side = normalize(side + vec3(textureLod(high_, q - vec2(1.0 / tile.w, 0.0), 0.0).r - textureLod(high_, q + vec2(1.0 / tile.w, 0.0), 0.0).r, 0.0, textureLod(high_, q - vec2(0.0, 1.0 / tile.w), 0.0).r - textureLod(high_, q + vec2(0.0, 1.0 / tile.w), 0.0).r) * 4.0);
+	} else if (gives > 1.5) {
+		low_ = textureLod(spot, in_spot(foot.xz), 0.0).g;
+	}
 	float t = wood_wet.w;
 	float w = COLOR.b * sways;
 	float gust = 0.35 + 0.65 * wood_wet.z;
 	at += w * gust * vec3(sin(t * 1.3 + foot.x * 1.1 + own.y * 6.0) + 0.5 * sin(t * 3.1 + at.z * 9.0), 0.25 * sin(t * 2.3 + at.x * 11.0), cos(t * 1.1 + foot.z * 1.3) + 0.5 * sin(t * 2.7 + at.x * 8.0)) * 0.016;
 	if (gives > 0.5) {
+		vec4 feet[4] = vec4[](wood_foot_0, wood_foot_1, wood_foot_2, wood_foot_3);
 		for (int i = 0; i < 4; i++) {
 			if (feet[i].w <= 0.0) {
 				continue;
@@ -52,11 +77,11 @@ void vertex() {
 			}
 		}
 	}
-	far_ = length(foot * step(0.5, crowd) + at * (1.0 - step(0.5, crowd)) - CAMERA_POSITION_WORLD);
-	if (far_ > ends.y || far_ < starts.x) {
-		VERTEX = vec3(0.0, -500.0, 0.0);
+	far_ = away_from(crowd > 0.5 ? foot : at, MAIN_CAM_INV_VIEW_MATRIX);
+	if (away || far_ > ends.y || far_ < starts.x) {
+		VERTEX = vec3(0.0);
 	} else {
-		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(at - vec3(0.0, drop(at.xz - MAIN_CAM_INV_VIEW_MATRIX[3].xz), 0.0), 1.0)).xyz;
 	}
 	if (cells > 1.5) {
 		UV = (UV * 0.97 + 0.015 + vec2(mod(own.y, cells), floor(own.y / cells))) / cells;
@@ -76,8 +101,7 @@ void fragment() {
 			col = wood;
 		}
 	}
-	float dotted = noise_dot(FRAGCOORD.xy);
-	if (dotted < smoothstep(ends.x, ends.y, far_) || dotted >= smoothstep(starts.x, starts.y, far_)) {
+	if (gone(FRAGCOORD.xy, far_, starts, ends)) {
 		discard;
 	}
 	vec3 face = normalize(side);
@@ -94,15 +118,16 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
 	float free = COLOR.r;
 	float open = sky_at(at);
-	float low = max(abs(at.x), abs(at.z)) < 31.9 && roof < 0.5 ? textureLod(spot, in_spot(at.xz), 0.0).g : 1.0;
 	if (gives > 1.5) {
-		free *= low;
+		free *= low_;
 	}
 	gate = (roof > 0.5 ? 0.55 * smoothstep(0.35, 0.62, textureLod(gaps, at.xz / 5.0 + at.y * 0.07, 0.0).g) : sun_through(at)) * mix(0.55, 1.0, min(free, 1.0));
 	ALBEDO = col;
 	EMISSION = col * (0.35 + 0.65 * free) * from_sky(normalize(face + vec3(0.0, 0.8, 0.0)), min(open + 0.12, 1.0));
 	if (roof > 0.5) {
 		EMISSION += col * vec3(0.84, 0.86, 0.56) * wood_up * 0.30 * max(-face.y * 0.5 + 0.5, 0.0);      // the sky behind shines through
+	} else if (through > 0.85 && COLOR.a > 0.5) {
+		EMISSION += col * vec3(0.84, 0.92, 0.50) * wood_up * (0.12 + 0.30 * open) * smoothstep(0.25, -0.45, face.y);      // and through a young tree's leaves seen from below
 	}
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

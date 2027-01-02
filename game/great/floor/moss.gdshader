@@ -8,6 +8,15 @@ uniform float layers = 9.0;
 uniform float high = 0.026;
 uniform vec2 ends = vec2(5.0, 9.0);
 uniform vec2 starts = vec2(-2.0, -1.0);
+uniform float crowd = 0.0;                                     // 1: on many stones or roots, each of them drawn `layers` times one after the other
+uniform float follows = 0.0;                                   // 1: on roots that go along with the ground
+uniform float floor_ = 0.0;                                    // 1: on the ground itself, as this tile's tables say
+uniform sampler2D lay : filter_linear, repeat_disable;
+uniform sampler2D more_ : filter_linear, repeat_disable;
+uniform sampler2D high_ : filter_linear, repeat_disable;
+uniform vec4 tile;
+varying float mossy;
+varying float free_;
 varying vec3 at;
 varying vec3 side;
 varying float up;
@@ -16,16 +25,31 @@ varying float gate;
 
 void vertex() {
 	root = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	side = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	up = (float(INSTANCE_ID) + 1.0) / layers;
-	float much = smoothstep(0.15, 0.9, COLOR.g);
-	float d = length(root - CAMERA_POSITION_WORLD);
-	if (d > ends.y * 1.15) {
-		VERTEX = vec3(0.0, -500.0, 0.0);
+	vec3 n = NORMAL;
+	mossy = COLOR.g;
+	free_ = COLOR.r;
+	if (floor_ > 0.5) {
+		vec2 t = ((root.xz - tile.xy) / 32.0 * (tile.w - 2.0) + 1.0) / tile.w;
+		vec2 c = vec2(1.0 / tile.w, 0.0);
+		root.y = textureLod(high_, t, 0.0).r + tile.z;
+		n = normalize(vec3(textureLod(high_, t - c.xy, 0.0).r - textureLod(high_, t + c.xy, 0.0).r, 64.0 / (tile.w - 2.0), textureLod(high_, t - c.yx, 0.0).r - textureLod(high_, t + c.yx, 0.0).r));
+		vec4 l = textureLod(lay, t, 0.0);
+		mossy = l.b * (1.0 - 0.6 * clamp(l.r, 0.0, 1.0));
+		free_ = textureLod(more_, t, 0.0).b;
 	} else {
-		VERTEX += (NORMAL * up * high * (0.35 + 0.65 * much) + vec3(0.0, -0.25, 0.0) * up * up * high * (1.0 - abs(NORMAL.y))) * step(0.001, much);
+		n = normalize(mat3(MODEL_MATRIX) * n);
+		if (follows > 0.5) {
+			root.y += bed_at(root.xz).r - bed_at(MODEL_MATRIX[3].xz).r;
+		}
+		vec2 bed = bed_at(root.xz);
+		mossy *= smoothstep(0.05, 0.13, root.y - bed.r + bed.g);
 	}
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	side = n;
+	up = (mod(float(INSTANCE_ID), layers) + 1.0) / layers;
+	float much = smoothstep(0.15, 0.9, mossy);
+	float d = length(root - CAMERA_POSITION_WORLD);
+	at = root + (n * up * high * (0.35 + 0.65 * much) + vec3(0.0, -0.25, 0.0) * up * up * high * (1.0 - abs(n.y))) * step(0.001, much);
+	VERTEX = d > ends.y * 1.15 ? vec3(0.0) : (inverse(MODEL_MATRIX) * vec4(at - vec3(0.0, drop(at.xz - CAMERA_POSITION_WORLD.xz), 0.0), 1.0)).xyz;
 }
 
 float star(vec2 p) {
@@ -48,7 +72,7 @@ void fragment() {
 	vec3 wb = abs(normalize(cross(dFdx(root), dFdy(root)) + vec3(1e-9)));
 	vec2 uv = wb.y > max(wb.x, wb.z) * 0.9 ? root.xz : wb.x > wb.z ? root.zy : root.xy;
 	vec4 m = textureGrad(coat, uv / 1.5, dFdx(root.xz + root.yy) / 1.5, dFdy(root.xz + root.yy) / 1.5);
-	float k = COLOR.g + (m.a - 0.5) * 0.7;
+	float k = mossy + (m.a - 0.5) * 0.7;
 	float d = length(at - CAMERA_POSITION_WORLD);
 	float fade = 1.0 - smoothstep(ends.x, ends.y, d);
 	float dotted = noise_dot(FRAGCOORD.xy);
@@ -58,7 +82,7 @@ void fragment() {
 	float bright = wood_wet.x;
 	vec3 col = mix(m.rgb * 0.52, m.rgb * vec3(1.16, 1.14, 1.05) + vec3(0.012, 0.014, 0.004), up);
 	col *= mix(vec3(1.0), vec3(0.98, 1.20, 0.80), bright);
-	float free = mix(0.35, 1.0, COLOR.r) ;
+	float free = mix(0.35, 1.0, free_);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + vec3(0.0, 0.3, 0.0)));
 	gate = sun_through(at) * mix(0.35, 1.0, up);
 	ALBEDO = col;

@@ -65,6 +65,34 @@ driver/output_latency.android=30
 
 [shader_globals]
 
+wood_area={
+"type": "vec4",
+"value": Vector4(-192, -256, 416, 0)
+}
+wood_foot_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wood_foot_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wood_foot_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wood_foot_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+world_bent={
+"type": "float",
+"value": 1.0472e-05
+}
+world_noise={
+"type": "sampler2D",
+"value": "res://assets/great/trees/dots.png"
+}
 wood_sun_to={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
