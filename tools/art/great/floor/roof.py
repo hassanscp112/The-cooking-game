@@ -42,16 +42,16 @@ def bough():
     for k in range(4):
         r = np.random.default_rng(k)
         o = np.zeros((S, S, 4), np.float32)
-        for t in range(11):
-            s = .06 + .9 * t / 10
+        for t in range(19):
+            s = .05 + .92 * t / 18
             e = -1 if t % 2 else 1
             y, x = S * (.99 - .93 * s), S / 2 + 12 * np.sin(s * 5 + k)
             l = S * .46 * np.sin(np.clip(.25 + s * .72, 0, 1) * np.pi) ** .7 * r.uniform(.75, 1.05)
             a = np.deg2rad(r.uniform(38, 62)) * e
-            for j in range(int(l / 21) + 1):
-                u = j * 21 + 8
+            for j in range(int(l / 11) + 1):
+                u = j * 11 + 5
                 g = -1 if j % 2 else 1
-                leaf(o, L[r.integers(len(L))], x + np.sin(a) * u, y - np.cos(a) * u, np.rad2deg(-a) - g * 48, r.uniform(38, 58), r)
+                leaf(o, L[r.integers(len(L))], x + np.sin(a) * u, y - np.cos(a) * u, np.rad2deg(-a) - g * 48, r.uniform(21, 32), r)
         im[k // 2 * S:k // 2 * S + S, k % 2 * S:k % 2 * S + S] = o
     T.bleed(im)
     T.save("bough", im[..., :3], im[..., 3])

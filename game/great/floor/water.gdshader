@@ -57,11 +57,11 @@ void fragment() {
 	vec3 bed = textureLod(picture, uv, 0.0).rgb;
 	float open = near ? s.r : 0.6;
 	vec3 murk = vec3(0.060, 0.072, 0.046) * (wood_up * 0.8 * open + wood_sun * 0.12);
-	bed = mix(murk, bed * exp(-thick * vec3(0.55, 0.50, 0.85)), exp(-thick * 0.85));
+	bed = mix(murk, bed * exp(-thick * vec3(0.42, 0.40, 0.75)), exp(-thick * 0.62));
 	// what it mirrors
 	vec3 way = reflect(-see, face);
 	way.y = abs(way.y) + 0.02;
-	vec3 mirrored = mix(wood_air * 0.85, wood_up * vec3(0.52, 0.60, 0.48), smoothstep(0.05, 0.6, way.y)) * mix(0.55, 1.0, open);
+	vec3 mirrored = mix(wood_air, wood_up * vec3(0.50, 0.62, 0.42), smoothstep(0.05, 0.6, way.y)) * mix(0.7, 1.15, open);
 	vec3 v = (VIEW_MATRIX * vec4(way, 0.0)).xyz;
 	float step_ = 0.16;
 	vec3 at_ = VERTEX;
@@ -83,7 +83,7 @@ void fragment() {
 		}
 	}
 	float f = 0.03 + 0.97 * pow(1.0 - max(dot(see, face), 0.0), 5.0);
-	vec3 col = mix(bed, mirrored, clamp(f * 1.15 + 0.03, 0.0, 1.0));
+	vec3 col = mix(bed, mirrored, clamp(f * 1.3 + 0.05, 0.0, 1.0));
 	// sun on the folds, and white water
 	float gate = sun_through(at);
 	float glint = pow(max(dot(reflect(-see, face), wood_sun_to), 0.0), 180.0);

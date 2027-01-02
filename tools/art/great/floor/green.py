@@ -20,7 +20,7 @@ def beech():
     for i, (c, m) in enumerate(T.cut("scans/leaves_beech")[:9]):
         g = (c @ T.GREY)[..., None]
         k = (g / (g.sum() / m.sum()))
-        c = np.clip(np.array([.235, .300, .085], np.float32) * k ** 1.5, 0, 1)
+        c = np.clip(np.array([.290, .375, .115], np.float32) * k ** 1.5, 0, 1)
         a = Image.fromarray((np.dstack([c, m]) * 255).astype("uint8"))
         z = (S - 6) / max(a.size)
         a = a.resize((int(a.size[0] * z), int(a.size[1] * z)), Image.LANCZOS)
@@ -44,9 +44,9 @@ def feather():
     w *= 1 + .07 * np.sign(np.sin(f * 30))
     m = (np.abs(u) < w) | (np.abs(u) < .13)
     k = .78 + .30 * np.clip(1 - np.abs(f - .5) * 2.4, 0, 1) - .20 * np.abs(u)
-    c = np.array([.190, .285, .090]) * k[..., None]
+    c = np.array([.270, .385, .130]) * k[..., None]
     rib = np.abs(u) < .07
-    c[rib] = [.27, .32, .13]
+    c[rib] = [.34, .38, .17]
     c *= (1 + .07 * noise((H, W), 3, 1.2))[..., None]
     im = np.dstack([c, m]).astype(np.float32)
     T.bleed(im)

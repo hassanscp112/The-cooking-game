@@ -217,7 +217,7 @@ def log():
     y = nd.gaussian_filter1d(ground(c[:, 0], c[:, 1]), 5) + rad * .52
     p = np.stack([c[:, 0], y, c[:, 1]], 1)
     m = F.tube(p, rad, 26, .92, seed=5, rough=.10)
-    m = coat(m, base=.42, seed=7)
+    m = coat(m, base=.20, seed=7)
     solid.append(("dead", m))
     for k, (u, e, l) in enumerate(((3.1, 1, .7), (5.6, -1, .55), (7.2, 1, .4))):      # stubs, each on its own side and place
         i = int(np.argmin(np.abs(s - u)))
@@ -362,11 +362,11 @@ sorrelish = np.clip(smooth(.0, .8, 1.1 * moss + .6 * foot + .35 * noise(1.5, 61)
 grassish = np.clip(smooth(.42, .8, sky + .22 * noise(1.3, 62)) * smooth(.08, .3, shore) * (1 - trod * 1.2) * (1 - .8 * bar), 0, 1)
 young = np.clip(smooth(.1, 1.0, noise(4, 63) + .5 * sky) * smooth(.5, 1, shore) * (1 - trod * 2), 0, 1)
 counts = {}
-counts["fern"] = sow("fern", 110, S_(fernish), .22, bunch=(4, .55), big=(.65, 1.2), lie=.35)
-counts["sapling"] = sow("sapling", 70, S_(young), .10, bunch=(3, .5), big=(.6, 1.7), kinds=5)
-counts["sedge"] = sow("sedge", 60, lambda x, z: 3 * sample(smooth(1.3, .3, shore) * smooth(.10, .2, shore) * (1 - bar * .6), x, z), .10, big=(.8, 1.25), kinds=3, lie=.3)
-counts["sorrel"] = sow("sorrel", 420, S_(sorrelish), .10, bunch=(6, .22), big=(.8, 1.25), lie=.9, sink=.004)
-counts["grass"] = sow("grass", 420, S_(grassish), .06, bunch=(7, .22), big=(.7, 1.25), lie=.5)
+counts["fern"] = sow("fern", 190, S_(fernish), .22, bunch=(4, .55), big=(.7, 1.4), lie=.35)
+counts["sapling"] = sow("sapling", 120, S_(young), .10, bunch=(4, .6), big=(.6, 1.5), kinds=7)
+counts["sedge"] = sow("sedge", 110, lambda x, z: 3 * sample(smooth(1.3, .3, shore) * smooth(.10, .2, shore) * (1 - bar * .6), x, z), .10, big=(.8, 1.25), kinds=3, lie=.3)
+counts["sorrel"] = sow("sorrel", 1100, S_(sorrelish), .07, bunch=(11, .26), big=(.8, 1.25), lie=.9, sink=.004)
+counts["grass"] = sow("grass", 950, S_(grassish), .05, bunch=(9, .25), big=(.7, 1.25), lie=.5)
 counts["toad"] = sow("toad", 14, lambda x, z: sample(np.clip(beside * moss, 0, 1), x, z), .05, big=(.7, 1.1), kinds=3)
 # twigs: along the storm's way, none over another
 for _ in range(900):
@@ -546,8 +546,8 @@ for k in range(3):
     shapes[f"twig_{k}"] = F.twig(k, [.22, .4, .7][k])
     w, l = F.spray(k)
     shapes[f"spray_{k}"], shapes[f"spray_{k}_wood"] = l, w
-for k in range(5):
-    w, l = F.sapling(k, [.32, .5, .24, .62, .42][k], [5, 8, 4, 10, 7][k])
+for k in range(7):
+    w, l = F.sapling(k, [.32, .5, .24, .62, .42, 1.25, 1.7][k], [6, 9, 5, 11, 8, 20, 26][k], (4, 7) if k < 5 else (6, 10), .062 if k < 5 else .072)
     shapes[f"sapling_{k}"], shapes[f"sapling_{k}_wood"] = l, w
 shapes["shelf_0"], shapes["shelf_1"] = F.shelf(1), F.shelf(4, .12)
 P = np.stack(np.meshgrid(np.linspace(0, 1, 4), np.linspace(-.5, .5, 3)), -1)

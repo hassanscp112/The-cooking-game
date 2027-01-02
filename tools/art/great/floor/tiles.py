@@ -212,7 +212,7 @@ def mosses(seed):
     hump = np.clip(.5 + .3 * hump + .14 * grained((SIZE, SIZE), seed + 1, 9), 0, 1)
     high = hump * .8 + np.clip(.2 * g, -.2, .3)
     t = np.clip(high, 0, 1)[..., None]
-    c = np.array([.085, .115, .035], np.float32) * (1 - t) + np.array([.37, .42, .12], np.float32) * t
+    c = np.array([.085, .115, .035], np.float32) * (1 - t) + np.array([.315, .350, .125], np.float32) * t
     dry_ = np.clip(grained((SIZE, SIZE), seed + 2, 40) * .5 - .2, 0, .6)[..., None]
     c = c * (1 - dry_) + (c @ GREY)[..., None] * np.array([1.15, 1.0, .55], np.float32) * dry_
     c = c * np.clip(.85 + .30 * g[..., None], .45, 1.5)
@@ -257,7 +257,7 @@ def job(k):
     elif k == 4:
         made("ground_4", stones(8, [(.11, .17, 14), (.06, .10, 90), (.03, .055, 420), (.012, .028, 2600)], [(.34, .32, .29), (.27, .27, .27), (.40, .36, .29), (.30, .25, .21), (.43, .42, .39)], .25))
     elif k == 5:
-        made("ground_5", toned("scans/ground_mud-trodden", (.175, .135, .098), .5, 1.0))                              # bare bank, trodden earth
+        made("ground_5", toned("scans/ground_mud-trodden", (.215, .170, .125), .5, 1.0))                              # bare bank, trodden earth
     elif k == 6:
         sheet()
     elif k == 7:

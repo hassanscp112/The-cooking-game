@@ -27,8 +27,10 @@ float sun_through(vec3 at) {
 	float open = textureLod(spot, clamp(in_spot(brook), 0.002, 0.998), 0.0).r;
 	float a = textureLod(gaps, (q + sway) / 12.0, 0.0).r;
 	float b = textureLod(gaps, (q.yx - sway * 1.7) / 17.0 + 0.37, 0.0).r;
-	float more = (wood_haze.w - 0.5) * 0.5 + 0.34 * smoothstep(0.45, 0.95, open);
-	return clamp(smoothstep(0.52, 0.72, a + more) * 0.8 + smoothstep(0.60, 0.78, b + more) * 0.5, 0.0, 1.0);
+	float more = (wood_haze.w - 0.5) * 0.5 + 0.22 * smoothstep(0.45, 0.95, open);
+	float torn = textureLod(gaps, (q + sway * 2.0) / 2.3, 0.0).g - 0.5;             // leaves that stand in the gap
+	float l = smoothstep(0.30, 1.02, a + more + torn * 0.55) + 0.75 * smoothstep(0.34, 1.05, b + more + torn * 0.5);
+	return min(l, 1.0);
 }
 
 float sky_at(vec3 at) {

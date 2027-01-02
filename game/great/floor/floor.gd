@@ -9,14 +9,14 @@ const NORTH := 46.7                                          # degrees: where th
 const LEANS := 5.0                                           # how high the sun stands over the equator on 10 September
 ## one row an hour: the sky's light from above and from below, the sun, the air and its glow, how far one sees, mist near the ground and its height, beams
 const HOURS := [
-	{at = 5.4, up = [.30, .37, .44], down = [.15, .15, .15], sun = [0., 0., 0.], air = [.20, .25, .28], glow = [.05, .03, .01], far = 30., mist = .75, top = 3.2, beams = 0.},
-	{at = 6.9, up = [.60, .66, .66], down = [.27, .25, .21], sun = [3.0, 1.85, .95], air = [.40, .43, .41], glow = [.42, .25, .11], far = 34., mist = .62, top = 3.6, beams = .40},
-	{at = 9.0, up = [.82, .90, .84], down = [.36, .33, .25], sun = [3.3, 2.65, 1.75], air = [.40, .46, .40], glow = [.17, .14, .07], far = 48., mist = .16, top = 2.4, beams = .17},
-	{at = 12.0, up = [.92, 1.02, .90], down = [.42, .39, .27], sun = [3.2, 2.85, 2.1], air = [.41, .48, .38], glow = [.06, .06, .03], far = 60., mist = .0, top = 2., beams = .07},
-	{at = 15.5, up = [.84, .90, .76], down = [.40, .35, .23], sun = [3.4, 2.65, 1.6], air = [.41, .45, .33], glow = [.14, .11, .04], far = 55., mist = .0, top = 2., beams = .10},
-	{at = 17.6, up = [.60, .58, .50], down = [.32, .25, .17], sun = [3.9, 2.05, .78], air = [.38, .33, .23], glow = [.40, .20, .05], far = 46., mist = .05, top = 2., beams = .26},
-	{at = 18.5, up = [.38, .40, .44], down = [.20, .17, .14], sun = [1.1, .45, .18], air = [.27, .25, .25], glow = [.26, .10, .03], far = 40., mist = .12, top = 2.2, beams = .1},
-	{at = 19.6, up = [.20, .27, .33], down = [.11, .10, .10], sun = [0., 0., 0.], air = [.11, .15, .18], glow = [0., 0., 0.], far = 34., mist = .25, top = 2.6, beams = 0.},
+	{at = 5.4, up = [0.47, 0.57, 0.67], down = [0.25, 0.25, 0.25], sun = [0., 0., 0.], air = [.20, .25, .28], glow = [.05, .03, .01], far = 42., mist = .70, top = 2.6, beams = 0.},
+	{at = 6.9, up = [0.98, 1.06, 1.05], down = [0.49, 0.44, 0.37], sun = [3.6, 2.2, 1.1], air = [.36, .40, .37], glow = [.40, .23, .10], far = 48., mist = .50, top = 2.8, beams = .34},
+	{at = 9.0, up = [1.36, 1.47, 1.36], down = [0.68, 0.62, 0.47], sun = [3.9, 3.1, 2.0], air = [.31, .38, .30], glow = [.17, .14, .07], far = 74., mist = .10, top = 2.0, beams = .13},
+	{at = 12.0, up = [1.52, 1.66, 1.46], down = [0.77, 0.71, 0.50], sun = [3.8, 3.35, 2.45], air = [.31, .39, .28], glow = [.06, .06, .03], far = 88., mist = .0, top = 2., beams = .05},
+	{at = 15.5, up = [1.38, 1.46, 1.24], down = [0.74, 0.64, 0.43], sun = [4.0, 3.1, 1.85], air = [.32, .36, .24], glow = [.14, .11, .04], far = 80., mist = .0, top = 2., beams = .08},
+	{at = 17.6, up = [1.03, 0.98, 0.84], down = [0.58, 0.46, 0.32], sun = [4.6, 2.4, .90], air = [.33, .27, .17], glow = [.42, .20, .05], far = 66., mist = .04, top = 2., beams = .24},
+	{at = 18.5, up = [0.64, 0.67, 0.73], down = [0.34, 0.29, 0.23], sun = [1.3, .52, .2], air = [.23, .22, .22], glow = [.26, .10, .03], far = 55., mist = .10, top = 2., beams = .1},
+	{at = 19.6, up = [0.33, 0.44, 0.54], down = [0.19, 0.18, 0.18], sun = [0., 0., 0.], air = [.09, .13, .16], glow = [0., 0., 0.], far = 44., mist = .22, top = 2.2, beams = 0.},
 ]
 var hour := 9.5
 var wet := 0.0
@@ -93,8 +93,8 @@ func _ready() -> void:
 	var green := {
 		fern = {paint = picture("fern"), through = 0.7, ends = Vector2(20, 30)},
 		sorrel = {paint = picture("sorrel"), through = 0.8, sways = 0.5, ends = Vector2(9, 15)},
-		grass = {plain = 1.0, tint = Color(.40, .50, .20), through = 0.8, ends = Vector2(13, 20)},
-		sedge = {plain = 1.0, tint = Color(.32, .44, .17), through = 0.6, ends = Vector2(18, 26)},
+		grass = {plain = 1.0, tint = Color(.50, .60, .25), through = 0.8, ends = Vector2(13, 20)},
+		sedge = {plain = 1.0, tint = Color(.42, .54, .22), through = 0.6, ends = Vector2(18, 26)},
 		sapling = {paint = leaf, through = 0.9, ends = Vector2(20, 30)},
 		spray = {paint = leaf, through = 0.9, gives = 0.0, ends = Vector2(30, 40), sways = 1.6},
 		leaf = {paint = picture("leaf"), cells = 4.0, gives = 2.0, through = 0.35, sways = 0.0, ends = Vector2(10, 17)},

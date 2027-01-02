@@ -16,9 +16,8 @@ func _ready() -> void:
 	cam.far = 200.0
 	cam.current = true
 	pix.use_camera(cam)
-	var i := pix.ink.material_override as ShaderMaterial
-	i.set_shader_parameter("strength", 0.55)
-	i.set_shader_parameter("normal_strength", 0.20)
+	(pix.ink.material_override as ShaderMaterial).shader = preload("res://great/floor/ink.gdshader")
+	(pix.ink.material_override as ShaderMaterial).set_shader_parameter("spot", ForestFloor.picture("spot"))
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	var a := OS.get_cmdline_user_args()

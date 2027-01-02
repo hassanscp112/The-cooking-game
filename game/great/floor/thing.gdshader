@@ -49,7 +49,8 @@ void fragment() {
 		v = normalize(v + (t * (n.x * 2.0 - 1.0) + b * (n.y * 2.0 - 1.0)) * deep * 0.8);
 	}
 	// moss: torn edges, a dark rim under the cushion
-	vec2 mu = (wb.y > 0.4 ? at.xz : wb.x > wb.z ? at.zy : at.xy) / 1.5;
+	vec3 gb = abs(normalize(cross(dFdx(at), dFdy(at)) + vec3(1e-9)));
+	vec2 mu = (gb.y > max(gb.x, gb.z) * 0.9 ? at.xz : gb.x > gb.z ? at.zy : at.xy) / 1.5;
 	vec4 m = textureGrad(coat, mu, dFdx(at.xz + at.yy) / 1.5, dFdy(at.xz + at.yy) / 1.5);
 	float k = COLOR.g + (m.a - 0.5) * 0.7 * step(0.02, COLOR.g) - h * 0.25;
 	float green = step(0.34, k);

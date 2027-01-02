@@ -95,7 +95,7 @@ void fragment() {
 	}
 	gate = (roof > 0.5 ? 0.55 * smoothstep(0.35, 0.62, textureLod(gaps, at.xz / 5.0 + at.y * 0.07, 0.0).g) : sun_through(at)) * mix(0.55, 1.0, min(free, 1.0));
 	ALBEDO = col;
-	EMISSION = col * free * from_sky(face, open);
+	EMISSION = col * (0.35 + 0.65 * free) * from_sky(normalize(face + vec3(0.0, 0.8, 0.0)), min(open + 0.12, 1.0));
 	if (roof > 0.5) {
 		EMISSION += col * vec3(0.95, 1.05, 0.45) * wood_up * 0.55 * max(-face.y * 0.5 + 0.5, 0.0);      // the sky behind shines through
 	}

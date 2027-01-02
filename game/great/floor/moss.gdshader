@@ -19,10 +19,10 @@ void vertex() {
 	up = (float(INSTANCE_ID) + 1.0) / layers;
 	float much = smoothstep(0.15, 0.9, COLOR.g);
 	float d = length(root - CAMERA_POSITION_WORLD);
-	if (d > far || much <= 0.0) {
+	if (d > far * 1.15) {
 		VERTEX = vec3(0.0, -500.0, 0.0);
 	} else {
-		VERTEX += NORMAL * up * high * (0.35 + 0.65 * much) + vec3(0.0, -0.25, 0.0) * up * up * high * (1.0 - abs(NORMAL.y));
+		VERTEX += (NORMAL * up * high * (0.35 + 0.65 * much) + vec3(0.0, -0.25, 0.0) * up * up * high * (1.0 - abs(NORMAL.y))) * step(0.001, much);
 	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -44,8 +44,8 @@ float star(vec2 p) {
 
 void fragment() {
 	vec3 face = normalize(side);
-	vec3 wb = abs(face);
-	vec2 uv = wb.y > 0.42 ? root.xz : wb.x > wb.z ? root.zy : root.xy;
+	vec3 wb = abs(normalize(cross(dFdx(root), dFdy(root)) + vec3(1e-9)));
+	vec2 uv = wb.y > max(wb.x, wb.z) * 0.9 ? root.xz : wb.x > wb.z ? root.zy : root.xy;
 	vec4 m = textureGrad(coat, uv / 1.5, dFdx(root.xz + root.yy) / 1.5, dFdy(root.xz + root.yy) / 1.5);
 	float k = COLOR.g + (m.a - 0.5) * 0.7;
 	float d = length(at - CAMERA_POSITION_WORLD);
@@ -54,7 +54,7 @@ void fragment() {
 		discard;
 	}
 	float bright = wood_wet.x;
-	vec3 col = mix(m.rgb * 0.52, m.rgb * vec3(1.45, 1.36, 1.12) + vec3(0.016, 0.018, 0.0), up);
+	vec3 col = mix(m.rgb * 0.52, m.rgb * vec3(1.16, 1.14, 1.05) + vec3(0.012, 0.014, 0.004), up);
 	col *= mix(vec3(1.0), vec3(0.92, 1.28, 0.85), bright);
 	float free = mix(0.35, 1.0, COLOR.r) ;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + vec3(0.0, 0.3, 0.0)));
