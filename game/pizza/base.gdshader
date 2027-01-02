@@ -33,6 +33,11 @@ float bubbles(vec2 p) {
 	return most;
 }
 
+// cream stays white and oil golden: only tomatoes have red pulp in them, and get darker in the oven
+float tomato(vec3 own) {
+	return smoothstep(0.30, 0.75, (own.r - own.g) / max(own.r, 0.01));
+}
+
 // The inside of a baked crust, seen where it was cut: bread with bubbles in it, sauce, cheese, and a brown line all around
 vec3 crumb(vec2 uv, vec2 place, float top, float bottom, float brown, float melt, vec4 c) {
 	float y = place.y * 1000.0;                                          // millimetres over the table
@@ -50,7 +55,8 @@ vec3 crumb(vec2 uv, vec2 place, float top, float bottom, float brown, float melt
 	float edge = min(y - low, under + (cheese + sauce > 0.6 ? 90.0 : 0.0));                     // to the crust below or above
 	float shell = 1.0 - smoothstep(0.7, 1.3 + 1.0 * fine, edge);
 	bread = mix(bread, browned(vec3(0.68, 0.43, 0.19), brown * 0.8, fine), shell);
-	vec3 red = texture(hue, uv).rgb * (0.55 + 0.5 * fine) * vec3(0.85, 0.70, 0.60);
+	vec3 own = texture(hue, uv).rgb;
+	vec3 red = own * mix(vec3(0.80 + 0.2 * fine), (0.55 + 0.5 * fine) * vec3(0.85, 0.70, 0.60), tomato(own));
 	vec3 col = mix(bread, red, step(under, cheese + sauce) * step(0.35, sauce));
 	vec3 milk = mix(vec3(0.90, 0.72, 0.40), vec3(0.95, 0.87, 0.70), smoothstep(0.1, 0.8, c.a)) * (0.88 + 0.2 * fine);
 	return mix(col, milk, step(under, cheese) * step(0.25, cheese));
@@ -120,12 +126,15 @@ void fragment() {
 	col = browned(col, b, g.g);
 	col = mix(col, FLOUR * 0.92, 0.34 * on_rim * smoothstep(0.55, 0.95, fine + 0.25 * side) * (1.0 - smoothstep(0.35, 0.7, b)) * smoothstep(0.05, 0.5, s.b));      // some flour stays on it
 	float soaked = smoothstep(0.02, 0.14, c.r + c.a * 0.3) * (1.0 - side);                          // the sauce draws into it all around
-	col = mix(col, col * vec3(0.90, 0.60, 0.40), soaked * 0.7);
+	vec3 wet_hue = texture(hue, UV).rgb;
+	float ripe = tomato(wet_hue);
+	col = mix(col, col * mix(vec3(0.97, 0.90, 0.78), vec3(0.90, 0.60, 0.40), ripe), soaked * 0.7);
 
 	// sauce: pulp and juice, no flat red
 	float red = smoothstep(0.16, 0.42, sauce + (fine - 0.5) * 0.34);
 	float pulp = smoothstep(0.35, 0.85, g.b * 0.6 + p.b * 0.5);
-	vec3 juice = texture(hue, UV).rgb * vec3(0.90, 0.66, 0.66) * mix(0.74, 1.06, pulp) * mix(vec3(1.0), vec3(1.08, 1.30, 1.2), pulp * 0.5) * mix(vec3(1.0), vec3(0.74, 0.56, 0.46), melt);
+	vec3 juice = wet_hue * vec3(0.90, 0.66, 0.66) * mix(0.74, 1.06, pulp) * mix(vec3(1.0), vec3(1.08, 1.30, 1.2), pulp * 0.5) * mix(vec3(1.0), vec3(0.74, 0.56, 0.46), melt);
+	juice = mix(wet_hue * mix(0.90, 1.02, pulp) * mix(vec3(1.0), vec3(0.97, 0.90, 0.76), melt), juice, ripe);
 	juice = browned(juice, max(0.0, brown - 0.35) * (0.6 + 0.8 * fine), g.b);
 	col = mix(col, juice, red);
 

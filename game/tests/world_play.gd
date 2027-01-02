@@ -1538,6 +1538,8 @@ func bakes(v: Item, seconds: int) -> void:
 
 
 func see_in(name_: String, v: Item) -> void:
+	if not _shots:
+		return
 	var c := v.global_position
 	await super._do("cam %f %f %f %f %f %f 40" % [c.x - 0.02, c.y + 0.16, c.z + 0.42, c.x, c.y + 0.02, c.z])
 	await super._do("shot %s" % name_)
@@ -1627,3 +1629,181 @@ func d_tipped_filling() -> void:
 	var o := await shut(d, Vector2(0, 1), "tipped_filling")
 	if o:
 		await close(o, "tipped_filling_2")
+
+
+# ---------------------------------------------------------------- pizzas that aren't Naples, and a few more
+
+func poured_on(d: Dough, what: Dictionary, ml: float, wide := 0.6) -> void:
+	var l := thing("ladle")
+	var ps: Pizzas = main.kitchen.get_node("Pizzas")
+	soups().brews[l.id] = Brew.new(what, 30.0)
+	var c := soups()._looks(l)
+	for i in 30:
+		ps.takes_pour(l, d.global_position + Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * d.radius * wide * sqrt(i / 30.0) + Vector3.UP * 0.02, ml / 30.0, c)
+		if i % 6 == 0:
+			await wait(0.1)
+	soups().brews[l.id] = Brew.new()
+	await wait(0.8)
+
+
+func baked_flat(d: Dough, name_: String, seconds := 90) -> void:
+	print("      raw x1 ", Dish.of(main.kitchen, d).get("what"), " ", Spoken.on(main.kitchen, d))
+	await close(d, name_ + "_0")
+	var p := (main.kitchen.get_node("Pizzas") as Pizzas).at(d)
+	for i in seconds * 5 / 6:
+		p.bake(0.2, func(_at: Vector3, _f: Vector3) -> float: return 0.8)
+	p.warm = 1.0
+	await wait(0.5)
+	var e := Dish.of(main.kitchen, d)
+	print("      baked x1 %s: %s, %s %s taste %s juices %s" % [name_, Spoken.of(e), e.get("what"), e.get("bad"), e.get("taste"), (main.kitchen.get_node("Pizzas") as Pizzas).at(d).poured_ml(1.0)])
+	await close(d, name_ + "_1")
+
+
+## Alsace: thick cream, onions and sausage, no tomato
+func d_white_pizza() -> void:
+	var d := await disc(0.13, 170.0, 0.0, 0.03)
+	await poured_on(d, {"cream": 60.0, "flour": 4.0, "~salt": 1.0}, 60.0)
+	await lay_on(d, bit("onion", 8.0) + bit("onion", 8.0) + bit("sausage", 12.0) + bit("sausage", 12.0) + bit("mushroom", 10.0), 0.6)
+	await baked_flat(d, "white_pizza")
+
+
+## Lebanon, Iraq: oil with thyme, sumac and sesame
+func d_manakish() -> void:
+	var d := await disc(0.12, 150.0, 0.0, 0.03)
+	await poured_on(d, {"oil": 26.0, "~sour": 0.4, "~herb": 3.0, "~salt": 0.8}, 26.0)
+	await baked_flat(d, "manakish", 70)
+
+
+## Turkey, Armenia, Syria: minced meat with tomato and onion, thin all over it
+func d_lahmacun() -> void:
+	var d := await disc(0.13, 130.0, 0.0, 0.03)
+	await poured_on(d, {tomato_sauce = 24.0}, 24.0)
+	var p: Mince = main.kitchen.make("mince", main.kitchen.new_id(), Transform3D(Basis(), d.global_position + Vector3.UP * 0.12))
+	p.add(Mix.of("lamb", 90.0), Vector2(0.01, 0.0))
+	p.add(Mix.of("onion", 20.0), Vector2(-0.01, 0.0))
+	p.redraw()
+	on_._drop(p, d.global_position + Vector3.UP * 0.08)
+	await wait(1.5)
+	await baked_flat(d, "lahmacun")
+	await cut_up(d, "lahmacun")
+
+
+func cut_up(d: Dough, name_: String) -> void:
+	var ps: Pizzas = main.kitchen.get_node("Pizzas")
+	var mid := d.global_position
+	for i in 3:
+		var them: Array[Item] = []
+		them.assign([d] if i == 0 else main.kitchen.items.filter(func(o: Item) -> bool: return o is PizzaSlice))
+		ps.cut(them, mid, Vector3.FORWARD.rotated(Vector3.UP, 0.3 + i * PI / 3.0))
+	await wait(1.0)
+	for o in main.kitchen.items.duplicate():
+		if o is PizzaSlice:
+			print("      slice x1 ", Spoken.on(main.kitchen, o), " ", OneDish.of(main.kitchen, o).get("dish", {}).get("kinds"))
+			on_._drop(o, o.global_position + (o as PizzaSlice).out * 0.015 + Vector3.UP * 0.01)
+			await close(o, name_ + "_2")
+			break
+
+
+## Georgia, Turkey: cheese, and an egg opened over it
+func d_egg_pizza() -> void:
+	var d := await disc(0.12, 190.0, 0.0, 0.03)
+	var p := (main.kitchen.get_node("Pizzas") as Pizzas).at(d)
+	for i in 40:
+		p.strew(Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.085 * sqrt(i / 40.0), 1.6, i * 1.3)
+	var e: Item = main.kitchen.make("egg", main.kitchen.new_id(), Transform3D(Basis(), d.global_position + Vector3.UP * 0.2))
+	await use(e, d)
+	await let()
+	await wait(0.8)
+	await baked_flat(d, "egg_pizza")
+	await cut_up(d, "egg_pizza")
+
+
+## China: dough with green onion in it, rolled flat, fried in a little oil
+func d_scallion_pancake() -> void:
+	heat(0.6)
+	oil(14)
+	var d := await disc(0.075, 80.0)
+	d.mix["scallion"] = 9.0
+	on_._drop(d, pan().global_position + Vector3.UP * 0.06)
+	await wait(1.0)
+	await say(pan(), "scallion_pancake_0")
+	await wait(16.0)
+	await say(pan(), "scallion_pancake_1")
+	print("      there x1 ", main.kitchen.items.filter(func(o: Item) -> bool: return o.kind in ["flatbread", "dough", "turnover"] and o.global_position.distance_to(pan().global_position) < 0.2))
+	var to := await plate()
+	for o in main.kitchen.items.duplicate():
+		if o.kind in ["flatbread", "turnover"] and o.global_position.distance_to(pan().global_position) < 0.2:
+			on_._drop(o, to.global_position + Vector3.UP * 0.06)
+	await wait(0.8)
+	await say(to, "scallion_pancake_2")
+
+
+## China, Vietnam, Turkey: rolled thin round carrots and meat, and into deep oil
+func d_spring_roll() -> void:
+	var d := await disc(0.075, 42.0)
+	await lay_on(d, bit("carrot", 7.0) + bit("onion", 5.0) + bit("meat", 9.0), 0.5)
+	var o := await shut(d, Vector2(0, 1), "spring_roll")
+	if o == null:
+		return
+	await close(o, "spring_roll_0")
+	var v := hot_oil()
+	on_._drop(o, v.global_position + Vector3.UP * 0.25)
+	await wait(1.0)
+	await deep(28)
+	await close(o, "spring_roll_1")
+	await halved(o, "spring_roll_2")
+
+
+## Italy, Greece: sheets of dough, meat sauce, white sauce and cheese, one over the other, in the oven
+func d_lasagne() -> void:
+	await on_.put("oven", [] as Array[Item])
+	var v := clean_one("mixing_bowl")
+	await in_oven(v)
+	for n in 3:
+		soups().fill(v, {"tomato_sauce": 40.0, "cream": 20.0, "~salt": 0.6}, 30.0)
+		await put("lamb", "chopped", 5, v)
+		var d := await disc(0.085, 60.0)
+		on_._drop(d, v.global_position + Vector3(0.0, 0.10, 0.0))
+		await wait(1.0)
+		print("      sheet x1 at %s in %s" % [v.to_local(d.global_position) if is_instance_valid(d) and d.is_inside_tree() else null, d.inside if is_instance_valid(d) else null])
+	await put("melting_cheese", "sliced", 4, v)
+	await say(v, "lasagne_0")
+	await see_in("lasagne_in_0", v)
+	await bakes(v, 110)
+	await say(v, "lasagne_1")
+	await see_in("lasagne_in_1", v)
+
+
+## anywhere: a stew with a lid of dough over it, in the oven
+func d_pie() -> void:
+	await on_.put("oven", [] as Array[Item])
+	var v := clean_one("mixing_bowl")
+	await in_oven(v)
+	soups().fill(v, {"water": 120.0, "roux": 8.0, "onion": 10.0, "~salt": 1.5}, 70.0)
+	await put("lamb", "chopped", 6, v)
+	await put("carrot", "chopped", 4, v)
+	var d := await disc(0.10, 120.0)
+	on_._drop(d, v.global_position + Vector3(0.0, 0.11, 0.0))
+	await wait(1.5)
+	await see_in("pie_in_0", v)
+	await bakes(v, 110)
+	await say(v, "pie_1")
+	await see_in("pie_in_1", v)
+
+
+## Morocco, Algeria: bulgur in a basket over the boiling pot. Laos and Thailand do the same with rice
+func d_couscous() -> void:
+	var b := await steamer()
+	var g := Grains.at(main.kitchen)
+	g.give(b, Lot.handful({bulgur = 120.0}, {done = 0.0, drunk = 20.0, heat = 20.0}), Vector2.ZERO, 0.07)
+	await wait(0.6)
+	await say(b, "couscous_0")
+	for n in 3:
+		soups().brews[on_.pot().id].heat = 99.0
+		await boil(18)
+		for s in 18:
+			g._cooks(1.0)
+			Steaming.step(main.kitchen.get_node("Morsels"), soups(), 1.0)
+		print("      grains x1 done %.2f drunk %.0f of %.0f at %.0f" % [g.lot(b).done, g.lot(b).drunk, g.lot(b).thirst(), g.lot(b).heat])
+	await say(b, "couscous_1")
+

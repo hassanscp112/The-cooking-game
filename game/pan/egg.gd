@@ -306,6 +306,96 @@ func lies_in(c: Color, soft_: float, dt: float) -> void:
 	_dirty = true
 
 
+## opened over a dough: it is as wide there as it gets
+func pours_out() -> void:
+	var room := PackedFloat32Array()
+	room.resize(RAYS)
+	room.fill(0.062)
+	for i in 60:
+		run(0.05, Vector2.ZERO, room)
+	wet = false
+	landed = true
+
+
+## In the oven it gets done from all sides at once: how set and how brown it is there. The yolk takes longest
+func bakes(set_: float, tan_: float) -> void:
+	for i in RAYS:
+		var r := rays[i]
+		r.y = maxf(r.y, minf(1.0, set_ * (0.9 + 0.2 * _wild[i])))
+		r.w = maxf(r.w, tan_ * 0.8 * _wild[i])
+		rays[i] = r
+	mid = maxf(mid, set_)
+	firm = maxf(firm, 0.75 * smoothstep(0.6, 1.0, set_) + maxf(0.0, tan_ - 0.4) * 1.5)
+	top = maxf(top, tan_ * 0.35)
+	_dirty = true
+
+
+## in hot water, in a dry pot, in a dish in the oven: wherever no pan looks after it, see Morsels
+func set_cooked(done: float) -> void:
+	if inside == null or not inside.card.has("pool"):
+		bakes(minf(done, 1.0), 0.0)
+
+
+func set_brown(sides: PackedFloat32Array) -> void:
+	if inside == null or not inside.card.has("pool"):
+		bakes(0.0, sides[0])
+
+
+## Its shape in plain corners, for a knife that goes through the pizza it lies on: [places, normals, uv, numbers]. uv.x: 0 white, 1 yolk; uv.y: how brown
+func solid() -> Array:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var h := tall()
+	var yellow := beaten if beaten > 0.4 else 0.0
+	var rings := [[0.0, 1.05], [0.45, 1.05], [0.76, 1.0], [0.90, 0.5], [0.99, 0.28], [1.0, 0.0]]
+	for q: Array in rings:
+		for i in RAYS:
+			var way := Vector2.from_angle(TAU * i / RAYS)
+			v.append(Vector3(way.x * rays[i].x * q[0], h * q[1], way.y * rays[i].x * q[0]))
+			uv.append(Vector2(yellow, maxf(top * 0.5, rays[i].w * smoothstep(0.6, 1.0, q[0]))))
+	v.append(Vector3.ZERO)
+	uv.append(Vector2(yellow, under))
+	for k in rings.size() - 1:
+		for i in RAYS:
+			var a := k * RAYS + i
+			var b := k * RAYS + (i + 1) % RAYS
+			if k > 0:
+				idx.append_array([a, a + RAYS, b])
+			idx.append_array([b, a + RAYS, b + RAYS])
+	var foot := (rings.size() - 1) * RAYS
+	for i in RAYS:
+		idx.append_array([v.size() - 1, foot + (i + 1) % RAYS, foot + i])
+	if beaten < 0.45:
+		var out := 1.0 - (1.0 - ran) * (1.0 - ran)
+		var r := lerpf(0.0185, 0.031, out) * (yolk / YOLK)
+		var tall_ := lerpf(0.0155, 0.0052, out)
+		var from := v.size()
+		for k in 5:
+			for i in 16:
+				var w := Vector2.from_angle(TAU * i / 16.0) * cos(PI * 0.5 * k / 5.0) * r + yolk_at
+				v.append(Vector3(w.x, h * 0.55 + tall_ * sin(PI * 0.5 * k / 5.0), w.y))
+				uv.append(Vector2(1.0, firm * 0.1))
+		v.append(Vector3(yolk_at.x, h * 0.55 + tall_, yolk_at.y))
+		uv.append(Vector2(1.0, firm * 0.1))
+		v.append(Vector3(yolk_at.x, h * 0.55, yolk_at.y))
+		uv.append(Vector2(1.0, 0.0))
+		for i in 16:
+			var j := (i + 1) % 16
+			for k in 4:
+				idx.append_array([from + k * 16 + i, from + k * 16 + 16 + i, from + k * 16 + j, from + k * 16 + j, from + k * 16 + 16 + i, from + k * 16 + 16 + j])
+			idx.append_array([from + 64 + i, v.size() - 2, from + 64 + j, from + i, from + j, v.size() - 1])
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	for t in range(0, idx.size(), 3):
+		var f := (v[idx[t + 2]] - v[idx[t]]).cross(v[idx[t + 1]] - v[idx[t]])
+		for c in 3:
+			n[idx[t + c]] += f
+	for i in n.size():
+		n[i] = n[i].normalized() if n[i].length_squared() > 1e-16 else Vector3.UP
+	return [v, n, uv, idx]
+
+
 ## it has set enough to be lifted
 func holds() -> bool:
 	return edge() > 0.85 and mid > (0.55 if beaten > 0.5 else 0.50)

@@ -545,7 +545,7 @@ static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vect
 
 
 ## ------ what somebody made with their hands lies there as what it is: nobody sees the meat in a dumpling
-const SHAPED := {"dumpling": 5, "filled pastry": 5, "filled roll": 4, "roll": 4, "piece of dough": 5, "bun": 3, "stuffed bun": 3, "ball": 6, "meatball": 5, "patty": 3, "pancake": 1, "omelette": 1, "custard": 1, "cake": 1, "loaf": 1}
+const SHAPED := {"dumpling": 5, "filled pastry": 5, "filled roll": 4, "roll": 4, "piece of dough": 5, "bun": 3, "stuffed bun": 3, "ball": 6, "meatball": 5, "patty": 3, "pancake": 1, "flatbread": 1, "omelette": 1, "custard": 1, "cake": 1, "loaf": 1}
 const DOUGHY := ["dumpling", "filled pastry", "filled roll", "piece of dough", "bun", "stuffed bun"]
 
 

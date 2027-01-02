@@ -22,6 +22,8 @@ varying mat3 turn;
 varying vec2 on;
 varying float low;
 varying float wallside;                                      // here it runs into the wall
+uniform float top_of_it = 9.0;                                // a sauce in a deep bowl stands nowhere higher than this
+varying float tall_up;
 varying float gone;                                          // and here is only wall
 
 // how high its top is, and how thick it is there with what stands on it
@@ -64,18 +66,21 @@ void vertex() {
 			gone = step(0.5, wet) * step(sum.y, 0.5) * step(0.36 * step_, length(vec2(l - r, u - d)));
 		}
 	} else {
-		y = mix(y, (l + r + u + d) * 0.25, 0.42 * wet) + 0.0007;     // no corners in something soft, or the ink draws them
+		vec2 what = texture(tall, (i + 0.5) / across).gb;
+		float flat_ = smoothstep(0.5, 0.95, what.y / max(what.x + what.y, 0.01));      // a sauce lies level by itself, the wall beside it must not pull it up
+		y = mix(y, (l + r + u + d) * 0.25, 0.42 * wet * (1.0 - flat_)) + 0.0007;     // no corners in something soft, or the ink draws them
 	}
 	vec2 p = VERTEX.xz * reach;
 	float k = clamp((y - heights.x) / (heights.y - heights.x), 0.0, 1.0) * 15.0;
 	int a = int(min(k, 14.0));
 	float w = mix(wall[a], wall[a + 1], k - float(a)) + 0.0035;      // never through the wall
 	float far = length(p);
-	if (far > w && own.r - own.g > y + 0.002) {                   // on a flat floor nothing is in its way, however low it lies
+	if (far > w && (own.r - own.g > y + 0.002 || heights.y - heights.x > 0.05)) {      // on a flat floor nothing is in its way, however low it lies. A bowl has a wall all round
 		p *= w / far;
 	}
 	VERTEX = vec3(p.x, y, p.y);
 	on = p / reach;
+	tall_up = y;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	turn = mat3(MODEL_MATRIX);
 }
@@ -124,7 +129,7 @@ void fragment() {
 	float least = mix(0.00015, 0.0013, wet * (1.0 - 0.6 * runny)) + mix(0.0011, 0.0003, wet) * (1.0 - crumbs);
 	float bare = (1.0 - smoothstep(0.0001, 0.0006, thick)) * step(0.00003, pool);      // only a sauce, nothing under it but the plate: its edge is round, and as full of colour as its middle
 	least = mix(least, 0.0007, bare);
-	if (gone > 0.02 || some < mix(0.00015, 0.0009, wet) || some < least * (1.0 - smoothstep(0.0, 0.35, wallside)) * (1.0 - 0.95 * wet * smoothstep(0.0016, 0.0032, around_))) {      // thin places are only a scattering
+	if (gone > 0.02 || tall_up > top_of_it || some < mix(0.00015, 0.0009, wet) || some < least * (1.0 - smoothstep(0.0, 0.35, wallside)) * (1.0 - 0.95 * wet * smoothstep(0.0016, 0.0032, around_))) {      // thin places are only a scattering
 		discard;
 	}
 	float calm = wet * (1.0 - 0.75 * max(coarse * (1.0 - strings), 0.8 * strings));                    // a smooth paste is one colour, its shape is what one looks at

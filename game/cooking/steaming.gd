@@ -8,6 +8,7 @@ const HOT := 96.0                # degrees
 const OPEN := 0.85               # how well it cooks, where boiling soup is 1. And with a lid on top
 const SHUT := 1.35
 const WATER := 60.0              # millilitres of something that can boil away
+const SWELLS := 44.0             # seconds, until dry grains are soft over it
 const LID := 0.07                # as wide as this something has to be to keep the steam in
 
 
@@ -68,6 +69,7 @@ static func step(all: Morsels, soups: Liquids, dt: float) -> void:
 				else:
 					_cook(all, it, at(w, o.global_position, covers), dt)
 				break
+	_grains(all, soups, some, covers, dt)
 	for v in soups._vessels:                                     # what stands in a bowl over it gets hot, and gently
 		if is_instance_valid(v) and soups.brews.has(v.id) and not v.card.has("pool") and soups.brews[v.id].amount() > 1.0:
 			var mid := v.global_position + Vector3.UP * Hollow.of(v).brim.y * 0.6      # it may well stand in the water
@@ -76,6 +78,26 @@ static func step(all: Morsels, soups: Liquids, dt: float) -> void:
 					var b: Brew = soups.brews[v.id]
 					b.heat = maxf(b.heat, move_toward(b.heat, HOT - 3.0, dt * at(w, mid, covers) * 3.0 * clampf(400.0 / maxf(b.amount(), 100.0), 0.5, 3.0)))
 					break
+
+
+## couscous, sticky rice: what lies loose in a basket gets hot, and swells with the steam alone. How done it is then says grains/cooking.gd
+static func _grains(all: Morsels, soups: Liquids, some: Array, covers: Array[Item], dt: float) -> void:
+	var loose := Grains.at(all.kitchen)
+	if loose == null:
+		return
+	for id: int in loose.lots:
+		var v := all.kitchen.thing(id)
+		var l: Lot = loose.lots[id]
+		if v == null or l.empty() or soups.brews.has(id) and soups.brews[id].amount() > GrainCooking.DRY:
+			continue
+		var mid := v.global_position + Vector3.UP * 0.02
+		for w in some:
+			if v != w[0] and reaches(w, mid):
+				var strong := at(w, mid, covers)
+				l.heat = maxf(l.heat, lerpf(l.heat, HOT, 1.0 - exp(-dt * strong / 7.0)))
+				if l.heat > 80.0:
+					l.drunk = maxf(l.drunk, minf(l.drunk + l.thirst() * dt * strong / SWELLS, l.thirst()))
+				break
 
 
 ## it lies over the food like a lid: a lid, or a plate or a bowl upside down. Another basket on top does it as well

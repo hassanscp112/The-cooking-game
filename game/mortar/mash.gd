@@ -1576,6 +1576,13 @@ func _show() -> void:
 			img.convert(Image.FORMAT_RGBH)
 			_tall.update(img)
 			var w := wetness()
+			if _brim > 0.05:                                 # in a deep bowl a sauce is as wet as it looks, whatever little lies under it
+				var share := smoothstep(0.4, 0.7, _sum(over) / maxf(_sum(over) + soft() + _sum(wets), 0.001))
+				w = lerpf(w, 1.0, share)
+				var level := 0.0
+				for i in _spots:
+					level = maxf(level, ground[i] + h[i] + pool[i]) if pool[i] > 0.002 else level
+				_mat.set_shader_parameter("top_of_it", level + 0.003 if share > 0.9 else 9.0)
 			var stiff := seized()
 			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
 			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, runs()))

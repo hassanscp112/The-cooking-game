@@ -165,8 +165,13 @@ func _lay(space: Transform3D, at: Vector3) -> void:
 		if p.length() > rim:
 			p = p.limit_length(rim)
 		var low := mid.y - 0.003 if not _walls else _floor(p.length())
+		var steep := 0.0                                     # on the wall of a bowl it lies against it, flat it would stick out behind
+		if _walls and fly <= 0.0:
+			steep = atan((_floor(p.length() + 0.004) - _floor(maxf(0.0, p.length() - 0.004))) / 0.008)
 		if swims:                                            # half of it looks out, and it bobs
-			low = maxf(low, _top - thick * 0.45 * half + 0.0012 * sin(stirred * 20.0 + _rnd[q] * 40.0))
+			if _top - thick * 0.45 * half > low:
+				low = _top - thick * 0.45 * half + 0.0012 * sin(stirred * 20.0 + _rnd[q] * 40.0)
+				steep = 0.0
 		var heap := (1.0 - out_ * out_) * 0.018 * (1.0 - a)
 		var over := thick * 0.75 * float(_rnd[q + 4] > 0.80) * (1.0 - smoothstep(0.75, 1.0, out_))      # here and there one lies on two others
 		var y := low + heap + over * half
@@ -174,6 +179,8 @@ func _lay(space: Transform3D, at: Vector3) -> void:
 			y = maxf(y, lerpf(y, mid.y + (_rnd[q + 5] - 0.35) * 0.16, smoothstep(0.0, 0.25, fly)))
 		var lean := 0.30 if over > 0.0 else 0.10
 		var b := Basis.from_euler(Vector3((_rnd[q + 3] - 0.5) * lean + fly * 21.0 * (_rnd[q + 1] - 0.5), _rnd[q + 2] * TAU + stirred * (_rnd[q + 5] - 0.5) * 2.0, (_rnd[q + 4] - 0.5) * lean + fly * 17.0 * (_rnd[q] - 0.5)))
+		if steep > 0.1 and p.length() > 0.001:
+			b = Basis(Vector3(p.y, 0.0, -p.x).normalized(), -steep) * b
 		var big := half * (0.88 + 0.24 * _rnd[q + 1])
 		multimesh.set_instance_transform(i, Transform3D(space.basis.orthonormalized() * b * Basis.from_scale(Vector3(big, big * flat, big)), space * Vector3(p.x, y, p.y) - at))
 	global_transform = Transform3D(Basis(), at)

@@ -91,7 +91,7 @@ static func _said(d: Dictionary, most: int) -> String:
 	var form: String = d.get("form", "")
 	var head := ""
 	var main: String = foods[0] if foods else ""
-	if main in LIGHT and _floury(d) > 0.3 and form == "":      # dough with honey over it, not honey
+	if main in LIGHT and _floury(d) > 0.3 and form == "" and not ROUND.has(what):      # dough with honey over it, not honey
 		foods.push_front("dough")
 		main = "dough"
 	var gone := [main]                                       # what the first word has said already
@@ -168,6 +168,12 @@ static func _form(form: String, main: String, d: Dictionary, foods: Array, gone:
 	var how: String = {fried = "fried ", steamed = "steamed ", grilled = "grilled "}.get(d.get("what", ""), "")
 	if form in ["pancake", "omelette", "cake", "custard", "loaf", "meatball", "patty"]:      # the word says already how it came to be
 		how = "steamed " if how == "steamed " and form in ["cake", "loaf"] else ""
+	if form == "flatbread":
+		main = ""
+		gone.clear()
+		return ("baked " if d.get("how", "") == "oven" else how) + form
+	if form in ["pie", "bake"]:
+		return (_one(main) + " " if main else "") + form
 	if form in AROUND:                                       # what is in it comes after it: "Steamed buns with lamb"
 		main = ""
 		gone.clear()

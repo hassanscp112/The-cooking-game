@@ -29,6 +29,7 @@ var brown := PackedFloat32Array()        # for every baking place, see cooking/b
 var wet := PackedFloat32Array()
 var melt := PackedFloat32Array()         # how far cheese and sauce are, 0 to 1
 var rise := PackedFloat32Array()         # how far the dough has risen
+var poured := {}                         # what the sauce is: {kind: share of it, "~salt": grams in a millilitre ...}. Empty: tomatoes
 var sauce := PackedFloat32Array()        # millimetres for every dot of the map
 var laid := {}                           # number of a piece -> [its thing, Transform3D on the dough, highest point over the dough]
 var strewn := {}                         # what was strewn, see strewn.gd -> {ml, n, heap}: how much, how many are drawn, and their MultiMesh
@@ -368,12 +369,24 @@ func top(p: Vector2) -> float:
 	return _raw(int(a / TAU * SPOKES) % SPOKES, p.length()) + minf(sauce[i], MOST) * 0.001 + _high[i]
 
 
-func pour(p: Vector2, ml: float, colour: Color) -> void:
+func pour(p: Vector2, ml: float, colour: Color, what := {}) -> void:
+	if what:                                                   # in a millilitre of it, as in a Brew. Without it, it only goes from one place to another
+		var had := sauce_ml() if poured or sauce_ml() > 1.0 else 0.0
+		var was := poured_ml(had)
+		for k: String in what:
+			was[k] = float(was.get(k, 0.0)) + float(what[k]) * ml
+		for k: String in was:
+			poured[k] = float(was[k]) / (had + ml)
 	var r := 0.016
 	var all := [0.0]
 	_blot(p, r, func(_i: int, k: float) -> void: all[0] += k)
 	if all[0] <= 0.0:
 		return
+	if sauce_ml() < 0.5:                                       # the first of it: so nothing red shows along the edge of a white one
+		for i in MAP * MAP:
+			_hue[i * 3] = colour.r8
+			_hue[i * 3 + 1] = colour.g8
+			_hue[i * 3 + 2] = colour.b8
 	_blot(p, r, func(i: int, k: float) -> void:
 		var add: float = ml * k / (all[0] * CELL * CELL * 1000.0)
 		var t := add / maxf(add + sauce[i], 0.001)
@@ -391,6 +404,19 @@ func pour(p: Vector2, ml: float, colour: Color) -> void:
 var _flows := 0.0                        # seconds it still runs, after the last was poured on
 var _flow_at := Vector2.ZERO
 var _flow_t := 0.0
+
+
+## tomatoes, or cream, or oil with herbs: whatever somebody poured over it, in millilitres. `ml`: so much sauce lies there, or on this piece
+func poured_ml(ml: float) -> Dictionary:
+	return share_of(poured, ml)
+
+
+static func share_of(what: Dictionary, ml: float) -> Dictionary:
+	var out := {}
+	for k: String in what if what else {"tomato_sauce": 1.0}:
+		if ml > 0.1:
+			out[k] = float(what.get(k, 1.0)) * ml
+	return out
 
 
 ## as much sauce as this, lying as it does
@@ -882,8 +908,37 @@ func _process(dt: float) -> void:
 	if not dough.holders.is_empty() or dough.carrier or dough.inside:
 		for id: int in laid:                                     # the things themselves travel along, for whoever looks for them
 			if is_instance_valid(laid[id][0]):
-				(laid[id][0] as Item).global_transform = (where * (laid[id][1] as Transform3D)).orthonormalized()
+				(laid[id][0] as Item).global_transform = (where * _sits(id)).orthonormalized()
 	_show()
+
+
+## where something with its own paint is now: the dough under it has risen
+func _sits(id: int) -> Transform3D:
+	var seat: Transform3D = laid[id][1]
+	var o: Variant = laid[id][0]
+	return seat.translated(Vector3.UP * _lifts(laid[id][3]) * smoothstep(0.0, 1.0, rise[_place_of(laid[id][3])])) if o is Turnover or o is Egg else seat
+
+
+## Minced meat in lumps, a dumpling somebody put here: they have their own paint, and it has to hear what the oven does
+func _own_ones() -> void:
+	var all := Morsels.at(dough.kitchen)
+	for id: int in laid:
+		var o: Item = laid[id][0] if is_instance_valid(laid[id][0]) else null
+		if all == null or not (o is Turnover or o is Egg):
+			continue
+		var s := state_at(laid[id][3])
+		if not _hops.has(id):
+			o.global_transform = (dough.global_transform * _sits(id)).orthonormalized()
+		if o is Egg:
+			var was: Vector2 = laid[id][4]
+			(o as Egg).bakes(smoothstep(0.05, 0.75, s.y - was.y), maxf(0.0, s.x * 1.1 - was.x))
+			continue
+		var b := baked_bite(all.bite(o), Vector3(s.x / 1.25, s.y, 0.0), laid[id][4])
+		var sides := PackedFloat32Array()
+		sides.resize(6)
+		sides.fill(b.brown)
+		o.set_brown(sides)
+		o.set_cooked(b.done)
 
 
 ## all pieces of one food become one drawn thing
@@ -910,6 +965,8 @@ func _join_up() -> void:
 
 ## which heap it belongs to; makes one if it is the first of its kind. "": none
 func _look_of(o: Item) -> String:
+	if o is Turnover:                                            # dough with something in it, a bit of minced meat: see _own_ones()
+		return ""
 	return _look_like(Foods.look(o.kind, true) if o is Food else o.skin.material_override, o.kind if o is Food else "")
 
 
@@ -1007,7 +1064,7 @@ func crust_bite() -> Dictionary:
 ## all of it, for the Dish
 func bites() -> Array:
 	var out := [crust_bite()]
-	out[0].soaked = {tomato_sauce = sauce_ml()} if sauce_ml() > 0.1 else {}
+	out[0].soaked = poured_ml(sauce_ml())
 	var all := Morsels.at(dough.kitchen)
 	for id: int in laid:
 		if all and is_instance_valid(laid[id][0]):
@@ -1135,6 +1192,7 @@ func _show() -> void:
 				b[i * 3 + q] = int((b[i * 3 + q] + 3.0 * all / AROUND) / 4.0)
 		_img.state.set_data(AROUND, OUT, false, Image.FORMAT_RGB8, b)
 		_tex.state.update(_img.state)
+		_own_ones()
 	_new.clear()
 	for m in _mats:
 		m.set_shader_parameter("burns", burns)
@@ -1143,7 +1201,7 @@ func _show() -> void:
 
 # ---------------------------------------------------------------- for friends who come later
 
-const KEPT := ["brown", "wet", "melt", "rise", "sauce", "_cover", "_hue", "_high", "_low", "_lowb", "warm", "_own"]
+const KEPT := ["brown", "wet", "melt", "rise", "sauce", "_cover", "_hue", "_high", "_low", "_lowb", "warm", "_own", "poured"]
 
 
 ## all there is to know about it, besides its dough and the things on it

@@ -45,11 +45,32 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var it := hit.collider as Item
 	var v: Item = it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
-	if v == null or v.round_part() < 0.05 or v.card.has("points") or v.basis.y.y < 0.8 or v.has_meta("shut") or v.card.get("open", false) or not _frying().open(v):
+	if v == null:
+		v = _dough(hit.position)
+		if v and not f.working():
+			_aim(v, hit.position)
+		return v
+	if v.round_part() < 0.05 or v.card.has("points") or v.basis.y.y < 0.8 or v.has_meta("shut") or v.card.get("open", false) or not _frying().open(v):
 		return null
 	if not f.working():
 		_aim(v, hit.position)
 	return v
+
+
+## a flat dough that is still raw: the egg bakes with it, in the middle of the cheese
+func _dough(p: Vector3) -> Dough:
+	var pizzas := f.cook.kitchen.get_node_or_null("Pizzas") as Pizzas
+	var d := pizzas.under(p) if pizzas else null
+	return d if d and d.holders.is_empty() and d.inside == null and not d.shelved and d.global_basis.y.y > 0.9 and d.radius > 0.07 and not (pizzas.all.has(d.id) and (pizzas.all[d.id] as Pizza).baked()) else null
+
+
+## so far from its middle the egg may be opened, and how high its rim is: of a dough it is the table beside it
+func _reach() -> float:
+	return maxf(0.0, (_v as Dough).radius - 0.060 if _v is Dough else _v.round_part() - 0.078)
+
+
+func _rim_high() -> float:
+	return _v.global_position.y if _v is Dough else f.cook.kitchen.rim_of(_v)
 
 
 func _aim(v: Item, p: Vector3) -> void:
@@ -59,7 +80,7 @@ func _aim(v: Item, p: Vector3) -> void:
 	var y := v.global_position.y + 0.015
 	if Frying.fries(v) and n.y < -0.05:
 		p = from + n * ((y - from.y) / n.y)
-	_want = Vector3(p.x - v.global_position.x, 0, p.z - v.global_position.z).limit_length(maxf(0.0, v.round_part() - 0.078))
+	_want = Vector3(p.x - v.global_position.x, 0, p.z - v.global_position.z).limit_length(_reach())
 
 
 func pace() -> float:
@@ -80,7 +101,7 @@ func _level() -> Basis:
 
 
 func _over_it() -> Vector3:
-	var top := maxf(f.cook.kitchen.rim_of(_v) + 0.052, _v.global_position.y + HIGH)
+	var top := maxf(_rim_high() + 0.052, _v.global_position.y + HIGH)
 	return Vector3(_v.global_position.x + _want.x, top, _v.global_position.z + _want.z)
 
 
@@ -105,8 +126,8 @@ func begin(on: Item, at: Vector3) -> void:
 ## the nearest part of the rim, a little on your side
 func _rim() -> Vector3:
 	var side := _want + f.cook.facing() * Vector3(0.10, 0, 0.05)
-	side = side.normalized() * (_v.round_part() + 0.004)
-	return Vector3(_v.global_position.x + side.x, f.cook.kitchen.rim_of(_v) + 0.021, _v.global_position.z + side.z)
+	side = side.normalized() * (((_v as Dough).radius if _v is Dough else _v.round_part()) + 0.004)
+	return Vector3(_v.global_position.x + side.x, _rim_high() + 0.021, _v.global_position.z + side.z)
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -135,7 +156,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			return Transform3D(Basis(f.cook.facing().z, 0.25 * smoothstep(0.0, KNOCK, _t) * (1.0 - smoothstep(KNOCK, KNOCK + 0.1, _t))) * _level(), p)
 		WAITS:
 			_pull = clampf(_pull + drag.y / PULL, 0.0, 1.0)
-			_want = (_want + f.cook.facing() * Vector3(drag.x * 0.35, 0, 0)).limit_length(maxf(0.0, _v.round_part() - 0.078))
+			_want = (_want + f.cook.facing() * Vector3(drag.x * 0.35, 0, 0)).limit_length(_reach())
 			var was := _shown
 			_shown = lerpf(_shown, _pull, 1.0 - exp(-dt * 24.0))
 			_fast = maxf(_fast, (_shown - was) / maxf(dt, 0.001))

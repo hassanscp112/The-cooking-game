@@ -204,6 +204,8 @@ func _gratins(secs: float) -> void:
 		for o in oven.kitchen.riders(v):
 			if o is Handful:
 				bake_loose(o, secs)
+			elif o is Dough and oven.hot > 0.3 and o.holders.is_empty() and not (o as Dough).taken() and o.linear_velocity.length() < 0.05:      # a sheet in a dish, a lid on a stew: food like all the rest in it
+				(oven.kitchen.get_node("Bakery/Turnovers") as Turnovers).let_in.call_deferred(o)
 
 
 func bake_loose(o: Handful, secs: float) -> void:

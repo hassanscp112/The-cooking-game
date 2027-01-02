@@ -61,6 +61,9 @@ static func idea_of(what: Dictionary, _done := 0.0) -> String:
 			return "stuffed bun" if what.puff > 0.25 or not small else "dumpling"
 		TurnoverForm.ROLL:
 			return "filled roll"
+		TurnoverForm.FLAT:
+			if float(what.form[1]) > 0.05:
+				return "flatbread"
 	return "dumpling" if small and what.puff < 0.25 else "bun" if what.puff > 0.25 else "piece of dough"
 
 

@@ -82,6 +82,7 @@ static func sum(said: Dictionary) -> Dictionary:
 	var fills := 0.0
 	var hows := {}
 	var forms := {}
+	var sheets := 0                                          # of dough that bake in a dish, over or between all the rest: a pie
 	var coat := {}
 	var smooth_ := 0.0
 	var grain := Vector2.ZERO                                # rice and noodles, and how much of them has been fried
@@ -174,7 +175,9 @@ static func sum(said: Dictionary) -> Dictionary:
 		smooth_ += g * float(b.fine)
 		cooked += g * float(l.secs > 0.0 and b.done >= DONE)
 		if b.get("form", ""):
-			_more(forms, b.form, g)
+			var lid: bool = b.form == "flatbread" and b.how == "oven"
+			_more(forms, "pie" if lid else b.form, g)
+			sheets += int(lid)
 		big = maxf(big, b.size)
 		fills += g * float(l.fills)
 		warm += with * float(b.heat)
@@ -269,6 +272,12 @@ static func sum(said: Dictionary) -> Dictionary:
 	var forms_ := _most(forms, "")
 	if forms_ and forms[forms_] > solid * 0.25:
 		out.form = forms_
+	if sheets > 0 and forms.pie > solid * 0.1:
+		out.form = "flatbread" if forms.pie > solid * 0.8 else "pie" if sheets < 2 else "bake"
+		if said.get("what", "") in ["", "soup"]:
+			out.also = said.get("also", []) + ([out.what] if out.what != "roast" else [])
+			out.what = "roast"
+			out.how = "oven"
 	out.fine = smooth_ / maxf(solid, 1.0)
 	out.solid = minf(pieces_ / grams, 1.0)
 	if grain.y > grain.x * 0.5:

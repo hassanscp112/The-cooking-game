@@ -1157,9 +1157,10 @@ func _hear_lay(turner_id: int, ids: PackedInt32Array, places: Array[Transform3D]
 
 ## it knocked on the rim
 func crack(egg: EggShell, v: Item) -> void:
-	_crack_now(egg, v.card.get("sound", "clay"))
+	var on: String = v.card.get("sound", "clay") if not v is Dough else "wood"      # of the table beside it
+	_crack_now(egg, on)
 	if _others():
-		_hear_crack.rpc(egg.id, v.card.get("sound", "clay"))
+		_hear_crack.rpc(egg.id, on)
 
 
 @rpc("any_peer", "reliable", "call_remote", 6)
@@ -1176,7 +1177,7 @@ func _crack_now(egg: EggShell, on: String) -> void:
 
 ## It is open, and what was in it falls into this vessel. The shells fly aside. `broken`: the yolk too
 func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
-	var id := kitchen.new_id() if pans.has(v.id) else -1
+	var id := kitchen.new_id() if pans.has(v.id) or v is Dough else -1
 	var yaw := _rng.randf() * TAU
 	if pans.has(v.id):
 		_mine(v)
@@ -1192,7 +1193,7 @@ func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
 
 @rpc("any_peer", "reliable", "call_remote", 6)
 func _hear_open(shell: int, vessel: int, id: int, at: Vector3, yaw: float, broken: bool) -> void:
-	if at.is_finite() and is_finite(yaw) and kitchen.thing(shell) is EggShell and kitchen.thing(vessel) and (id < 0 or pans.has(vessel) and kitchen.thing(id) == null):
+	if at.is_finite() and is_finite(yaw) and kitchen.thing(shell) is EggShell and kitchen.thing(vessel) and (id < 0 or (pans.has(vessel) or kitchen.thing(vessel) is Dough) and kitchen.thing(id) == null):
 		_open_now(shell, vessel, id, at, yaw, broken, multiplayer.get_remote_sender_id())
 
 
@@ -1210,6 +1211,11 @@ func _open_now(shell: int, vessel: int, id: int, at: Vector3, yaw: float, broken
 	var pan := kitchen.thing(vessel)
 	var e := _new_egg(id, Transform3D(Basis(Vector3.UP, yaw), at), who)
 	e.broken = broken
+	if pan is Dough:                                         # an egg on a pizza, it bakes with it
+		e.pours_out()
+		(kitchen.get_node("Pizzas") as Pizzas).opened_on(pan, e)
+		sounds.shot("plop", at, 0.4)
+		return
 	_take_in(pan, e, Vector3.DOWN * 0.3, Vector3.ZERO)
 
 

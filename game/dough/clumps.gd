@@ -350,10 +350,18 @@ func _let_crumble() -> void:
 		if not p.holders.is_empty() or p.carrier or p.is_queued_for_deletion() or p.mix.grams() < 1.0:
 			continue
 		for v in kitchen.items:
-			if v is Basin or v == p or not v.is_vessel() or v.global_position.distance_squared_to(p.global_position) > 0.16 or not (p.inside == v or kitchen._lies_in(v, p)):
+			if v is Basin or v == p or not v.is_vessel() and not _flat_dough(v, p) or v.global_position.distance_squared_to(p.global_position) > 0.16 or not (v is Dough or p.inside == v or kitchen._lies_in(v, p)):
 				continue
 			crumble(p, v)
 			break
+
+
+## minced meat on a flat dough: lahmacun, a pizza. It goes all over it
+func _flat_dough(v: Item, p: Mince) -> bool:
+	if not v is Dough or not v.holders.is_empty() or (v as Dough).tall > 0.02 or p.linear_velocity.length() > 0.2:
+		return false
+	var q := v.global_transform.affine_inverse() * p.global_position
+	return q.y > -0.005 and q.y < 0.08 and Vector2(q.x, q.z).length() < (v as Dough).radius * 0.9
 
 
 func crumble(p: Mince, v: Item) -> void:
@@ -367,9 +375,10 @@ func crumble(p: Mince, v: Item) -> void:
 			mix[what] = float(mix.get(what, 0.0)) + float(p.mix.parts[k])
 	var grams := p.mix.grams()
 	var whole: bool = v.card.has("heaped") and grams < 400.0
-	var n := 1 if whole else clampi(roundi(grams / CRUMB), 1, CRUMBS)
-	var here := p.global_position
-	var r := minf(p.wide() * 0.75, v.round_part() * 0.6)
+	var n := 1 if whole else clampi(roundi(grams / (CRUMB if not v is Dough else CRUMB * 0.45)), 1, CRUMBS)
+	var here := p.global_position if not v is Dough else v.global_position.lerp(p.global_position, 0.4)
+	here.y = p.global_position.y
+	var r := minf(p.wide() * 0.75, v.round_part() * 0.6) if not v is Dough else (v as Dough).radius * 0.78
 	var chance := RandomNumberGenerator.new()
 	chance.seed = p.id
 	var shares: Array[float] = []

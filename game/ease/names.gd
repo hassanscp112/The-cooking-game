@@ -42,6 +42,8 @@ static func of(it: Item) -> String:
 		return it.holds_what
 	if it.kind == "jug":                                     # two that look alike, and one can pour anything into them
 		return _jug(it)
+	if it is Dough and Pizzas.word(it):
+		return Pizzas.word(it)
 	if it.has_method("idea"):                                # made by hand out of anything, see Spoken
 		var made := Spoken.piece(it)
 		if made:
