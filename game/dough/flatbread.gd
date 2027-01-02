@@ -442,6 +442,7 @@ func hold_changed() -> void:
 func _process(dt: float) -> void:
 	_light_up()
 	_feel_plate(dt)
+	_lie_still()
 	if holders:
 		_awake = maxf(_awake, 0.3)
 	if _awake <= 0.0:
@@ -491,6 +492,14 @@ func _process(dt: float) -> void:
 		_mat.set_shader_parameter("down", _down())
 
 
+## laid down: it takes the shape of the plate at once. Stiff and wide for a moment longer, the rim would throw it out again
+func settle() -> void:
+	super()
+	if is_node_ready() and holders.is_empty() and carrier == null:
+		_feels = 0.0
+		_feel_plate(0.0)
+
+
 func _feel_plate(dt: float) -> void:
 	_feels -= dt
 	if _feels > 0.0 or holders.is_empty() and inside == null and global_position.distance_squared_to(_dish_was) < 1e-6:
@@ -510,6 +519,19 @@ func _feel_plate(dt: float) -> void:
 	_awake = maxf(_awake, 0.6)
 	if not inside:
 		sleeping = false
+
+
+## On a plate that stands still it only gives way up and down: so thin and light as it is, a kilo of meat on it would squeeze it out over the rim
+func _lie_still() -> void:
+	var still := is_instance_valid(dish) and inside == null and holders.is_empty() and dish.holders.is_empty() and Vector2(dish.linear_velocity.x, dish.linear_velocity.z).length_squared() < 0.0064
+	if still == axis_lock_linear_x:
+		return
+	axis_lock_linear_x = still
+	axis_lock_linear_z = still
+	axis_lock_angular_x = still
+	axis_lock_angular_y = still
+	axis_lock_angular_z = still
+	PhysicsServer3D.body_set_param(get_rid(), PhysicsServer3D.BODY_PARAM_MASS, maxf(mass, 1.0) if still else mass)      # what lies on it must not press it through the plate either
 
 
 ## how high the cushion's shape lifts it, so far from its middle

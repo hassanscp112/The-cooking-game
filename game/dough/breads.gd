@@ -251,7 +251,8 @@ static func as_bread(d: Dough) -> Dictionary:
 func _say_bread(dough: int, id: int, at: Transform3D, was: Dictionary) -> void:
 	if kitchen.thing(id) or not at.is_finite() or (was.get("rim") as PackedByteArray).size() != 72:
 		return
-	kitchen.vanish(kitchen.thing(dough))
+	if kitchen.thing(dough):                                 # a friend may have heard already that it is gone
+		kitchen.vanish(kitchen.thing(dough))
 	var b := kitchen.make("flatbread", id, at) as Flatbread
 	b.becomes(was)
 	Sfx.play("sear", at.origin, 0.25, 1.2)

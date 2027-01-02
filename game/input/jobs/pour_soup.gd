@@ -160,7 +160,7 @@ func forget() -> void:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + Vector3.UP * 0.13
+	return _on.global_position + Vector3.UP * 0.13 if is_instance_valid(_on) else f._spot
 
 
 ## a pot whose card says `bends`: there one wants to see from near where it runs

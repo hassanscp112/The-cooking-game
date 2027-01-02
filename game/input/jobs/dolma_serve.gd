@@ -193,7 +193,7 @@ func _slides(it: Item) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + Vector3.UP * (_high * 0.6)
+	return _on.global_position + Vector3.UP * (_high * 0.6) if is_instance_valid(_on) else f._spot
 
 
 func near() -> float:

@@ -129,7 +129,7 @@ func _pose(tips_at: float) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + Vector3.UP * 0.05
+	return _on.global_position + Vector3.UP * 0.05 if is_instance_valid(_on) else f._spot
 
 
 func near() -> float:

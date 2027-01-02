@@ -78,7 +78,7 @@ func near() -> float:
 
 
 func work_at() -> Vector3:
-	return _v.global_position + _at * 0.6 + Vector3.UP * 0.03
+	return _v.global_position + _at * 0.6 + Vector3.UP * 0.03 if is_instance_valid(_v) else f._spot
 
 
 ## Its handle leans to the side of your arm, so that you see over your fist what comes out of the cup

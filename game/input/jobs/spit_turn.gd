@@ -61,7 +61,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _on.global_position.lerp(_on.spit.frame.global_position, 0.16) + Vector3.UP * 0.05
+	return _on.global_position.lerp(_on.spit.frame.global_position, 0.16) + Vector3.UP * 0.05 if is_instance_valid(_on) else f._spot
 
 
 func near() -> float:

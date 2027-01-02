@@ -89,7 +89,7 @@ func undo() -> void:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + Vector3.UP * 0.10
+	return _on.global_position + Vector3.UP * 0.10 if is_instance_valid(_on) else f._spot
 
 
 func elbows() -> float:

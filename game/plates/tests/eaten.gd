@@ -11,7 +11,7 @@ func _ready() -> void:
 	g.coming = false
 	await wait(0.5)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_twice, _bread, _anything]:
+	for c: Callable in [_twice, _bread, _anything, _on_bread]:
 		if only and c.get_method() not in only:
 			continue
 		await c.call()
@@ -137,3 +137,21 @@ func _wiped(p: Item) -> void:
 	(k.get_node("Mortars") as Mortars).bed(p).wipe()
 	if (k.get_node("Liquids") as Liquids).brews.has(p.id):
 		(k.get_node("Liquids") as Liquids).brews[p.id] = Brew.new()
+
+
+## Whatever is laid on a flatbread on a plate: the bread stays under it
+func _on_bread() -> void:
+	var p := k.thing(Plates.FIRST + Plates.MANY - 2)
+	for kind: String in ["meat", "lamb", "lamb_shank", "tomahawk", "goat_shoulder", "chicken_leg", "marinated_beef"]:
+		put(p, Vector3(-0.3, Kitchen.TOP + 0.004, 0.24))
+		var b := k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0, 3, 0)))
+		laid(p, b)
+		await wait(0.6)
+		var on := meat(kind)
+		laid(p, on)
+		await wait(1.5)
+		var at := p.to_local(b.global_position)
+		check("the bread stays under it (%s)" % kind, Vector2(at.x, at.z).length() < 0.03 and b in k.riders(p), [at.snappedf(0.001), p.to_local(on.global_position).snappedf(0.001)])
+		k.remove_item(on.id)
+		k.remove_item(b.id)
+		await wait(0.6)

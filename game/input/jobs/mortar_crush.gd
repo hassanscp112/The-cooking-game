@@ -119,7 +119,7 @@ func help() -> Item:
 
 
 func work_at() -> Vector3:
-	return _v.global_position + Vector3.UP * 0.075
+	return _v.global_position + Vector3.UP * 0.075 if is_instance_valid(_v) else f._spot
 
 
 func near() -> float:

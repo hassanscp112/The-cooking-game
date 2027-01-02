@@ -92,7 +92,7 @@ func near() -> float:
 
 
 func work_at() -> Vector3:
-	return _v.global_position + _want * 0.6 + Vector3.UP * 0.03
+	return _v.global_position + _want * 0.6 + Vector3.UP * 0.03 if is_instance_valid(_v) else f._spot
 
 
 ## its long side lies across, seen from you
