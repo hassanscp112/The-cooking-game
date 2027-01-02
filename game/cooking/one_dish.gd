@@ -5,10 +5,13 @@ class_name OneDish
 
 const OWN := ["dolma", "tea", "pizza", "burger", "kebab", "shawarma", "wrap", "bread", "masgouf"]      # made by hand as one thing: it stays that, whatever lies beside it
 const NOODLES := 0.16            # of the weight: from here on one calls it after them
+const RICES := ["rice", "bulgur"]
 const RICE := 0.28               # and after rice, bulgur, lentils
+const SAUCE := 0.35              # less than this on what comes out of a pot is its sauce
 const SOUP := 0.5                # and this much has to be liquid
 const ALSO := 0.18               # so much of it, and the word is true as well
 const A_LITTLE := 40.0           # millilitres that ran on to a plate along with the food. Its fat is left there
+const FROM_A_GLASS := 0.50       # thinner than this one can drink it
 const IN_OIL := 0.6              # more of a pot than this is fat: things are fried in it, and nobody drinks it
 
 
@@ -75,7 +78,7 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 		out.erase("brew")
 	if out.bites.is_empty() and not out.has("brew"):
 		return {dish = {}, sides = sides}
-	_name(out, most.get("what", ""))
+	_name(out, most.get("what", ""), thing.kind == "glass")
 	return {dish = out, sides = sides}
 
 
@@ -124,8 +127,19 @@ static func lean(b: Brew) -> Brew:
 	return out
 
 
+## not warm, and it never was
+static func is_cold(b: Brew) -> bool:
+	return b.heat < Worth.COLD and b.cooked() < 0.3 and float(b.parts.get("broth", 0.0)) < b.amount() * 0.1
+
+
+## more like a soup than like something for the thirst: it tastes of meat, onions, broth
+static func hearty(b: Brew) -> bool:
+	var f := Flavour.feel(Flavour.of_liquid(b.parts.merged(b.melted)), maxf(b.amount(), 1.0))
+	return f.savoury > maxf(0.5, f.sweet + f.sour) or f.fatty > f.sweet + f.sour + 1.0 or float(b.parts.get("broth", 0.0)) > b.amount() * 0.1
+
+
 ## what one would call it, and which other words are true
-static func _name(said: Dictionary, was: String) -> void:
+static func _name(said: Dictionary, was: String, glass := false) -> void:
 	if was in OWN:
 		return
 	var all := 0.0
@@ -138,20 +152,34 @@ static func _name(said: Dictionary, was: String) -> void:
 			all += b.grams_of(k) + b.water_in(k)
 		part.soup = wet
 		all += wet
+	var beans := 0.0
 	for o: Dictionary in said.bites:
 		var g: float = o.grams + Brew.amount_of(o.soaked)
 		all += g
 		if o.kind == "noodles":
 			part.noodles += g
 		elif Grain.ALL.has(o.kind) and float(Grain.ALL[o.kind].drinks) > 0.3 and o.kind != "flour" and o.how != "" and float(o.fine) < 0.5:      # a salad with bulgur and a paste of chickpeas are neither
-			part.rice += g
+			if o.kind in RICES:
+				part.rice += g
+			else:
+				beans += g
+				part.fried += g * float(o.how == "pan")
 		elif o.how == "pan":
 			part.fried += g
+	if beans <= part.rice * 2.0:                              # lentils and rice are one thing. Lentils alone are called by their own name
+		part.rice += beans
 	if all <= 0.0 or part.noodles + part.rice + part.soup <= 0.0:
 		return
 	for k: String in part:
 		part[k] /= all
 	var first := was
+	if said.get("how", "") == "none" and said.bites.any(func(o: Dictionary) -> bool: return o.how not in ["", "none"]):      # meat with a cold sauce beside it still comes from the pan
+		said.erase("how")
+	if glass and said.bites.is_empty() and b and b.swimmers().is_empty() and b.thick() < FROM_A_GLASS and not hearty(b):
+		said.what = "drink"
+		said.how = "pot" if b.cooked() > 0.3 else "none"
+		said.cool = is_cold(b)
+		return
 	if part.noodles >= NOODLES:
 		first = "noodles"
 	elif part.soup > SOUP or was == "soup" and part.soup >= ALSO:
@@ -159,8 +187,16 @@ static func _name(said: Dictionary, was: String) -> void:
 	elif part.rice >= RICE:
 		first = "rice"
 	elif was in ["", "rice", "soup"]:
-		first = "fried" if part.fried > 0.5 * (1.0 - part.soup) else "soup" if part.soup >= ALSO or was == "soup" else ""
-	if first:
+		first = "fried" if part.fried > 0.5 * (1.0 - part.soup) else "soup" if part.soup >= (SAUCE if said.bites.any(func(o: Dictionary) -> bool: return o.how == "pot") else ALSO) or was == "soup" else ""
+		if was == "rice" and first == "":
+			said.erase("what")
+	if first == "fried" and was == "" and part.fried > 0.5 * (1.0 - part.soup):      # Dish knows the words for what comes off a fire, a steak is one of them
+		said.erase("what")
+		said.how = "pan"
+	elif first == "soup" and is_cold(b):                       # nobody ever had it over a fire: that is how it is meant
+		said.merge({what = "cold", how = "none", cool = true}, true)
+		said.also = ["soup"]
+	elif first:
 		said.what = first
 		if first == "soup" and said.get("how", "none") == "none" and b.heat > 45.0:
 			said.how = "pot"

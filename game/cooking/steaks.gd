@@ -88,7 +88,7 @@ static func name_it(out: Dictionary, bites: Array) -> void:
 		out.what = "barbecue"
 	elif ribs >= all * MOST:
 		out.what = "ribs"
-	elif steak >= all * MOST and large and out.how not in ["spit", "oven"]:
+	elif steak >= all * MOST and large and out.get("crisp", 0.0) < 0.35 and out.how not in ["spit", "oven"]:
 		out.what = "steak"
 	if out.what != was:
 		out.also = [was]

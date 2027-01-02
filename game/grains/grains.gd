@@ -854,7 +854,7 @@ func pour_in(it: Item, what: Dictionary, degrees: float, place: Vector3) -> void
 		if much <= 0.0:
 			continue
 		if k.begins_with("~"):
-			if k != Brew.CREAM:
+			if k not in [Brew.CREAM, Brew.COOKED]:
 				l.parts[k] = l.parts.get(k, 0.0) + much
 			continue
 		if k.begins_with("%"):                               # lentils, peas, flakes of egg that swam in it: they lie among the grains now

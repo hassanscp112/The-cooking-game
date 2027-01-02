@@ -53,7 +53,7 @@ static func told(what: Dictionary) -> Dictionary:
 	var parts := {}
 	for k: String in what:
 		if k.begins_with("~"):
-			if k != Brew.CREAM:
+			if k not in [Brew.CREAM, Brew.COOKED]:
 				out.with[k] = what[k]
 			continue
 		if not Brew.KINDS.has(k):

@@ -479,7 +479,7 @@ static func draw(d: Dictionary) -> Image:
 	var p := Page.new(W, H, hash(Meal.key(d)))
 	var c := _pigment(d.get("colour", CLAY))
 	match d.get("what", "soup"):
-		"tea": _glass(p, d, c)
+		"tea", "drink": _glass(p, d, c)
 		"bread": _bread(p, d, c, foods)
 		"noodles": _noodles(p, d, c, foods)
 		"rice": _rice(p, d, c, foods)
@@ -492,7 +492,11 @@ static func draw(d: Dictionary) -> Image:
 		"roast": _roast(p, d, c, foods)
 		"grilled", "steak", "ribs", "barbecue": _board(p, d, c, foods)
 		"pizza": _pizza(p, d, c, foods)
-		"cold": _plate(p, d, c, foods)
+		"cold", "warm", "boiled", "steamed":
+			if "soup" in d.get("also", []) and d.get("solid", 1.0) < 0.5:
+				_soup(p, d, c, foods)
+			else:
+				_plate(p, d, c, foods)
 		_: _soup(p, d, c, foods)
 	return p.picture()
 

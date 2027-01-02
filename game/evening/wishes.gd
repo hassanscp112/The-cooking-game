@@ -10,6 +10,7 @@ class_name Wishes
 ## Now and then somebody wants one meal and no other, a pizza with olives and corn: orders.gd
 
 const WORDS := {soup = "soup", tea = "tea", bread = "bread", cold = "cold food", noodles = "noodles", fried = "out of a pan", kebab = "kebab", rice = "rice", dolma = "dolma",
+	steamed = "out of the steam", boiled = "boiled", warm = "warm food", drink = "a drink",
 	masgouf = "fish from the fire", roast = "a roast", pizza = "pizza"}
 
 const ALL := {

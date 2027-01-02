@@ -156,7 +156,7 @@ func say(v: Item, name_: String) -> void:
 		ks.sort_custom(func(a: String, b: String) -> bool: return d.seen[a] > d.seen[b])
 		for s: String in ks.slice(0, 9):
 			seen += "%s %.2f  " % [s, d.seen[s]]
-		print("   DISH %s: what %s how %s, %d g, %d degrees, raw %.2f right %.2f over %.2f burnt %.2f, word %s salt %.2f bad '%s' | %s | name '%s' price %s" % [name_, d.what, d.how, d.grams, d.heat, d.raw, d.right, d.over, d.burnt, d.word, d.taste.salt, d.bad, seen, Meal.name_for(d), Worth.PRICE.get(d.what, "?")])
+		print("   DISH %s: what %s how %s, %d g, %d degrees, raw %.2f right %.2f over %.2f burnt %.2f, word %s salt %.2f bad '%s' | %s | says '%s' name '%s' price %s" % [name_, d.what, d.how, d.grams, d.heat, d.raw, d.right, d.over, d.burnt, d.word, d.taste.salt, d.bad, seen, Spoken.of(d), Meal.name_for(d), Worth.price(d.what) + Worth.work(d)])
 	if OS.has_environment("BITES") and OneDish.of(main.kitchen, v).dish:
 		var by := {}
 		for b: Dictionary in OneDish.of(main.kitchen, v).dish.bites:
@@ -1317,3 +1317,254 @@ func t_vessels() -> void:
 		var s: Dictionary = it.card.solid[0]
 		if s.has("wall") and not it.card.get("food", false):
 			print("   x1 %s %d r %.3f deep %.3f %s at %s cargo %s own %s" % [it.kind, it.id, s.wall[-1][0], s.wall[-1][1], it.card.sound, it.global_position.snappedf(0.01), it.cargo.size(), it.card.get("own", "")])
+
+
+# ---------------------------------------------------------------- more of them, as somebody from there would do it
+
+## time over the fire goes by for everything that stands on it: swimmers swell, pieces get done
+func simmer(seconds: int, stirs := false) -> void:
+	for s in seconds:
+		await on_.second("pot", [] as Array[Item])
+		if stirs and s % 6 == 0:
+			await wait(0.05)
+
+
+## India: lentils with turmeric, and garlic and chili that fried in oil in the pan, poured over at the end
+func d_dal() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"water": 900.0, "%lentils": 220.0, "turmeric": 2.0}, 95.0)
+	await put("onion", "chopped", 30, v)
+	await simmer(100)
+	await say(v, "dal_0")
+	heat(0.6)
+	oil(30)
+	await put("garlic", "sliced", 6)
+	await put("chili", "sliced", 5)
+	soups().season(pan(), {"~fragrant": 1.0})
+	await fry(9, true, 0.6)
+	await use(pan(), v)
+	await let()
+	salt(v, 8.0)
+	await simmer(5)
+	await say(v, "dal_1")
+	var to := clean_one("bowl")
+	var l := thing("ladle")
+	soups()._pass(v.id, l.id, soups().brews[v.id].take(190.0), 90.0)
+	await use(l, to)
+	await let()
+	await say(to, "dal_2")
+
+
+## Spain: raw rice in the wide pan, stock and tomato over it, shrimps on top, nobody stirs
+func d_paella() -> void:
+	heat(0.65)
+	oil(25)
+	await put("onion", "chopped", 20)
+	await put("pepper", "sliced", 6)
+	await fry(10, true, 0.65)
+	await rice(pan(), 110, 0.0)
+	soups().fill(pan(), {broth = 260.0, tomato = 20.0, saffron_water = 8.0}, 90.0)
+	salt(pan(), 2.5)
+	await say(pan(), "paella_0")
+	await fry(30, false, 0.6)
+	await put("shrimp", "whole", 1)
+	await put("shrimp", "whole", 1)
+	await say(pan(), "paella_1")
+	await fry(40, false, 0.55)
+	await say(pan(), "paella_2")
+	var to := await plate()
+	await use(pan(), to)
+	await let()
+	await say(to, "paella_3")
+
+
+## China: beaten egg in a thin stream into boiling broth
+func d_egg_drop() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"broth": 900.0, "~salt": 7.0}, 99.0)
+	var b := clean_one("bowl")
+	await eggs(b, 2)
+	await use(b, v)
+	await let()
+	await put("scallion", "chopped", 10, v)
+	await simmer(10)
+	await say(v, "egg_drop_0")
+
+
+## Tunisia, Turkey: eggs opened into tomatoes and peppers
+func d_shakshuka() -> void:
+	heat(0.65)
+	oil(25)
+	await put("onion", "chopped", 20)
+	await put("pepper", "chopped", 20)
+	await fry(12, true, 0.65)
+	for i in 3:
+		await put("tomato", "sliced", 6)
+	await fry(40, true, 0.6)
+	salt(pan(), 2.5)
+	await say(pan(), "shakshuka_0")
+	for i in 2:
+		await eggs(pan(), 1)
+		await wait(0.5)
+	await fry(25, false, 0.45)
+	await say(pan(), "shakshuka_1")
+
+
+## Spain: potatoes soft in oil, beaten eggs over them, turned over once
+func d_tortilla() -> void:
+	heat(0.55)
+	oil(40)
+	await put("potato", "sliced", 8)
+	await put("onion", "sliced", 6)
+	await fry(45, true, 0.5)
+	await say(pan(), "tortilla_0")
+	var b := clean_one("bowl")
+	await eggs(b, 4)
+	soups().fill(b, {"cream": 5.0, "~salt": 2.5}, 18.0)
+	await use(thing("mixing_spoon"), b, 0.0, 2.0)
+	await let()
+	await use(b, pan())
+	await let()
+	await fry(25, false, 0.45)
+	await say(pan(), "tortilla_1")
+	turn_all()
+	await fry(15, false, 0.45)
+	await say(pan(), "tortilla_2")
+	var to := await plate()
+	await use(pan(), to)
+	await let()
+	await say(to, "tortilla_3")
+
+
+## Mexico: a flat bread, cheese and peppers on it, another flat bread on top
+func d_quesadilla() -> void:
+	heat(0.5)
+	await put("flatbread", "whole", 1)
+	await put("melting_cheese", "sliced", 3)
+	await put("pepper", "chopped", 10)
+	await put("flatbread", "whole", 1)
+	await say(pan(), "quesadilla_0")
+	await fry(20, false, 0.5)
+	await say(pan(), "quesadilla_1")
+
+
+## Iraq, Turkey, India, Sweden: meatballs that were browned, then a sauce round them
+func d_kofta_sauce() -> void:
+	var v := await mixing()
+	await in_bowl(v, {lamb = 120.0, onion = 18.0, bread = 12.0, egg_white = 12.0, egg_yolk = 6.0, salt = 2.0})
+	var all := await shaped(v, 3, 1.0, Vector2.ZERO, "")
+	oil(20)
+	heat(0.75)
+	await put_in(all)
+	await fry(10)
+	await turn_over(all)
+	await fry(8)
+	soups().fill(pan(), {tomato_sauce = 160.0, water = 60.0}, 20.0)
+	await fry(25, false, 0.55)
+	await say(pan(), "kofta_sauce_0")
+	var to := await plate()
+	await rice(to, 60)
+	await use(pan(), to)
+	await let()
+	await say(to, "kofta_sauce_1")
+
+
+## China, Thailand, Vietnam: a little rice in much water until it falls apart
+func d_congee() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"broth": 500.0, "water": 700.0, "%rice": 120.0, "~salt": 8.0}, 97.0)
+	await put("chicken_fillet", "cubes", 6, v)
+	await simmer(160)
+	await say(v, "congee_0")
+	var to := clean_one("bowl")
+	var l := thing("ladle")
+	for i in 2:
+		soups()._pass(v.id, l.id, soups().brews[v.id].take(180.0), 90.0)
+		await use(l, to)
+	await let()
+	await say(to, "congee_1")
+
+
+## India, Turkey, Iran, England: rice, milk, sugar
+func d_rice_pudding() -> void:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"cream": 350.0, "water": 350.0, "%rice": 130.0, "~sweet": 30.0, "cinnamon": 1.0}, 97.0)
+	await simmer(140)
+	await say(v, "rice_pudding_0")
+
+
+## Greece, Iraq, the Balkans: aubergine, minced meat and tomato in layers in the oven
+func d_moussaka() -> void:
+	var v := thing("rib_dish")
+	for s: Array in [["aubergine", "sliced", 6], ["mince", "whole", 1], ["tomato", "sliced", 5], ["potato", "sliced", 6], ["melting_cheese", "sliced", 3]]:
+		await put(s[0], s[1], s[2], v)
+	await say(v, "moussaka_0")
+	var oven: Oven = main.kitchen.get_node("Oven")
+	for n in 70:
+		for o in main.kitchen.items.duplicate():
+			if o.card.get("food", false) and (o.inside == v or main.kitchen._lies_in(v, o)):
+				oven.roaster.bake(o, 1.0)
+		if n % 8 == 0:
+			await wait(0.05)
+	await say(v, "moussaka_1")
+
+
+## Turkey, Greece, Iraq: drops of batter in deep oil, honey over them
+func d_lokma() -> void:
+	var b := clean_one("bowl")
+	soups().fill(b, {"water": 70.0, "flour": 80.0, "~salt": 0.5}, 15.0)
+	var v := hot_oil()
+	await wait(0.3)
+	await use(b, v)
+	await let()
+	await deep(18)
+	await say(v, "lokma_0")
+	var to := await plate()
+	for o in main.kitchen.items.duplicate():
+		if o is Curd and o.inside == v:
+			on_._drop(o, to.global_position + Vector3(randf_range(-0.05, 0.05), 0.07, randf_range(-0.05, 0.05)))
+			await wait(0.3)
+	(main.kitchen.get_node("Mortars") as Mortars).pour_in(to, {honey = 25.0}, 30.0, to.global_position)
+	await wait(1.0)
+	await say(to, "lokma_1")
+
+
+## China: minced meat, garlic and chili, a broth bound with flour
+func d_mapo() -> void:
+	heat(0.75)
+	oil(20)
+	await put("mince", "whole", 1)
+	await put("garlic", "chopped", 10)
+	await put("chili", "chopped", 12)
+	await fry(20, true, 0.75)
+	await say(pan(), "mapo_0")
+	var b := clean_one("bowl")
+	soups().fill(b, {"broth": 200.0, "flour": 10.0, "~salt": 3.0}, 20.0)
+	await use(b, pan())
+	await let()
+	await fry(20, true, 0.65)
+	await say(pan(), "mapo_1")
+	var to := await plate()
+	await rice(to, 80)
+	await use(pan(), to)
+	await let()
+	await say(to, "mapo_2")
+
+
+## what was fried in the pan, tipped on a piece of dough, and the dough closed over it: pirozhki, empanadas, momos
+func d_tipped_filling() -> void:
+	heat(0.7)
+	oil(12)
+	await put("onion", "chopped", 12)
+	await put("mushroom", "chopped", 12)
+	await fry(16, true, 0.7)
+	salt(pan(), 0.8)
+	await say(pan(), "tipped_filling_0")
+	var d := await disc(0.085, 75.0)
+	await use(pan(), d, 0.02)
+	await let()
+	print("      on it x1 %s" % [(main.kitchen.get_node("Bakery").turnovers as Turnovers).filling(d).map(func(e: Array) -> String: return "%s %.1f" % [e[0].kind, e[0].grams])])
+	await close(d, "tipped_filling_1")
+	var o := await shut(d, Vector2(0, 1), "tipped_filling")
+	if o:
+		await close(o, "tipped_filling_2")

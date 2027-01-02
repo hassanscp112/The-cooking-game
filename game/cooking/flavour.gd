@@ -12,12 +12,15 @@ const ALL := ["salt", "sweet", "sour", "bitter", "savoury", "spicy", "fatty", "s
 const BLAND := 0.4
 const RIGHT := 0.6
 const PLENTY := 1.2
+const SWEET_CAKE := 5.5           # so sweet may be what is meant to be sweet and nothing else
 const TOO_SALTY := 1.6
 const SEA := 2.6                 # nobody eats that
 
 const FAT := 5.0                 # so many millilitres of fat in 100 g are one unit of fatty
 const CURVE := 0.6
 const CLEAR := 0.6               # a taste this strong is noticed by itself
+const CARRIES := ["fatty", "fragrant"]      # they go along with every other taste: butter, cumin
+const CARRIED := 1.05            # unless there is so much of them
 const MUDDY := 0.6
 
 
@@ -117,7 +120,7 @@ static func together(feels: Dictionary) -> Dictionary:
 static func muddy(feels: Dictionary) -> float:
 	var loud: Array[float] = []
 	for t: String in ALL:
-		if t != "salt" and float(feels[t]) >= CLEAR:
+		if t != "salt" and float(feels[t]) >= (CARRIED if t in CARRIES else CLEAR):
 			loud.append(feels[t])
 	if loud.size() <= 4:
 		return 0.0
@@ -126,7 +129,8 @@ static func muddy(feels: Dictionary) -> float:
 	for i in loud.size() - 1:
 		rest += loud[i]
 	var leads: float = loud[-1] / (rest / (loud.size() - 1))                # 1: all the same, 2: one is twice as loud as the others
-	return clampf((loud.size() - 4) * 0.35 + 0.3, 0.0, 1.0) * (1.0 - smoothstep(1.4, 2.4, leads))
+	var base := float(feels.savoury) / maxf(maxf(feels.sweet, feels.sour), maxf(feels.bitter, feels.spicy))      # meat, onions, broth under it carry all the others: a curry is no mess
+	return clampf((loud.size() - 4) * 0.35 + 0.3, 0.0, 1.0) * (1.0 - smoothstep(1.4, 2.4, leads)) * (1.0 - smoothstep(0.70, 1.0, base))
 
 
 ## sweet things need no salt: a carrot, honey. A steak does, however sweet its brown crust is
@@ -140,8 +144,9 @@ static func first_word(met: Dictionary, mud := 0.0) -> String:
 		return "salty"
 	var worst := "good"
 	var most := 1.0
-	# fat goes well with meat, and what is sweet may be sweet
-	for t: Array in [["bitter", 0.75], ["spicy", 1.4], ["sour", 1.5], ["sweet", 2.8], ["fatty", 1.9 + 0.35 * met.savoury], ["smoky", 1.8]]:
+	# fat goes well with meat, and what is sweet may be sweet. Honey cake isn't too sweet, a stew like that is
+	var cake := smoothstep(1.2, 2.4, met.sweet) * (1.0 - smoothstep(0.4, 0.8, met.savoury / maxf(met.sweet, 0.001))) * (1.0 - smoothstep(0.35, 0.6, met.salt))
+	for t: Array in [["bitter", 0.75], ["spicy", 1.4], ["sour", 1.5], ["sweet", lerpf(2.8, SWEET_CAKE, cake)], ["fatty", 1.9 + 0.35 * met.savoury + 0.35 * met.sweet * cake], ["smoky", 1.8]]:
 		var over: float = met[t[0]] / t[1]
 		if over > most:
 			most = over

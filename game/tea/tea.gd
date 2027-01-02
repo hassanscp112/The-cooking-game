@@ -12,6 +12,7 @@ const SPICE := 55.0
 const GREEN := {mint = 14.0, thyme = 26.0}           # fresh from the forest, they are quicker
 const GIVES := 1.5                                   # and a gram of them makes so many millilitres taste of nothing else
 const MOST := 40.0                                   # grams of leaves that have room in the small pot
+const IS_TEA := 0.08                                  # less of it in a glass, and it is called something else
 const FEW := 5.0                                     # and in a glass
 const STEP := 0.5
 const BOILS := 98.4
@@ -608,6 +609,7 @@ func eats(thing: Item) -> Dictionary:
 	if b == null or b.amount() < 5.0:
 		return {}
 	var tea := float(b.parts.get("tea", 0.0)) + float(b.parts.get("stewed", 0.0))
+	var is_one := tea > b.amount() * IS_TEA or GREEN.keys().any(func(k: String) -> bool: return float(b.parts.get(k, 0.0)) > 2.0) or b.melted.keys().any(func(k: String) -> bool: return k.trim_prefix("~") not in Flavour.ALL and Larder.has(k.trim_prefix("~")))      # or something drew in the pot: a dried lime, cardamom
 	var other := b.amount() - tea - float(b.parts.get("water", 0.0))
 	for green: String in GREEN:
 		other -= float(b.parts.get(green, 0.0))
@@ -617,5 +619,7 @@ func eats(thing: Item) -> Dictionary:
 		for t: String in Flavour.of("sugar", sugar[thing.id]):
 			if Flavour.of("sugar", sugar[thing.id])[t] > 0.0:
 				all.add({"~" + t: Flavour.of("sugar", sugar[thing.id])[t]}, b.heat)
+	if not is_one:                                           # lemon water, ayran, soup: what it is follows from what is in it, see OneDish
+		return {brew = all}
 	return {what = "tea", how = "coals", brew = all, strength = tea / b.amount(), harsh = float(b.parts.get("stewed", 0.0)) / maxf(tea, 0.01),
 		foam = glasses[thing.id].foam if glasses.has(thing.id) else 0.0, strange = maxf(other, 0.0) / b.amount(), full = b.amount() / Hollow.of(thing).room}

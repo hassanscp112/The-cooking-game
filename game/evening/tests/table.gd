@@ -132,7 +132,7 @@ func _dishes_good() -> void:
 		var p: Array = DISHES[n]
 		var d := made(p[0], p[1], p[2], p[3], p[4])
 		var v := Judge.judge(d, {want = {}})
-		check("%s: everything" % n, v.why == "" and v.coins == Worth.price(p[0]), "%s %d coins, %d g, %s" % [v.why, v.coins, d.grams, told(d)])
+		check("%s: everything" % n, v.why == "" and v.coins == Worth.price(p[0]) + Worth.work(d), "%s %d coins, %d g, %s" % [v.why, v.coins, d.grams, told(d)])
 
 
 func _dishes_bad() -> void:

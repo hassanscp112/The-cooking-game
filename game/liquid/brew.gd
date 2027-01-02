@@ -118,6 +118,7 @@ var _pulp := 0.0
 var _swim := 0.0                 # millilitres of all that swims loose
 
 const CREAM := "~creamy"         # so many millilitres of the broth have gone white. No taste, it only travels like one
+const COOKED := "~cooked"        # and so many of all it holds have been hot. A salad soup is meant to be cold, one that went cold is not
 const WHITE := 2.6
 const EYES := 900.0               # a little chili colours all the fat there is
 const DENSE := 1.35              # grams in a millilitre of dry grain, without the air between
@@ -135,7 +136,7 @@ func everything() -> Dictionary:
 
 ## what these stand for: is there such a thing at all?
 static func knows(k: String) -> bool:
-	return KINDS.has(k) or k == CREAM or k.begins_with("%") and Grain.ALL.has(name_of(k)) and k.substr(1).trim_prefix(name_of(k)) in ["", ".w", ".d"]
+	return KINDS.has(k) or k in [CREAM, COOKED] or k.begins_with("%") and Grain.ALL.has(name_of(k)) and k.substr(1).trim_prefix(name_of(k)) in ["", ".w", ".d"]
 
 
 ## "%lentils.w" -> "lentils"
@@ -417,7 +418,7 @@ func _clear_loose() -> void:
 ## Water can also go into what swims in it ("%lentils.w"), that can get done (from "", to "%lentils.d"), and so many grams of it
 ## can fall to pieces ("%lentils" to "lentils") or become something else that swims ("%flour" to "%lump"). And broth can go white (from "" to CREAM)
 func turn(from: String, to: String, ml: float) -> float:
-	if to == CREAM:
+	if to in [CREAM, COOKED]:
 		if from == "" and ml > 0.0:
 			melted[to] = float(melted.get(to, 0.0)) + ml
 			_sum = -1.0
@@ -464,6 +465,11 @@ func turn(from: String, to: String, ml: float) -> float:
 func creaminess() -> float:
 	var there := float(parts.get("broth", 0.0)) + float(parts.get("glaze", 0.0)) / Stew.LEFT
 	return clampf(float(melted.get(CREAM, 0.0)) / maxf(there, 1.0), 0.0, 1.0) if melted.has(CREAM) and there > 0.5 else 0.0
+
+
+## how much of it has been hot at some time, 0 to 1
+func cooked() -> float:
+	return clampf(float(melted.get(COOKED, 0.0)) / maxf(amount(), 1.0), 0.0, 1.0)
 
 
 ## What kind of broth it is: {of = {chicken = 0.7, vegetable = 0.3}, eye = Color of the fat on it ...}, see Broths. Empty: it is none

@@ -6,6 +6,7 @@ extends Food
 
 const KIND := "turnover"
 const LOOKS := preload("res://dough/turnover.gdshader")
+const SMALL := 65.0              # grams: what is bigger is no dumpling any more
 const RISES := 0.52              # done so far it comes up in a soup
 
 static var grown := {}           # number of a whole one -> what it was made of. Its pieces need that when the whole one is eaten long ago
@@ -44,6 +45,23 @@ func _dress() -> void:
 	_paint.set_shader_parameter("paint", preload("res://dough/dough.png"))
 	_look()
 	super()
+
+
+## what somebody would call it who has never heard of it: for the word under the dot and for what a dish is called, see Spoken
+func idea() -> String:
+	return idea_of(made, much)
+
+
+static func idea_of(what: Dictionary, _done := 0.0) -> String:
+	var small: bool = what.grams < SMALL
+	match int(what.form[0]):
+		TurnoverForm.MOON:
+			return "dumpling" if small else "filled pastry"
+		TurnoverForm.BAG:
+			return "stuffed bun" if what.puff > 0.25 or not small else "dumpling"
+		TurnoverForm.ROLL:
+			return "filled roll"
+	return "dumpling" if small and what.puff < 0.25 else "bun" if what.puff > 0.25 else "piece of dough"
 
 
 func _is(what: Dictionary) -> void:

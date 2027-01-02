@@ -1169,7 +1169,7 @@ func fire_under(v: Item) -> float:
 func stands_in(v: Item) -> Item:
 	var h := Hollow.of(v)
 	for w in _vessels:
-		if w == v or not is_instance_valid(w) or w.card.has("dips"):
+		if w == v or not is_instance_valid(w) or w.card.has("dips") or w.has_meta("shut"):      # the small teapot closes the kettle, it isn't in it
 			continue
 		var up := v.global_position.y - w.global_position.y
 		var g := Hollow.of(w)

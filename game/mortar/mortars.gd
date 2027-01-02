@@ -954,7 +954,8 @@ func eats(thing: Item) -> Dictionary:
 		return {}
 	if not pours_.empty():
 		return {what = "cold" if m.heat() < 45.0 else "", how = "none", cool = m.heat() < 45.0, bites = out, brew = pours_}
-	return {what = "cold", how = "none", cool = true, bites = out, colour = m.colour(), smooth = m.fineness(), runny = smoothstep(0.55, 0.85, m.runs()) if m.soft() > 0.0 else 0.0,
+	var cold := m.heat() < 45.0
+	return {what = "cold" if cold else "", how = "none", cool = cold, bites = out, colour = m.colour(), smooth = m.fineness(), runny = smoothstep(0.55, 0.85, m.runs()) if m.soft() > 0.0 else 0.0,
 		split = m.split, stiff = m.seized(), bruised = m.bruised(), limp = lies / soft_ if soft_ > 0.0 else 0.0}
 
 

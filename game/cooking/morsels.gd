@@ -215,6 +215,8 @@ func size(it: Item) -> float:
 
 func bite(it: Item) -> Dictionary:
 	var b := of(it).bite(it.kind, grams(it), size(it), now)
+	if it.has_method("idea"):                                # what one would call it, see Spoken: a dumpling, a pancake
+		b.form = it.idea()
 	b.id = it.id                                             # so that nobody counts it twice, see cooking/one_dish.gd
 	return b
 

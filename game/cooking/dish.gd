@@ -39,7 +39,9 @@ const LITTLE := 0.05             # of something liquid: less solid food than tha
 const SPOILT := 1.0 / 3.0        # more than this part burnt
 const BY_HOW := {pot = "soup", coals = "kebab", grill = "grilled", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", steam = "steamed", none = "cold"}
 const COLD_FOOD := ["cold"]
+const WARM := 45.0               # degrees: what was cooked and lies there without any fire's mark is warm food from here on
 const STOCK := 0.15              # less broth than this in a soup, and nobody would call it one
+const SAUCE := 0.4               # less liquid than this beside a piece of meat is its sauce
 const STAYS := 0.07              # so much of a broth is what it was made of
 const WHOLE := ["patty", "falafel", "dumpling", "lamb"]      # mixed by hand, and then it is one thing. Lamb: the meat of a kebab
 
@@ -78,6 +80,10 @@ static func sum(said: Dictionary) -> Dictionary:
 	var big := 0.0
 	var fills := 0.0
 	var hows := {}
+	var forms := {}
+	var coat := {}
+	var smooth_ := 0.0
+	var cooked := 0.0
 	var warm := brew.heat * brew.amount() if brew else 0.0
 	var c := Vector3.ZERO
 	var stock := {}
@@ -163,6 +169,10 @@ static func sum(said: Dictionary) -> Dictionary:
 		if b.done < SAFE and not Steaks.may_be_pink(b) and (l.risky or b.mix.keys().any(func(k: String) -> bool: return Larder.line(k).risky)):
 			risky += g
 		dry += g * float(b.dry)
+		smooth_ += g * float(b.fine)
+		cooked += g * float(l.secs > 0.0 and b.done >= DONE)
+		if b.get("form", ""):
+			_more(forms, b.form, g)
 		big = maxf(big, b.size)
 		fills += g * float(l.fills)
 		warm += with * float(b.heat)
@@ -187,6 +197,8 @@ static func sum(said: Dictionary) -> Dictionary:
 			var own_crust := 0.0
 			for k: String in b.crust:
 				var much := float(b.crust[k])
+				if not k.begins_with("~"):
+					_more(coat, k, much)
 				if k.begins_with("~"):
 					Flavour.add(tastes, {k.substr(1): much})
 					continue
@@ -213,21 +225,24 @@ static func sum(said: Dictionary) -> Dictionary:
 		return {}
 	for k: String in kinds:
 		kinds[k] /= grams
-	for of_: Dictionary in [seen, juice]:
+	for of_: Dictionary in [seen, juice, coat]:
 		for k: String in of_:
 			of_[k] /= grams
+	var pieces_ := solid
 	if brew and solid > 0.0 and solid < grams * LITTLE:          # a crumb that swims in a bowl of sauce is not all there is to say about it
 		shares.right += grams * LITTLE - solid
 		solid = grams * LITTLE
 	for k: String in shares:
 		shares[k] = float(shares[k]) / solid if solid > 0.0 else float(k == "right")
 	var how: String = said.get("how", _most(hows, "none"))
+	if how == "none" and hows.keys().any(func(k: String) -> bool: return k != "none" and hows[k] > solid * 0.5):
+		how = _most(hows, "none")
 	var feels := Flavour.feel(tastes, grams)
 	var met := Flavour.together(feels)
 	var friends := kinds.keys().filter(func(k: String) -> bool: return k not in ["water", "broth", "oil"] and kinds[k] >= 0.01).size()
 	var mud := Flavour.muddy(feels) * smoothstep(3.0, 6.0, friends)      # four things that belong together are a dish, however much each of them tastes
 	var out := {
-		what = BY_HOW.get(how, "cold"), how = how, grams = grams, heat = warm / grams, cool = false,
+		what = "boiled" if how == "pot" and brew == null else BY_HOW.get(how, "cold"), how = how, grams = grams, heat = warm / grams, cool = false,
 		thick = clampf(brew.thick(), 0.0, 1.0) if brew else 0.0, cloud = brew.cloud() if brew else 0.0,
 		colour = brew.colour() if brew and not brew.empty() else Color(c.x, c.y, c.z) / maxf(solid, 1.0),
 		raw = shares.raw, right = shares.right, over = shares.over, burnt = shares.burnt,
@@ -238,11 +253,21 @@ static func sum(said: Dictionary) -> Dictionary:
 	}
 	out.colour.a = 1.0
 	for k: String in said:
-		if not k in ["bites", "brew"]:
+		if not k in ["bites", "brew", "how"] and not (k == "what" and said.what == ""):
 			out[k] = said[k]
-	if brew == null and not said.has("what"):
+	if (brew == null or brew.amount() < grams * SAUCE) and said.get("what", "") == "":
 		Steaks.name_it(out, bites)
-	out.cool = said.get("cool", out.what in COLD_FOOD)
+	if out.what == "cold" and said.get("what", "") == "" and out.heat >= WARM and cooked > solid * 0.5:
+		out.what = "warm"                                      # mashed potatoes, chickpeas out of the mortar: nobody waits until they are cold
+		out.also = said.get("also", []) + ["cold"]
+	out.cool = said.get("cool", false) or out.what in COLD_FOOD
+	var forms_ := _most(forms, "")
+	if forms_ and forms[forms_] > solid * 0.25:
+		out.form = forms_
+	out.fine = smooth_ / maxf(solid, 1.0)
+	out.solid = minf(pieces_ / grams, 1.0)
+	if coat:
+		out.coat = coat
 	if out.bad == "":
 		out.bad = "raw" if risky > RISK else "burnt" if out.burnt > SPOILT else "salt" if met.salt > Flavour.SEA else ""
 	return out
@@ -259,11 +284,11 @@ static func plate(parts: Array) -> Dictionary:
 			most = p.grams
 			for k: String in ["what", "how", "cool"]:
 				out[k] = p[k]
-			for k: String in ["also", "core", "rub", "sauce", "sorts"]:
+			for k: String in ["also", "core", "rub", "sauce", "sorts", "form"]:
 				out.erase(k)
 				if p.has(k):
 					out[k] = p[k]
-	for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "crisp", "fills", "cut"]:
+	for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "crisp", "fills", "cut", "fine", "solid"]:
 		out[k] = 0.0
 	out.taste = {}
 	out.kinds = {}
@@ -272,7 +297,7 @@ static func plate(parts: Array) -> Dictionary:
 	var c := Vector3.ZERO
 	for p: Dictionary in parts:
 		var w: float = p.grams / grams
-		for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "crisp", "fills", "cut"]:
+		for k: String in ["heat", "thick", "cloud", "raw", "right", "over", "burnt", "muddy", "dry", "crisp", "fills", "cut", "fine", "solid"]:
 			out[k] += float(p.get(k, 0.0)) * w
 		Flavour.add(out.taste, p.taste, w)
 		Flavour.add(out.kinds, p.kinds, w)

@@ -30,6 +30,11 @@ static func line(title: String, named: String, state := "") -> String:
 	return "%s, %s" % [t, state] if t and state else t
 
 
+## is there nothing to say but what it is?
+static func silent(title: String) -> bool:
+	return SAYS.get(title, "x") in ["", "Give %s"]
+
+
 static func _line(title: String, named: String) -> String:
 	var says: String = SAYS.get(title, title.left(1).to_upper() + title.substr(1))
 	if says == "":

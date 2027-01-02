@@ -57,6 +57,8 @@ var _hard := {}                  # vessel id -> seconds that cream in it has boi
 var _boiled := {}                # vessel id -> seconds a broth has boiled hard since nothing in it had anything left to give
 var _giving := {}                # vessel id -> true: something still has
 var _next := {}                  # vessel id -> seconds until the next piece in it can fall apart
+const COOKS := 68.0              # degrees: from here on it has been cooked, see Brew.cooked()
+
 var _told := {}                  # what the others know of `stuck`
 var l: Liquids
 var steams := true               # tests that count every millilitre turn it off
@@ -87,6 +89,8 @@ func step(dt: float) -> void:
 			continue
 		var b: Brew = l.brews.get(v.id)
 		if b and b.amount() >= 1.0 and not v.card.has("pool"):
+			if b.heat > COOKS and b.cooked() < 0.97:
+				l.turn(v, "", Brew.COOKED, b.amount() - float(b.melted.get(Brew.COOKED, 0.0)))
 			_swell(v, b, dt)
 			_split(v, b, dt)
 			_eggs(v, b, dt)

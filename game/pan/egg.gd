@@ -54,6 +54,11 @@ var _ball: MeshInstance3D
 var _dirty := true
 
 
+## a fried egg is simply that. With flour in it or beaten it is called something else
+func idea() -> String:
+	return "pancake" if Batter.floury(self) > 0.5 else "omelette" if beaten > 0.6 or white + yolk > (WHITE + YOLK) * 2.4 else ""
+
+
 func _dress() -> void:
 	card = Cards.all[kind]
 	ShapeMath.add_bodies(card.solid, self)

@@ -171,14 +171,14 @@ func _again() -> void:
 	check("a dish of one thing", Meal.near(soup({kinds = {water = 0.8, carrot = 0.2}}), soup({kinds = {water = 0.8, carrot = 0.2}})) == "" and Meal.near(soup({kinds = {water = 0.8, onion = 0.2}}), soup({kinds = {water = 0.8, carrot = 0.2}})) == "has:carrot")
 	var wish := {want = {like = had}}
 	var v := Judge.judge(soup({kinds = had.kinds}), wish, "nest")
-	check("then they are at home", v.coins == 5 and v.line in Judge.AGAIN, v)
+	check("then they are at home", v.coins == 5 + Worth.work(soup({kinds = had.kinds})) and v.line in Judge.AGAIN, v)
 	v = Judge.judge(soup({kinds = had.kinds.merged({carrot = 0.1})}), wish, "nest")
-	check("and they taste what is new", v.coins == 5 and v.line in Judge.RICHER, v)
+	check("and they taste what is new", v.coins == 5 + Worth.work(soup({kinds = had.kinds.merged({carrot = 0.1})})) and v.line in Judge.RICHER, v)
 	v = Judge.judge(soup({kinds = {broth = 0.8, mushroom = 0.2}}), wish, "nest")
 	check("another good soup is half of it, and they say what they miss", v.coins == 3 and "beetroot" in v.line, v)
 	check("salty is salty", Judge.judge(soup({kinds = had.kinds, taste = {salt = 1.8}}), wish, "nest").why == "salty")
 	had.word = "spicy"
-	check("who loved it hot isn't surprised that it is", Judge.judge(soup({kinds = had.kinds, word = "spicy", taste = {salt = 0.8, spicy = 1.6}}), wish, "nest").coins == 5)
+	check("who loved it hot isn't surprised that it is", Judge.judge(soup({kinds = had.kinds, word = "spicy", taste = {salt = 0.8, spicy = 1.6}}), wish, "nest").coins == 5 + Worth.work(soup({kinds = had.kinds})))
 
 	var r := RandomNumberGenerator.new()
 	r.seed = 11

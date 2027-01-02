@@ -120,7 +120,7 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 		wrong = "minds"
 	out.asked = miss == "" or loved
 	out.good = wrong == ""
-	var full := Worth.price(dish.get("what", ""))
+	var full := Worth.price(dish.get("what", "")) + Worth.work(dish)
 	if kid:
 		full = Kids.pays(full)
 	if out.asked and out.good:
@@ -171,7 +171,7 @@ static func fault(d: Dictionary, want := {}) -> String:
 	var t: Dictionary = d.get("taste", {})
 	if d.has("kinds") and Meal.foods(d).is_empty() and not (d.get("what", "") == "tea" and d.get("seen", {}).keys().any(func(k: String) -> bool: return k not in Meal.NOT_FOOD)):      # of dried limes alone one can make tea
 		return "water"
-	if d.get("grams", 999.0) < Worth.FEW and d.get("what", "") not in ["tea", "bread"]:
+	if d.get("grams", 999.0) < Worth.FEW and d.get("what", "") not in ["tea", "drink", "bread"]:
 		return "little"
 	if d.get("burnt", 0.0) > Worth.BURNT:
 		return "black"
@@ -186,12 +186,12 @@ static func fault(d: Dictionary, want := {}) -> String:
 		return "cold"
 	if d.get("muddy", 0.0) > Worth.MUDDY:
 		return "muddy"
-	if t.has("salt") and Flavour.needs_salt(t) and d.get("what", "") not in ["tea", "bread"]:
+	if t.has("salt") and Flavour.needs_salt(t) and d.get("what", "") not in ["tea", "drink", "bread"]:
 		return "bland"
 	if d.get("over", 0.0) > Worth.MUSH:                      # too long in water, or too long over a fire
 		return "dry" if d.get("how", "pot") in FIRES else "mush"
 	var word: String = d.get("word", "good")                 # one taste shouts everything else down
-	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word and not (want.has("order") and Orders.brings(want.order, word)):
+	if word in LOUD and not (d.get("what", "") in ["tea", "drink"] and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word and not (want.has("order") and Orders.brings(want.order, word)):
 		return word
 	return ""
 
