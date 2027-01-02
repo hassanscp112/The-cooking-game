@@ -129,7 +129,7 @@ def glaciers(sheet, line, ground, low, high, rough=0., tongues=2.5, thick=150., 
     from scipy.ndimage import gaussian_filter as gf
     mode = ('nearest', 'wrap'); soft = gf(sheet.astype('f4'), near * .8, mode=mode); over = np.clip((ground + soft - line[0]) / reach, -1, 1)
     lie = np.clip((ground - gf(ground.astype('f4'), 6, mode=mode)) / 300, -1, 1)          # ice pours out through low ground and is held up by high ground
-    wide = gf((sheet > 50).astype('f4'), near, mode=mode); wide = wide + np.sqrt(np.clip(4.5 * wide * (1 - wide), 0, 1)) * (.15 * over - .2 * lie + uneven * np.clip(rough, -1.5, 1.5)); wide = np.clip((wide - .5) / .08, 0, 1) * np.maximum(soft, 80) * (soft > 15)
+    wide = gf((sheet > 50).astype('f4'), near, mode=mode); wide = wide + np.sqrt(np.clip(4.5 * wide * (1 - wide), 0, 1)) * (.15 * over - .2 * lie + uneven * np.clip(rough, -1.5, 1.5)); wide = np.clip((wide - .5) / .08, 0, 1) * np.maximum(soft * np.sqrt(np.clip((wide - .5) / .4, 0, 1)), 80) * (soft > 15)          # thin at the edge, thicker and thicker inward, as ice stands
     share = np.clip(tongues * (high - line[1]) / np.maximum(high - low, 50), 0, 1); return np.where(wide > 50, wide, np.maximum(wide, share * thick)).astype('f4'), line[1] - (tongues - 1) * np.maximum(high - line[1], 0)
 
 

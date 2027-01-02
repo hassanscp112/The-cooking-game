@@ -235,19 +235,20 @@ def dry_up(z, level, sink, q, loss, hh, fill=30., deep=3., few=40):
 
 
 @njit(cache=True, nogil=True)
-def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=.012, high=15.):
+def closed_lakes(z, pits, q, loss, flat, hh, area, catch, root, least=LEAST / 2, wide=.012, high=15.):
     """Fills every closed basin from its bottom until the sun takes as much as the rivers bring. q: m3/s that arrive at the pit, loss: m3/s a cell of open water loses, area: km2 of a cell,
-    catch: km2 that drain to it; hollows with less than `least` are nothing special. Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground no more than
+    catch: km2 that drain to it, root: the pit every cell drains to; hollows with less than `least` are nothing special. Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground no more than
     `high` m above the bottom that is under water in wetter times, with `flat` times as much water, or that old lakes have left (`wide`: share of the catchment)."""
     n = len(z); w = n // hh; stand = np.full(n, -1e9, np.float32); pan = np.zeros(n, np.uint8); seen = np.zeros(n, np.int32); cells = np.empty(n, np.int32)
     for t in range(len(pits)):
         p = pits[t]
         if catch[p] < least: continue
         pr, px = p // w, p % w; ew = max(np.cos(np.pi / 2 - (pr + .5) / hh * np.pi), .1) if w == 2 * hh else 1.; s1, s2, s3 = p * .7 % 6.283, p * 1.3 % 6.283, p * 2.1 % 6.283      # on a dead flat floor the lake grows round its deepest spot with a wavy shore, not row by row
-        heap = [(z[p], 0., np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; lake = -1
+        heap = [(z[p], 0., np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; brim = lev; lake = -1
         while heap:
             h, _, c = heapq.heappop(heap)
-            if h < lev - .01: break                                  # over the pass
+            if h < lev - .01 and root[c] != p: break                 # over the pass
+            if lake < 0: brim = lev
             lev = max(lev, h)
             if lake < 0 and a + loss[c] > q[p]: lake = m             # the lake of today holds the cells before this one
             a += loss[c]; size += area[c]
@@ -260,8 +261,8 @@ def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=
                 if seen[o] != t + 1:
                     seen[o] = t + 1; dy = float(rr - pr); dx = (((x + DX[k]) % w - px + w // 2) % w - w // 2) * ew; turn = np.arctan2(dy, dx)
                     heapq.heappush(heap, (z[o], np.sqrt(dy * dy + dx * dx) * (1 + .28 * np.sin(2 * turn + s1) + .18 * np.sin(3 * turn + s2) + .1 * np.sin(5 * turn + s3)), o))
-        if lake < 0: lake = m
-        top = z[cells[lake - 1]] + .5 if lake > 0 else -1e9
+        if lake < 0: lake = m; brim = lev
+        top = brim + .5 if lake > 0 else -1e9
         for i in range(m):
             c = cells[i]; pan[c] = 1
             if i < lake: stand[c] = top

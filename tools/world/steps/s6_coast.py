@@ -2,7 +2,7 @@
 Everything on grid f. What goes in is one bag `m` of maps, see shapes()."""
 import numpy as np
 from numba import njit, prange
-from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, uniform_filter, percentile_filter, distance_transform_edt
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter, minimum_filter, uniform_filter, percentile_filter, distance_transform_edt
 
 FORMS = {0: 'sea', 1: 'plain', 2: 'hills', 3: 'mountains', 4: 'tableland', 5: 'river plain', 6: 'delta', 7: 'marsh', 8: 'dunes', 9: 'salt flat', 10: 'stone desert', 11: 'canyon', 12: 'cave', 13: 'tower', 14: 'fjord',
          15: 'lake land', 16: 'moraine', 17: 'ice', 18: 'lake'}
@@ -11,6 +11,11 @@ F = {v: k for k, v in FORMS.items()}; S = {v: k for k, v in SHORES.items()}
 wrap = ('nearest', 'wrap')
 gf = lambda a, s: gaussian_filter(np.asarray(a, 'f4'), s, mode=wrap)
 most, least, mean = (lambda a, n, f=f: f(a, n, mode=wrap) for f in (maximum_filter, minimum_filter, uniform_filter))
+
+def beside(a, dy, dx):
+    """A map in which every spot takes its value from a little beside it (dy, dx cells): bends all straight edges."""
+    h, w = a.shape; y, x = np.mgrid[0:h, 0:w]; return map_coordinates(a, [np.clip(y + dy, 0, h - 1), x + dx], order=1, mode='grid-wrap')
+
 
 @njit(parallel=True, cache=True)
 def crooked(z, wet, dy, dx, near=-25., far=-80.):
