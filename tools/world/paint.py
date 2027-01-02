@@ -24,11 +24,23 @@ def fb(seed, s, n=5, p=1.7):
     return a / a.std()
 
 
+def soft(a):
+    """Sea ice from the coarse grid: near the poles neighbours along a row are mixed over the same real width everywhere, so no bricks can be seen"""
+    a = np.asarray(a, 'f4'); lat = np.abs(90 - (np.arange(CH) + .5) * 180 / CH); a = G(a, (1.3, 1.3)); f = np.fft.rfft(a, axis=1); k = np.arange(f.shape[1]); wide = 1.6 / np.maximum(np.cos(np.radians(lat)), .012)
+    a = np.fft.irfft(f * np.exp(-.5 * (2 * np.pi * k / CW * wide[:, None]) ** 2), CW, axis=1).astype('f4'); return G(a, (1.2, 0))
+
+
+def half(a, how='mean'):
+    """The fine ground (8192 wide) at the size of the picture"""
+    a = np.asarray(a); a = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2); return a.max((1, 3)) if how == 'max' else a.astype('f4').mean((1, 3))
+
+
 def mix(a, c, t): return a + (np.array(c, 'f4') - a) * np.clip(t, 0, 1)[..., None]
 def step(x, a, b): return np.clip((x - a) / (b - a), 0, 1)
 
 
 def paint(w, month=6):
+    fine = w._where('fine') and w._where('fine_more', '.npz')
     z = w.get('height').astype('f4'); land = w.get('land'); T = w.get('temp').astype('f4'); R = w.get('rain').astype('f4')
     # water against thirst, warmth of the growing time
     thirst = np.clip(T, 0, None) * 5.2 + 8 * (T > 0); year = R.sum(0); wet = year / np.maximum(thirst.sum(0), 90); cold = T.min(0); warm = T.max(0); mean = T.mean(0)
@@ -36,7 +48,7 @@ def paint(w, month=6):
     sea = land == 0; fill = D(sea, return_distances=False, return_indices=True)
     U = lambda a: up(np.asarray(a, 'f4')[fill[0], fill[1]])                                             # land's numbers run on a little way into the sea, so no dark rims
     n1, n2, n3 = fb(1, 60), fb(2, 14), fb(3, 3, 3); wet, low, cold, warm, mean = U(wet) * np.exp(.10 * n2 + .05 * n3), U(low), U(cold), U(warm), U(mean)
-    Zs = up(z); rough = np.sqrt(np.maximum(G((Zs - G(Zs, 3)) ** 2, 4), 0)); Z = Zs + np.clip(rough, 0, 500) * .55 * fb(4, 3.5, 4) * (Zs > 0); L = up(G(~sea, .75)) + .05 * n3 > .47
+    more = np.load(w._where('fine_more', '.npz')) if fine else None; Zs = half(w.fine()) if fine else up(z); rough = np.sqrt(np.maximum(G((Zs - G(Zs, 3)) ** 2, 4), 0)); Z = Zs + np.clip(rough, 0, 500) * .55 * fb(4, 3.5, 4) * (Zs > 0); L = G(1 - half(more['sea']), .55) + .05 * n3 > .47 if fine else up(G(~sea, .75)) + .05 * n3 > .47
     # ground
     sand = step(fb(5, 70), -.2, .9); im = np.ones(Z.shape + (3,), 'f4') * np.array((196, 168, 124), 'f4'); im = mix(im, (214, 184, 132), sand); im = mix(im, (150, 112, 84), step(rough, 60, 260) * .75); im = mix(im, (176, 118, 78), step(fb(6, 90), .5, 1.4) * .6)
     im = mix(im, (150, 142, 126), step(-mean, -9, -1) * .8)                                              # cold deserts are grey
@@ -53,16 +65,28 @@ def paint(w, month=6):
     gy, gx = np.gradient(Z); a = (gx + gy) / 260.; gy2, gx2 = np.gradient(G(Zs, 5)); b = (gx2 + gy2) / 120.; im *= np.clip(1 + .42 * np.tanh(a) + .30 * np.tanh(b), .42, 1.5)[..., None]
     # sea by depth
     d = np.clip(-Zs, 0, 7000); s = np.ones(im.shape, 'f4') * np.array((14, 36, 62), 'f4'); s = mix(s, (24, 58, 88), np.exp(-d / 2500)); s = mix(s, (52, 112, 128), np.exp(-d / 90) * .8); s *= (1 + .02 * n1 + np.clip(.10 * np.tanh((gx2 + gy2) / 300.), -.1, .1))[..., None]
-    if w.has('ice'): s = mix(s, (226, 234, 240), up(to_f(w.get('ice')[8])) * 1.15 - .1)
-    im = np.where(L[..., None], im, s); lake = up(G(land == 2, .6)) > .46; im[lake] = (30, 62, 84)
-    if w.has('lake'): im = mix(im, (222, 214, 198), step(up(G(w.get('lake') == 3, .9)), .25, .5))
+    if w.has('ice'): s = mix(s, (226, 234, 240), step(up(to_f(soft(w.get('ice')[8]))) + .04 * n2 + .02 * n3, .15, .42) * (.95 + .02 * n2))
+    im = np.where(L[..., None], im, s); lk = more['lake'] if fine else None; lake = (G(half((lk == 1) | (lk == 2)), .6) > .42) & L if fine else up(G(land == 2, .6)) > .46; im[lake] = (30, 62, 84)
+    if w.has('lake'): im = mix(im, (222, 214, 198), step(G(half(lk == 3), 1.1) + .05 * n3 if fine else up(G(w.get('lake') == 3, .9)), .25, .5))
+    if fine: return Image.fromarray(np.clip(streams(im, w, more, lake | ~L), 0, 255).astype('u1'))
     im = Image.fromarray(np.clip(im, 0, 255).astype('u1')); rivers(im, w); return im
+
+
+def streams(im, w, more, water, least=90):
+    """The fine ground's own rivers, drawn twice as large and then halved, so they are soft and wind as they really do"""
+    q, down = more['q'].ravel(), more['down']; n = 2 * W * S; i = np.flatnonzero((q > least) & (down >= 0)); i = i[~more['sea'].ravel()[i]]
+    if w.has('glacier'): g = w.get('glacier'); i = i[g[i // n // 4, i % n // 4] < 60]
+    j = down[i]; y, x = np.divmod(i, n); y2, x2 = np.divmod(j, n); ok = abs(x - x2) < 3; r = np.random.default_rng(8); jit = (r.random((2, 1 << 16)) - .5) * .8; dr = ImageDraw.Draw(m := Image.new('L', (n, n // 2)))
+    o = np.argsort(q[i]); o = o[ok[o]]; k, l = i % 65521, j % 65521
+    for a in o: f = q[i[a]]; dr.line([x[a] + jit[0, k[a]], y[a] + jit[1, k[a]], x2[a] + jit[0, l[a]], y2[a] + jit[1, l[a]]], fill=int(70 + 185 * min(1, np.log(f / least) / 4.5)), width=1 if f < 3000 else 2 if f < 20000 else 3 if f < 80000 else 5)
+    t = half(np.asarray(m)) / 255; return mix(im, (40, 80, 102), np.where(water, 0, np.minimum(t * 1.5, .92)))
+
 
 
 def rivers(im, w, least=250):
     """Rivers as soft lines, wider with more water"""
     if not (w.has('down') and w.has('flow')): return
-    q, down = w.get('flow'), w.get('down').ravel(); i = np.flatnonzero((q.ravel() > least) & (down >= 0) & (w.get('land').ravel() == 1)); j = down[i]; r = np.random.default_rng(8); jy, jx = (r.random((2, H * W)) - .5) * .7
+    q, down = w.get('flow'), w.get('down').ravel(); i = np.flatnonzero((q.ravel() > least) & (down >= 0) & (w.get('land').ravel() == 1) & ((w.get('glacier').ravel() < 60) if w.has('glacier') else True)); j = down[i]; r = np.random.default_rng(8); jy, jx = (r.random((2, H * W)) - .5) * .7
     y, x = np.divmod(i, W); y2, x2 = np.divmod(j, W); ok = abs(x - x2) < 3; dr = ImageDraw.Draw(im)
     for a, b, c, e, f, g, h in zip(y[ok], x[ok], y2[ok], x2[ok], q.ravel()[i][ok], i[ok], j[ok]):
         dr.line([(b + .5 + jx[g]) * S, (a + .5 + jy[g]) * S, (e + .5 + jx[h]) * S, (c + .5 + jy[h]) * S], fill=(44, 84, 104), width=1 if f < 6000 else 2 if f < 40000 else 3)

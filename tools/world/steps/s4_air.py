@@ -95,7 +95,7 @@ class Air:
 
     # ---------------------------------------------------------------- what the ground does to the air
     def _build(self, physics, layers):
-        import jax.numpy as jnp, jcm, jcm.constants as c, dataclasses, yaml
+        import jax.numpy as jnp, jcm, jcm.constants as c, dataclasses
         from typing import ClassVar
         from jcm.model import Model
         from jcm.terrain import TerrainData
@@ -106,13 +106,9 @@ class Air:
         from jcm.physics.speedy.params import Parameters
         from jcm.physics.speedy.speedy_coords import PBL_TOP_SIGMA, interp_to_sigma
         g, dts, shape = self.g, float(self.dt), self.coords.horizontal.nodal_shape
-        # the tuning published with the model (speedy-t31.yaml, fitted on world means), then our own changes
-        tuned = yaml.safe_load(open(os.path.dirname(jcm.__file__) + '/config/configuration/speedy-t31.yaml'))['physics']['terms']
-        names = {'sw_params': 'shortwave_radiation', 'mod_radcon_params': 'mod_radcon', 'convection_params': 'convection', 'condensation_params': 'condensation', 'surface_params': 'surface_flux', 'vdiff_params': 'vertical_diffusion'}
-        new = {'mod_radcon': {}}
-        for block in tuned.values():
-            for rec, vals in block.items(): new.setdefault(names[rec], {}).update(vals)
-        new['mod_radcon'].update(albsea=g['a_sea'], albice=g['a_ice'])
+        # SPEEDY's own numbers. The package brings others with it (speedy-t31.yaml), fitted on the means of the whole globe: with those the trade winds of the eastern Pacific blow twice too hard and the calm belt
+        # gets half its rain, because the sun warms the clouds of the trade winds too little. Only how near the ground the air is that touches it (ftemp0) we keep from there
+        new = {'mod_radcon': dict(albsea=g['a_sea'], albice=g['a_ice']), 'surface_flux': dict(ftemp0=0.9152)}
         for rec, vals in physics.items(): new.setdefault(rec, {}).update(vals)
         p = Parameters.default(); p = dataclasses.replace(p, **{rec: dataclasses.replace(getattr(p, rec), **{k: jnp.array(float(v)) for k, v in vals.items()}) for rec, vals in new.items()})
         self.p = p; ftemp0, em = float(p.surface_flux.ftemp0), float(p.mod_radcon.emisfc); KEYS = ('skin', 'soil', 'ice', 'wet', 'pass', 'rough', 'hill', 'white', 'alb', 'high0', 'high1', 'high2'); a = self.free

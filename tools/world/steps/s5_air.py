@@ -80,10 +80,10 @@ def _carry(X, cap, phi, pe, ps, u, v, K, e0, e1, a, r0, storm, dry, fit, damper,
                 for ii in range(W_):
                     i = W_ - 1 - ii if back else ii
                     ie = i + 1 if i < W_ - 1 else 0; iw = i - 1 if i > 0 else W_ - 1; f = phi[j, i]; U = u[m, j, i]; V = v[m, j, i]; k0 = K[m, j, i]
-                    q = .5 * (U + u[m, j, ie]) * dy; k = (k0 + K[m, j, ie]) * kx; p = pe[j, i]; o = (max(q, 0.) + k) * p; s = (max(-q, 0.) + k) * p * X[m, j, ie]
-                    q = -.5 * (U + u[m, j, iw]) * dy; k = (k0 + K[m, j, iw]) * kx; p = pe[j, iw]; o += (max(q, 0.) + k) * p; s += (max(-q, 0.) + k) * p * X[m, j, iw]
-                    if j > 0: q = .5 * (V + v[m, j - 1, i]) * dxf[j]; k = .5 * (k0 + K[m, j - 1, i]) * dxf[j] / dy; p = ps[j - 1, i]; o += (max(q, 0.) + k) * p; s += (max(-q, 0.) + k) * p * X[m, j - 1, i]
-                    if j < H_ - 1: q = -.5 * (V + v[m, j + 1, i]) * dxf[j + 1]; k = .5 * (k0 + K[m, j + 1, i]) * dxf[j + 1] / dy; p = ps[j, i]; o += (max(q, 0.) + k) * p; s += (max(-q, 0.) + k) * p * X[m, j + 1, i]
+                    q = .5 * (U + u[m, j, ie]) * dy; k = (k0 + K[m, j, ie]) * kx; p = pe[j, i]; o = (max(q, 0.) + k * p) * p; s = (max(-q, 0.) + k * p) * p * X[m, j, ie]
+                    q = -.5 * (U + u[m, j, iw]) * dy; k = (k0 + K[m, j, iw]) * kx; p = pe[j, iw]; o += (max(q, 0.) + k * p) * p; s += (max(-q, 0.) + k * p) * p * X[m, j, iw]
+                    if j > 0: q = .5 * (V + v[m, j - 1, i]) * dxf[j]; k = .5 * (k0 + K[m, j - 1, i]) * dxf[j] / dy; p = ps[j - 1, i]; o += (max(q, 0.) + k * p) * p; s += (max(-q, 0.) + k * p) * p * X[m, j - 1, i]
+                    if j < H_ - 1: q = -.5 * (V + v[m, j + 1, i]) * dxf[j + 1]; k = .5 * (k0 + K[m, j + 1, i]) * dxf[j + 1] / dy; p = ps[j, i]; o += (max(q, 0.) + k * p) * p; s += (max(-q, 0.) + k * p) * p * X[m, j + 1, i]
                     o = o / A / f + e1[m, j, i]; s = s / A + e0[m, j, i]; c = cap[m, j, i]; x = X[m, j, i] * f; old = x; h = up[m, j, i]; dr = damper[m, j, i] - lift_damp; l = 0.
                     for _ in range(2):
                         z = np.exp(min(a[m, j, i] * (x / c - r0[m, j, i]), 30.)) / 86400; y = (x / c + dr) / wd; q = (x / c - dry) / (fit - dry); st = storm[m, j, i] * min(max(q, 0.), 1.)
@@ -121,17 +121,18 @@ class Air:
         """Heat the free air would have at the sea's height: it knows nothing of a small cold sea below it."""
         a = s.k['aloft']; return np.maximum((1 - a) * air + a * wide, wide - s.k['cold_skin'])
 
-    def carry(s, X, air, u, v, storms, warm, e0, e1, sweeps=300, good=1e-4):
+    def carry(s, X, air, u, v, storms, warm, e0, e1, high=None, sweeps=300, good=1e-4):
         """X of the year before (or a guess), heat of the air at the sea's height (C), wind that carries, storms (hPa), warm: sea less air (C, 0 on land), evaporation e0 - e1 * water (mm a second).
         Gives back X, rain by month, the share of it that slopes made, dampness 0 to 1, number of sweeps."""
         k = s.k; c = lambda a: np.broadcast_to(np.asarray(a, 'f4'), (len(s.days), s.n, 2 * s.n)).copy()
         wide = s.smooth(air, k['wide']); t = s.above(air, wide); cap = c(full(t - .006 * s.h, s.h)); st = np.minimum(storms, 9); gust = k['gust0'] + k['gust1'] * storms
         cos = np.cos(s.lat)[:, None]; x, _ = s.slope(u); _, y = s.slope(v * cos); meet = np.tanh(-s.smooth(x + y / cos, 300) / 4e-6)           # -1 the winds part and the air sinks, 1 they meet and it rises
         K = c((k['mix0'] + k['mix1'] * storms / np.maximum(np.abs(np.sin(s.lat)), .5)[:, None]) * 1e5)   # the same swing of pressure blows harder nearer the equator, where the earth turns the wind less
-        tower = k['tower'] * s.smooth(np.clip(warm, -3, 8), 250) / 5; climbs = np.clip((u * s.hx + v * s.hy) * 86.4, -4, 4)              # km a day
-        wrung = k['storm_rain'] * np.maximum(storms - .8, 0) / 4 * np.exp(tower + k['climb'] * climbs) / 86400
+        near = np.maximum(s.smooth(1 - s.L, 250), .25); tower = k['tower'] * s.smooth(np.clip(warm, -3, 8), 250) / near / 5; climbs = np.clip((u * s.hx + v * s.hy) * 86.4, -4, 4)              # km a day
+        a, b = (u, v) if high is None else (high[:, 0], high[:, 1]); z = np.hypot(a, b) + 2; against = np.maximum((a / z) * s.hx + (b / z + np.clip(s.lat / np.radians(20), -1, 1)[:, None]) * s.hy, 0) * 700   # m per km that the land rises against the wind of the storms
+        wrung = k['storm_rain'] * np.maximum(storms - .8, 0) / 4 * np.exp(tower) * (np.where(climbs > 0, 1 + k['climb'] * climbs, np.exp(k['climb'] * np.minimum(climbs, 0))) + k['storm_climb'] * against) / 86400
         L = s.L; steep = c(k['sea_steep'] * (1 - L) + k['land_steep'] * L)                                                               # rain by itself: exp(steep (dampness - r0)) of the water a day
-        r0 = c((k['sea_steep'] * k['sea_damp'] * (1 - L) + k['land_steep'] * k['land_damp'] * L - tower - (k['meet'] * meet + k['warmer'] * np.clip(air - wide, -5, 5) / 5) * (1 - L)) / steep)
+        r0 = c((k['sea_steep'] * k['sea_damp'] * (1 - L) + k['land_steep'] * k['land_damp'] * L - tower - (k['meet'] * meet + k['warmer'] * np.clip(air - wide, -5, 5) / 5) * (1 - s.L) - s.L * k['beside'] * s.smooth(np.clip(air - wide, -5, 5) / 5 * (1 - s.L), 300)) / steep)
         fl = [np.asarray(a, 'f4') for a in (s.phi, s.pass_, s.pe, s.ps)]; u, v = c(u), c(v)
         up = _uplift(fl[1], fl[2], fl[3], u, v, c(gust), fl[0], s.dxf, s.dx, s.area, s.dy)
         X = c(X); S, count = _carry(X, cap, fl[0], fl[2], fl[3], u, v, K, c(e0), c(e1), steep, r0, c(wrung), k['storm_dry'], k['storm_damp'], c(k['lift_storm'] * st), k['lift'] * up, k['lift_damp'], s.dxf, s.dx, s.area, s.dy, sweeps, good)

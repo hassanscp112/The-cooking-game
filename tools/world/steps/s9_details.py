@@ -5,6 +5,7 @@
     D = year(P, seed=1)                             # a year of days (the weather step's if it is there, else a stand-in)
     for r, strength, numbers in true_here(P, D, day=258, at=6.5, ground=dict(hollow=4., water=30.)): ...     # strongest first
     python3 run.py NAME 9                           # details.json: every rule, every law and the calendar of every land, for the game and for other programs
+    steps/s9_small_details.gd                       # reads details.json inside the game (Godot 4.8): the same numbers, 9,900 of 9,900 values alike; a day takes .2 ms, all rules at one spot 1 ms
 
 How it works. s9_laws: what nature counts from day to day and hour to hour, as sentences of arithmetic. s9_book: the rules; each has the conditions, how one sees it, why, and its source. A rule is as strong (0 to 1) as all its conditions multiplied; each condition is a line through a few points. s9_ground: puts the lasting ones on a piece of fine ground. s9_days: stand-in weather. s9_proof: tunes on sightings in the Americas, proves on the rest of the Earth.
 Nothing here knows a name or a number of a single place, and no rule knows how many lands there are: a new land gets its details from its climate, rock and life.
@@ -97,8 +98,11 @@ def _family(w):
 # ---- a year of days ----
 def year(P, seed=0, years=1):
     """Every day of a year at this place, with all that grows from day to day. {name: (365,)}, with years > 1 {name: (365, years)}"""
-    w = P.get('_world'); there = w is not None and importlib.util.find_spec('steps.s5_days') and all(w.has(n) for n in ('fog', 'thunder', 'dust', 'blizzard', 'wind_up')); W_ = (from_step if there else made_up)(P, seed, years)       # the weather step's own days, if this world has them
+    W_ = P.get('_days', {}).get((seed, years)) or (from_step([P], seed, years)[0] if _has_days(P.get('_world')) else made_up(P, seed, years))       # the weather step's own days, if this world has them
     return from_weather(P, W_ if years > 1 else {k: np.asarray(v).reshape(365) for k, v in W_.items()})
+
+
+def _has_days(w): return w is not None and importlib.util.find_spec('steps.s5_days') is not None and all(w.has(n) for n in ('fog', 'thunder', 'dust', 'blizzard', 'wind_up'))
 
 
 def from_weather(P, weather):
@@ -186,7 +190,10 @@ def run(w):
     except Exception: pass
     for coast in (False, True):
       spots = typical(w, coast); sea = .2 if coast else None
-      for (r, c, km2), P in zip(spots, places(w, *zip(*[(a, b) for a, b, _ in spots]), sea) if spots else []):
+      here = places(w, *zip(*[(a, b) for a, b, _ in spots]), sea) if spots else []
+      if here and _has_days(w):
+        for P, W_ in zip(here, from_step(here, 0, YEARS)): P['_days'] = {(0, YEARS): W_}
+      for (r, c, km2), P in zip(spots, here):
         cal, dates = calendar(P); keep = [x['id'] for x in RULES if x['lasts'] and fits(x, P) and _possible(x, P)]; key = (P['kind'] or P['biome'], P['family'])
         if coast: old = inland.get(key, ()); cal = {k: v for k, v in cal.items() if k not in old}; keep = [k for k in keep if k not in old]          # of a shore only what the land behind it hasn't
         else: inland[key] = {*cal, *keep}
@@ -194,7 +201,7 @@ def run(w):
         for q, share in (rocks.get(key, {}) if not coast else {}).items():                              # what only the rock of some parts of this land brings
             Q = dict(P, **{q: 1000. if q == 'icy' else 1.}); more = [x['id'] for x in RULES if q in x['when'] and x['id'] not in keep and x['id'] not in cal and fits(x, Q) and _possible(x, Q)]
             if more: on_rock[q] = dict(share=share, rules=more)
-        (coasts if coast else lands).append(dict(land=names.get(P['kind'], BIOMES.get(P['biome'], '')), kind=P['kind'], biome=P['biome'], family=P['family'], km2=int(km2), spot={k: round(v, 2) if isinstance(v, float) else v for k, v in P.items() if k not in ('by_month', 'reach', '_world')}, dates=dates, lasting=keep, **(dict(on_rock=on_rock) if on_rock else {}), calendar=cal))
+        (coasts if coast else lands).append(dict(land=names.get(P['kind'], BIOMES.get(P['biome'], '')), kind=P['kind'], biome=P['biome'], family=P['family'], km2=int(km2), spot={k: round(v, 2) if isinstance(v, float) else v for k, v in P.items() if k not in ('by_month', 'reach', '_world', '_days')}, dates=dates, lasting=keep, **(dict(on_rock=on_rock) if on_rock else {}), calendar=cal))
     w.tell('details', dict(about='What is true at one spot at one hour. Work out each_day once a day in its order (a name not worked out yet has the value of yesterday), each_hour when you need it, then for every rule multiply the points of `when` (straight between two points, flat outside). kinds or biomes: where it can be, none is everywhere. who: a role of cast; no animal of this family in the role, no rule. lasts: placed once with the ground. numbers: sentences to work out with the same names. calendar: per cent of the days of each month on which it comes true, and the hours. on_rock: what comes on top where this rock lies, with its share of the land. coasts: the shore of a land, only what the land behind it does not have.',
         functions=FUNCTIONS, quantities={k: dict(unit=v[0], what=v[1]) for k, v in KNOWN.items()}, place=list(PLACE), weather={k: v[2] for k, v in WEATHER.items()}, ground={k: v[2] for k, v in GROUND.items()}, each_day=[[a, d] for a, _, _, d in EACH_DAY], each_hour=[[a, d] for a, _, _, d in EACH_HOUR], cast={k: {f: dict(who=a, reach=b) for f, (a, b) in v.items()} for k, v in CAST.items()}, rules=RULES, lands=lands, coasts=coasts))
     return lands
