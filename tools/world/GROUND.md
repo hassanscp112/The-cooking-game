@@ -35,6 +35,12 @@ Rows go south, columns go east. In the land tools the sun stands in the north (m
 
 Looks for the way a horse with a loaded cart would take (easy up to 6 in 100, never more than 18, fords up to half a metre deep, round wet meadows) and tells what one meets on it: slopes, fords, water that needs a bridge. `way.png` shows it from above, `way_1.png ...` what a walker sees. Without from and to it takes the longest good way across. It is there to judge the ground, and a first line for whoever builds the road.
 
+## Where brooks meet
+Two side streams never run into a river at one place from both banks, because that looks like an X drawn on the map, and nature hardly ever does it. `apart` (ground_rivers) keeps 34 m and half the river's width between any two mouths: the smaller stream bends and runs in further down. Where the bends bring two mouths together again, `_crowd` (ground_bed) lets the smaller brook go. Side streams shorter than 45 m are dropped. Counted over the four lands of 2027-01-02: before 9 to 19 such places in a land, after it none.
+
+## Soil and damp of a whole land
+`ground_land.py` lays them at its end once over all pieces (`steps.s7_piece.land`, 4 minutes, 7 GB), because shade, water and soils know no pieces. `python3 -m steps.s7_piece FOLDER` does it again without touching the ground.
+
 ## A place for the camp
 `python3 ground_camp.py LAND` finds the best places where a traveller with a cart would stop: a round of 32 m that is flat (falls less than about 1.5 m) and dry, water 25 to 100 m away and one to five metres below over a bank one can walk down with a bucket, a cart comes there, and there is something to look at (it counts the land and the water one sees from 1.7 m height, without trees). It writes `camp.json` (x, z in metres from the land's north-west corner; `look` is the best direction to look, in degrees from north over east), `camp.png` (where they lie) and `camp_1.png` ... (the view from the camp, and the camp from 75 m high).
 
