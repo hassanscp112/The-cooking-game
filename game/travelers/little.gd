@@ -96,7 +96,12 @@ func _travel(dt: float) -> void:
 ## where it is at the end of this picture, when its parent has made its step already
 func will_be(dt: float) -> Transform3D:
 	var off := apart() - 0.045 * minf(1.0, absf(big._turn_speed) / 1.3)      # in a quick bend their arms are stretched
-	var p := spot.move_toward(big.spot + Vector3(cos(big.yaw), 0, -sin(big.yaw)) * Puppet.SIGN[hand] * off, FAST * dt)
+	var side := Vector3(cos(big.yaw), 0, -sin(big.yaw)) * Puppet.SIGN[hand]
+	var p := spot.move_toward(big.spot + side * off, FAST * dt)
+	var now := spot - big.spot
+	if now.length() > 0.25 and now.length() < 1.2:                            # round that one, not through it
+		now = now.rotated(Vector3.UP, clampf(now.signed_angle_to(side, Vector3.UP), -FAST * dt / off, FAST * dt / off))
+		p = big.spot + now.normalized() * move_toward(now.length(), off, FAST * dt)
 	return Transform3D(Basis(Vector3.UP, lerp_angle(yaw, big.yaw, 1.0 - exp(-30.0 * dt))), Vector3(p.x, _ground(p), p.z))
 
 
@@ -170,7 +175,7 @@ func leave(way: Array) -> void:
 		see(func() -> Variant: return big.global_transform * big.puppet.joint("head") if _with_parent("leaving") else null)
 		if not await _until(func() -> bool: return not _with_parent("leaving") or big.sets_off, run): return
 		see(null)
-		if _with_parent("leaving"):
+		if _with_parent("leaving") and spot.distance_to(big.spot) < 1.2:       # (else it came too late, and goes by itself)
 			_goes_along()
 			if not await rest(1.2, run): return
 			if cook.is_valid():                                          # looks back once more

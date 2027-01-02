@@ -1002,7 +1002,7 @@ func _calls_kids(way: Array, run: int) -> bool:
 	see(func() -> Variant:
 		var late := here().filter(func(k: Traveler) -> bool: return not k.is_beside())
 		return late[0].global_transform * late[0].puppet.joint("head") if late else null)
-	if not await _until(func() -> bool: return here().all(func(k: Traveler) -> bool: return k.is_beside()) or _t - since > 14.0, run): return false
+	if not await _until(func() -> bool: return here().all(func(k: Traveler) -> bool: return k.is_beside()) or _t - since > 30.0, run): return false
 	see(null)
 	take_hands()
 	if not await rest(0.45, run): return false
