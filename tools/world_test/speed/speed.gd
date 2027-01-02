@@ -53,8 +53,12 @@ func _ready() -> void:
 	note.text = "Part two starts now, in a window of its own."
 	var child := OS.create_process(OS.get_executable_path(), ["--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--", "second"])
 	Engine.max_fps = 4                                         # this one rests, and the card is free for the other
+	var since := Time.get_ticks_msec()
 	while child > 0 and OS.is_process_running(child):
 		await get_tree().create_timer(0.5).timeout
+		if Time.get_ticks_msec() - since > (300000 if not OS.get_cmdline_user_args().has("hurry") else 60000):
+			OS.kill(child)                                     # it hangs: better half an answer than none
+			break
 	Engine.max_fps = 30
 	DisplayServer.window_move_to_foreground()
 	_show()

@@ -80,4 +80,6 @@ Forward+ beside Compatibility after `forward.py`, mean difference of 255: desert
 - Two far lands lie at nearly the same height as the near one: see `clash.py`.
 
 ## What can't be judged here
-No graphics card: no frame rate (that is what `speed/` is for), nothing about heat, drivers or stutter when shaders are first used. The Windows file has never run on real Windows. Here its Linux twin ran from start to end, and the Windows file itself ran its first half under Wine. Nothing about VR. Friends were on one machine, without a real network's delays.
+No graphics card: no frame rate (that is what `speed/` is for), nothing about heat, drivers or stutter when shaders are first used. The Windows file has never run on real Windows. Here its Linux twin ran from start to end, both halves and the big numbers. The Windows file itself ran under Wine: the whole Compatibility half with the big screen and the text file, and all three places in Forward+ when started in that half directly. What was not seen on Windows is the one starting the other: under Wine 9 the second program fell over from a fault of Wine, and the screen then said "did not run", as it should. Nothing about VR. Friends were on one machine, without a real network's delays.
+
+Films and pictures in the project's files have about 6 KB more than the ones made here: the folder adds a mark of origin to mp4 and png. The picture data is the same.
