@@ -160,8 +160,10 @@ func _wins(it: Item, own: Dictionary, d: float, a: Vector3, n: Vector3) -> bool:
 	var on := f.over
 	if f.by_finger and not own.home and f.job in ["drop", "pour", "cover"]:      # no word under the dot says before a tap what it will do: on a pot it means the pot
 		return false
-	if on == it:                                             # a sack that would be emptied there. Dough is pulled and rolled over its own place as anywhere
-		return not (it is Food or it is Dough or it is NoodleBundle)
+	if on == it:                                             # a sack that would be emptied there. Dough is pulled and rolled over its own place as anywhere, a saw waits at the very trunk it cuts
+		return not (it is Food or it is Dough or it is NoodleBundle or it is WoodTool)
+	if on and own.home and on.is_vessel() and it.kind == "ladle" and Vector2(own.at.origin.x - on.global_position.x, own.at.origin.z - on.global_position.z).length() < on.round_part():
+		return false                                         # a ladle that belongs into this very pot: held in there it stirs, and a click leaves it there anyway
 	if on == null or f._job and not own.home:                # you have just laid the rolling pin down on the dough: taken up again it is for rolling
 		return own.home and not it is Food
 	if f.job == "take" and on.kind == it.kind and on in own.round:      # the next bowl of the pile

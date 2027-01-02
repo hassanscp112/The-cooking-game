@@ -72,6 +72,8 @@ func _read(s: String, about: Dictionary) -> void:
 			cards[k].lay = Vector3(0, 0, 90.0 if p.out[0] > 0.0 else -90.0)
 			# a side of ribs hangs along the whole backbone: wherever one chops it, it comes off there
 			foods[k].joint.near = 0.16
+		elif names.has("saddle") and p.name != "tail" and not about.has("fish"):      # on its flat side: on the end it was cut off at it falls over
+			cards[k].lay = Vector3(0, 0, -90.0 if p.name in ["leg", "shoulder"] else 60.0 if p.name == "neck" else 90.0)
 		if p.has("bone"):
 			foods[k].bone = [_v(p.bone[0]), _v(p.bone[1])]
 		var spine := []
