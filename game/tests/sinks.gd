@@ -1,12 +1,13 @@
 extends Node
 ## Nothing may sink into what it lies on. Every thing of the kitchen, one beside the other on a floor of its own far above the camp, and after
-## three seconds its body has to lie on the wood, not in it. Ends with an error when one of them doesn't. A new food is asked here by itself.
+## three seconds its body has to lie on the wood, not in it, and so has what you see of a raw food. Ends with an error when one of them doesn't. A new food is asked here by itself.
 ##   godot --headless --fixed-fps 60 res://tests/sinks.tscn                    all of it, about a minute
 ##   godot --headless --fixed-fps 60 res://tests/sinks.tscn -- pan boards      only these: lay thrown pan pot burnt boards calm
 ##   godot --headless --fixed-fps 60 res://tests/sinks.tscn -- thrown egg bun_top       only these kinds
 ## SEED=2: other throws. Version 0.29 fails: a third of the cooked foods was up to 3 cm deep in the table
 
 const DEEP := 0.006              # a thing may press itself in by so much
+const LOOK := 0.015              # and what you see of it may reach so much deeper than its body does. The stalk of a round one isn't asked: it rolls
 const HIGH := 40.0
 const STEP := 1.4
 const ALONG := 20                # so many in a row
@@ -104,6 +105,7 @@ func _case(what: String) -> void:
 		all.append([it, board])
 	await wait(3.0)
 	var sunk: Array = []
+	var seen: Array = []
 	for one: Array in all:
 		if not is_instance_valid(one[0]):
 			continue
@@ -112,9 +114,17 @@ func _case(what: String) -> void:
 			d = maxf(d, deep(one[1]))
 		if d > DEEP:
 			sunk.append([d, one[0].kind])
+		elif what in ["lay", "thrown"] and one[0] is Food and one[0].global_position.y > HIGH - 0.1 and not one[0].card.solid.any(func(s: Dictionary) -> bool: return s.has("egg")):
+			d = HIGH - lowest_seen(one[0])
+			if d > LOOK:
+				seen.append([d, one[0].kind])
 	sunk.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	_say(sunk.is_empty(), "%s: %d of %d in the wood%s" % [what, sunk.size(), all.size(),
 		"" if sunk.is_empty() else ", " + ", ".join(sunk.slice(0, 12).map(func(s: Array) -> String: return "%s %.0f mm" % [s[1], s[0] * 1000.0]))])
+	if what in ["lay", "thrown"]:
+		seen.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		_say(seen.is_empty(), "%s: %d look as if they were in the wood%s" % [what, seen.size(),
+			"" if seen.is_empty() else ", " + ", ".join(seen.slice(0, 40).map(func(s: Array) -> String: return "%s %.0f mm" % [s[1], s[0] * 1000.0]))])
 	for one: Array in all:
 		for it: Variant in one:
 			if is_instance_valid(it):
@@ -137,6 +147,14 @@ func deep(it: Item) -> float:
 				most = maxf(most, p[n].distance_to(p[n + 1]))
 			most = maxf(most, HIGH + ShapeMath.reach(c.shape, q.transform, Vector3.DOWN) if it.global_position.y > HIGH - 0.1 else 0.0)
 	return most
+
+
+## the height of the lowest point you see of a raw food
+func lowest_seen(f: Food) -> float:
+	var y := INF
+	for p in f._pts:
+		y = minf(y, (f.global_transform * p).y)
+	return y
 
 
 ## heaps come to rest: a body that trembles costs time in every picture, and with friends a message too

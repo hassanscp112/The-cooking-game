@@ -36,6 +36,7 @@ var on_at := Transform3D()        # and where I sit there
 var _paint: ShaderMaterial
 var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
+var _bulk := false                # a whole one whose simple shape is much slimmer than its look, see _juts()
 var _pts := PackedVector3Array()  # its outermost points
 var _half := Vector3.ONE * 0.02  # half size of the box around it
 var _seen := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)      # how it lay when somebody last asked for its outline
@@ -309,6 +310,8 @@ func settle() -> void:
 		lies = false
 		_left += 1
 	super.settle()
+	if _bulk:
+		_count(_lies_free())
 	if worn != _bodied and not afloat and dice == null and _hull:       # it was cooked in a pan or a pot and is a thing of its own again
 		_body_worn()
 	if _flies and (mine() or on_body):                       # what was hung up somewhere doesn't fly any more, or a friend's brush went through the roast
@@ -491,12 +494,9 @@ func _body_worn() -> void:
 	if mine_:
 		low = _lowest_of(_grown_pts, _bodied)
 	_bodied = worn
-	for c in _smooth:
-		if c.get_parent():
-			remove_child(c)
+	_bulk = false
 	_hull.shape = _solid(_pts, _turn, traits.get("leaves", false))
-	if _hull.get_parent() == null:
-		add_child(_hull)
+	_count(true)
 	card = _piece_card()
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = heart()
@@ -540,6 +540,69 @@ static func _solid(pts: PackedVector3Array, turn: Basis, leaves := false) -> Con
 	h.points = p
 	h.margin = 0.0008
 	return h
+
+
+## Which shapes are its body: its simple ones, or its edges. Only those that count are children: the hands look at all of them
+func _count(edges: bool) -> void:
+	for yes: bool in [true, false]:                          # first what comes, then what goes: it never is without a body
+		for c: CollisionShape3D in _smooth + [_hull]:
+			var counts := edges == (c == _hull)
+			if yes and counts and c.get_parent() == null:
+				add_child(c)
+			elif not yes and not counts and c.get_parent():
+				remove_child(c)
+
+
+## Nothing has to hold it up in a hand, on a hook or in a pot: there it is as slim as its simple shape, and doesn't cover what is beside it
+func _lies_free() -> bool:
+	return holders.is_empty() and inside == null and carrier == null and on_body == null and not shelved
+
+
+## what it will lie on once the hand lets go of it
+func bedding() -> Array:
+	return [_hull] if _bulk else super.bedding()
+
+
+## The side it is laid down on is a seat, or a neck that stands on the one lowest point of its edge falls over and rolls off the table
+static func _seated(pts: PackedVector3Array) -> PackedVector3Array:
+	var p := pts.duplicate()
+	var lo := INF
+	var hi := -INF
+	for q in p:
+		lo = minf(lo, q.y)
+		hi = maxf(hi, q.y)
+	for i in p.size():
+		if p[i].y < lo + minf(SEAT, (hi - lo) * 0.2):
+			p[i].y = lo
+	return p
+
+
+const SEAT := 0.018
+const JUTS := 0.0135
+static var _jutting := {}
+
+## The simple shape of a leg, a neck or a fish is much slimmer than what you see: it lay with its shank in the wood. Whoever reaches so far out of
+## it on a side it can lie on has the body of its look, and whoever has a part that lies far outside, askew. A long one doesn't stand on its ends,
+## and an onion rolls, stalk or not
+func _juts() -> bool:
+	if not _jutting.has(kind):
+		var solid: Array = Cards.all[kind].solid
+		var most := 0.0
+		if not traits.get("leaves", false) and not solid.any(func(s: Dictionary) -> bool: return s.has("egg")):
+			var long := _half.max_axis_index()
+			var next := maxf(_half[(long + 1) % 3], _half[(long + 2) % 3])
+			for i in 6:
+				if i % 3 == long and _half[long] > next * 1.6:
+					continue
+				var a := _turn[i % 3] * (1.0 if i < 3 else -1.0)
+				var far := -INF
+				for p in _pts:
+					far = maxf(far, p.dot(a))
+				most = maxf(most, far - ShapeMath.far(solid, a))
+			if Array(_pts).any(func(p: Vector3) -> bool: return ShapeMath.distance(solid, p) > 0.02):
+				most = 1.0
+		_jutting[kind] = most > JUTS
+	return _jutting[kind]
 
 
 func _lowest_of(pts: PackedVector3Array, as_: Vector3) -> float:
@@ -689,24 +752,18 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		for i in _pts.size():
 			_pts[i] = form * _pts[i]
 	_new_shape()
-	if is_whole:
-		if _hull.get_parent():
-			remove_child(_hull)
-	else:
+	_measure(_pts)
+	_bulk = is_whole and _juts()
+	if not is_whole:
 		var h := ConvexPolygonShape3D.new()
 		h.points = _pts
 		h.margin = 0.0008
 		_hull.shape = h
-		if _hull.get_parent() == null:
-			add_child(_hull)
-	for c in _smooth:                                        # only shapes that count are children: the hands look at all of them
-		if is_whole and c.get_parent() == null:
-			add_child(c)
-		elif not is_whole and c.get_parent():
-			remove_child(c)
+	elif _bulk:
+		_hull.shape = _solid(_seated(_pts), _turn)
+	_count(not is_whole or _bulk and _lies_free())
 	_core = Vector3.INF
 	mass = maxf(0.002, l.volume * density)
-	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
 	if is_whole:                                             # it stays where it lies instead of rolling to its heavy side
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
