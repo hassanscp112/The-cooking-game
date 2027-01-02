@@ -127,6 +127,8 @@ static func _more(t: Traveler, walks: bool) -> Array[Vector3]:
 			var far_ := float(Figure.of(t.kind, o[0]))
 			if far_ > wide(t) + 0.05:
 				out.append(Vector3(o[1] * (far_ - 0.28), 0, 0.28))
+	if t.feast and t.feast.low:
+		out.append(Vector3(0.28, 0, 0.23))                    # who kneels has its feet far behind it
 	if t.load_ and is_instance_valid(t.load_.node):
 		var s := t._load_size()
 		out.append(Vector3(float(Figure.of(t.kind, "behind")) + s.z * 0.5, 0, maxf(s.x, s.z) * 0.5 + 0.05))
