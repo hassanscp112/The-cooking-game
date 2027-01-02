@@ -100,7 +100,7 @@ static void noise(F &out, int nx, int nz, double x, double z, double step, doubl
 
 // ---------------------------------------------------------------- what comes out
 
-enum Kind { FERN, SAPLING = FERN + 4, SEDGE = SAPLING + 7, SORREL = SEDGE + 3, GRASS = SORREL + 4, TOAD = GRASS + 4, TWIG = TOAD + 3, LEAF = TWIG + 3, PEBBLE = LEAF + 4, STONE = PEBBLE + 4, ROOTS = STONE + 7, SHELF = ROOTS + 9, KINDS = SHELF + 2 };
+enum Kind { FERN, SAPLING = FERN + 4, SEDGE = SAPLING + 7, SORREL = SEDGE + 3, GRASS = SORREL + 4, TOAD = GRASS + 4, TWIG = TOAD + 3, LEAF = TWIG + 3, PEBBLE = LEAF + 4, STONE = PEBBLE + 4, ROOTS = STONE + 7, LOG = ROOTS + 9, IVY = LOG + 2, SHELF = IVY + 3, KINDS = SHELF + 2 };
 struct Row { float m[12], c[4], own[4]; };
 struct Thing { int kind; Row r; };
 
@@ -115,8 +115,8 @@ struct Maker {
 	const Land &L; int x0, z0;                                       // the piece's corner on the land
 	int bx, bz;                                                      // the corner with its margin
 	double wx, wz;                                                   // and on the world, the middle of the first cell
-	F H, W, shore, full, bog, rush, bend, trod, camp, sky, open1, litter, moss, bare, bar, gravel, old_, damp, occ, beside, foot, hollow, slope, dry, dryleaf, wetleaf;
-	std::vector<u8> busy; std::vector<Thing> things; bool wet = false, boggy = false, walked = false;
+	F H, W, shore, full, bog, rush, bend, trod, camp, sky, open1, litter, moss, bare, bar, gravel, old_, damp, occ, beside, foot, hollow, slope, dry, dryleaf, wetleaf, carriage, rut, crown, packed, off, lateral;
+	std::vector<u8> busy; std::vector<Thing> things; bool wet = false, boggy = false, walked = false, driven = false;
 	std::vector<Tree> T;                                             // all trees whose crowns reach here
 	Maker(const Land &l, int x, int z) : L(l), x0(x), z0(z), bx(x - M / CM), bz(z - M / CM), wx(l.world_x + bx + C / 2), wz(l.world_z + bz + C / 2) {}
 
@@ -163,10 +163,12 @@ struct Maker {
 	// ---- the order of wood.py
 	void ground();
 	void ways();
+	void lying();                                                    // fallen trunks, their pits and what lives on them
 	void stand();                                                    // trees, their feet and roots, the light their crowns leave
 	void stones();
 	void piles();                                                    // what the floor is made of
 	void grow();
+	void road_stones();
 	void brook_bits();
 	void twigs();
 	void trees_out(Out &o);
@@ -177,6 +179,15 @@ struct Maker {
 	V3 way_up(double x, double z, double e = .15) const { return unit({ground_at(x - e, z) - ground_at(x + e, z), 2 * e, ground_at(x, z - e) - ground_at(x, z + e)}); }
 	void put(int kind, double yaw, double big, V3 up, double x, double y, double z, double a, double b = 0, double c = 0, double d = 0);
 	void stamp(double x, double z, double r);
+	double land_at(double x, double z) const {                       // the land's own ground at one place, metres in the engine's height
+		double a = x - .5, b = z - .5; int j = floori(a), i = floori(b); float u[4], v[4]; spline(a - j, u); spline(b - i, v); double s = 0;
+		for (int p = 0; p < 4; p++) for (int q = 0; q < 4; q++) s += (double)v[p] * u[q] * L.at(L.h, L.n, i - 1 + p, j - 1 + q);
+		return s * .01 + L.low - L.oy;
+	}
+	struct Pose { V3 x, y, z, at; double big; };                     // how something lies: along, up, across, its middle
+	Pose pose(const Tree &t) const;
+	struct Stands { double yaw, y; V3 up; };
+	Stands stands(const Tree &t) const;
 	std::vector<u8> make(int what);
 };
 

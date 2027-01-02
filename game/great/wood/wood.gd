@@ -5,7 +5,7 @@ extends ForestFloor
 ## of whoever rides, always the same ones at the same place. What the floor looks like, and how a piece is put up, is all ForestFloor's.
 const LAND := "res://assets/great/wood/first.land"
 const MIDDLE := Vector2i(2494, 4950)                         # the engine's zero, in metres from the land's north-west corner
-const KINDS := [["fern", 4], ["sapling", 7], ["sedge", 3], ["sorrel", 4], ["grass", 4], ["toad", 3], ["twig", 3], ["leaf", 4], ["pebble", 4], ["stone", 7], ["roots", 9], ["shelf", 2]]      # as maker.h numbers them
+const KINDS := {fern = 4, sapling = 7, sedge = 3, sorrel = 4, grass = 4, toad = 3, twig = 3, leaf = 4, pebble = 4, stone = 7, roots = [0, 1, 2, 3, 6, 7, 8, 9, 10], log = [27, 28], ivy = [6, 7, 8], shelf = 2}      # as maker.h numbers them: how many of each, or how the floor's shapes are called that belong to a kind of tree
 enum { INFO = 1, LAYERS, MORE, HIGH, MOSS, MOSS_AT, CROWDS, SUBS, ROWS, TREES, TREE_ROWS, O_HIGH, O_LAYERS, O_SPOT, O_RUN, O_INFO, STEMS }
 var maker: RefCounted
 var size := 0                                                # metres a side
@@ -26,22 +26,31 @@ static func found() -> RefCounted:
 
 
 func _land() -> void:
-	for k: Array in KINDS:
-		for i: int in k[1]:
-			_names.append("%s_%d" % [k[0], i])
+	for k: String in KINDS:
+		for i: int in (KINDS[k] if KINDS[k] is Array else range(KINDS[k])):
+			_names.append("%s_%d" % [k, i])
 	maker = found()
 	var f := FileAccess.open(LAND, FileAccess.READ)
+	var hollows := PackedFloat32Array()
 	var many := f.get_32()
 	var parts := []
 	for i in many:
 		parts.append([f.get_32(), f.get_32(), f.get_32(), f.get_32(), f.get_32()])      # which, which square, bytes unpacked, bytes packed, from where
+	parts.sort_custom(func(a: Array, b: Array) -> bool: return a[4] < b[4])
+	told = {}
 	for p: Array in parts:
 		f.seek(p[4])
 		var b := f.get_buffer(p[3]).decompress(p[2], FileAccess.COMPRESSION_ZSTD) if p[2] else PackedByteArray()
 		if p[0] == 0:
 			size = int(b.decode_double(0))
-		maker.take({1: 21, 2: 22}.get(p[0], p[0]), b)
-	told = {x0 = 0, z0 = 0, stems = [], logs = [], fords = []}
+		match p[0]:
+			16:
+				told = JSON.parse_string(b.get_string_from_utf8())
+			17:
+				hollows = b.to_float32_array()
+			_:
+				maker.take({1: 21, 2: 22}.get(p[0], p[0]), b)
+	told.merge({x0 = 0, z0 = 0, x = -MIDDLE.x, z = -MIDDLE.y, wide = size, hollows = hollows, stems = [], logs = [], fords = []})
 	_layers(Image.FORMAT_RGF)
 
 
@@ -151,6 +160,8 @@ func _read_near(box: Dictionary) -> void:
 				for q in range(c[i + 4] * 8, (c[i + 4] + c[i + 5]) * 8, 8):
 					subs.append([s[q], s[q + 1], s_box[q + 2], s_box[q + 3], s_box[q + 4], s_box[q + 5], s_box[q + 6], s_box[q + 7]])
 				where.append(subs)
+			if not c[i + 1] and _names[c[i]].begins_with("log"):      # of a fallen trunk only the fur lies here, the wood is a tree's
+				continue
 			box.crowds.append([_names[c[i]] + ("_coat" if c[i + 1] else ""), where, rows.slice(c[i + 2] * 20, (c[i + 2] + c[i + 3]) * 20), c[i + 1]])
 	var index := (o[MOSS] as PackedByteArray).to_int32_array() if o[MOSS] else PackedInt32Array()
 	var from := (o[MOSS_AT] as PackedByteArray).to_int32_array()
@@ -171,6 +182,7 @@ func _arrived(box: Dictionary) -> void:
 		t.info = box.info
 		t.ground = box.ground
 		t.stems = box.stems
+		t.spot = box.spot
 		_ground_of.erase(box.at)
 		_jobs.append(func() -> void:
 			var l := layer_of(box.at.x, box.at.y)
@@ -212,3 +224,11 @@ func high(p: Vector2) -> float:
 
 func over(p: Vector2) -> float:
 	return _between(p, 1)
+
+
+func _open_at(p: Vector2) -> float:
+	var at := Vector2i((p / 32.0).floor())
+	if not tiles.has(at) or not tiles[at].has("spot"):
+		return 0.5
+	var q := (p - at * 32.0) * 2.0 + Vector2.ONE
+	return (tiles[at].spot as Image).get_pixel(clampi(int(q.x), 0, 65), clampi(int(q.y), 0, 65)).r

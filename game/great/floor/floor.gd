@@ -106,7 +106,7 @@ func _ready() -> void:
 	_land()
 	_overview = {high_map = layers_.high, spot = layers_.spot, gaps = picture("gaps")}
 	add_child(air)
-	air.over(_overview, Vector3(told.x, told.z, told.wide), high, _open_at)
+	air.over(_overview, Vector3(told.x, told.z, told.wide), high, _open_at, told.get("hollows", PackedFloat32Array()))
 	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6"])
 	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n"])}
 	_paint("ground_far", _ground.merged({layers = layers_.layers, starts = GROUND}), "ground_far")

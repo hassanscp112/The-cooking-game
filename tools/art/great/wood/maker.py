@@ -3,7 +3,7 @@ import ctypes, os, struct, subprocess, sys, time
 import numpy as np, zstandard
 LIB = os.environ.get("MAKER", os.path.join(os.path.dirname(os.path.abspath(__file__)), "build/plain.so"))
 PARTS = "INFO LAYERS MORE HIGH MOSS MOSS_AT CROWDS SUBS ROWS TREES TREE_ROWS O_HIGH O_LAYERS O_SPOT O_RUN O_INFO STEMS".split()
-KINDS = [("fern", 4), ("sapling", 7), ("sedge", 3), ("sorrel", 4), ("grass", 4), ("toad", 3), ("twig", 3), ("leaf", 4), ("pebble", 4), ("stone", 7), ("roots", 9), ("shelf", 2)]
+KINDS = [("fern", 4), ("sapling", 7), ("sedge", 3), ("sorrel", 4), ("grass", 4), ("toad", 3), ("twig", 3), ("leaf", 4), ("pebble", 4), ("stone", 7), ("roots", 9), ("log", 2), ("ivy", 3), ("shelf", 2)]
 NAMES = [f"{k}_{i}" for k, n in KINDS for i in range(n)]
 TYPES = dict(INFO="f4", LAYERS="u1", MORE="u1", HIGH="f2", MOSS="i4", MOSS_AT="i4", CROWDS="i4", SUBS="i4", ROWS="f4", TREES="i4", TREE_ROWS="f4", O_HIGH="f4", O_LAYERS="u1", O_SPOT="u1", O_RUN="u1", O_INFO="f4", STEMS="f4")
 
@@ -31,7 +31,7 @@ class Load:
         self.l = l = ctypes.CDLL(lib); l.wood_land.restype = ctypes.c_void_p; l.wood_make.restype = ctypes.c_void_p
         l.wood_take.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_size_t]; l.wood_make.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]; l.wood_done.argtypes = [ctypes.c_void_p]
         self.land = l.wood_land(); self.T = opened(path)
-        for k in sorted(self.T): l.wood_take(self.land, k, self.T[k], len(self.T[k]))
+        for k in sorted(self.T, key=lambda k: (k != 14, k)): l.wood_take(self.land, k, self.T[k], len(self.T[k]))
 
     def raw(self, x, z, what=3):
         n = ctypes.c_size_t(); p = self.l.wood_make(self.land, x, z, what, ctypes.byref(n)); b = ctypes.string_at(p, n.value); self.l.wood_done(p); return b

@@ -2,7 +2,12 @@
 #pragma once
 #include "sums.h"
 
-struct Tree { float x, z, big; u8 kind; u32 luck; float thick; };
+struct Tree { float x, z, big; u8 kind, turn; u32 luck; float thick; };      // turn 0: as luck has it, else 1 to 255 for once round
+/// what a kind of tree is like: how high, how thick, how wide its crown, how close; which roots and which ivy the floor lays round it (-1: none); how much cushion of moss; how far
+/// it is lifted where it stands at the water; which of the lying ones it is
+struct Kin { float tall, thick, wide, close, roots, ivy, cushion, lift, lies; };
+struct Alive { int kind; float m[9], o[3], own[4]; };                 // something that lives on a fallen trunk, in the trunk's own measures
+struct Lie { float half; std::vector<float> s, low, mid; std::vector<Alive> life; };      // how deep its underside hangs along its length
 struct Way { float x0, z0, x1, z1; u8 kind; };                       // kind 0: a path of feet, 1: a road with two ruts
 struct Place { float x, z; };
 
@@ -17,6 +22,7 @@ struct Land {
 	std::vector<u16> h, w;                                           // ground every metre, centimetres; level of the water every 4 m
 	std::vector<u8> damp, bog;                                       // every 4 m
 	std::vector<i8> bend; std::vector<u8> rush; std::vector<i8> run; // every 2 m: inside (+) or outside of a bend, how much it rushes, which way it runs
+	std::vector<Kin> kin; std::vector<Lie> lies;
 	std::vector<Tree> trees; std::vector<u32> tree_at;               // by tiles of 32 m
 	std::vector<Way> ways; std::vector<std::vector<u32>> way_at;
 	std::vector<Place> places;                                       // kept free: camps

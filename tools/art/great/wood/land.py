@@ -1,31 +1,23 @@
 """Saves the first land as the few tables out of which the game makes its wood by itself (maker/, game/great/wood/).
 
-    python3 land.py GROUND_FOLDER OUT.land [shared.pkl]        # GROUND_FOLDER: world-system/ground/land-world8-246_1209
+    python3 land.py LAND.npz brooks.npz road.npz plan.npz PLACES.json SHARED.pkl OUT.land        # all.sh says where each comes from
 
 What is saved: the ground every metre in centimetres, the water's level, damp and wet hollows every 4 m, how brooks bend and rush every 2 m, every tree, the ways.
 All in squares of 512 m, each packed by itself (zstd), so that later a rider can load them one after the other. Everything finer comes out of rules.
 """
 import json, os, pickle, struct, sys, time
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np, zstandard
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
+import trimesh
+import kinds
+from kinds import ALL, NAMES, K
+from maker import NAMES as THINGS
 t0 = time.time()
 say = lambda *a: print("%5.1f s" % (time.time() - t0), *a, flush=True)
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 Q = 512
-
-
-def whole(folder):
-    """the sixteen pieces of a land as one table each"""
-    box = json.load(open(folder + "/land.json"))["box"]; n = int(box[2] - box[0]); T = {}
-    for d in sorted(os.listdir(folder)):
-        if not os.path.isdir(f"{folder}/{d}"):
-            continue
-        j = json.load(open(f"{folder}/{d}/ground.json")); z = np.load(f"{folder}/{d}/ground.npz"); m = int(j["margin"]); b = j["box"]
-        x0, z0, w, h = int(b[0] - box[0]), int(b[1] - box[1]), int(b[2] - b[0]), int(b[3] - b[1])
-        for k in ("z", "water", "damp", "soil", "kind", "sun"):
-            T.setdefault(k, np.zeros((n, n), z[k].dtype))[z0:z0 + h, x0:x0 + w] = z[k][m:m + h, m:m + w]
-    return box, n, T
 
 
 def squares(T, per):
@@ -41,9 +33,10 @@ def told(a):
     return (u & 255).astype(np.uint8).tobytes() + (u >> 8).astype(np.uint8).tobytes()
 
 
-box, n, T = whole(sys.argv[1]); say("read", n)
-S = pickle.load(open(sys.argv[3], "rb")) if len(sys.argv) > 3 else None
-z, water, damp = T["z"], T["water"], T["damp"]
+TREES_AT = os.path.dirname(os.path.abspath(__file__)) + "/../../../../game/assets/great/trees/"
+f = np.load(sys.argv[1]); BR, RO, PL = (np.load(p) for p in sys.argv[2:5]); places = json.load(open(sys.argv[5])); S = pickle.load(open(sys.argv[6], "rb"))
+z, water, damp, box = RO["ground"], f["water"], f["damp"].astype("f4"), f["box"] if "box" in f else np.array([173056., 32768.]); n = z.shape[0]; M = np.array([2494, 4950]); say("read", n)
+damp = damp if damp.max() > 2 else damp * 250
 LOW = max(float(z.min()), -345.); z = np.maximum(z, LOW)
 # the maker lays a soft hill round every number (a cubic spline), which blurs by .577: so less is blurred here than wood.py does (.9)
 h = nd.gaussian_filter(z, np.sqrt(.9 ** 2 - 1 / 3))
@@ -57,61 +50,74 @@ w = np.where(far > 9, np.minimum(w, nd.minimum_filter(ground, 9) - .25), w)
 four = lambda a, f=4: a.reshape(n // f, f, n // f, f).mean((1, 3))
 w4 = np.round((four(w) - LOW) * 100).clip(0, 65535).astype("u2")
 near = nd.distance_transform_edt(~(nd.zoom(w4 / 100. + LOW, 4, order=1, grid_mode=True, mode="nearest") > ground)) < 19
-watery = near.reshape(n // 32, 32, n // 32, 32).any((1, 3)).astype("u1")
-# wet hollows, as wood.py: where the land is dented and water stands close under it
-RD = damp / 250.
-dent = nd.gaussian_filter(ground, 13) - ground
-slope1 = np.hypot(*np.gradient(nd.gaussian_filter(ground, 3)))
-bog = nd.gaussian_filter(smooth(.57, .62, RD) * smooth(.03, .13, dent), 2.5) * smooth(.16, .07, slope1) * smooth(12, 24, far)
-places = []
-bend, rush, run = np.zeros((n // 2, n // 2), "f4"), np.zeros((n // 2, n // 2), "f4"), np.zeros((n // 2, n // 2, 2), "f4")
-trees, ways = np.zeros((0, 4)), []
-if S:                                                        # the 200 m the floor's thread has made: its brook, its ways, its trees
-    M = np.array([2494, 4950]); camp = S["CAMP"] + M; places.append(camp)
-    yy, xx = np.mgrid[:n, :n].astype("f4") + .5; c = np.hypot(xx - camp[0], yy - camp[1]); bog *= smooth(20, 30, c); flat = smooth(13, 5, c) * .75
-    lift = flat * (ground[c < 6].mean() + .02 * (xx - camp[0]) - ground); h += lift; ground += lift; del yy, xx, c, flat, lift
-    P = S["BROOK"] + M; x0, z0 = np.maximum((P.min(0) - 20) // 2, 0).astype(int); x1, z1 = np.minimum((P.max(0) + 20) // 2, n // 2).astype(int)
-    gz, gx = np.mgrid[z0:z1, x0:x1] * 2. + 1; d, i = cKDTree(P).query(np.stack([gx, gz], -1)); R = S["RUN"][i]
-    side = -np.sign((gx - P[i, 0]) * R[..., 1] - (gz - P[i, 1]) * R[..., 0]); s = np.s_[z0:z1, x0:x1]; ok = d < 11
-    bend[s] = S["turn"][i] * side * ok
-    al = i * .25; r = np.zeros(al.shape)
-    for q in S["RIFFLE"]:
-        r = np.maximum(r, np.exp(-((al - q * .25) / 3.6) ** 2))
-    rush[s] = r * ok; run[s] = R * ok[..., None]
-    for kind, lines in ((0, S["WAYS"]), (1, [S["ROAD"]])):
-        for l in lines:
-            l = l[::4] + M; ways.append(np.c_[l[:-1], l[1:], np.full(len(l) - 1, kind)])
-    A = S["TREES"]; trees = np.c_[A[:, :2] + M, A[:, 4], A[:, 5]]
-trees = trees[(trees[:, :2] >= 0).all(1) & (trees[:, :2] < n).all(1)]
-tile = (trees[:, 1] // 32).astype(int) * (n // 32) + (trees[:, 0] // 32).astype(int)
-px, pz = ((trees[:, :2] % 32) * 16).astype(int).T
+watery = near.reshape(n // 32, 32, n // 32, 32).any((1, 3)).astype("u1"); del near, far
+bog, bend, rush, run = PL["bog"].copy(), BR["bend"], BR["rush"], BR["run"]; LEVEL = S["LEVEL"]
+# the camp stands level and dry
+camp = S["CAMP"] + M; q = np.s_[int(camp[1]) - 40:int(camp[1]) + 41, int(camp[0]) - 40:int(camp[0]) + 41]; yy, xx = np.mgrid[q] + .5; c = np.hypot(xx - camp[0], yy - camp[1]); bog[q] *= smooth(20, 30, c); flat = smooth(13, 5, c) * .75
+h[q] += flat * (ground[q][c < 6].mean() + .02 * (xx - camp[0]) - ground[q])
+# its brook as the floor's thread laid it, and at its ends over into the one of the whole land
+P = S["BROOK"] + M; x0, z0 = np.maximum((P.min(0) - 20) // 2, 0).astype(int); x1, z1 = np.minimum((P.max(0) + 20) // 2, n // 2).astype(int)
+gz, gx = np.mgrid[z0:z1, x0:x1] * 2. + 1; d, i = cKDTree(P).query(np.stack([gx, gz], -1)); R = S["RUN"][i]
+side = -np.sign((gx - P[i, 0]) * R[..., 1] - (gz - P[i, 1]) * R[..., 0]); s = np.s_[z0:z1, x0:x1]; ok = (d < 11) * smooth(0, 60, np.minimum(i, len(P) - 1 - i)); al = i * .25; r = np.zeros(al.shape)
+for a in S["RIFFLE"]:
+    r = np.maximum(r, np.exp(-((al - a * .25) / 3.6) ** 2))
+bend[s] = bend[s] * (1 - ok) + S["turn"][i] * side * ok; rush[s] = rush[s] * (1 - ok) + r * ok; run[s] = run[s] * (1 - ok[..., None]) + R * ok[..., None]
+# ways: footpaths of the camp, and the road; on a bridge there are planks and no ruts
+road = RO["road"]; on = np.ones(len(road), bool); ways = []
+for a, b, *_ in RO["bridges"].astype(int):
+    on[a + 1:b - 1] = False
+for l in S["WAYS"]:
+    l = l[::4] + M; ways.append(np.c_[l[:-1], l[1:], np.zeros(len(l) - 1)])
+ways.append(np.c_[road[:-1, :2], road[1:, :2], np.ones(len(road) - 1)][on[:-1] & on[1:]]); ways = np.concatenate(ways).astype("<f4")
+# trees, in the order of the tiles of 32 m
+T = PL["trees"]; T = T[(T[:, :2] >= 0).all(1) & (T[:, :2] < n).all(1)]; tile = (T[:, 1] // 32).astype(int) * (n // 32) + (T[:, 0] // 32).astype(int); px, pz = ((T[:, :2] % 32) * 16).astype(int).T
 o = np.lexsort((px, tile)); many = np.bincount(tile, minlength=(n // 32) ** 2).astype("u2")
-trees_ = many.tobytes() + px[o].astype("u2").tobytes() + pz[o].astype("u2").tobytes() + trees[o, 2].astype("u1").tobytes() + np.round((trees[o, 3] - .25) * 100).clip(0, 255).astype("u1").tobytes()
-say("trees", len(trees))
+trees = many.tobytes() + px[o].astype("u2").tobytes() + pz[o].astype("u2").tobytes() + b"".join(v[o].astype("u1").tobytes() for v in (T[:, 2], np.round((T[:, 3] - .25) * 100).clip(0, 255), T[:, 4])); say("trees", len(T))
+# the kinds: how thick, how wide, how close, whether the floor lays roots and ivy round it, no cushion, lifted over water, lies. And where the wood of each stands on the ground
+floor_ = {k: i for i, k in enumerate(S["KIND"])}; LIE = ("oak_fallen", "beech_fallen", "oak_limb"); table, feet = [], []
+for k, (tall, thick, wide, close) in ALL.items():
+    table.append((tall, thick, wide, close, kinds.ROOTED.index(k) if k in kinds.ROOTED else -1, kinds.IVY.index(k) if k in kinds.IVY else -1, .35 if any(a in k for a in kinds.LOW) else 1., .17 if k.startswith("alder") else 0., LIE.index(k) if k in LIE else -1))
+    if k in floor_:
+        feet.append(S["FEET"][floor_[k]])
+    else:
+        g = trimesh.load(TREES_AT + k + ".glb").geometry["wood_0"]; v, _ = trimesh.sample.sample_surface(g.submesh([np.where(g.triangles_center[:, 1] < .8)[0]], append=True), 30000, seed=4); v = v[v[:, 1] > -.03]; feet.append(np.unique(np.round(v[:, [0, 2]] / .1), axis=0) * .1)
+LIFE = {n: i for i, n in enumerate(THINGS)}; lies = []
+for k in LIE:
+    L = S["LIES"][k]; life = L.get("life", []); lies += [len(L["s"]), len(life), L["half"]] + np.stack([L["s"], L["low"], L["mid"]], 1).ravel().tolist()
+    for name, m_, o_, own in life:
+        lies += [LIFE[name], *np.asarray(m_).ravel(), *o_, *own]
+# the floor of each hollow, for the mist: every 16 m the lowest ground within 45 m, smoothed
+q = z.reshape(n // 4, 4, n // 4, 4).min((1, 3)); y, x = np.ogrid[-11:12, -11:12]; mist = nd.gaussian_filter(nd.minimum_filter(q, footprint=x * x + y * y <= 128), 5.6).reshape(n // 16, 4, n // 16, 4).mean((1, 3)) - LEVEL
+told_ = dict(kinds=NAMES, camp=(camp - M).tolist(), **{k: (np.array(places[k]) - M).tolist() for k in ("village", "bay", "hill", "north", "wood")}, houses=[dict(at=(np.array(v["at"]) - M).tolist(), turn=v["turn"], walls=v["walls"], name=v["name"]) for v in places["houses"]], road_wide=places["road_wide"],
+    road=np.round(road - [*M, LEVEL], 2).tolist(), bridges=[dict(a=int(a), b=int(b), level=round(float(l - LEVEL), 2), top=round(float(t - LEVEL), 2)) for a, b, l, t in RO["bridges"]])
 pack = zstandard.ZstdCompressor(level=19); parts = []
 
 
-def give(which, square, raw):
-    b = pack.compress(raw); parts.append((which, square, len(raw), b)); return len(b)
+def give(which, square, raw, b=None):
+    b = b or pack.compress(raw); parts.append((which, square, len(raw), b)); return len(b)
 
 
-head = [n, box[0], box[1], *(S and (2494, 4950, S["LEVEL"]) or (n / 2, n / 2, 0)), LOW, S["closed"] if S else 1.]
-sizes = dict(head=give(0, 0, struct.pack("<8d", *head)))
-sizes["ground"] = sum(give(1, k, told(a)) for k, a in enumerate(squares(np.round((h - LOW) * 100).clip(0, 65535).astype("u2"), 1)))
+sizes = dict(head=give(0, 0, struct.pack("<8d", n, box[0], box[1], *M, LEVEL, LOW, S["closed"])))
+sizes["kinds"] = give(14, 0, struct.pack("<i", len(table)) + np.array(table, "<f4").tobytes())
+raws = [told(a) for a in squares(np.round((h - LOW) * 100).clip(0, 65535).astype("u2"), 1)]
+with ThreadPoolExecutor(4) as pool:
+    sizes["ground"] = sum(give(1, k, a, b) for k, (a, b) in enumerate(zip(raws, pool.map(lambda a: zstandard.ZstdCompressor(level=19).compress(a), raws))))
 sizes["water"] = give(2, 0, told(w4))
-sizes["damp"] = give(3, 0, np.round(four(damp.astype("f4"))).astype("u1").tobytes())
+sizes["damp"] = give(3, 0, np.round(four(damp)).astype("u1").tobytes())
 sizes["bog"] = give(4, 0, np.round(four(bog) * 255).clip(0, 255).astype("u1").tobytes())
 sizes["bend"] = give(5, 0, np.round(bend * 1000).clip(-127, 127).astype("i1").tobytes())
 sizes["rush"] = give(6, 0, np.round(rush * 255).clip(0, 255).astype("u1").tobytes())
 sizes["run"] = give(7, 0, np.round(run * 127).clip(-127, 127).astype("i1").tobytes())
 sizes["watery"] = give(8, 0, watery.tobytes())
-sizes["trees"] = give(9, 0, trees_)
-sizes["ways"] = give(10, 0, np.concatenate(ways).astype("<f4").tobytes() if ways else b"")
-sizes["places"] = give(11, 0, np.array(places, "<f4").tobytes())
-if S:
-    sizes["feet"] = give(12, 0, struct.pack("<9i", *[len(S["FEET"][k]) for k in range(9)]) + np.concatenate([np.round(S["FEET"][k] * 100) for k in range(9)]).astype("<i2").tobytes())
-    sizes["stones"] = give(13, 0, np.array(S["stone_low"], "<f4").tobytes())
-with open(sys.argv[2], "wb") as f:                           # how many parts, for each: which, which square, bytes unpacked, bytes packed, from where. Then the parts
+sizes["trees"] = give(9, 0, trees)
+sizes["ways"] = give(10, 0, ways.tobytes())
+sizes["places"] = give(11, 0, np.array([camp], "<f4").tobytes())
+sizes["feet"] = give(12, 0, struct.pack("<%di" % len(feet), *map(len, feet)) + np.concatenate([np.round(v * 100) for v in feet]).astype("<i2").tobytes())
+sizes["stones"] = give(13, 0, np.array(S["stone_low"], "<f4").tobytes())
+sizes["lies"] = give(15, 0, np.array(lies, "<f4").tobytes())
+sizes["told"] = give(16, 0, json.dumps(told_, separators=(",", ":")).encode())
+sizes["mist"] = give(17, 0, mist.astype("<f4").tobytes())
+with open(sys.argv[7], "wb") as f:                           # how many parts, for each: which, which square, bytes unpacked, bytes packed, from where. Then the parts
     f.write(struct.pack("<i", len(parts))); at = 4 + 20 * len(parts)
     for a, b, c, d in parts:
         f.write(struct.pack("<5i", a, b, c, len(d), at)); at += len(d)

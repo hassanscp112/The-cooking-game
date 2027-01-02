@@ -15,7 +15,7 @@ void Maker::ground() {
 	shore.assign(A, 50.f); rush.assign(A, 0.f); bend.assign(A, 0.f);
 	if (wet) {                                                       // how far to the water's edge, + on dry ground
 		const int E = 12 * CM, Q = N + 2 * E; F h, w; land_ground(h, Q, Q, bx - 12 + C / 2, bz - 12 + C / 2, C); coarse(L.w, 4, w, 1, Q, bx - 12, bz - 12);
-		std::vector<u8> in((size_t)Q * Q), out_(in.size()); for (size_t k = 0; k < in.size(); k++) { in[k] = h[k] < w[k]; out_[k] = !in[k]; }
+		std::vector<u8> in((size_t)Q * Q), out_(in.size()); for (size_t k = 0; k < in.size(); k++) { in[k] = h[k] < w[k] - .3f; out_[k] = !in[k]; }      // whole centimetres can be equal, and then the last digit would decide, each time differently
 		F a, b; distances(in, Q, Q, a); distances(out_, Q, Q, b);
 		for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) { size_t q = (size_t)(i + E) * Q + j + E; shore[(size_t)i * N + j] = clampf((a[q] - b[q]) * C, -50, 50); }
 		coarse(L.rush, 2, rush, 1 / 255.f, N, bx, bz); coarse(L.bend, 2, bend, .001f, N, bx, bz);
@@ -62,7 +62,7 @@ void Maker::ways() {
 	int tn = L.tiles();
 	for (int i = std::max(0, bz / 32 - 1); i <= std::min(tn - 1, (bz + N / CM) / 32 + 1); i++) for (int j = std::max(0, bx / 32 - 1); j <= std::min(tn - 1, (bx + N / CM) / 32 + 1); j++) for (u32 k : L.way_at[(size_t)i * tn + j]) near_.push_back(k);
 	std::sort(near_.begin(), near_.end()); near_.erase(std::unique(near_.begin(), near_.end()), near_.end());
-	const float R = 2.6f;
+	const float R = 3.8f;
 	for (u32 q : near_) {
 		const Way &w = L.ways[q]; F &f = far_[w.kind]; if (f.empty()) f.assign((size_t)N * N, 50.f);
 		int j0 = std::max(0, (int)((std::min(w.x0, w.x1) - R - bx) * CM)), j1 = std::min(N - 1, (int)((std::max(w.x0, w.x1) + R - bx) * CM));
@@ -73,14 +73,16 @@ void Maker::ways() {
 			float d = x * x + z * z; float &o = f[(size_t)i * N + j]; if (d < o * o) { o = std::sqrt(d); any[w.kind] = true; }
 		}
 	}
-	walked = any[0] || any[1]; if (!walked) return;
-	F rut((size_t)N * N, 0.f);
-	if (any[0]) { F e = noised(.5, 9, .06f); EACH trod[k] = smooth(.50f, .18f, far_[0][k] + e[k]) * smooth(-.4f, .1f, shore[k]) * smooth(6, 9, camp[k]); }
-	if (any[1]) {
-		F e = noised(.7, 10, .05f), g = noised(1.1, 11, .12f);
-		EACH { rut[k] = smooth(.42f, .12f, std::fabs(far_[1][k] - .80f) + e[k]); trod[k] = std::max(trod[k], std::max(rut[k], .45f * smooth(1.75f, 1.2f, far_[1][k] + g[k]))); }
+	walked = any[0] || any[1]; driven = any[1]; const size_t A = (size_t)N * N; rut.assign(A, 0.f); carriage.assign(A, 0.f); crown.assign(A, 0.f); packed.assign(A, 0.f); if (!walked) return;
+	if (any[0]) { F e = noised(.5, 9, .06f); EACH { trod[k] = smooth(.50f, .18f, far_[0][k] + e[k]) * smooth(-.4f, .1f, shore[k]) * smooth(6, 9, camp[k]); H[k] -= trod[k] * (.045f + .07f * smooth(1.5f, .2f, shore[k])); } }
+	if (any[1]) {                                                    // the road: two ruts where wheels and hooves keep the earth bare, a crown between them, and no edge, only fewer and fewer leaves
+		F along = noised(3.1, 14), a(A, 0.f), b = noised(.7, 10, .06f), c = noised(.6, 15, .10f), d = noised(1.1, 11, .10f); add_noise(a, 1.9, 12, .24f); add_noise(a, .5, 13, .13f); lateral = far_[1];
+		EACH {
+			const float r = lateral[k]; if (r > 3.7f) continue;
+			const float g = carriage[k] = smooth(2.7f, .95f, r + a[k]) * smooth(-.4f, .1f, shore[k]), u = rut[k] = smooth(.44f, .10f, std::fabs(r - .80f - .07f * along[k]) + b[k]) * g, w = crown[k] = smooth(.55f, .15f, r + c[k]) * g, e = (r - 1.5f) / .30f;
+			packed[k] = clip01(g * (.62f + d[k]) + .30f * u - .12f * w); H[k] += .035f * w - .03f * g - u * (.065f + .03f * along[k]) + .030f * fexp(-e * e) * g;
+		}
 	}
-	EACH H[k] -= trod[k] * (.045f + .05f * rut[k] + .07f * smooth(1.5f, .2f, shore[k]));
 }
 
 void Maker::stamp(double x, double z, double r) {
@@ -97,23 +99,67 @@ void Maker::put(int kind, double yaw, double big, V3 up, double x, double y, dou
 	o.r.own[0] = (float)a; o.r.own[1] = (float)b; o.r.own[2] = (float)c; o.r.own[3] = (float)d; things.push_back(o);
 }
 
-static const float WIDE[9] = {7.4f, 8.2f, 8.2f, 8.6f, 3.9f, 0, 7.4f, 2.0f, 1.2f}, THICK_ROOF[9] = {1, 1, 1, .9f, .9f, 0, .8f, .6f, .25f};
-static double yaw_of(const Tree &t) { return Luck(t.luck, 1).u(0, 2 * PI); }
+static double yaw_of(const Tree &t) { return t.turn ? (t.turn - 1) / 254. * 2 * PI : Luck(t.luck, 1).u(0, 2 * PI); }
+
+/// something long lies with its middle here. It takes the slope as it is, and is sunk in a little
+Maker::Pose Maker::pose(const Tree &t) const {
+	const Kin &kin = L.kin[t.kind]; const Lie &e = L.lies[(int)kin.lies]; const double w = yaw_of(t), c = dcos(w), d = -dsin(w), s = t.big; const int n = (int)e.s.size(); std::vector<double> h(n); double su = 0, sh = 0, suu = 0, suh = 0;
+	for (int k = 0; k < n; k++) { const double u = e.s[k] * s; h[k] = land_at(t.x + c * u, t.z + d * u); su += u; sh += h[k]; suu += u * u; suh += u * h[k]; }
+	const double b = (n * suh - su * sh) / std::max(n * suu - su * su, 1e-9); double a = (sh - b * su) / n; std::vector<double> r(n); for (int k = 0; k < n; k++) r[k] = h[k] - a - b * e.s[k] * s;
+	std::sort(r.begin(), r.end()); a += .6 * r[(int)(.75 * (n - 1))] - (kin.lies > 1.5f ? .05 : .10) * s;
+	Pose p; p.x = unit({c, b, d}); p.y = unit(V3{0, 1, 0} - p.x * p.x.y); p.z = cross(p.x, p.y); p.at = {t.x, a, t.z}; p.big = s; return p;
+}
+
+/// how a standing tree stands: a little out of plumb, its foot sunk in where the ground falls away under it
+Maker::Stands Maker::stands(const Tree &t) const {
+	Stands o; o.yaw = yaw_of(t); Luck r(t.luck, 3); const double lean = t.thick > .3f ? .012 : r.u() < .8 ? .03 : .10, a = r.bell() * lean, b = r.bell() * lean; o.up = unit({a, 1, b});
+	const double x = (land_at(t.x + 1.5, t.z) - land_at(t.x - 1.5, t.z)) / 3, z = (land_at(t.x, t.z + 1.5) - land_at(t.x, t.z - 1.5)) / 3, steep = std::sqrt(x * x + z * z);
+	o.y = ground_at(t.x, t.z) - .04 + L.kin[t.kind].lift * smooth(.65f, .40f, sample(H, t.x, t.z) - sample(W, t.x, t.z)) - std::min(std::max(steep - .15, 0.) * std::min((double)t.thick, 1.6) * .9, .7);
+	return o;
+}
+
+static void hole(Maker &m, double x, double z, V3 d, double much, double al, double ac) {      // a pit or a heap: al long towards d, ac across
+	const double l = std::sqrt(d.x * d.x + d.z * d.z), dx = d.x / l, dz = d.z / l, r = 3 * std::max(al, ac); const int i0 = std::max(0, (int)((z - r - m.bz) * CM)), i1 = std::min(N - 1, (int)((z + r - m.bz) * CM)), j0 = std::max(0, (int)((x - r - m.bx) * CM)), j1 = std::min(N - 1, (int)((x + r - m.bx) * CM));
+	for (int i = i0; i <= i1; i++) for (int j = j0; j <= j1; j++) { const double p = m.cx(j) - x, q = m.cz(i) - z, u = (p * dx + q * dz) / al, v = (-p * dz + q * dx) / ac; m.H[(size_t)i * N + j] += (float)(much * dexp(-u * u - v * v)); }
+}
+
+void Maker::lying() {
+	for (const Tree &t : T) {
+		const int which = (int)L.kin[t.kind].lies; if (which < 0) continue;
+		const Lie &e = L.lies[which]; const Pose p = pose(t); const double s = p.big; const int n = (int)e.s.size(); const bool limb = which > 1;
+		if (which == 0) { const double x = p.at.x - p.x.x * 7.5 * s, z = p.at.z - p.x.z * 7.5 * s; hole(*this, x - p.x.x * 1.15 * s, z - p.x.z * 1.15 * s, p.x, -.58 * s, .85 * s, 1.5 * s); hole(*this, x + p.x.x * .75 * s, z + p.x.z * .75 * s, p.x, .16 * s, .7 * s, 1.7 * s); }
+		std::vector<V3> c(n); for (int k = 0; k < n; k++) c[k] = p.at + (p.x * e.s[k] + p.y * e.low[k] + p.z * e.mid[k]) * s;      // its underside: where a hollow is left under it, earth and leaves have gathered
+		const double l = std::sqrt(p.x.x * p.x.x + p.x.z * p.x.z), r = e.half * s + 1; const int i0 = std::max(0, (int)((p.at.z - r - bz) * CM)), i1 = std::min(N - 1, (int)((p.at.z + r - bz) * CM)), j0 = std::max(0, (int)((p.at.x - r - bx) * CM)), j1 = std::min(N - 1, (int)((p.at.x + r - bx) * CM));
+		for (int i = i0; i <= i1; i++) for (int j = j0; j <= j1; j++) {
+			const double a = cx(j) - p.at.x, b = cz(i) - p.at.z, u = (a * p.x.x + b * p.x.z) / l / s, v = (-a * p.x.z + b * p.x.x) / l; if (v > 1.4 || v < -1.4 || u < -e.half - .8 || u > e.half + .8) continue;
+			const int m = (int)((u + e.half) * 4 + .5); double least = 9; int at = 0; for (int k = std::max(m - 3, 0); k <= std::min(m + 3, n - 1); k++) { const double x = a + p.at.x - c[k].x, z = b + p.at.z - c[k].z, d = x * x + z * z; if (d < least) { least = d; at = k; } }
+			if (least > .5625 || e.low[at] >= .22f) continue;
+			float &h = H[(size_t)i * N + j]; h += clampf((float)(c[at].y + .05 * s) - h, 0, .24f) * smooth(.75f, .25f, (float)std::sqrt(least));
+		}
+		for (const V3 &q : c) stamp(q.x, q.z, limb ? .10 : .34 * s);
+		for (const Alive &a : e.life) {
+			const V3 o = p.at + (p.x * a.o[0] + p.y * a.o[1] + p.z * a.o[2]) * s; if (!mine(o.x, o.z)) continue;
+			Thing g; g.kind = a.kind; float *m = g.r.m; const double at[3] = {o.x - L.ox, o.y, o.z - L.oz}; for (int k = 0; k < 3; k++) { const double x = k == 0 ? p.x.x : k == 1 ? p.x.y : p.x.z, y = k == 0 ? p.y.x : k == 1 ? p.y.y : p.y.z, z = k == 0 ? p.z.x : k == 1 ? p.z.y : p.z.z; for (int q = 0; q < 3; q++) m[k * 4 + q] = (float)(x * a.m[q] + y * a.m[3 + q] + z * a.m[6 + q]); m[k * 4 + 3] = (float)at[k]; }
+			for (int k = 0; k < 4; k++) { g.r.c[k] = 1; g.r.own[k] = a.own[k]; } things.push_back(g);
+		}
+		if (!limb && mine(t.x, t.z)) put(LOG + which, yaw_of(t), s, p.y, t.x, p.at.y, t.z, 1);      // its coat of moss
+	}
+}
 
 void Maker::stand() {
 	const int G = 5, q = N / CM + 2 * G; F cover((size_t)q * q, 0.f); int gx = bx - G, gz = bz - G, tn = L.tiles();
 	full.assign((size_t)N * N, 0.f); foot.assign((size_t)N * N, 0.f);
 	for (int i = std::max(0, (gz - 22) / 32); i <= std::min(tn - 1, (gz + q + 22) / 32); i++) for (int j = std::max(0, (gx - 22) / 32); j <= std::min(tn - 1, (gx + q + 22) / 32); j++)
 		for (u32 a = L.tree_at[(size_t)i * tn + j]; a < L.tree_at[(size_t)i * tn + j + 1]; a++) {
-			const Tree &t = L.trees[a]; float w = WIDE[t.kind] * t.big; int e = (int)(w * 1.5f) + 1, ci = floori(t.z), cj = floori(t.x);
+			const Tree &t = L.trees[a]; const Kin &kin = L.kin[t.kind]; float w = kin.wide * t.big; int e = kin.lies >= 0 ? 12 : (int)(w * 1.5f) + 1, ci = floori(t.z), cj = floori(t.x);
 			if (ci + e < gz || cj + e < gx || ci - e >= gz + q || cj - e >= gx + q) continue;
 			T.push_back(t);
 			if (w <= 0) continue;
-			float s = 1 / ((.60f * w) * (.60f * w)), much = THICK_ROOF[t.kind]; F ex(2 * e + 1), ez(2 * e + 1);
+			float s = 1 / ((.60f * w) * (.60f * w)), much = kin.close; F ex(2 * e + 1), ez(2 * e + 1);
 			for (int k = -e; k <= e; k++) { float x = cj + k + .5f - t.x, z = ci + k + .5f - t.z; ex[k + e] = fexp(-x * x * s); ez[k + e] = fexp(-z * z * s) * much; }
 			for (int b = std::max(ci - e, gz); b <= std::min(ci + e, gz + q - 1); b++) { float v = ez[b - ci + e]; float *o = &cover[(size_t)(b - gz) * q - gx]; for (int c = std::max(cj - e, gx); c <= std::min(cj + e, gx + q - 1); c++) o[c] += v * ex[c - cj + e]; }
 		}
-	blur(cover, q, q, 1.2f);
+	lying(); blur(cover, q, q, 1.2f);
 	for (float &c : cover) c = clip01(.14f + 1.15f * fexp(-2.1f / L.closed * c));
 	sky.resize((size_t)N * N);
 	for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) {
@@ -121,12 +167,13 @@ void Maker::stand() {
 		sky[(size_t)i * N + j] = (p[0] * (1 - v) + p[1] * v) * (1 - u) + (p[q] * (1 - v) + p[q + 1] * v) * u;
 	}
 	for (const Tree &t : T) {
+		const Kin &kin = L.kin[t.kind]; if (kin.lies >= 0) continue;
 		if (inside(t.x, t.z, -3)) {                                  // its wood on the ground
 			double w = yaw_of(t), c = dcos(w) * t.big, d = dsin(w) * t.big;
 			for (const auto &p : L.feet[t.kind]) { int j = (int)std::floor((t.x + c * p.first + d * p.second - bx) * CM), i = (int)std::floor((t.z - d * p.first + c * p.second - bz) * CM); if (i >= 0 && j >= 0 && i < N && j < N) full[(size_t)i * N + j] = 1; }
-			if ((t.kind < 4 || t.kind == 6) && mine(t.x, t.z)) put(ROOTS + t.kind, w, t.big, {0, 1, 0}, t.x, ground_at(t.x, t.z) - .01, t.z, Luck(t.luck, 2).u(.85, 1.1));
+			if (kin.roots >= 0 && mine(t.x, t.z)) put(ROOTS + (int)kin.roots, w, t.big, unit({land_at(t.x - 1, t.z) - land_at(t.x + 1, t.z), 2.4, land_at(t.x, t.z - 1) - land_at(t.x, t.z + 1)}), t.x, ground_at(t.x, t.z) - .01, t.z, Luck(t.luck, 2).u(.85, 1.1));
 		}
-		float a = t.thick, r = a * 3.2f + .6f, y = t.z - a * .7f; if (!inside(t.x, y, -r)) continue;       // and the moss at its north foot
+		float a = t.thick * kin.cushion, r = a * 3.2f + .6f, y = t.z - a * .7f; if (!inside(t.x, y, -r)) continue;       // and the moss at its north foot
 		int i = (int)std::floor((y - bz) * CM), j = (int)std::floor((t.x - bx) * CM), k = (int)(r * CM);
 		for (int p = std::max(0, i - k); p <= std::min(N - 1, i + k); p++) for (int o = std::max(0, j - k); o <= std::min(N - 1, j + k); o++) { float x = cx(o) - t.x, z = cz(p) - y; float &f = foot[(size_t)p * N + o]; f = std::max(f, smooth(a * 3.2f + .5f, a, std::sqrt(x * x + z * z))); }
 	}
@@ -141,7 +188,7 @@ void Maker::stones() {
 	if (boggy) {
 		std::vector<u8> in((size_t)N * N), out_(in.size()); EACH { in[k] = H[k] < W[k]; out_[k] = !in[k]; }
 		F a, b; distances(in, N, N, a); distances(out_, N, N, b);
-		EACH if (bog[k] > .02f) { float s = std::max((a[k] - b[k]) * C, -4.5f); shore[k] = s + (std::max(shore[k], 4.5f) - s) * smooth(3, 4.5f, s); }      // no further than the margin can see
+		EACH if (bog[k] > .02f) { const float s = clampf((a[k] - b[k]) * C, -4.5f, 4.5f); shore[k] = s + (clampf(shore[k], 4.5f, 12) - s) * smooth(3, 4.5f, s); }      // no further than the margin can see
 	}
 	F h = H; blur(h, N, N, 3); steep(h, slope);
 	struct St { u64 order; double x, z, big; int f; u64 luck; }; std::vector<St> all;
@@ -151,9 +198,9 @@ void Maker::stones() {
 		for (int k = 0; k < n; k++) {
 			double x = (j + r.u()) * B, z = (i + r.u()) * B, p = r.u(), q = r.u(); u64 o = r.next(), l = r.next(); if (!inside(x, z, .2)) continue;
 			double s = sample(shore, x, z), big; bool ok;
-			if (!g) { big = B1[p < .5 ? 0 : p < .8 ? 1 : p < .95 ? 2 : 3]; ok = s > -6 && s < .25 && q < .05 + .8 * sample(rush, x, z); }
+			if (!g) { big = B1[p < .5 ? 0 : p < .8 ? 1 : p < .95 ? 2 : 3]; ok = s > -6 && s < .25 && q < .05 + .8 * sample(rush, x, z) && bog[cell(x, z)] < .02f; }
 			else { big = B2[p < .4 ? 0 : p < .72 ? 1 : p < .92 ? 2 : 3]; ok = s > .5 && q < .012 + .5 * smooth(.32f, .6f, sample(slope, x, z)); }
-			if (ok && trod[cell(x, z)] < .3f) all.push_back({(u64)g << 63 | o >> 1, x, z, big, (int)(l % 7), l});
+			if (ok && trod[cell(x, z)] < .3f && (!driven || lateral[cell(x, z)] > 2.4f + big * .5f)) all.push_back({(u64)g << 63 | o >> 1, x, z, big, (int)(l % 7), l});
 		}
 	}
 	std::sort(all.begin(), all.end(), [](const St &a, const St &b) { return a.order < b.order; });      // the lot decides who was first, not the corner one comes from
@@ -174,25 +221,27 @@ void Maker::piles() {
 	beside = full; blur(beside, N, N, .16f * CM); F near3 = full; blur(near3, N, N, .3f * CM); F o1 = full, o2 = full; blur(o1, N, N, .10f * CM); blur(o2, N, N, .38f * CM);
 	F n50 = noised(2.5, 50, .06f), pat(A, 0.f); add_noise(pat, 1.7, 20, .6f * .17f); add_noise(pat, .6, 21, .4f * .17f);
 	F n23 = noised(1.6, 23, .12f), n22 = noised(.4, 22, .10f), hump(A, 0.f); add_noise(hump, 1.2, 30, .5f * .8f); add_noise(hump, .35, 31, .25f * .8f); add_noise(hump, 9, 32, .25f);
-	F n33 = noised(1.1, 33), n35 = noised(1.4, 35, .18f), n34; if (wet) n34 = noised(.8, 34, .25f);
+	F n33 = noised(1.1, 33), n35 = noised(1.4, 35, .18f), n17, n34; if (driven) n17 = noised(.8, 17); if (wet) n34 = noised(.8, 34, .25f);
 	dryleaf.resize(A); wetleaf.resize(A); moss.resize(A); bare.resize(A); bar.assign(A, 0.f); gravel.assign(A, 0.f); occ.resize(A);
 	EACH {
-		const float s = shore[k], b = bog[k]; const bool nob = b < .02f;
+		const float s = shore[k], b = bog[k], ca = walked ? carriage[k] : 0, ru = walked ? rut[k] : 0, cr = walked ? crown[k] : 0; const bool nob = b < .02f;
 		float d = damp[k] + .35f * b; if (s < 20) d += .35f * fexp(-std::max(s, 0.f) / 2.2f); d = damp[k] = clip01(d);
 		const float h = clampf((hollow[k] - H[k]) / .07f, -1, 2), be = beside[k] = clip01(beside[k] * 2.2f - full[k]), t = trod[k];
 		float open = std::max(sky[k], .30f); if (nob && s < 14) { float e = std::max(s + 3.2f, 0.f) / 4.5f; open = std::max(open, .30f + .55f * fexp(-e * e)); }
 		const float y = sky[k] = clip01(open + n50[k]);
-		float l = .74f + .34f * h + .5f * be + pat[k] - .55f * smooth(.55f, 1.1f, slope[k]) - .62f * t - .52f * smooth(.62f, .95f, y + n23[k]) * smooth(7, 13, camp[k]) + .12f * smooth(.35f, .2f, y);
+		float l = .74f + .34f * h + .5f * be + pat[k] - .55f * smooth(.55f, 1.1f, slope[k]) - .62f * t - .20f * ca - .34f * ru + .10f * cr + (ca > 0 ? .20f * ca * n17[k] : 0) - .36f * smooth(.62f, .95f, y + n23[k]) * smooth(7, 13, camp[k]) + .12f * smooth(.35f, .2f, y);
 		l *= smooth(.02f, .45f, s + n22[k]);
-		float m = smooth(.55f, 1.15f, -h * .55f * .8f + hump[k] + .95f * foot[k] + .55f * clip01(near3[k] * 1.5f) + .9f * (d - .6f) + .30f * smooth(1.6f, .3f, s));
-		m *= smooth(.02f, .2f, s) * (1 - t) * (1 - .8f * smooth(.5f, 1.2f, h)) * (1 - .6f * smooth(.6f, .95f, y));
-		bare[k] = clip01(.9f * t + smooth(.45f, .9f, slope[k]) * smooth(0, .1f, s) + .25f * smooth(.9f, 1.6f, n33[k]) + .9f * b * smooth(.10f, -.02f, H[k] - W[k]));
+		const float crook = clip01(near3[k] * 1.8f) * smooth(.12f, .65f, foot[k]) * (1 - clip01(full[k]));      // between two roots, on the damp side
+		float m = smooth(.55f, 1.15f, -h * .55f * .8f + hump[k] + .95f * foot[k] + .55f * clip01(near3[k] * 1.5f) + .35f * crook + .9f * (d - .6f) + .30f * smooth(1.6f, .3f, s));
+		m *= smooth(.02f, .2f, s) * (1 - t) * (1 - .93f * ca) * (1 - .8f * smooth(.5f, 1.2f, h)) * (1 - .6f * smooth(.6f, .95f, y));
+		bare[k] = clip01(.5f * t + smooth(.45f, .9f, slope[k]) * smooth(0, .1f, s) + .25f * smooth(.9f, 1.6f, n33[k]) + .9f * b * smooth(.10f, -.02f, H[k] - W[k]));
 		if (wet && nob) { bar[k] = std::fabs(s) < 9 ? smooth(.010f, .045f, bend[k]) * smooth(1.5f, .2f, s + n34[k]) : 0; gravel[k] = clip01(smooth(.14f, -.05f, s) + bar[k]); }
 		const float old = smooth(.5f, .95f, d + n35[k] + .22f * h);
 		l = clampf(l, 0, 1.3f) * (1 - .9f * gravel[k]) * (1 - .55f * m);
 		dryleaf[k] = clip01(l * (1 - old)); wetleaf[k] = clip01(l * old); moss[k] = clip01(m); hollow[k] = h;
-		H[k] += (.035f * be + .018f * m) * dry[k];
-		occ[k] = clampf(1 - .75f * o1[k] - .55f * o2[k] - .10f * std::max(h, 0.f), .25f, 1);
+		if (walked) gravel[k] = std::max(gravel[k], packed[k] = std::max(packed[k], .55f * t));      // gravel by the water, a road's packed earth up in the wood
+		H[k] += (.035f * be + .018f * m + .10f * crook * m * (1 + .45f * hump[k])) * dry[k];
+		occ[k] = clampf(1 - .75f * o1[k] - .55f * o2[k] - .10f * std::max(h, 0.f), .38f, 1);
 	}
 }
 
@@ -204,23 +253,26 @@ void Maker::grow() {
 	for (int i = 1; i < N - 1; i++) for (int j = 1; j < N - 1; j++) if (full[(size_t)i * N + j] > .5f) for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) busy[(size_t)(i + a) * N + j + b] = 1;
 	F f(A, 0.f), so(A, 0.f), gr(A, 0.f), yo(A, 0.f);
 	add_noise(f, 3.2, 60, 1); add_noise(f, 17, 64, .6f); add_noise(so, 1.5, 61, .35f); add_noise(so, 14, 65, .3f); add_noise(gr, 1.3, 62, .18f); add_noise(gr, 6, 66, .10f); add_noise(yo, 4, 63, 1);
-	F se(A, 0.f), to(A);
+	F se(A, 0.f), to(A), ro; if (driven) { ro = noised(1.3, 16); }
+	{ std::vector<u8> in(A); EACH in[k] = full[k] > .5f; distances(in, N, N, off); EACH off[k] *= C; }      // how far to the next wood or stone: nobody's leaves grow through a trunk
 	EACH {
-		const float s = shore[k], t = trod[k], y = sky[k], c = camp[k], nb = 1 - bar[k]; auto free = [&](float e) { return 1 - clip01(t * e); };
+		const float s = shore[k], t = walked ? std::max(trod[k], std::max(rut[k], .8f * carriage[k])) : 0, y = sky[k], c = camp[k], nb = 1 - bar[k]; auto free = [&](float e) { return 1 - clip01(t * e); };
 		const float at_camp = smooth(9, 15, c);
 		f[k] = clip01(smooth(.35f, 1.1f, f[k] + 2.2f * (damp[k] - .58f) + .5f * (y - .4f)) * free(1.5f) * smooth(.25f, .7f, s) * nb * at_camp);
 		so[k] = clip01(smooth(0, .8f, 1.1f * moss[k] + .6f * foot[k] + so[k] + .5f * (damp[k] - .5f) - .35f * y) * free(2) * smooth(.15f, .5f, s) * nb);
 		gr[k] = clip01(smooth(.60f, .95f, y + gr[k]) * smooth(.08f, .3f, s) * free(1.5f) * (1 - .8f * bar[k]) * (.55f + .45f * at_camp)) * (.35f + .65f * smooth(.72f, 1, y));
 		yo[k] = clip01(smooth(.3f, 1.2f, yo[k] + 1.1f * y) * smooth(.5f, 1, s) * free(2) * smooth(11, 17, c));
 		if (s < 2) se[k] = clip01(smooth(1.3f, .3f, s) * smooth(.10f, .2f, s) * (1 - bar[k] * .6f) + 1.2f * bog[k] * smooth(-.04f, .05f, H[k] - W[k]) * smooth(.30f, .10f, H[k] - W[k]));
+		if (driven) ro[k] = carriage[k] * (1 - rut[k]) * (.25f + .75f * smooth(.35f, .8f, y)) * smooth(-.3f, .7f, ro[k] + .5f * crown[k]);
 		to[k] = clip01(2.5f * beside[k] + .5f * foot[k]) * free(1) * smooth(.3f, .6f, s);
 	}
-	static const Sown ALL[6] = {
+	static const Sown ALL[7] = {
 		{FERN, 4, .42f, .22f, .7f, 1.4f, .35f, 4, .55f, 0, .85f, 1.12f}, {SAPLING, 7, .11f, .12f, .6f, 1.5f, 0, 4, .6f, 0, .85f, 1.12f}, {SEDGE, 3, 1.6f, .12f, .8f, 1.25f, .3f, 4, .22f, 0, .85f, 1.12f},
-		{SORREL, 4, .95f, .07f, .8f, 1.25f, .9f, 11, .26f, .004f, .85f, 1.12f}, {GRASS, 4, 5.5f, .05f, .75f, 1.5f, .5f, 9, .25f, 0, .85f, 1.12f}, {TOAD, 3, .05f, .07f, .7f, 1.1f, 0, 3, .22f, 0, .85f, 1.12f}};
-	const F *MUCH[6] = {&f, &yo, &se, &so, &gr, &to};
+		{SORREL, 4, .95f, .07f, .8f, 1.25f, .9f, 11, .26f, .004f, .85f, 1.12f}, {GRASS, 4, 5.5f, .05f, .75f, 1.5f, .5f, 9, .25f, 0, .85f, 1.12f}, {TOAD, 3, .05f, .07f, .7f, 1.1f, 0, 3, .22f, 0, .85f, 1.12f}, {GRASS, 4, 9.f, .04f, .38f, .8f, .5f, 6, .16f, 0, .85f, 1.12f}};
+	static const float REACH[6] = {.48f, 0, .20f, .05f, .07f, .02f}, LITTLE[7] = {.14f, .20f, .12f, .24f, .18f, .45f, .60f};
+	const F *MUCH[7] = {&f, &yo, &se, &so, &gr, &to, &ro};
 	const int B = 4;
-	for (int q = 0; q < 6; q++) {
+	for (int q = 0; q < (driven ? 7 : 6); q++) {
 		const Sown &o = ALL[q]; const F &much = *MUCH[q]; const int w = std::max(1, (int)(o.space / C + .5f)) - 1; const bool keeps = o.space >= .1f; const double rim = 1.6;
 		for (int i = floori((z0 - rim) / B); i * B < z0 + 32 + rim; i++) for (int j = floori((x0 - rim) / B); j * B < x0 + 32 + rim; j++) {
 			Luck r(600 + q, i, j); const int n = r.poisson(o.per * B * B);
@@ -232,7 +284,7 @@ void Maker::grow() {
 					double x = px, z = pz; if (c) { x += own.bell() * o.wide; z += own.bell() * o.wide; }
 					const int kind = o.kind + own.n(o.kinds); const double yaw = own.u(0, 2 * PI), big = own.u(o.lo, o.hi), tint = own.u(o.tint0, o.tint1), no = own.u();
 					if (!inside(x, z, .4)) continue;
-					const int p = cell(x, z); if (shore[p] < .04f) continue;
+					const int p = cell(x, z); if (shore[p] < .04f || off[p] < big * (q == 1 ? LITTLE[kind - SAPLING] : q == 6 ? .04f : REACH[q])) continue;
 					bool there = false; for (int a = -w; a <= w; a++) for (int b = -w; b <= w; b++) there |= busy[p + a * N + b] != 0;
 					if (there) continue;
 					if (keeps) for (int a = -w; a <= w; a++) for (int b = -w; b <= w; b++) busy[p + a * N + b] = 1;
@@ -245,8 +297,23 @@ void Maker::grow() {
 	}
 }
 
+void Maker::road_stones() {                                          // small ones pressed into the road, larger ones pushed to its sides by wheels
+	if (!driven) return;
+	const int B = 2;
+	for (int i = z0 / B; i < (z0 + 32) / B; i++) for (int j = x0 / B; j < (x0 + 32) / B; j++) {
+		if (lateral[cell(j * B + 1, i * B + 1)] > 3.6f) continue;
+		Luck r(640, i, j); const int n = r.poisson(17. * B * B);
+		for (int k = 0; k < n; k++) {
+			const double x = (j + r.u()) * B, z = (i + r.u()) * B, luck = r.u(), two = r.u(); Luck own(r.next()); const float s = sample(lateral, x, z); if (s > 2.15f) continue;
+			const double f = .435 * dexp(-.5 * s * s / .3025) + (s > 1 ? .18 * smooth(1, 1.15f, s) : 0); if (luck > f / .45 || two > .28 + .5 * smooth(-.2f, .9f, (float)dsin((x - L.ox) * .9 + 2 * dsin((z - L.oz) * .37)))) continue;
+			if (sample(shore, x, z) < .1f || (sample(rut, x, z) > .75f && own.u() < .6)) continue;
+			const double big = std::min(std::max(dexp((s < 1 ? -3.05 : -2.7) + .42 * own.bell()), .022), .17); const int kind = PEBBLE + own.n(4); const double yaw = own.u(0, 2 * PI); put(kind, yaw, big, {0, 1, 0}, x, ground_at(x, z) - big * .12, z, own.u(.8, 1.2));
+		}
+	}
+}
+
 void Maker::brook_bits() {
-	if (!wet) return;
+	if (!wet && !boggy) return;
 	const int B = 2;
 	for (int i = z0 / B; i < (z0 + 32) / B; i++) for (int j = x0 / B; j < (x0 + 32) / B; j++) {
 		float least = 50; for (int a = 0; a <= 4; a++) for (int b = 0; b <= 4; b++) least = std::min(least, std::fabs(shore[std::min(N * N - 1, cell(j * B + a * .5, i * B + b * .5))]));
@@ -258,7 +325,7 @@ void Maker::brook_bits() {
 			const double X = x - 2494, Z = z - 4950, b = .5 + .5 * dsin(Z * 1.7 + 2.2 * dsin(Z * .61 + X)), q = sample(rush, x, z), y0 = ground_at(x, z), still = 1 - q;
 			if (d < -.9f) {
 				if (luck > .55 * still * still * still * smooth(.25f, .95f, (float)(dsin(X * 1.1 + 2.0 * dsin(Z * .53)) * dsin(Z * .93 + 1.7 * dsin(X * .47))))) continue;
-			} else if (luck < .45 * b + .35 * q + .30 * sample(bar, x, z)) {
+			} else if (bog[cell(x, z)] < .05f && luck < .45 * b + .35 * q + .30 * sample(bar, x, z)) {
 				const double big = std::min(std::max(dexp(-2.45 + .45 * own.bell()), .035), .24); const int kind = PEBBLE + own.n(4); const double yaw = own.u(0, 2 * PI);
 				put(kind, yaw, big, {0, 1, 0}, x, y0 + big * .10, z, own.u(.75, 1.2)); continue;
 			}
@@ -278,7 +345,7 @@ void Maker::twigs() {
 		for (int e = 0; e < n; e++) {
 			const double x = (j + r.u()) * B, z = (i + r.u()) * B, p = r.u(), luck = r.u(), yaw = 0.6435011087932844 + r.bell() * .38; if (!inside(x, z, .8)) continue;
 			const int k = p < .45 ? 0 : p < .80 ? 1 : 2; const double l = LONG[k];
-			if (sample(shore, x, z) < .2f || sample(trod, x, z) > .5f || (sample(sky, x, z) > .8f && luck < .6)) continue;
+			if (sample(shore, x, z) < .2f || (walked && std::max(sample(trod, x, z), std::max(sample(rut, x, z), .8f * sample(carriage, x, z))) > .5f) || (sample(sky, x, z) > .8f && luck < .6)) continue;
 			const double c = dcos(yaw) * l, s = dsin(yaw) * l; int at[9]; bool there = false; double mean = 0, first = 0, last = 0;
 			for (int a = 0; a < 9; a++) { const double t = a / 8. - .5; const double px = x + t * c, pz = z - t * s; at[a] = cell(px, pz); there |= busy[at[a]] != 0; const double y = ground_at(px, pz); mean += y / 9; if (!a) first = y; if (a == 8) last = y; }
 			if (there) continue;
@@ -317,7 +384,7 @@ void Maker::near_out(Out &o) {
 	// the crowds: each kind by quarters of the piece, in those sorted by small squares, so that the full shapes need only be drawn from those close by
 	struct Key { int kind, quarter, sub, i; }; std::vector<Key> keys; keys.reserve(things.size()); const float ex = (float)(x0 - L.ox), ez = (float)(z0 - L.oz);
 	for (size_t i = 0; i < things.size(); i++) {
-		const Thing &t = things[i]; const float x = t.r.m[3] - ex, z = t.r.m[11] - ez; const int fine = (t.kind >= SORREL && t.kind < TOAD) || (t.kind >= LEAF && t.kind < PEBBLE) ? 4 : 8;
+		const Thing &t = things[i]; const float x = t.r.m[3] - ex, z = t.r.m[11] - ez; const int fine = (t.kind >= SORREL && t.kind < TOAD) || (t.kind >= LEAF && t.kind < PEBBLE) ? 4 : t.kind >= IVY && t.kind < SHELF ? 16 : 8;
 		const int qa = std::min(std::max((int)(z / 16), 0), 1), qb = std::min(std::max((int)(x / 16), 0), 1), a = std::min(std::max((int)(z / fine), 0), 32 / fine - 1), b = std::min(std::max((int)(x / fine), 0), 32 / fine - 1);
 		keys.push_back({t.kind, qa * 2 + qb, a * 16 + b, (int)i});
 	}
@@ -334,7 +401,7 @@ void Maker::near_out(Out &o) {
 		const Row &r = things[q.i].r; rows.push_back(r); c.many++; subs.back().many++; grows(c.box, r.m); grows(subs.back().box, r.m);
 	}
 	for (size_t k = 0, e = crowds.size(); k < e; k++) {                  // stones and roots carry moss: each of them so many times, one coat over the other
-		const Crowd c = crowds[k]; if (c.kind < STONE || c.kind >= SHELF) continue;
+		const Crowd c = crowds[k]; if (c.kind < STONE || c.kind >= IVY) continue;
 		for (int coats = 5; coats > 2; coats -= 2) for (int s = 0; s < c.subs; s++) {
 			const Sub u = subs[c.sub + s]; Crowd d; d.kind = c.kind; d.coats = coats; d.first = (i32)rows.size(); d.many = u.many * coats; d.sub = 0; d.subs = 0; memcpy(d.box, u.box, 24);
 			for (int i = 0; i < u.many; i++) for (int q = 0; q < coats; q++) { Row r = rows[c.first + u.first + i]; rows.push_back(r); }
@@ -347,13 +414,13 @@ void Maker::near_out(Out &o) {
 void Maker::trees_out(Out &o) {
 	struct Head { i32 kind, sx, sz, first, many; }; std::vector<Head> heads; std::vector<Row> rows; std::vector<float> stems;
 	std::vector<const Tree *> mine_; for (const Tree &t : T) if (mine(t.x, t.z)) mine_.push_back(&t);
-	auto key = [&](const Tree *t) { return ((int)((t->z - z0) / 16) * 2 + (int)((t->x - x0) / 16)) * 16 + t->kind; };
+	auto key = [&](const Tree *t) { return ((int)((t->z - z0) / 16) * 2 + (int)((t->x - x0) / 16)) * 256 + t->kind; };
 	std::stable_sort(mine_.begin(), mine_.end(), [&](const Tree *a, const Tree *b) { return key(a) < key(b); });
 	size_t keep = things.size(); int was = -1;
 	for (const Tree *t : mine_) {
-		const double w = yaw_of(*t); Luck r(t->luck, 3); double lean = t->thick > .3f ? .012 : r.u() < .8 ? .03 : .10; double a = r.bell() * lean, b = r.bell() * lean, x = t->x - L.ox, z = t->z - L.oz;
-		auto one = [](double v) { return v - std::floor(v); };
-		put(0, w, t->big, unit({a, 1, b}), t->x, ground_at(t->x, t->z) - .04, t->z, one(x * 7.13 + z * 3.7), one(x * 3.31 - z * 5.9), t->kind / 255., w / (2 * PI));
+		const double x = t->x - L.ox, z = t->z - L.oz; auto one = [](double v) { return v - std::floor(v); }; const double a = one(x * 7.13 + z * 3.7), b = one(x * 3.31 - z * 5.9), no = t->kind / 255.;
+		if (L.kin[t->kind].lies >= 0) { const Pose p = pose(*t); put(0, yaw_of(*t), t->big, p.y, t->x, p.at.y, t->z, a, b, no, 0); }
+		else { const Stands s = stands(*t); put(0, s.yaw, t->big, s.up, t->x, s.y, t->z, a, b, no, one(s.yaw / (2 * PI))); }
 		int k = key(t); if (k != was) { Head h{t->kind, (i32)((t->x - x0) / 16), (i32)((t->z - z0) / 16), (i32)rows.size(), 0}; heads.push_back(h); was = k; }
 		rows.push_back(things.back().r); heads.back().many++; stems.push_back((float)x); stems.push_back((float)z); stems.push_back(t->thick);
 	}
@@ -369,7 +436,7 @@ void Maker::far_out(Out &o) {                                        // the piec
 	F rx, rz; if (wet) { coarse(L.run, 2, rx, 1 / 127.f, N, bx, bz, 2, 0); coarse(L.run, 2, rz, 1 / 127.f, N, bx, bz, 2, 1); }
 	for (int i = 0; i < b; i++) for (int j = 0; j < b; j++) {
 		size_t q = ((size_t)i * b + j) * 4; lay[q] = byte(four(dryleaf, i, j)); lay[q + 1] = byte(four(wetleaf, i, j)); lay[q + 2] = byte(four(moss, i, j)); lay[q + 3] = byte(four(gravel, i, j));
-		spot[q] = byte(four(sky, i, j)); spot[q + 1] = byte(four(occ, i, j)); spot[q + 2] = byte(four(bare, i, j)); spot[q + 3] = byte(four(rush, i, j));
+		spot[q] = byte(four(sky, i, j)); spot[q + 1] = byte(four(occ, i, j)); spot[q + 2] = byte(walked ? std::max(four(bare, i, j), four(packed, i, j)) : four(bare, i, j)); spot[q + 3] = byte(four(rush, i, j));
 		size_t k = (size_t)(M - 2 + i * 4) * N + M - 2 + j * 4; run[q / 2] = (u8)((wet ? rx[k] * .5f + .5f : .5f) * 255); run[q / 2 + 1] = (u8)((wet ? rz[k] * .5f + .5f : .5f) * 255);
 	}
 	const float info[4] = {lo, hi, over, 0}; o.give(O_INFO, info, 16); o.give(O_HIGH, high); o.give(O_LAYERS, lay); o.give(O_SPOT, spot); o.give(O_RUN, run);
@@ -378,7 +445,10 @@ void Maker::far_out(Out &o) {                                        // the piec
 std::vector<u8> Maker::make(int what) {
 	ground(); ways(); stand(); stones(); piles();
 	Out o;
-	if (what & NEAR_) { grow(); brook_bits(); twigs(); near_out(o); }
+	if (what & NEAR_) {
+		for (const Tree &t : T) { const int v = (int)L.kin[t.kind].ivy; if (v < 0 || !mine(t.x, t.z)) continue; Luck r(t.luck, 5); if (r.u() > .4) continue; const Stands s = stands(t); const double a = r.u(.9, 1.1), b = r.u(); put(IVY + v, s.yaw, t.big, s.up, t.x, s.y, t.z, a, b); }
+		grow(); road_stones(); brook_bits(); twigs(); near_out(o);
+	}
 	if (what & FAR_OFF) { trees_out(o); far_out(o); }
 	std::vector<u8> all; i32 n = (i32)(o.dir.size() / 3), head = 4 + n * 12; all.resize(head + o.b.size()); memcpy(&all[0], &n, 4);
 	for (i32 k = 0; k < n; k++) o.dir[k * 3 + 1] += head;
