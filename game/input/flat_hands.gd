@@ -3003,8 +3003,8 @@ static func _outline(it: Item) -> Array:
 			c.radius = it.round_part()
 			c.height = float(s.wall[-1][1]) - float(s.get("base", 0.0))
 			out.append([c, Transform3D(Basis(), Vector3(0, float(s.get("base", 0.0)) + c.height * 0.5, 0))])
-	for c in it.get_children():
-		if c is CollisionShape3D and not (c.shape is ConvexPolygonShape3D and it.card.solid[0].has("wall")):
+	for c: CollisionShape3D in it.bedding():
+		if not (c.shape is ConvexPolygonShape3D and it.card.solid[0].has("wall")):
 			out.append([c.shape, c.transform])
 	return out
 
