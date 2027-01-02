@@ -6,8 +6,10 @@ const FREE := {                                              # table -> what mus
 	"bowls for travelers, and their coins": ["", Vector2(0.165, 0.240), Vector2(0.95, 0.120)],
 	"a tray on the counter": ["", Vector2(-0.80, -0.48), Vector2(0.255, 0.195)],
 	"a tray on the cutting table": ["cutting", Vector2(0.30, 0.16), Vector2(0.25, 0.19)],
+	"a burger that is being built, and its lid": ["stoves", Vector2(0.905, -0.225), Vector2(0.130, 0.115)],      # in front of the mince, at the left hand of whoever stands at the iron
 }
 const REACH := 0.56                                          # so far an arm gets over a table with a light lean (the VR hands measured it)
+const FARTHER := {cheese_block = 0.58}                       # the cut cheese behind the burgers' iron: any nearer, and the iron's rim hides the front of its board
 
 
 func tests() -> Array[Callable]:
@@ -77,9 +79,9 @@ func _reach() -> void:
 			if t.gap(p) > 0.03 and not a.name in ["ladle", "pan_turner", "frypan", "trug"]:
 				out.append([a.name, t.spot, t.gap(p)])
 		least[a.who] = minf(least.get(a.who, INF), near)
-		if near > REACH and near == least[a.who] and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray", "trug", "cheese_block"]:      # a tray hangs over the edge by its handles, of the cheese one takes the front slice, the baskets hang outside at the end
+		if near > FARTHER.get(a.name, REACH) and near == least[a.who] and not str(a.name).begins_with("Evening") and not a.name in ["carrot", "meat", "carry_tray", "trug"]:      # a tray hangs over the edge by its handles, the baskets hang outside at the end
 			far.append([a.name, t.spot, near, a.who])
-	far = far.filter(func(l: Array) -> bool: return least[l[3]] > REACH)
+	far = far.filter(func(l: Array) -> bool: return least[l[3]] > FARTHER.get(l[0], REACH))
 	check("an arm gets to everything", far.is_empty(), far)
 	check("nothing stands out over an edge", out.is_empty(), out)
 
