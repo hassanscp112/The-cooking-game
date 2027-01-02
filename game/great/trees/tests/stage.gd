@@ -2,8 +2,9 @@ extends Node
 ## One tree of the great world on a round of forest floor, in the game's own small picture.
 ##   godot res://great/trees/tests/stage.tscn -- OUT_DIR "hour day; tree new; cam X Y Z TX TY TZ FOV; shot NAME; ..."
 ## hour: day (a clear morning in September, 10:30), evening (17:20), dull. tree: a name of Grove.KINDS, old (today's beech of the test map), both (the old one 24 m to the east).
-## wood MANY APART REACH [mixed]: a wood round the first tree. mixed: with old, young, dead ones and saplings
-## row APART NAMES..., steps FINE PLAIN FAR, bent 1 (the round world), bake (the far pictures), ride DX DZ SECONDS NAME [still]
+## wood MANY APART REACH [mixed] [oak] [all]: a wood round the first tree. mixed: with old, young, dead ones and saplings. oak: every third an oak. all: with bushes, stumps and fallen trunks too
+## first NAME FREE: what stands in the middle of the next wood, and how many metres round it stay free. with NAME X Z DEGREES [HEIGHT]: one more in the next wood, at a place of its own (its neighbours keep away 2 m)
+## row APART NAMES..., steps FINE PLAIN FAR, bent 1 (the round world), bake [NAMES] (the far pictures, all or only these), ride DX DZ SECONDS NAME [still]
 ## film SECONDS NAME (still camera, wind), wind STRENGTH, autumn MUCH, full MUCH, plain (big and smooth, to look for faults), cost
 const DIR := "res://assets/great/trees/"
 const HOURS := {
@@ -124,6 +125,8 @@ func _tree(name_: String, file: String, wood: Array, leaves: Array, m1: ShaderMa
 
 
 var hour := "day"
+var first := ["", 0.0]
+var extra := []
 
 
 func _hour(w: String) -> void:
@@ -161,12 +164,21 @@ func _grove(list: Array, steps := []) -> void:
 
 
 ## the far pictures: PICTURED from four sides, and from 0, 25 and 50 degrees up
-func _bake() -> void:
-	const DOTS := 256
-	var cells := Vector2i(12, 9)
+## only: no more than these, the others stay as they are on the sheet
+func _bake(only: PackedStringArray) -> void:
+	const DOTS := 128                                        # one is 25 cm of a grown tree; where pictures begin, a dot of the screen is 35 cm
+	var cells := Vector2i(16, 18)
 	var forms := []
 	var size := Vector2i(cells.x, cells.y) * DOTS
 	var sheets := [Image.create(size.x, size.y, false, Image.FORMAT_RGBA8), Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)]
+	if only.size():
+		forms = JSON.parse_string(FileAccess.get_file_as_string(DIR + "pictures.json"))
+		for way in 2:
+			var old := Image.load_from_file(ProjectSettings.globalize_path(DIR + ["pictures.png", "pictures_way.png"][way]))
+			old.convert(Image.FORMAT_RGBA8)
+			assert(old.get_size() == size)
+			sheets[way] = old
+	forms.resize(Grove.PICTURED.size())
 	var sv := SubViewport.new()
 	sv.size = Vector2i(DOTS, DOTS) * 2
 	sv.transparent_bg = true
@@ -178,6 +190,8 @@ func _bake() -> void:
 	eye.far = 300.0
 	sv.add_child(eye)
 	for k in Grove.PICTURED.size():
+		if only.size() and not Grove.PICTURED[k] in only:
+			continue
 		var all: Node = (load(DIR + Grove.PICTURED[k] + ".glb") as PackedScene).instantiate()
 		var n := Node3D.new()
 		sv.add_child(n)
@@ -203,7 +217,7 @@ func _bake() -> void:
 			wide = maxf(wide, maxf(maxf(absf(b.position.x), b.end.x), maxf(absf(b.position.z), b.end.z)) * 2.0)
 		all.free()
 		var form := [maxf(high * 1.03, wide * 1.15), high * 0.5]
-		forms.append(form)
+		forms[k] = form
 		eye.size = form[0]
 		for side in 4:
 			for row in 3:
@@ -259,26 +273,40 @@ func _act(w: PackedStringArray) -> void:
 			var at: Array[Vector2] = [Vector2.ZERO]
 			var mixed := w.size() > 4
 			var oaks := "oak" in w
-			var list := [[Transform3D(), "oak_0" if oaks else "beech_0"]]
+			var all := "all" in w
+			var list := [[Transform3D(), first[0] if first[0] else "oak_0" if oaks else "beech_0"]]
+			for e: Array in extra:
+				list.append(e)
+				var along: Vector3 = e[0].basis.x * (7.0 if "fallen" in e[1] else 1.5)
+				for s: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+					at.append(Vector2(e[0].origin.x + along.x * s, e[0].origin.z + along.z * s))
 			var apart := float(w[2]) if w.size() > 2 else 9.0
 			var wide := float(w[3]) if w.size() > 3 else 95.0
 			for i in 6000:
 				var q := Vector2(rng.randf_range(-wide, wide), rng.randf_range(-wide, wide))
 				var ok := absf(q.x * 0.87 - q.y * 0.49) > (3.0 if q.y > 0.0 and q.x > 0.0 else 0.0)
-				for o in at:
-					ok = ok and o.distance_to(q) > apart
-				if ok and at.size() < int(w[1]):
+				for i_ in at.size():
+					ok = ok and at[i_].distance_to(q) > (maxf(apart, first[1]) if i_ == 0 else 2.6 if i_ <= extra.size() * 5 else apart)
+				if ok and at.size() < int(w[1]) + extra.size() * 5:
 					at.append(q)
-					var k := "oak_0" if oaks and at.size() % 3 == 0 else "beech_%d" % (at.size() % 3)
+					var k := "oak_%d" % (at.size() / 3 % 3) if oaks and at.size() % 3 == 0 else "beech_%d" % (at.size() % 3)
 					var big := rng.randf_range(0.82, 1.08)
 					if mixed:
 						var z := rng.randf()
-						k = "beech_old" if z > 0.93 else "beech_dead" if z > 0.89 else "beech_young" if z > 0.72 else k
+						k = ("oak_old" if all and at.size() % 2 else "beech_old") if z > 0.93 else ("oak_dead" if all and at.size() % 2 else "beech_dead") if z > 0.90 else ("oak_young" if oaks and at.size() % 4 == 0 else "beech_young") if z > 0.74 else k
 					list.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * big), Vector3(q.x, -0.1, q.y)), k])
 			if mixed:
 				for i in at.size() * 2:                         # the young ones between them
 					var q := Vector2(rng.randf_range(-wide, wide), rng.randf_range(-wide, wide))
 					list.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.3)), Vector3(q.x, 0.0, q.y)), "beech_sapling" if i % 4 else "beech_pole"])
+			if all:
+				const LOW := ["hazel_0", "hazel_1", "beech_bush", "oak_small", "beech_bush", "hazel_0", "oak_stump_old", "beech_stump_old", "beech_stump_torn", "oak_fallen", "beech_fallen", "oak_limb", "oak_stump_old", "beech_stump_old", "oak_limb"]
+				for i in int(at.size() * 0.6):
+					for o in 40:
+						var q := Vector2(rng.randf_range(-wide, wide), rng.randf_range(-wide, wide))
+						if at.all(func(a: Vector2) -> bool: return a.distance_to(q) > (2.0 if i % 15 < 9 else 3.5)) and q.distance_to(Vector2(5, 7)) > 4.0:
+							list.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(q.x, -0.03, q.y)), LOW[i % 15]])
+							break
 			_grove(list)
 		"row":                                                 # row APART NAMES...: beside each other
 			var list := []
@@ -290,8 +318,10 @@ func _act(w: PackedStringArray) -> void:
 				grove.steps[i] = [float(w[i + 1]) * 0.8, float(w[i + 1])]
 			var l := grove._trees.map(func(t: Array) -> Array: return [t[0], t[1]])
 			_grove(l, grove.steps)
+		"first": first = [w[1], float(w[2])]
+		"with": extra.append([Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[4]))), Vector3(float(w[2]), float(w[5]) if w.size() > 5 else -0.03, float(w[3]))), w[1]])
 		"bent": RenderingServer.global_shader_parameter_set("world_bent", float(w[1]) * PI / 300000.0)
-		"bake": await _bake()
+		"bake": await _bake(w.slice(1))
 		"ride":                                                # ride DX DZ SECONDS NAME: the camera goes so far
 			DirAccess.make_dir_recursive_absolute(out.path_join(w[4]))
 			var from := cam.position

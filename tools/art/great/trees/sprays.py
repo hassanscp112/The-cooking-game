@@ -37,17 +37,17 @@ def _sheet(path, cut, tones, rib, wide, grow):
         todo.sort(key=lambda x: x[0])
         for z, what, p, q, w in todo:
             p = np.asarray(p) * n
-            if what == 'line':
+            if what in ('line', 'cone'):
                 from PIL import ImageDraw
                 q = np.asarray(q) * n
-                ImageDraw.Draw(im).line([tuple(p), tuple(q)], fill=(92, 74, 54, 255), width=max(4, int(w * n)))
+                ImageDraw.Draw(im).line([tuple(p), tuple(q)], fill=(92, 74, 54, 255) if what == 'line' else (52, 42, 34, 255), width=max(4, int(w * n)))
                 continue
             a = cut[g.integers(len(cut))].copy()
             l = a[..., :3] @ [.3, .59, .11]
             l = l / l[a[..., 3] > .5].mean()
             l = 1 + (l - 1) * rib                              # the ribs must be seen in small dots too
             tone = np.array(tones[0]) * g.uniform(.80, 1.20) * (.72 + .40 * z)
-            tone = tone + (np.array(tones[1]) - tone) * (g.random() ** 4 * .7)
+            tone = tone + (np.array(tones[1]) - tone) * (g.random() ** 4 * .7 if what == 'leaf' else 1.)
             a[..., :3] = np.clip(l[..., None] * tone, 0, 1)
             leaf = Image.fromarray((a * 255).astype('u1'), 'RGBA')
             s = w * n
@@ -81,9 +81,46 @@ def beech(path):
     _sheet(path, _leaves(), ([.300, .395, .120], [.42, .42, .13]), 1.5, (.76, 1.), _flat)
 
 
-def _flat(g, todo, small):
+def hazel(path):
+    """no scan of a hazel's leaf is free, but these of a broad beech are as round and have its teeth. They only get its green"""
+    from functools import partial
+    _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet015'), .3), ([.300, .385, .135], [.43, .41, .14]), 1.2, (.86, 1.06), partial(_flat, one=(.158, .225)))
+
+
+def alder(path):
+    """the alder's leaf is as round as a coin and has a notch where others have their point: no scan of it is free, so a round one (ambientCG LeafSet015, CC0) is bent into that shape"""
+    from functools import partial
+    from scipy.ndimage import map_coordinates
+    cut = []
+    for a in _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet015'), .3):
+        h, w = a.shape[:2]
+        blade = .86 * h                                        # the rest is its stalk
+        y, x = np.mgrid[:h, :w].astype(float)
+        u, t = (x - w / 2) / (w / 2), 1 - y / blade            # t: 0 where the stalk begins, 1 at the point
+        broad = 1.10 * np.interp(t, [0, .25, .6, .85, 1], [.96, .97, 1.03, 1.14, 1.30])
+        sink = (.15 * np.exp(-(u / .26) ** 2) - .05 * np.clip(np.abs(u) - .2, 0, .6)) * np.clip((t - .35) / .65, 0, 1) ** 1.6
+        ys, xs = y - (sink * blade) * 1., w / 2 + (x - w / 2) / broad
+        b = np.dstack([map_coordinates(a[..., i], [ys, xs], order=1, mode='constant') for i in range(4)])
+        cut.append(b)
+
+    def twigs(g, todo, small):
+        _flat(g, todo, small, one=(.112, .190))
+        ends = [(q, w) for _, what, p, q, w in todo if what == 'line']
+        for i in g.choice(len(ends), 5 if small else 9):       # last year's cones, like little dark eggs in threes
+            p = np.asarray(ends[i][0]) * 1.
+            a = g.random() * 6.28
+            for j in range(3):
+                b = a + (j - 1) * .7
+                e = np.array([np.cos(b), np.sin(b)])
+                k = 1.9 if small else 1.
+                todo.append((.75, 'line', p, p + e * .018 * k, .003 * k))
+                todo.append((.95, 'cone', p + e * .018 * k, p + e * .032 * k, .012 * k))
+    _sheet(path, cut, ([.200, .285, .115], [.285, .345, .130]), 1.5, (.82, 1.05), twigs)
+
+
+def _flat(g, todo, small, one=None):
     """a fan as flat as a hand"""
-    one = .172 if small else .090                              # how long a leaf is, in parts of the picture
+    one = (one or (.090, .172))[small]                         # how long a leaf is, in parts of the picture
 
     fan = lambda t: np.interp(t, [0, .12, .35, .60, .85, 1], [.30, .62, 1., .88, .50, .2])
 
@@ -100,12 +137,30 @@ def _flat(g, todo, small):
             pts.append(q)
             side = 1 if i % 2 else -1
             far = .42 * fan(t) * g.uniform(.84, 1.10) - one
-            if deep == 0 and t < .93 and far > one * 1.2:
+            if deep == 0 and t < .93 and far > one * (1.2 if one < .15 or small else .75):
                 twig(q, a2 + side * g.uniform(.80, 1.02), far / .86, thick * .5, 1)
             elif g.random() < .90:                         # here and there one is missing
                 todo.append((g.random(), 'leaf', q, a2 + side * g.uniform(.60, 1.05), one * g.uniform(.82, 1.14) * (1 - .18 * t)))
         todo.append((g.random(), 'leaf', pts[-1], a2 + g.normal(0, .2), one * g.uniform(.85, 1.1)))
     twig((.5, 1.0), np.pi / 2 + g.normal(0, .05), .90, .009, 0)
+
+
+def hornbeam(path):
+    """small pointed leaves with two rows of teeth, pleated along their ribs (a scan, ambientCG LeafSet011, CC0), and its fruit: short pale chains that hang between them"""
+    from functools import partial
+
+    def twigs(g, todo, small):
+        _flat(g, todo, small, one=(.100, .175))
+        k = 1.8 if small else 1.
+        ends = [(q, w) for _, what, p, q, w in todo if what == 'line' and q[1] < .75]
+        for i in g.choice(len(ends), 2 if small else 5, replace=False):
+            p = np.asarray(ends[i][0]) * 1.
+            a = -np.pi / 2 + g.normal(0, .7)                   # it hangs, so it mostly lies back along the twig
+            for j in range(7):
+                q = p + np.array([np.cos(a), -np.sin(a)]) * (.012 + .0125 * j) * k
+                for o in (-1, 1):
+                    todo.append((.80 + .01 * j, 'fruit', q, a + o * .75, .036 * k * (1 - .06 * j)))
+    _sheet(path, _leaves(SCANS.replace('scans/leaves_beech', 'scans-autumn/LeafSet011'), 1.1, (1, 4, 5)), ([.275, .365, .125], [.47, .50, .22]), 2.1, (.86, 1.08), twigs)
 
 
 def oak(path):

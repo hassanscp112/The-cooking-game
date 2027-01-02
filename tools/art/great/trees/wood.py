@@ -176,17 +176,25 @@ def _carve(grid, lo, h, a, b, ra, rb, chain, blend):
             s = e
 
 
-def carve(chains, h=.05):
-    """chains: [(points, radii, blend)]. Gives the skin of all of them as one body: places and triangles"""
-    a, b, ra, rb, c = [], [], [], [], []
-    for i, (p, r, _) in enumerate(chains):
-        a.append(p[:-1]); b.append(p[1:]); ra.append(r[:-1]); rb.append(r[1:]); c.append(np.full(len(p) - 1, i))
-    a, b, ra, rb, c = map(np.concatenate, (a, b, ra, rb, c))
+def carve(chains, h=.05, away=None, after=()):
+    """chains: [(points, radii, blend)]. Gives the skin of all of them as one body: places and triangles.
+    away(x, y, z): how deep a place lies in what was cut off or broke off, metres, below 0 what stays. after: chains that are put on when that is done"""
+    def pieces(chains):
+        a, b, ra, rb, c = [], [], [], [], []
+        for i, (p, r, _) in enumerate(chains):
+            a.append(p[:-1]); b.append(p[1:]); ra.append(r[:-1]); rb.append(r[1:]); c.append(np.full(len(p) - 1, i))
+        return [*map(np.concatenate, (a, b, ra, rb, c)), np.array([x[2] for x in chains], float)]
+    a, b, ra, rb, c, _ = pieces(list(chains) + list(after))
     most = max(ra.max(), rb.max()) + .35
     lo = np.minimum(a, b).min(0) - most
     hi = np.maximum(a, b).max(0) + most
     grid = np.full(np.ceil((hi - lo) / h).astype(int) + 1, .28, np.float32)
-    _carve(grid, lo, h, a, b, ra, rb, c, np.array([x[2] for x in chains], float))
+    _carve(grid, lo, h, *pieces(chains))
+    if away is not None:
+        x, y, z = (lo[i] + np.arange(grid.shape[i]) * h for i in range(3))
+        np.maximum(grid, np.minimum(away(*np.meshgrid(x, y, z, indexing='ij', sparse=True)), .28), out=grid)
+        if len(after):
+            _carve(grid, lo, h, *pieces(after))
     v, t, _, _ = marching_cubes(grid, 0., spacing=(h, h, h))
     v, t = v + lo, t.astype(np.int64)
     if (v[t[:, 0]] * np.cross(v[t[:, 1]], v[t[:, 2]])).sum() < 0:      # seen from outside all triangles run against the clock
