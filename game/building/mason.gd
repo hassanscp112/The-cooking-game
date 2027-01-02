@@ -59,12 +59,17 @@ static func row(p: HousePlan, w: int, r: int, inner: bool, to: float) -> Array:
 	return out
 
 
+## how many lumps a wall is made of: the last one is at least half a lump long
+static func lumps(l: float) -> int:
+	return maxi(int(ceil(l / LUMP - 0.5)), 1)
+
+
 ## one lump of a wall: the stones that begin between from and to
 static func lump(p: HousePlan, w: int, k: int, stones: HousePen, lime: HousePen, came: Callable) -> void:
 	var l := p.long[w]
 	var from := k * LUMP
 	var to := minf(from + LUMP, l)
-	var last := l - from <= LUMP * 1.5
+	var last := k == lumps(l) - 1
 	if last:
 		to = l
 	var place := HousePlan.wall(w)
