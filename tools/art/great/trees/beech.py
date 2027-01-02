@@ -405,6 +405,11 @@ def wood_part(s, way, thick, body, thin, shade, torn, sides, least):
     p, no, uv, t = map(np.vstack, (VV, NN, UU, TT))
     # boughs take their bark from the trunk between 4 and 12 m, there and back again
     hi = np.r_[oo == 0, np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < bark.HIGH - .5)
+    if (A.more or {}).get('stems'):                            # several trunks: each has its own old bark below and its young one above
+        up = np.array([k == 0 or s.p[c[1], 1] < BARE * .3 for c, k in lines])
+        up = np.r_[up[oo], np.zeros(len(p) - len(oo), bool)] & (p[:, 1] < bark.HIGH - .5)
+        uv[up, 1] = p[up, 1]
+        hi |= up
     x = uv[~hi, 1] % 15.
     uv[~hi, 1] = 4.2 + np.abs(x - 7.5)
     uv[:, 1] = (bark.HIGH - uv[:, 1]) / (bark.HIGH - bark.LOW)

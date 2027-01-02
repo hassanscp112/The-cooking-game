@@ -3,7 +3,7 @@ extends Node
 ##   godot res://great/trees/tests/stage.tscn -- OUT_DIR "hour day; tree new; cam X Y Z TX TY TZ FOV; shot NAME; ..."
 ## hour: day (a clear morning in September, 10:30), evening (17:20), dull. tree: a name of Grove.KINDS, old (today's beech of the test map), both (the old one 24 m to the east).
 ## wood MANY APART REACH [mixed] [oak] [all]: a wood round the first tree. mixed: with old, young, dead ones and saplings. oak: every third an oak. all: with bushes, stumps and fallen trunks too
-## first NAME FREE: what stands in the middle of the next wood, and how many metres round it stay free. with NAME X Z DEGREES: one more in the next wood, at a place of its own (its neighbours keep away 2 m)
+## first NAME FREE: what stands in the middle of the next wood, and how many metres round it stay free. with NAME X Z DEGREES [HEIGHT]: one more in the next wood, at a place of its own (its neighbours keep away 2 m)
 ## row APART NAMES..., steps FINE PLAIN FAR, bent 1 (the round world), bake (the far pictures), ride DX DZ SECONDS NAME [still]
 ## film SECONDS NAME (still camera, wind), wind STRENGTH, autumn MUCH, full MUCH, plain (big and smooth, to look for faults), cost
 const DIR := "res://assets/great/trees/"
@@ -165,8 +165,8 @@ func _grove(list: Array, steps := []) -> void:
 
 ## the far pictures: PICTURED from four sides, and from 0, 25 and 50 degrees up
 func _bake() -> void:
-	const DOTS := 256
-	var cells := Vector2i(12, 15)
+	const DOTS := 128                                        # one is 25 cm of a grown tree; where pictures begin, a dot of the screen is 35 cm
+	var cells := Vector2i(16, 18)
 	var forms := []
 	var size := Vector2i(cells.x, cells.y) * DOTS
 	var sheets := [Image.create(size.x, size.y, false, Image.FORMAT_RGBA8), Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)]
@@ -308,7 +308,7 @@ func _act(w: PackedStringArray) -> void:
 			var l := grove._trees.map(func(t: Array) -> Array: return [t[0], t[1]])
 			_grove(l, grove.steps)
 		"first": first = [w[1], float(w[2])]
-		"with": extra.append([Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[4]))), Vector3(float(w[2]), -0.03, float(w[3]))), w[1]])
+		"with": extra.append([Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[4]))), Vector3(float(w[2]), float(w[5]) if w.size() > 5 else -0.03, float(w[3]))), w[1]])
 		"bent": RenderingServer.global_shader_parameter_set("world_bent", float(w[1]) * PI / 300000.0)
 		"bake": await _bake()
 		"ride":                                                # ride DX DZ SECONDS NAME: the camera goes so far

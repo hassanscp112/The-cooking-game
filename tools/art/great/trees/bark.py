@@ -194,16 +194,8 @@ def _quilt(src, good, w, h, pw, ph, ow, oh, seed):
     return out[:h, :W_]
 
 
-def oak(out, wide, seed):
-    """An oak's bark is torn open along the trunk: long ridges broken across into plates, grey on their backs, brown in their flanks, nearly black between. Sewn out of the clean parts of a real scan
-    (Poly Haven tree_bark_03, CC0), with no knot in it: a knot in a rim is an eye. Light in the wood comes from everywhere, so the depth has to be in the colour as well."""
-    W, H = 2048, 4096                                          # finer across than along, as the cracks are
-    BIG = 2.2                                                 # so many metres the scan's one metre becomes: an old tree has wider plates
-    hh = HIGH - (np.arange(H) + .5) / H * (HIGH - LOW)
-    u = (np.arange(W) + .5) / W
-    px, py = wide / W, (HIGH - LOW) / H
-    U, Y = np.meshgrid(u, hh)
-    n = lambda metres, k, long=1.: waves((H, W), 1., seed * 100 + k, (metres * long / py, metres / px)).astype(np.float32)
+def _cracked(W, H, px, py, BIG, seed, pw=190, ph=124, ow=48, oh=34):
+    """the shapes of cracked bark, sewn out of the clean parts of a real scan (Poly Haven tree_bark_03, CC0). BIG: so many metres the scan's one metre becomes. Gives how high it stands, and its fine lines"""
     f = '/mnt/project-files/cc0/scans-rainforest/tree_bark_03/'
     size = (int(BIG / px), int(BIG / py))
     c = np.asarray(Image.open(f + 'colour.jpg').convert('RGB').resize(size, Image.LANCZOS), np.float32) / 255
@@ -214,7 +206,6 @@ def oak(out, wide, seed):
     l = c @ np.array([.3, .59, .11], np.float32)
     l = np.log(l + .02) - np.log(soft(l, .12) + .02)
     src = np.dstack([np.clip(d, -3, 3), np.clip(l * 4, -4, 4)]).astype(np.float32)
-    pw, ph = 190, 124
     bad = np.zeros(l.shape, bool)
     bad[:, :int(.43 * size[0])] = bad[:, int(.90 * size[0]):] = True                                     # moss to both sides, a scar on the left
     bad |= soft((l < -.9).astype(np.float32), .010) > .55                                             # pits
@@ -223,9 +214,22 @@ def oak(out, wide, seed):
     print('places to cut from', good.sum())
     src = np.concatenate([src, src[:, ::-1]], 1)               # and mirrored
     good = np.concatenate([np.pad(good, ((0, ph - 1), (0, pw - 1))), np.pad(good[:, ::-1], ((0, ph - 1), (pw - 1, 0)))], 1)
-    q = _quilt(src, good, W, H, pw, ph, 48, 34, seed)
+    q = _quilt(src, good, W, H, pw, ph, ow, oh, seed)
     q = np.dstack([np.asarray(Image.fromarray(q[..., i]).resize((W, H), Image.BICUBIC)) for i in range(2)])
-    h, fine = q[..., 0], q[..., 1] / 4
+    return q[..., 0], q[..., 1] / 4
+
+
+def oak(out, wide, seed):
+    """An oak's bark is torn open along the trunk: long ridges broken across into plates, grey on their backs, brown in their flanks, nearly black between. Sewn out of the clean parts of a real scan
+    (Poly Haven tree_bark_03, CC0), with no knot in it: a knot in a rim is an eye. Light in the wood comes from everywhere, so the depth has to be in the colour as well."""
+    W, H = 2048, 4096                                          # finer across than along, as the cracks are
+    BIG = 2.2                                                 # so many metres the scan's one metre becomes: an old tree has wider plates
+    hh = HIGH - (np.arange(H) + .5) / H * (HIGH - LOW)
+    u = (np.arange(W) + .5) / W
+    px, py = wide / W, (HIGH - LOW) / H
+    U, Y = np.meshgrid(u, hh)
+    n = lambda metres, k, long=1.: waves((H, W), 1., seed * 100 + k, (metres * long / py, metres / px)).astype(np.float32)
+    h, fine = _cracked(W, H, px, py, BIG, seed)
     big, mid, small = n(1.3, 1, 2.), n(.35, 2), n(.06, 3)
     old = step(13., 1., Y + .8 * big)
     h = h + .50 * n(.27, 7, 6.)                                # some cracks are deeper than others
@@ -245,3 +249,33 @@ def oak(out, wide, seed):
     Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/oak_bark.png')
     high = (np.clip(h, -2.2, 1.6) * (.75 + .35 * old) + .5 * fine) * .0052
     _way(gaussian_filter(high, (.5, .9), mode=('nearest', 'wrap')), px, py).save(out + '/oak_bark_way.png')
+
+
+def alder(out, wide, seed):
+    """An alder's bark: nearly black, torn into small upright plates no longer than a finger. The same scan as the oak's, half as big.
+    Young stems are smooth: higher up the cracks close and it gets greener and lighter"""
+    W, H = 1024, 4096
+    BIG = 1.15
+    hh = HIGH - (np.arange(H) + .5) / H * (HIGH - LOW)
+    px, py = wide / W, (HIGH - LOW) / H
+    Y = np.repeat(hh[:, None], W, 1)
+    n = lambda metres, k, long=1.: waves((H, W), 1., seed * 100 + k, (metres * long / py, metres / px)).astype(np.float32)
+    h, fine = _cracked(W, H, px, py, BIG, seed, 150, 96, 40, 26)
+    big, mid, small = n(.8, 1, 2.), n(.20, 2, 1.5), n(.04, 3)
+    old = step(11., 2., Y + 1.2 * big)
+    h = h + .28 * n(.16, 7, 5.)
+    crack = step(-.45 - .35 * (1 - old), -1.30 - .6 * (1 - old), h)
+    back = step(-.3, .9, h)
+    mix = lambda a, b, t: a + (np.asarray(b) - a) * np.clip(t, 0, 1)[..., None]
+    col = np.array([.165, .145, .122])[None, None] * (1 + .12 * big + .10 * mid)[..., None]
+    col = mix(col, np.array([.300, .282, .250]) * (1 + .12 * mid)[..., None], .88 * back)
+    col = mix(col, np.array([.255, .245, .195]) * (1 + .10 * mid)[..., None], .50 * (1 - old))                                  # young skin, greenish grey
+    lich = step(.75, .95, .75 * n(.13, 11, 1.3) + .5 * n(.04, 12) + .7 * n(1.1, 13)) * back
+    col = mix(col, np.array([.440, .460, .415]) * (1 + .12 * small)[..., None], .50 * lich)
+    col *= np.exp(np.clip(fine * 1.3, -1.5, .5))[..., None]
+    col = mix(col, [.045, .038, .032], .88 * crack)
+    col = mix(col, [.110, .088, .062], .55 * step(.55, .05, Y + .14 * big + .08 * mid) * (1 - crack))                       # wet at its foot
+    moss = .5 + .175 * big + .10 * mid + .042 * small + .05 * (back - .5)
+    Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/alder_bark.png')
+    high = (np.clip(h, -2.2, 1.6) * (.45 + .55 * old) + .4 * fine) * .0032
+    _way(gaussian_filter(high, (.5, .9), mode=('nearest', 'wrap')), px, py).save(out + '/alder_bark_way.png')
