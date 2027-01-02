@@ -45,6 +45,7 @@ func _ready() -> void:
 	cam.fov = 66.0
 	cam.current = true
 	pix.use_camera(cam)
+	pix.view.msaa_3d = Viewport.MSAA_2X                       # blades of grass thinner than a dot sparkled while one walked
 	var ink := pix.ink.material_override as ShaderMaterial
 	ink.shader = preload("res://great/floor/ink.gdshader")
 	wood.tell(ink)
@@ -235,7 +236,7 @@ func measure(seconds := 4.0, to := "") -> void:
 			out.append("  place %d: %5.1f pictures a second, slowest in a hundred %5.1f ms, graphics card %5.1f ms, %d triangles and %d for the shade, %d draws" % [k + 1, 1000.0 * all.size() / sum, all[int(all.size() * 0.99)], card / all.size(),
 					RenderingServer.viewport_get_render_info(v, 0, 1), RenderingServer.viewport_get_render_info(v, 1, 1), RenderingServer.viewport_get_render_info(v, 0, 2)])
 	pix.choose(0, false)
-	for k in ([1, 3, 5] if seconds > 0.5 else [1] if seconds > 0.0 else []):                # what costs how much there: the same picture without one thing after the other
+	for k in ([1, 2, 3, 5] if seconds > 0.5 else [1] if seconds > 0.0 else []):                # what costs how much there: the same picture without one thing after the other
 		var p: Array = PLACES[k]
 		leap(p[0], p[1], p[2]); pitch = p[3]
 		_to(p[5] if p.size() > 5 else 232, p[4])
@@ -255,6 +256,13 @@ func measure(seconds := 4.0, to := "") -> void:
 		leap(PLACES[1][0], PLACES[1][1], PLACES[1][2]); pitch = PLACES[1][3]
 		out.append("place 2 with a shade of %d dots: %.1f ms" % [dots, await _card(v, minf(seconds, 1.5))])
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	for k in ([1, 2] if seconds > 0.0 else []):                 # and every dot asked once, twice, four times: what the calm edges of the grass cost
+		leap(PLACES[k][0], PLACES[k][1], PLACES[k][2]); pitch = PLACES[k][3]
+		_to(232, PLACES[k][4])
+		for m in 3:
+			pix.view.msaa_3d = m as Viewport.MSAA
+			out.append("place %d, edges asked %d times: %.1f ms" % [k + 1, [1, 2, 4][m], await _card(v, minf(seconds, 1.5))])
+	pix.view.msaa_3d = Viewport.MSAA_2X
 	at = was[0]; yaw = was[1]; pitch = was[2]; pose = was[5]
 	_to(was[6], was[3])
 	pix.choose(was[4], false)
@@ -373,7 +381,7 @@ func _process(dt: float) -> void:
 	_loud("crowns", 0.75 * maxf(blows - 0.10, 0.0), dt)        # the gust itself: first where it is, then here
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain) * smoothstep(7.0, 14.0, float(w_.temp)), dt)
 	_loud("rain", maxf(wood.rain * 0.5, smoothstep(0.1, 1.0, wood.air.leaf) * 0.10), dt)
-	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about 100 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
+	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about two minutes, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
 
 
 ## a foot comes down: the loose leaves give way there, and it is heard

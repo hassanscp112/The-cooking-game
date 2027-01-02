@@ -16,6 +16,7 @@ func _ready() -> void:
 	cam.far = 320.0
 	cam.current = true
 	pix.use_camera(cam)
+	pix.view.msaa_3d = Viewport.MSAA_2X                       # blades of grass thinner than a dot sparkled while one walked
 	(pix.ink.material_override as ShaderMaterial).shader = preload("res://great/floor/ink.gdshader")
 	wood.tell(pix.ink.material_override)
 	RenderingServer.render_loop_enabled = false                # until the first place is loaded
@@ -78,6 +79,8 @@ func _do(w: PackedStringArray, out: String) -> void:
 			var b := Vector2(float(w[3]), float(w[4]))
 			for i in int(a.distance_to(b) / 0.2):
 				wood.tread(a.move_toward(b, i * 0.2) + Vector2(sin(i * 0.11), cos(i * 0.09)) * 0.25, (b - a).normalized(), float(w[5]))
+		"fine":                                                  # every dot asks so many times: 0, 1 (2x), 2 (4x)
+			pix.view.msaa_3d = int(w[1]) as Viewport.MSAA
 		"foot":
 			wood.feet = [Vector4(float(w[1]), wood.high(Vector2(float(w[1]), float(w[2]))), float(w[2]), 0.38)]
 		"only":                                                  # of everything just what has this paint

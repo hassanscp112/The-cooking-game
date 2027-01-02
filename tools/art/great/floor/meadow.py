@@ -159,17 +159,19 @@ def flower(cell, level=0):
 
 
 def shapes():
-    """every shape by its name, the plainer ones with ~1, ~2, ~3"""
+    """every shape by its name, the plainer ones with ~1, ~2, ~3. A blade should never be much thinner than a dot of the picture (1.8 mm for each metre away),
+    or it sparkles while one walks: that says where one shape goes over into the next (REACH in floor.gd)"""
     o = {}
     for k in range(3):
         L = (.36, .42, .31)[k]
         o[f"meadow_{k}"] = tussock(k, (38, 44, 32)[k], L, .0048, old=(.16, .24, .10)[k])
         o[f"meadow_{k}~1"] = tussock(k, (19, 22, 16)[k], L, .0088, parts=3, of=(38, 44, 32)[k], old=(.16, .24, .10)[k])
         o[f"meadow_{k}~2"] = tussock(k, (8, 9, 7)[k], L * .98, .021, parts=2, old=.2, spread=.07, of=(38, 44, 32)[k])
-        o[f"meadow_{k}~3"] = tussock(k, 4, L * .92, .058, parts=2, old=.0, spread=.12, bow=(.5, 1.1))
+        o[f"meadow_{k}~3"] = tussock(k, 5, L * .94, .046, parts=2, old=.0, spread=.10, bow=(.5, 1.2), of=(38, 44, 32)[k])
     for k in range(2):
         o[f"turf_{k}"] = tussock(20 + k, 58, .105, .0036, spread=.17, parts=3, up=(.7, 1.5), old=.22)
         o[f"turf_{k}~1"] = tussock(20 + k, 24, .105, .0085, of=58, spread=.17, parts=2, up=(.7, 1.5), old=.22)
+        o[f"turf_{k}~2"] = tussock(20 + k, 9, .105, .020, of=58, spread=.17, parts=2, up=(.7, 1.5), old=.22)
         for l in range(3):
             e = f"~{l}" if l else ""
             o[f"hair_{k}" + e] = hair(k, (7, 5)[k], (.86, .74)[k], l)

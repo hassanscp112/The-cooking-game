@@ -132,10 +132,10 @@ void fragment() {
 	// dry humus in the open pales, in the shade it stays dark
 	col *= mix(vec3(1.0), vec3(1.30, 1.42, 1.60), smoothstep(0.55, 0.9, free_.y) * (1.0 - wood_wet.x) * step(what, 0.5) * step(best, 50.0));
 	if (what > 6.5) {
-		col *= mix(vec3(0.98, 1.08, 0.86), vec3(1.26, 1.13, 1.12), gold);
+		col *= mix(vec3(0.94, 0.99, 0.82), vec3(1.20, 1.05, 1.06), gold);
 #ifndef PLAIN
 		vec2 q = at.xz + (vec2(textureLod(gaps, at.xz * 0.9, 1.0).g, textureLod(gaps, at.zx * 0.9 + 0.3, 1.0).g) - 0.5) * 0.34;
-		col *= 1.0 + trodden(q, CAMERA_POSITION_WORLD).r * (0.12 + 0.55 * clamp((1.0 - free_.x) / 0.28, 0.0, 1.0));      // trodden blades show their paler side, the more the higher they stood
+		col *= 1.0 + trodden(q, CAMERA_POSITION_WORLD).r * (0.10 + 0.40 * clamp((1.0 - free_.x) / 0.28, 0.0, 1.0));      // trodden blades show their paler side, the more the higher they stood
 #endif
 	}
 	// where blades are no longer drawn one by one the ground itself is green with them, the more the flatter one looks across it
@@ -150,7 +150,7 @@ void fragment() {
 		float m = max(log2(away * 0.10), 0.0);
 		float tuft = textureLod(gaps, at.xz * 0.37, m).g * 0.6 + textureLod(gaps, at.xz * 0.11 + 0.4, max(m - 1.5, 0.0)).g * 0.4;
 		vec3 blades = mix(vec3(0.150, 0.195, 0.048), vec3(0.285, 0.262, 0.112), clamp(0.18 + 0.72 * gold + 0.25 * (tuft - 0.5), 0.0, 1.0));
-		col = mix(col, blades * (0.62 + 0.76 * tuft) * (0.94 + 0.16 * waves_at(at.xz)), turf * smoothstep(3.0, 34.0, away));
+		col = mix(col, blades * (0.58 + 0.72 * tuft) * (0.94 + 0.16 * waves_at(at.xz)), turf * smoothstep(3.0, 34.0, away));
 	}
 	float depth = max(-bed.g, 0.0);
 	float over = bed.g;

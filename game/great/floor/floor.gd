@@ -7,7 +7,8 @@ extends Node3D
 
 const AT := "res://assets/great/floor/"
 ## up to how many metres each shape of a thing stands there: the full one, a plainer one, the plainest. They change dot by dot.
-const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], meadow = [3.5, 8.0, 18.0, 48.0], turf = [3.5, 14.0], hair = [3.0, 10.0, 34.0], reed = [3.5, 10.0, 34.0], flower = [3.5, 11.0, 34.0], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0], ivy = [8.0, 48.0]}
+const REACH := {fern = [6.5, 24.0], sapling = [9.0, 30.0], sedge = [5.0, 9.0, 22.0], sorrel = [3.8, 8.0, 15.0], grass = [3.5, 7.5, 15.5], meadow = [3.0, 6.0, 14.0, 48.0], turf = [2.6, 6.5, 14.0], hair = [3.0, 10.0, 34.0], reed = [3.5, 10.0, 34.0], flower = [3.5, 11.0, 34.0], toad = [12.0], twig = [6.0, 15.0], leaf = [2.4, 5.0, 15.0], shelf = [25.0], spray = [40.0], bough = [18.0, 110.0], pebble = [16.0], roots = [7.0, 28.0], stone = [8.0, 60.0], ivy = [8.0, 48.0]}
+const MERGED: Array[String] = ["meadow", "turf"]
 const SHADES := {fern = 5.5, sapling = 12.0, stone = 30.0}      # these throw the shade of their plainer shape, up to here
 const HEM := 0.2
 const CHANGE := 1.5                                          # over so many metres one shape turns into the next
@@ -128,8 +129,8 @@ func _ready() -> void:
 		fern = {paint = picture("fern"), through = 0.7, turns = 2.0, yields = 0.6},
 		sorrel = {paint = picture("sorrel"), through = 0.8, sways = 0.5},
 		grass = {plain = 1.0, tint = Color(.50, .60, .25), through = 0.8},
-		meadow = {plain = 1.0, tint = Color(.365, .475, .190), gold = Color(.610, .530, .305), through = 0.75, meadow = 1.0},
-		turf = {plain = 1.0, tint = Color(.375, .480, .190), gold = Color(.610, .530, .305), through = 0.7, sways = 0.3, meadow = 1.0},
+		meadow = {plain = 1.0, tint = Color(.360, .455, .190), gold = Color(.590, .510, .300), through = 0.70, meadow = 1.0},
+		turf = {plain = 1.0, tint = Color(.368, .460, .190), gold = Color(.590, .510, .300), through = 0.7, sways = 0.3, meadow = 1.0},
 		hair = {plain = 1.0, tint = Color(.480, .530, .260), gold = Color(.700, .590, .350), through = 0.9, meadow = 1.0},
 		reed = {plain = 1.0, tint = Color(.480, .520, .270), gold = Color(.620, .520, .320), through = 0.7, meadow = 1.0},
 		flower = {paint = picture("flower"), wood = Color(.380, .470, .220), through = 0.6, meadow = 1.0},
@@ -374,6 +375,19 @@ func _read_near(box: Dictionary) -> void:
 							for c in coats:
 								many.append_array(one)
 						box.crowds.append([name + "_coat", sub, many, coats])
+	for kind: String in MERGED:                                  # the plainest shape is one for all of a kind in a square: fewer calls
+		var all := {}
+		for c: Array in box.crowds:
+			if (c[0] as String).get_slice("_", 0) == kind:
+				var q := Vector2i(floori((c[2] as PackedFloat32Array)[3] / 16.0), floori((c[2] as PackedFloat32Array)[11] / 16.0))
+				var b := _box(c[1], 3)
+				if all.has(q):
+					all[q][1].append_array(c[2])
+					all[q][0] = (all[q][0] as AABB).merge(b)
+				else:
+					all[q] = [b, (c[2] as PackedFloat32Array).duplicate()]
+		for q: Vector2i in all:
+			box.crowds.append([kind + "_0", all[q][0], all[q][1], -1])
 	box.moss = []
 	var step: float = f.told.step
 	var side := int(8.0 / step)
@@ -511,13 +525,16 @@ func _crowd(c: Array, into: Array) -> void:
 		var far := int(c[3] == 3)
 		_shape(name, c[2], _box(c[1], 2), paints["moss_%s_%d" % [kind, far]], 5.0 if far else 0.0, [6.5, 16.0][far], false, into)
 		return
-	var box := _box(c[1], 3)
 	var to: Array = REACH[kind]
+	var box: AABB = c[1] if c[3] < 0 else _box(c[1], 3)
+	if c[3] < 0:
+		_shape("%s~%d" % [name, to.size() - 1], c[2], box, _level(kind, to.size() - 1), to[-2], to[-1], false, into)
+		return
 	for l in to.size():
 		if l < to.size() - 1:                              # the full shape only from the small squares close by
 			for sub: Array in c[1][9]:
 				_shape(name + ("" if l == 0 else "~%d" % l), (c[2] as PackedFloat32Array).slice(int(sub[0]) * 20, int(sub[0] + sub[1]) * 20), _box(sub, 2), _level(kind, l), to[l - 1] if l else 0.0, to[l], false, into)
-		else:
+		elif kind not in MERGED:
 			_shape(name + ("" if l == 0 else "~%d" % l), c[2], box, _level(kind, l), to[l - 1] if l else 0.0, to[l], false, into)
 	if _shapes.has(name + "_wood"):
 		_shape(name + "_wood", c[2], box, _level(kind, to.size() - 1, true), 0.0, 14.0, false, into)
