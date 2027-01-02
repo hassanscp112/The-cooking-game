@@ -5,7 +5,8 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
     godot --path game --import
     godot --path game res://great/floor/look.tscn -- OUT "hour 11; cam 1.5 -6 3 .3 4 1.65 66; shot a"      # pictures
     godot --path game res://great/floor/walk.tscn                                                          # walk in it
-    ./pack.sh WORK_DIR                                                                                       # a Windows file of it
+    xvfb-run -a -s "-screen 0 1280x720x24" python3 hands.py OUT FILE.exe all                                   # the packed file under a real mouse: before every file that goes out
+    ./pack.sh WORK_DIR NAME                                                                                       # a Windows file of it
 
 `tiles.py` ground, leaves and bark out of CC0 scans. `green.py` leaves. `roof.py` the gaps in the roof, the waves. `forms.py` shapes. `land.py` shapes the ground and decides what lies where.
 `game/great/floor/floor.gd` (ForestFloor) puts it up: `hour`, `wet`, `rain`, `wind`, `feet`, `high(xz)`. The shaders share `light.gdshaderinc`. project.godot holds its `[shader_globals]` (wood_*).
@@ -24,6 +25,19 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - Fallen trunks (`GIANT`, `LIES`, `lay()`): one shape, turned into the slope, no tree stands where it lies, earth thrown up and a pit at its root end (`hole()`), a gap in the roof over it. What lives on it is sown along it: moss fur, young trees, sorrel, toadstools, shelves.
 - Ivy climbs 40 % of the full-grown oaks (`climbing()`), up to 4 m.
 - The road (`carriage`, `rut`, `crown`, `packed`): 1.9 m wide, two ruts, packed earth with stones pressed in, short grass on the crown where light falls. Packed earth shares the gravel's layer: by the water it is gravel, up in the wood it is earth (`up_` in ground_body). Roots sink 22 cm under it, or they lie on it like pills.
+
+## The meadow (meadow.py, and `turf` in wood.py)
+- Where: `turf` = smooth(.66, .86, sky + a little noise), away from the water, not on ways and ruts, not on slopes over 40 degrees, not in bogs. It takes the place of litter (-92 %), moss, ferns and the wood's single grasses. Its rim hangs over the leaves (`over_`).
+- How high: `TALL_GRASS`, 0 short to 1 up to the knee. Short round the camp, along ways and where noise says deer graze; tall where it is damp and along the edge. Size = .62 to 1.28 x (.42 + .80 TALL_GRASS).
+- How many a square metre: tufts 10 x sward x (.6 + .4 TALL), low turf 8 x sward x (1 - .6 TALL), tufted hair grass 1.5 where damp, wood small-reed 2.2 where not, each in bunches where it is tall; yarrow, knapweed, hawkbit, devil's-bit about 1 each, only in places of their own (`flowery`). Each flower has one look, none has four petals.
+- Green and straw in patches: `gold_at(xz)` in light.gdshaderinc, the same one near and far, so the colour doesn't change with distance. Measured against ten real meadows (Poly Haven, CC0): between them.
+- In the overview `spot.a` on dry land says what the plain ground takes over: up to .5 single plants over brown, .5 to 1 closed turf. `turf(xz)` in floor.gd asks it (steps in grass, grasshoppers).
+- Who walks or rides leaves a trail: `tread(p, way, wide, hard)` writes into `trail` (48 m round the eye, a quarter of a metre fine), `trodden()` bends the blades along the way and lightens the turf; gone after 200 s.
+- The plainest shape of tufts and turf is one crowd to 16 m (`MERGED`), or there are 300 draws more.
+- Blades thinner than a dot (1.8 mm for each metre away) sparkle while one walks: the plainer shapes have fewer and broader blades in the same places, and the picture asks every dot twice (MSAA 2x; 4x is no better). Blinking in the lower third .0119 before, .0074 now, the wood's floor .0032.
+
+## Shapes near the eye
+`brushes()` in light.gdshaderinc: leaves, plants and boughs nearer than .95 m fade dot by dot and are gone at .35 m. Trunks stay. Without it one leaf fills the picture in every bush.
 
 ## What makes a wood real, and where today's camp wood falls short
 1. The floor is made of leaves, not of brown with leaves on it. Camp: bare earth with a few single bright leaves.
@@ -64,7 +78,7 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - `weigh N [NAME]` in look.gd says what each paint costs here, without a graphics card. Its times for the shade went up and down like the PC's (five places, all within 1.1 ms of one line), so it is a good hint. P in walk.gd does the same on a PC, at places 2, 4 (mist and beams) and 6 (rain).
 - Triangles and draws: see speed.txt. Keep the tree files' own meshes: a mesh made anew in code loses the lighter steps the import gave it.
 - A gallop of 12.5 m/s, three rides of 12 s, drawing left out: middle picture 2 to 4 ms, slowest in a hundred 7.5 ms, slowest 12 ms; the fine floor was always there in time. A leap takes about a second.
-- `film NAME PICTURES STEP` in look.gd keeps every picture of a walk. With steps of 4 mm only real blinking is left: mean .0015 to .0024 of full brightness at three places, nothing stands out.
+- `path X Z X2 Z2 WIDE` in look.gd: somebody went there. `fine N`: 0, 1 (2x), 2 (4x). `film NAME PICTURES STEP` keeps every picture of a walk. With steps of 4 mm only real blinking is left: mean .0015 to .0024 of full brightness at three places, nothing stands out.
 
 ## Traps found by looking from an arm's length
 - Every picture in game/assets/great/floor needs mipmaps switched on in its .import file (new ones come without), leaves also `preserve_alpha_test_coverage`. Without them the ground sparkles, and the water's folds lose their levels.
@@ -74,6 +88,7 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - Water: bend what lies under it only as much as its depth does, and let the sky stand in it in torn pieces, or it turns to milk.
 
 - Stems thinner than a dot vanish while their leaves stay, and the ink then draws the leaves as black specks in the air. So thin stalks are bands that turn to the eye (`ribbon`), never thinner than a dot but paler, and everything thin is drawn after the ink (plant_after, tree_wood_thin, tree_leaves_near).
+- A uniform array of vec3 arrives black in Compatibility: read a picture's smallest mip instead.
 - Where nobody walks there are no fine tiles: the plain ground must begin at the eye there (`ground_out`), or trees hang over a hole at the edge of the walked land.
 
 ## Not good yet

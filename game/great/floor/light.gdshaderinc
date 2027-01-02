@@ -21,3 +21,9 @@ float waves_at(vec2 xz) {
 	return g * (0.55 + 0.9 * textureLod(gaps, (xz - wood_gust.xy * wood_wet.w * 2.2) * 0.060, 1.5).g);
 }
 #endif
+
+// What is right before the eyes gives way: whoever walks through a bush shall see the bush, not the inside of one leaf
+bool brushes(vec2 at_dot, vec3 p, vec3 eye) {
+	float d = distance(p, eye);
+	return d < 0.95 && noise_dot(at_dot) >= smoothstep(0.35, 0.95, d);
+}

@@ -19,7 +19,7 @@ void vertex() {
 
 void fragment() {
 #ifndef SHADOW_PASS
-	if (elsewhere(FRAGCOORD.xy, level_)) {
+	if (elsewhere(FRAGCOORD.xy, level_) || brushes(FRAGCOORD.xy, at, CAMERA_POSITION_WORLD)) {
 		discard;
 	}
 #endif

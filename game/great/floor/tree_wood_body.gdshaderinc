@@ -34,7 +34,7 @@ void vertex() {
 
 void fragment() {
 #ifndef SHADOW_PASS
-	if (elsewhere(FRAGCOORD.xy, level_)) {
+	if (elsewhere(FRAGCOORD.xy, level_) || (lies < 0.5 && here.y > 0.7 && length(here.xz) > 0.7 && brushes(FRAGCOORD.xy, at, CAMERA_POSITION_WORLD))) {
 		discard;
 	}
 #endif

@@ -139,6 +139,11 @@ void fragment() {
 	if (gone(FRAGCOORD.xy, far_, starts, ends)) {
 		discard;
 	}
+#ifndef SHADOW_PASS
+	if (brushes(FRAGCOORD.xy, at, CAMERA_POSITION_WORLD)) {
+		discard;
+	}
+#endif
 	vec3 face = normalize(side);
 	vec3 see = normalize(CAMERA_POSITION_WORLD - at);
 	if (dot(face, see) < 0.0) {
