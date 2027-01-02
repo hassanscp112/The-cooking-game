@@ -1,66 +1,98 @@
-"""One grown beech of the first forest, as it stands deep in the wood: 33 m, 94 cm thick, bare up to 12 m.
-   python3 beech.py            writes game/assets/great/trees/beech.glb, beech_bark.png, beech_bark_way.png, beech_leaves.png"""
+"""One grown beech of the first forest, as it stands deep in the wood: 30 to 34 m, 94 cm thick, bare for the lowest third.
+   python3 beech.py shapes     only the shapes, the pictures stay
+   python3 beech.py            writes game/assets/great/trees/beech_0.glb to beech_2.glb, beech_bark.png, beech_bark_way.png, beech_leaves.png"""
 import sys, os
 import numpy as np
 from wood import *
 import bark, sprays
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../../game/assets/great/trees'))
-SEED, TALL, BARE, WIDE, THICK = 11, 33., 11.6, 7.6, .47
+SEED, SEEDS, THICK = 11, (11, 23, 38), .47
+TALL, BARE, WIDE = 33., 11.6, 6.4                              # of the one being made, see measure()
 ROUND = 2 * np.pi * THICK                                      # the bark's picture is so wide, and goes from bark.LOW to bark.HIGH
 
 
+def measure(seed):
+    """no two stand alike: each seed has its own height, bare length, width and lean"""
+    global TALL, BARE, WIDE
+    g = np.random.default_rng(seed + 1000)
+    TALL, BARE, WIDE = g.uniform(30.5, 34.5), g.uniform(9.6, 12.6), g.uniform(6.3, 7.7)
+
+
 def grow(seed):
+    """Limbs leave the trunk steeply from a third of its height, part two or three times and fan out under the sky. Leaves live in thin floors at their ends, with sky between."""
+    measure(seed)
     g = np.random.default_rng(seed)
     s = Skeleton()
-    # the trunk: nearly straight, with the slow bends of a tree that looked for light twice
-    way = smooth_way([(0, -.6, 0), (.02, 1.5, .01), (.16, 5, -.10), (.10, 9, -.30), (-.14, 13, -.28), (-.10, 17, .02), (.16, 20.5, .10), (.20, 24, -.10), (.45, 27.5, -.05), (.40, 30.5, .1)], .34)
+    # the trunk: nearly straight, with the slow bends of a tree that looked for light twice; at the top it is one riser among others
+    a0, lean = g.random() * 2 * np.pi, g.uniform(.2, .9)
+    off = lambda y: np.array([np.cos(a0), np.sin(a0)]) * lean * (y / 20) ** 1.5 + .17 * np.array([np.sin(y * .37 + seed), np.cos(y * .29 + seed * 2)]) * min(y / 6, 1)
+    top = TALL * .89
+    way = smooth_way([(0, -.6, 0), (.01, 1.2, .01)] + [(off(y)[0], y, off(y)[1]) for y in (4.5, 8, 11, 14, 17, 20, 23, 26, top)], .34)
     trunk = s.line(way)
     high = way[:, 1]
     on = lambda y: int(np.argmin(np.abs(high - y)))
     fixed = len(trunk)
-    bend = g.normal(0, 1, (4, 3))
+    mid = lambda y: np.array([np.interp(y, high, way[:, 0]), y, np.interp(y, high, way[:, 2])])
+    w1, w2 = g.random(2) * 2 * np.pi
 
-    def rim(a, q):
-        """how wide the crown is at this height (0..1) on this side"""
-        r = WIDE * np.sin(np.pi * np.clip(q * .83 + .13, 0, 1)) ** .75
-        return r * (1 + .17 * np.sin(a * 2 + bend[0, 0] + q * 3) + .15 * np.sin(a * 3 + bend[1, 0] * 2 - q * 5))
-    # limbs leave steeply, go up with the trunk for a while and only then lean out
-    n = 12
-    for i in range(n):
-        q = (i + g.random() * .5) / n
-        y = BARE - .3 + (26.0 - BARE) * q ** .92
-        a = i * 2.39996 + g.normal(0, .28)
+    def rim(a, y):
+        """how far the crown reaches at this height on this side: narrow where it begins, widest at two thirds, a low dome above"""
+        q = np.clip((y - BARE) / (TALL - BARE), 0, 1)
+        return WIDE * np.interp(q, [0, .2, .42, .62, .80, .93, 1], [.35, .66, .90, 1., .90, .62, .2]) * (1 + .20 * np.sin(a + w1) + .13 * np.sin(a * 3 + w2))
+    floors = []                                                # (middle, how wide, which way it leans)
+
+    def arm(k, foot, a, out0, rise0, end_y, deep):
+        """one limb from node k to the rim of the crown, its forks with it"""
         e = np.array([np.cos(a), 0, np.sin(a)])
-        side = np.cross(UP, e) * g.normal(0, .35)
+        side = np.cross(UP, e)
+        end = mid(end_y) + e * rim(a, end_y) * g.uniform(.80, 1.0)
+        d = end - foot
+        flat = np.linalg.norm(d[[0, 2]])
+        wob = side * g.normal(0, .07, 3)[:, None] * flat
+        pts = [foot, foot + d * [.22, .32, .22] + wob[0], foot + d * [.50, .64, .50] + wob[1], foot + d * [.78, .88, .78] + wob[2], end]
+        ids = s.line(smooth_way(pts, .34)[1:], k)
+        m = len(ids)
+        for t in np.arange(.34 if deep else .48, 1.01, .95 / max(m * .34, 1.3)):      # floors of leaves along its outer half
+            c = s.p[ids[min(m - 1, int(t * m))]] + side * g.normal(0, .55) + UP * g.uniform(-.1, .30)
+            floors.append((c, g.uniform(1.0, 1.8) * (.80 + .3 * t), e))
+        if deep < 2:
+            for t in ((.26, .48, .68) if deep == 0 else (.45,)):
+                if deep and g.random() < .35:
+                    continue
+                i = ids[int((t + g.uniform(-.06, .06)) * m)]
+                turn = (1 if (t < .4) ^ (flip[0] % 2 == 0) else -1) * g.uniform(.42, .85) / (1 + .4 * deep)
+                flip[0] += 1
+                arm(i, s.p[i], a + turn, 0, 0, min(end_y + g.uniform(-2.2, 1.8), TALL - .6), deep + 1)
+    flip = [0]
+    n = int(g.integers(9, 12))
+    for i in range(n):
+        q = (i + g.random() * .6) / n
+        y = BARE + (top - 3.5 - BARE) * q ** 1.05
+        a = i * 2.39996 + g.normal(0, .30) + w1
         k = on(y)
-        foot = way[k]
-        up = g.uniform(3.4, 5.6) * (1.12 - .45 * q)
-        long = rim(a, np.clip((y + up - BARE) / (TALL - BARE), 0, 1)) * g.uniform(.62, .90)
-        s.line(smooth_way([foot, foot + e * long * .20 + UP * up * .34, foot + e * long * .52 + side + UP * up * .74, foot + e * long + side * 1.6 + UP * up], .34)[1:], k)
-    # free air: in heaps with gaps of sky between them, flatter than wide, the larger ones further out. Each limb ends in some of them
-    mid = lambda y: np.stack([np.interp(y, high, way[:, 0]), np.interp(y, high, way[:, 2])], -1)
-    heaps = []
-    for _ in range(4000):
-        q, a = g.random() ** .85, g.random() * 2 * np.pi
-        r = rim(a, q)
-        k = g.random() ** .42
-        size = g.uniform(1.15, 2.25) * (.72 + .28 * np.sin(np.pi * q))
-        c = np.array([np.cos(a) * r * k, BARE + 1. + q * (TALL - BARE - 1.8), np.sin(a) * r * k])
-        c[[0, 2]] += mid(c[1])
-        if all(np.linalg.norm((c - o) * [1, 1.35, 1]) > .80 * (size + z) for o, z in heaps):
-            heaps.append((c, size))
+        arm(k, way[k], a, 0, 0, min(y + g.uniform(5.2, 8.5) * (1.05 - .45 * q), TALL - g.uniform(.5, 1.6)), 0 if q < .8 else 1)
+    for a in g.random() * 6 + np.array([0, 2.2, 4.1]):
+        floors.append((way[-1] + np.array([np.cos(a) * .9, g.uniform(-.5, .5), np.sin(a) * .9]), 1.3, np.array([np.cos(a), 0, np.sin(a)])))
+    # air only in thin floors, none close over another
+    kept = []
+    for i in g.permutation(len(floors)):
+        c, r, e = floors[i]
+        if all(np.linalg.norm((c - o)[[0, 2]]) > .56 * (r + z) or abs(c[1] - o[1]) > .85 for o, z, _ in kept):
+            kept.append((c, r, e))
     p = []
-    for c, z in heaps:
-        m = int(34 * z ** 2.4)
-        d = unit(g.normal(0, 1, (m, 3))) * g.random((m, 1)) ** .40 * z
-        d[:, 1] = np.where(d[:, 1] > 0, d[:, 1] * .72, d[:, 1] * .38)      # flat below, round above
+    for c, r, e in kept:
+        m = int(17 * r * r)
+        a, k = g.random(m) * 2 * np.pi, np.sqrt(g.random(m)) * r
+        d = np.stack([np.cos(a) * k, g.normal(0, .07, m), np.sin(a) * k], 1)
+        d[:, 1] -= (d @ e) * .16 + .05 * k * k                  # hangs a little outwards and at its rim
         p.append(c + d)
     p = np.vstack(p)
-    print('heaps', len(heaps), 'free places', len(p))
-    s.fill(p, lift=.07, first=on(BARE - .5), near=.50, seed=seed)
+    print('limbs', n, 'floors', len(kept), 'of', len(floors), 'free places', len(p))
+    s.fill(p, lift=.0, first=on(BARE - .5), near=.29, seed=seed, reach=2.2)
     # a few thin boughs that live in the shade below the crown, flat as a hand
-    for y, a, long in ((10.6, 2.2, 2.6), (9.1, 4.9, 1.9), (11.3, .3, 3.1), (7.4, 3.3, 1.2)):
+    for _ in range(int(g.integers(2, 5))):
+        y, a, long = g.uniform(.58, .95) * BARE, g.random() * 2 * np.pi, g.uniform(1.2, 2.9)
         e = np.array([np.cos(a), 0, np.sin(a)])
         k = on(y)
         c = np.cross(UP, e)
@@ -69,13 +101,13 @@ def grow(seed):
             b = s.p[ids[j]]
             o = (-1) ** j
             s.line([b + (e * .62 + c * o * .72) * .32 * (1 + t) + UP * .02 for t in range(2)], ids[j])
-    s.finish(3, fixed)
-    t = np.interp(high, [-.6, .0, .5, 1.3, 4, 8, 12, 17, 22, 27, 31], np.array([.98, .68, .55, .47, .435, .40, .365, .28, .19, .10, .03]) * THICK / .47)
-    least = np.zeros(len(s.p))
-    least[:fixed] = t
-    s.thickness(on(BARE), .30)
+    s.finish(2, fixed)
+    t = np.interp(high / TALL * 33, [-.6, .0, .5, 1.3, 4, 8, 12, 17, 22, 27, 31], np.array([.98, .68, .55, .47, .435, .40, .365, .27, .17, .08, .03]) * THICK / .47)
+    s.thickness(on(BARE), .34)
     for c in range(fixed):                                     # a trunk gets thinner slowly, whatever leaves it
         s.r[c] = t[c]
+    for c in range(fixed, len(s.p)):
+        s.r[c] = min(s.r[c] * (1 + .45 * step(.015, .05, s.r[c])), s.r[s.up[c]] * .80 if s.up[c] < fixed else s.r[s.up[c]])
     return s, way, t, fixed
 
 
@@ -137,7 +169,7 @@ def build(seed=SEED):
     is_trunk = step(1.5, .8, rad)
     much = is_trunk * step(.1, 1.0, v[:, 1]) * .060 * np.exp(-np.clip(v[:, 1] - .7, 0, 99) / 1.9) * (rib - .55)
     much += is_trunk * .016 * room(v * [1, .30, 1], .9) + .010 * room(v * [1, .5, 1], .35) * step(.05, .2, rad)
-    marks = bark.scars(seed)
+    marks = bark.scars(SEED)                                   # all beeches share one picture of bark
     u_, h_ = a / (2 * np.pi), v[:, 1]
     low = step(13.5, 12, h_) * is_trunk
     much += low * bark.swell(marks, u_, h_, ROUND)
@@ -152,34 +184,34 @@ def build(seed=SEED):
     inside = np.stack([np.interp(s.p[:, 1], way[:, 1], way[:, 0]), np.full(len(s.p), 0), np.interp(s.p[:, 1], way[:, 1], way[:, 2])], 1)
     at, along, nose, size, kind = [], [], [], [], []
     for i in range(fixed, len(s.p)):
-        if s.r[i] > .017:
+        if s.r[i] > .014:
             continue
         d = unit(s.p[i] - s.p[s.up[i]])
         out = s.p[i] - inside[i]
         out[1] = 0
         q = np.clip((s.p[i, 1] - BARE) / (TALL - BARE), 0, 1)
         end = not s.kids[i]
-        if not end and i % 5 > 1:
+        if not end and i % 5 > 0:
             continue
-        for j in range((2 if i % 3 else 3) if end else 1):
-            turn = (.45, -.55, 1.3)[j] + g.normal(0, .25) if end else (1 if i % 2 else -1) * g.uniform(.6, 1.15)
+        for j in range((1 if i % 5 < 3 else 2) if end else 1):
+            turn = (.25, -.75)[j] + g.normal(0, .25) if end else (1 if i % 2 else -1) * g.uniform(.6, 1.15)
             w = np.array([d[0], 0, d[2]]) + unit(out) * .35
             w = unit(w)
             w = w * np.cos(turn) + np.cross(UP, w) * np.sin(turn)
-            rise = np.clip(.30 * d[1] + g.normal(.02, .16) + .34 * step(.80, 1., q), -.5, .8)
+            rise = np.clip(.15 * d[1] + g.normal(-.02, .10) + .22 * step(.85, 1., q), -.4, .6)
             w = unit(w + UP * rise)
-            roll = g.normal(0, .30)
+            roll = g.normal(0, .20)
             e = unit(np.cross(w, UP))
             f = np.cross(e, w)
             at.append(s.p[i] - w * .10 + UP * g.normal(0, .05))
             along.append(w); nose.append(unit(f * np.cos(roll) + e * np.sin(roll)))
-            size.append(g.uniform(.95, 1.35) * (1.02 if end else .88)); kind.append(g.integers(sprays.MANY))
+            size.append(g.uniform(.85, 1.25) * (1. if end else .85)); kind.append(g.integers(sprays.MANY))
     at, along, nose, size, kind = map(np.array, (at, along, nose, size, kind))
     print('sprays', len(at))
     shade = Shade(np.vstack([at + along * size[:, None] * .5]), size ** 2 * .42)
     # deep in the crown it is too dark for leaves: there one sees the bare limbs
     sky = shade.sky(at + along * size[:, None] * .5)
-    k = (sky > .085 + .07 * g.random(len(at))) | (at[:, 1] < BARE + .3)
+    k = (sky > .05 + .05 * g.random(len(at))) | (at[:, 1] < BARE + .3)
     at, along, nose, size, kind = at[k], along[k], nose[k], size[k], kind[k]
     print('in the light', len(at))
     return s, way, thick, wood, thin, (at, along, nose, size, kind), shade, marks, inside
@@ -304,10 +336,12 @@ def leaf_part(leaves, shade, way, keep=1., bigger=1., seed=3):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    s, way, thick, wood, thin, leaves, shade, marks, inside = build()
-    parts = [('wood_fine', *wood_part(s, way, thick, wood['fine'], thin, shade, SEED, 6, .0095)), ('leaves_fine', *leaf_part(leaves, shade, way))]
-    for p in parts:
-        print(p[0], len(p[1]), 'places', len(p[5]), 'triangles', p[1].min(0).round(1), p[1].max(0).round(1), 'sky %.2f..%.2f' % (p[4][:, 0].min(), p[4][:, 0].max()))
-    save_glb(OUT + '/beech.glb', parts)
-    bark.beech(OUT, marks, ROUND, SEED)
-    sprays.beech(OUT + '/beech_leaves.png')
+    for i, seed in enumerate(SEEDS):
+        s, way, thick, wood, thin, leaves, shade, marks, inside = build(seed)
+        parts = [('wood_fine', *wood_part(s, way, thick, wood['fine'], thin, shade, seed, 6, .0080)), ('leaves_fine', *leaf_part(leaves, shade, way))]
+        for p in parts:
+            print(i, p[0], len(p[5]), 'triangles', p[1].min(0).round(1), p[1].max(0).round(1), 'sky %.2f..%.2f' % (p[4][:, 0].min(), p[4][:, 0].max()))
+        save_glb(OUT + '/beech_%d.glb' % i, parts)
+    if 'shapes' not in sys.argv:
+        bark.beech(OUT, marks, ROUND, SEED)
+        sprays.beech(OUT + '/beech_leaves.png')
