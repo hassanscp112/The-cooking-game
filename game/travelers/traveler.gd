@@ -346,7 +346,8 @@ func _move_bowl(dt: float) -> void:
 	for s in 2:                                                      # out to the sides on the way to the hood, or the arms go through the cape
 		var k: float = Puppet.SIGN[s]
 		_hemmed[s] = move_toward(_hemmed[s], 1.0 if _tight[s] else 0.0, dt * 3.0)
-		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows) * (1.0 - 0.5 * float(_hemmed[s])))
+		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows) * (1.0 - (0.9 if feast else 0.5) * float(_hemmed[s])))      # round a fish they kneel closer than on a log
+	gives = Feast.gives_way(self) if feast else 0.0
 	if is_instance_valid(_sheet):
 		_sheet.global_transform = global_transform * _sheet_way.frame(dt)
 	if load_ and is_instance_valid(load_.node):
