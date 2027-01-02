@@ -1,7 +1,7 @@
 """Helper of s6_rivers: names the shapes of the land and the kinds of coast, and finds the water under the ground.
 Everything on grid f. What goes in is one bag `m` of maps, see shapes()."""
 import numpy as np
-from numba import njit
+from numba import njit, prange
 from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, uniform_filter, percentile_filter, distance_transform_edt
 
 FORMS = {0: 'sea', 1: 'plain', 2: 'hills', 3: 'mountains', 4: 'tableland', 5: 'river plain', 6: 'delta', 7: 'marsh', 8: 'dunes', 9: 'salt flat', 10: 'stone desert', 11: 'canyon', 12: 'cave', 13: 'tower', 14: 'fjord',
@@ -11,6 +11,21 @@ F = {v: k for k, v in FORMS.items()}; S = {v: k for k, v in SHORES.items()}
 wrap = ('nearest', 'wrap')
 gf = lambda a, s: gaussian_filter(np.asarray(a, 'f4'), s, mode=wrap)
 most, least, mean = (lambda a, n, f=f: f(a, n, mode=wrap) for f in (maximum_filter, minimum_filter, uniform_filter))
+
+@njit(parallel=True, cache=True)
+def crooked(z, wet, dy, dx, near=-25., far=-80.):
+    """The floor of the sea comes in cells four times as wide, so the edge of a shelf would run in steps. Every spot takes its depth from a little beside it (dy, dx cells), which bends all edges. Not near the shore:
+    from `near` to `far` (m) it sets in. Gives the new ground."""
+    h, w = z.shape; out = z.copy()
+    for r in prange(h):
+        for c in range(w):
+            if not wet[r, c] or z[r, c] > near: continue
+            y = min(max(r + dy[r, c], 0.), h - 1.001); x = (c + dx[r, c]) % w; a = int(y); b = int(x); e = (b + 1) % w; fy = y - a; fx = x - b
+            there = (min(z[a, b], -1.) * (1 - fx) + min(z[a, e], -1.) * fx) * (1 - fy) + (min(z[a + 1, b], -1.) * (1 - fx) + min(z[a + 1, e], -1.) * fx) * fy
+            s = min((near - z[r, c]) / (near - far), 1.); out[r, c] = min(z[r, c] * (1 - s) + there * s, near)
+    return out
+
+
 
 
 def ranked(a, part, n):

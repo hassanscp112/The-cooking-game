@@ -6,22 +6,23 @@ In a program: finds = crosses.look(World('world16')); each is a dict: what, scor
 
 What it looks at: land, sea, lakes, ice, ranges, every kind of land (biome) and groups of them on the 20 km grid; coast, lakes and meeting rivers on the 5 km ground. Arms from 1.5 cells to 110 (a continent).
 How: from every spot in the middle of something it looks along a ring of 72 directions. Four separate arms that reach the ring, about a quarter turn apart and with open gaps between them, are a find. Shapes are smoothed a little at every size, and gaps
-between islands are bridged, so that ragged or broken crosses count as well. It gives ten false alarms rather than miss one: a person or Claude has to look at the sheets and decide. Score .7 and more first."""
+between islands are bridged, so that ragged or broken crosses count as well. Patches of a few cells are looked at cell by cell (no_cross.py). It gives ten false alarms rather than miss one: a person or Claude has to look at the sheets and decide. Score .7 and more first."""
 import os, sys
 import numpy as np
-from scipy.ndimage import binary_closing, distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter, zoom
+from scipy.ndimage import binary_closing, distance_transform_edt, gaussian_filter, label, map_coordinates, maximum_filter, zoom
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from world import *
+import no_cross
 
 K = 72                                                  # directions of the ring
 ARMS = (2.3, 3, 4.2, 6, 8.5, 12, 17, 24, 34, 48, 68, 96)     # cells
-LEAST = .35                                             # fainter finds are not told
+LEAST = .4                                              # fainter finds are not told
 WRAP = dict(mode=('nearest', 'wrap'))
 GROUPS = {'woods': (1, 2, 3, 4, 5, 6, 14), 'dry land': (12, 13), 'grass': (7, 8, 9, 10), 'cold land': (11, 15)}
 
 
-def find(mask, arms=ARMS, globe=False, least=LEAST, bridge=True, thin=.7):
-    """[(score, row, column, arm)] for a map of yes and no that goes round the world"""
+def find(mask, arms=ARMS, views=('map', 'globe'), least=LEAST, bridge=True, thin=.7):
+    """[(score, row, column, arm, view)] for a map of yes and no that goes round the world"""
     out = []; h0, w0 = mask.shape
     for s0 in arms:
         k = max(1, int(s0 // 12)); m0 = mask[:h0 // k * k, :w0 // k * k].reshape(h0 // k, k, w0 // k, k).mean((1, 3)) if k > 1 else mask.astype('f4'); s = s0 / k; h, w = m0.shape      # big shapes on a coarser map
@@ -31,7 +32,8 @@ def find(mask, arms=ARMS, globe=False, least=LEAST, bridge=True, thin=.7):
         for m in ways:
             on = m > .5; d = distance_transform_edt(np.pad(on, ((1, 1), (60, 60)), mode='wrap') & np.pad(np.ones((h, w), bool), ((1, 1), (60, 60)), constant_values=((False, False), (True, True))))[1:-1, 60:-60]
             core = maximum_filter((d >= maximum_filter(d, 3, **WRAP) - .05) & on, 3, **WRAP); r, c = np.nonzero(core & on & (d < thin * s)); lat = 90 - (r + .5) * 180 / h; near = np.abs(lat) < 78; r, c, lat = r[near], c[near], lat[near]
-            for lo in range(0, len(r), 60000): out += [(a, (y + .5) * k - .5, (x + .5) * k - .5, s0) for a, y, x in _ring(m, r[lo:lo + 60000], c[lo:lo + 60000], s, lat[lo:lo + 60000], globe) if a >= least]
+            for v in views:
+                for lo in range(0, len(r), 60000): out += [(a, (y + .5) * k - .5, (x + .5) * k - .5, s0, v) for a, y, x in _ring(m, r[lo:lo + 60000], c[lo:lo + 60000], s, lat[lo:lo + 60000], v == 'globe') if a >= least]
     out.sort(reverse=True); keep = []
     for o in out:
         if all(np.hypot(o[1] - q[1], (o[2] - q[2] + w0 / 2) % w0 - w0 / 2) > .6 * max(o[3], q[3]) or max(o[3], q[3]) > 2.5 * min(o[3], q[3]) for q in keep): keep.append(o)
@@ -45,8 +47,21 @@ def _ring(m, r, c, s, lat, globe):
     at = lambda far: map_coordinates(m, [(r[:, None] - far * s * np.sin(t)).ravel(), ((c[:, None] + far * s * np.cos(t) * wide[:, None]) % w).ravel()], order=1, mode='nearest').reshape(len(r), K) > .5
     a92, a75, a55, a35 = at(.92), at(.75), wider(wider(at(.55))), wider(wider(at(.35))); best = {}
     for ring in (a92 & wider(a75) & a55 & a35, a75 & a55 & a35, at(1.1) & wider(a92) & wider(wider(a75)) & a55 & a35):
-        for a, i, j in _four(ring, r, c): best[i, j] = max(a, best.get((i, j), 0))
-    return [(a, i, j) for (i, j), a in best.items()]
+        for a, i, j, mid, row in _four(ring, r, c):
+            a *= _fit(m, i, j, s, mid, wide[row])
+            if a > best.get((i, j), 0): best[i, j] = a
+    return [(round(a, 2), i, j) for (i, j), a in best.items()]
+
+
+_x = np.linspace(-1.5, 1.5, 31); _V, _U = np.meshgrid(-_x, _x, indexing='ij'); _IN = np.hypot(_U, _V) <= 1.5; _U, _V = _U[_IN], _V[_IN]
+
+
+def _fit(m, r, c, s, mid, wide):
+    """0 to 1: how well a drawn cross with these four arms covers what is there, half an arm further than its own end included (share of both together that they have in common: .4 and less is nothing, .75 is all). An arm may run on, like a stem"""
+    on = map_coordinates(m, [r - s * _V, (c + s * _U * wide) % m.shape[1]], order=1, mode='nearest') > .5; t = np.radians(mid); along = _U[:, None] * np.cos(t) + _V[:, None] * np.sin(t); aside = np.where(along > 0, np.abs(-_U[:, None] * np.sin(t) + _V[:, None] * np.cos(t)), 9.); arm = aside.argmin(1); k = np.arange(len(arm)); off, along = np.minimum(aside[k, arm], np.hypot(_U, _V)), along[k, arm]; best = 0.
+    for b in (.1, .15, .21, .28, .36):
+        bar = off <= b; tip = bar & (along > 1.05); runs = np.array([on[tip & (arm == a)].mean() > .5 if (tip & (arm == a)).any() else False for a in range(4)]); drawn = bar & (~tip | runs[arm]); best = max(best, (on & drawn).sum() / max((on | drawn).sum(), 1))
+    return float(np.clip((best - .4) / .35, 0, 1))
 
 
 def _four(ring, r, c):
@@ -55,8 +70,17 @@ def _four(ring, r, c):
     for i in np.nonzero(up.sum(1) == 4)[0]:
         a = np.nonzero(up[i])[0]; b = np.nonzero(ring[i] & ~np.roll(ring[i], -1))[0]; b = np.array([b[b >= x][0] if (b >= x).any() else b[0] + K for x in a]); long = (b - a + 1) * 360 / K; mid = (a + b) / 2 * 360 / K; step = np.diff(np.append(mid, mid[0] + 360)); gap = step - (long + np.roll(long, -1)) / 2
         skew = np.abs(step - 90).max(); thick = long.max(); score = np.clip(1.25 - skew / 45, 0, 1) * np.clip(1.4 - thick / 90, 0, 1) * np.clip(gap.min() / 25, 0, 1)
-        if score > 0: got.append((round(float(score), 2), int(r[i]), int(c[i])))
+        if score > 0: got.append((float(score), int(r[i]), int(c[i]), mid, i))
     return got
+
+
+def tiny(mask, most=60):
+    """patches of up to `most` cells in which arms of one, two or three cells meet: too small for the ring"""
+    lab, _ = label(mask); size = np.bincount(lab.ravel()); out = []
+    for r, c, k in no_cross.find(mask):
+        n = size[lab[r, c]]
+        if n <= most: out.append((round(float(min(1, .5 + .5 * 3 * k * k / n * 5 / 3)), 2), r + (k - 1) / 2, c + (k - 1) / 2, 1.5 * k))
+    return sorted(out, reverse=True)
 
 
 def rivers(more, least=60.):
@@ -88,10 +112,11 @@ def maps(w):
 
 def look(w, tell=print):
     see, fine, more = maps(w); out = []
-    for globe in (False, True):
-        for n, m in see.items(): out += [dict(what=n, score=a, row=round(r, 1), col=round(c, 1), arm=s, view='globe' if globe else 'map') for a, r, c, s in find(m, globe=globe, bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .8 if n.startswith('above') else .6)]
-        for n, m in fine.items(): out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='globe' if globe else 'map') for a, r, c, s in find(m, (4, 6, 9, 13), globe, bridge=n != 'small water')]
-    if 'q' in more: out += [dict(what='rivers', score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='map') for a, r, c, s in rivers(more)]
+    for n, m in see.items(): out += [dict(what=n, score=a, row=round(r, 1), col=round(c, 1), arm=s, view=v) for a, r, c, s, v in find(m, bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .7 if n.startswith('above') else .55)]
+    for n, m in fine.items(): out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view=v) for a, r, c, s, v in find(m, (3, 4, 6, 9), bridge=n != 'small water')]
+    out += [dict(what=n, score=a, row=r, col=c, arm=s, view='map') for n, m in see.items() for a, r, c, s in tiny(m)]
+    out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='map') for n, m in fine.items() for a, r, c, s in tiny(m)]
+    if 'q' in more: out += [dict(what='rivers', score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='map') for a, r, c, s in rivers(more)[:40]]
     out.sort(key=lambda o: -o['score']); keep = []
     for o in out:
         if all(o['what'].split()[-1] != p['what'].split()[-1] or np.hypot(o['row'] - p['row'], o['col'] - p['col']) > .7 * max(o['arm'], p['arm']) or max(o['arm'], p['arm']) > 2.5 * min(o['arm'], p['arm']) for p in keep): keep.append(o)
@@ -104,7 +129,7 @@ def sheets(w, finds, folder, each=40, size=330):
     os.makedirs(folder, exist_ok=True); [os.remove(f'{folder}/{f}') for f in os.listdir(folder) if f.startswith(w.name + '_') and f.endswith('.png')]; see, fine, more = maps(w); land, top = np.asarray(w.get('land')), np.asarray(w.get('peaks') if w.has('peaks') else w.get('height')); sea = more.get('sea', zoom(land == 0, 4, order=0)).astype(bool); T = []
     q = more.get('q'); q = None if q is None else q * ~sea; lakes = fine.get('small lake'); big = None
     for o in finds:
-        k = max(2.6 * o['arm'], 4); t = (np.arange(size) + .5) / size * 2 * k - k; wide = 1 / np.cos(np.radians(90 - (o['row'] + .5) * 180 / H)) if o['view'] == 'globe' else 1; fy, fx = o['row'] + .5 + t, o['col'] + .5 + t * wide; y, x = np.clip(fy.astype(int), 0, H - 1), np.floor(fx).astype(int) % W; Y, X = np.clip((fy * 4).astype(int), 0, 4 * H - 1), np.floor(fx * 4).astype(int) % (4 * W); cut, sharp = (lambda m: m[y][:, x]), (lambda m: m[Y][:, X])
+        k = max(2.6 * o['arm'], 2.5); t = (np.arange(size) + .5) / size * 2 * k - k; wide = 1 / np.cos(np.radians(90 - (o['row'] + .5) * 180 / H)) if o['view'] == 'globe' else 1; fy, fx = o['row'] + .5 + t, o['col'] + .5 + t * wide; y, x = np.clip(fy.astype(int), 0, H - 1), np.floor(fx).astype(int) % W; Y, X = np.clip((fy * 4).astype(int), 0, 4 * H - 1), np.floor(fx * 4).astype(int) % (4 * W); cut, sharp = (lambda m: m[y][:, x]), (lambda m: m[Y][:, X])
         P = cut(top); im = np.full((size, size, 3), (125, 145, 85), 'u1'); im[P > 1000] = (170, 155, 100); im[P > 2000] = (195, 160, 115); im[P > 3000] = (220, 200, 170); im[P > 4500] = (240, 235, 225)
         if o['what'] in see and o['what'] not in ('land', 'sea', 'lake') and not o['what'].startswith('above'): im[:] = (150, 150, 140); im[cut(see[o['what']])] = (215, 120, 40) if o['what'] != 'ice' else (250, 250, 255)
         if lakes is not None: im[sharp(lakes)] = (70, 130, 190)
