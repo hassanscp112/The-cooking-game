@@ -6,21 +6,24 @@ from concurrent.futures import ThreadPoolExecutor
 import crosses, no_cross
 
 ARMS = (4, 6, 9, 13, 18, 26)
-LEAST = .5                                                 # from this score on a shape is mended (1 is a perfect cross)
+LEAST = .35                                                 # from this score on a shape is mended (1 is a perfect cross)
 NEAR = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
+
+
+def seen(m, arms, least): return [(r, c, s) for _, r, c, s, _ in crosses.find(m, arms, ('map',), least, bridge=False)]
 
 
 def places(masks, least=LEAST, k=4):
     """{name: [(row, column, arm)]} for some maps of yes and no. Looks at the map itself and at the same one in cells `k` times as wide, as the whole world is shown."""
     def look(m):
-        h, w = m.shape; out = [(r, c, s) for _, r, c, s in crosses.find(m, ARMS, False, least, bridge=False)]
+        h, w = m.shape; out = seen(m, ARMS, least)
         big = m.reshape(h // k, k, w // k, k).mean((1, 3)) >= .5; return out + [((r + .5) * k - .5, (c + .5) * k - .5, s * k) for r, c, s in wide(big, least)]
     with ThreadPoolExecutor(2) as pool: return dict(zip(masks, pool.map(look, masks.values())))
 
 
 def wide(m, least=LEAST):
     """The same for a map in wide cells: [(row, column, arm)]"""
-    return [(r, c, s) for _, r, c, s in crosses.find(m, (2.3, 3, 4.2, 6, 8.5), False, least, bridge=False)]
+    return seen(m, (2.3, 3, 4.2, 6, 8.5), least)
 
 
 def coast_line(much):
@@ -79,7 +82,7 @@ def mend(mask, spots, cost, fill, tell=None):
             g = [x for x in gaps(mask, r, c, s) if (4 if s > 3 else 2) <= x[1] <= 40]         # narrower ones part nothing that reads as two arms
             if not g: break
             k = int(3 * s) + 4; r0 = max(int(r) - k, 0); near = mask[r0:int(r) + k + 1][:, np.arange(int(c) - k, int(c) + k + 1) % w]
-            if again and not any(np.hypot(y + r0 - r, x + int(c) - k - c) < 1.5 * s for _, y, x, _ in crosses.find(near, [a for a in ((2.3, 3) if s < 3.5 else ()) + ARMS if .6 * s <= a <= 1.5 * s] or [4], False, LEAST, bridge=False)): break
+            if again and not any(np.hypot(y + r0 - r, x + int(c) - k - c) < 1.5 * s for y, x, _ in seen(near, [a for a in ((2.3, 3) if s < 3.5 else ()) + ARMS if .6 * s <= a <= 1.5 * s] or [4], LEAST)): break
             best = None
             for x in g:
                 y_, x_ = sector(mask.shape, r, c, s, x, .85 if s > 3 else 1.2); off = ~mask[y_, x_]

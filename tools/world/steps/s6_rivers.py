@@ -17,6 +17,7 @@ for _n, _v in (('OMP_WAIT_POLICY', 'passive'), ('GOMP_SPINCOUNT', '0'), ('KMP_BL
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from world import *
+import no_river_cross
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import s6_flow as flow, s6_water as water, s6_carve as carve, s6_ice as ice_, s6_coast as coast, s6_shapes as shapes
 from s6_coast import FORMS, SHORES                # codes of the layers form and shore, with their words
@@ -251,7 +252,7 @@ def finish(w, m, fine=None):
     round_off((lake == 1) | (lake == 2), lake); round_off(lake == 3, lake); round_off(lake > 0, lake); round_off(m['now'] > 75, m['now'])
     if fine is not None:
         ice = ice_.close_up(m['now'], ends, fine['z'], 4, bigger); ice[fine['sea']] = 0; flow.no_plus(ice > 0, np.where(fine['sea'], -1e9, fine['z']), lambda k, c: ice.__setitem__(k, ice[c] * (not fine['sea'][k]))); fine['ice'] = ice
-    under = (m['now'] > 75) & (gf(m['now'] > 75, 3) > .6); lake[under] = 0                     # no rivers and lakes on top of a wide field of ice. Its water runs under it and comes out at the edge
+    under = (m['now'] > 75) & (gf((m['now'] > 75).astype('f4'), 3) > .6); lake[under] = 0                     # no rivers and lakes on top of a wide field of ice. Its water runs under it and comes out at the edge
     if fine is not None: on = (fine['ice'] > 0) & np.repeat(np.repeat(under, 4, 0), 4, 1); fine['level'][on] = fine['z'][on]; fine['q'] = np.where(on, 0, fine['q']).astype('f4'); fine['lake'][on] = 0
     wind = np.stack([np.stack([many(x) for x in y]) for y in w.get('wind')]) if w.has('wind') else np.full((12, 2, H, W), 3., 'f4'); warm_sea = many(w.get('sst').min(0)) if w.has('sst') else temp.min(0)
     bag = dict(z=z, low=low, high=m['high'], land=np.where(sea, 0, np.where((lake == 1) | (lake == 2), 2, 1)).astype('u1'), q=q.reshape(H, W) * ~sea * ~under, lake=lake, glacier=m['now'], stay=bent(m['age']['stay'] * (m['lie'] > 30)), run=m['run'], dry=m['dry'], rain=rain.sum(0),
@@ -326,7 +327,7 @@ def carve_world(w, b, log, k=4, seed=1, only=None):
     log(f'  lakes and salt flats that looked like a cross: {n} changes, {time.time() - t0:.0f} s', flush=True)
     flow.no_plus(code % 3 > 0, worth, to_lake); flow.no_plus(code == 3, np.where(code > 0, -2e9, worth), to_flat); flow.no_plus(code > 0, worth, to_flat); fresh, salt, pan = code == 1, code == 2, code == 3
     much = smaller(wet.astype('f4'), k); seas = shapes.coast_line(much)
-    part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); flow.no_crossing(down, q.ravel(), H * k, DRAWN); order = flow.from_ends(down); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, order).astype('f4').reshape(z.shape)
+    part = lambda x: smaller(x.astype('f4'), k); dry_ = ~wet; share = np.maximum(part(dry_), 1e-6); flow.through_bays(down, wet.ravel(), many(seas).ravel(), H * k); flow.open_rings(down, z.ravel()); flow.no_crossing(down, q.ravel(), H * k, DRAWN); no_river_cross.part(down, q.ravel(), (wet | (code % 3 > 0)).ravel(), z.ravel(), H * k); flow.no_crossing(down, q.ravel(), H * k, DRAWN); flow.open_rings(down, z.ravel()); order = flow.from_ends(down); q = flow.gather(np.where(wet, 0, many(b['run'])).ravel() * area * mm, down, order).astype('f4').reshape(z.shape)
     level = np.where(salt, stand, np.where(fresh, level, z)).astype('f4'); flow.run_down(z.reshape(-1), level.reshape(-1), code.reshape(-1), wet.ravel(), down, order); z = coast.crooked(z, wet, *(bigger(noise((H, W), w.cell()[0], 41 + i, (160, 80, 45)), k) * 1.25 * k for i in (0, 1))); level = np.where(salt | fresh, level, z)
     net, fl = flow.coarser(down, q.ravel(), seas.ravel(), H * k, k)
     f = dict(z=np.where(seas, part(np.where(wet, z, 0)) / np.maximum(1 - part(dry_), 1e-6), part(np.where(wet, 0, z)) / share), low=smaller(np.where(wet, 1e5, z), k, 'min'), high=np.where(seas, 0, np.maximum(smaller(np.where(wet, -1e5, z), k, 'max'), 1)), sea=seas, down=net, q=fl,
