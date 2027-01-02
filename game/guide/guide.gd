@@ -115,7 +115,7 @@ func _forget() -> void:
 func _look() -> void:
 	_answers()
 	_goes_wrong()
-	var step := {} if can_cook() else _soup()
+	var step := {} if can_cook() else _with_a_hand(_soup())
 	if can_cook():
 		_first_time()
 	if _note.is_empty() and _next:
@@ -146,6 +146,19 @@ static func _after(was: String, now: String) -> bool:
 
 # ------------------------------------------------------------ the first soup
 
+## what comes next has to be taken, and both hands are full: first one of them has to be free
+func _with_a_hand(step: Dictionary) -> Dictionary:
+	var f := kitchen.flat
+	if step.is_empty() or f.hand().held == null or f.other().held == null:
+		return step
+	var it := step.get("of") as Item
+	if it == null or it in _held() or it == pot_now() or step.key in ["lay", "cut"] and it.kind != "knife":
+		return step
+	if step.key == "add" and _held().any(func(i: Item) -> bool: return i.kind in BLADES):
+		return step
+	return _step("full", step.step, step.part, null, f.hand().held.home.origin + Vector3.UP * 0.1)
+
+
 func _soup() -> Dictionary:
 	if Steps.busy():                                         # out on the road the camp comes first
 		return {}
@@ -169,6 +182,8 @@ func _soup() -> Dictionary:
 			if it.kind in ["bucket", "jug"]:
 				return _step("away", 0, 1.0, null, it.home.origin + Vector3.UP * 0.1)
 	var food := _food_in(d)
+	if _small_in(held):                                      # the last slices may be more than it needs: they are cut and in the hand
+		return _step("add", 1, 1.0, pot)
 	if kinds == 0 or food < THIN or kinds < 2 and food < ALONE:
 		var more := _vegetables(pot, held, kinds, food)
 		if more:
@@ -226,18 +241,9 @@ func _vegetables(pot: Item, held: Array, kinds: int, food: float) -> Dictionary:
 	var board := _nearest("board")
 	var big: Item = null
 	var small: Item = null
-	for it: Item in held:                                    # in the hand: a heap of pieces, or a board full of them
-		var all: Array = [it] + it.cargo
-		if it.kind in BLADES and it.cargo.size() < 3:        # one slice that clings to the blade is not on its way to the pot
-			all = []
-		for o: Item in all:
-			if _is_vegetable(o):
-				if _small(o):
-					small = it
-				elif it.kind != "board":
-					big = it
-	if small:
-		return _step("add", 1, part, pot)
+	for it: Item in held:
+		if it.kind != "board" and not it.kind in BLADES and ([it] + it.cargo).any(func(o: Item) -> bool: return _is_vegetable(o) and not _small(o)):
+			big = it
 	if big:
 		return _step("lay", 1, part, board)
 	var heavy := Vector2.ZERO                                # what is small on it, and what isn't
@@ -287,6 +293,16 @@ func _vegetable() -> Item:
 			least = far
 			best = o
 	return best
+
+
+## in the hand: a heap of pieces, or a board full of them
+func _small_in(held: Array) -> bool:
+	for it: Item in held:
+		if it.kind in BLADES and it.cargo.size() < 3:        # one slice that clings to the blade is not on its way to the pot
+			continue
+		if ([it] + it.cargo).any(func(o: Item) -> bool: return _is_vegetable(o) and _small(o)):
+			return true
+	return false
 
 
 func _is_in(pot: Item, root: int) -> bool:

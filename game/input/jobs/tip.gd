@@ -64,6 +64,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		_v = tray
 		_aim = hit.position
 		return tray
+	if full and it and not it is Food and f._could_take(it):      # the salt beside the board: your free hand wants that, and nothing is poured over it
+		return null
 	if not full or (hit.normal as Vector3).y < 0.5 and it == null or f.cook.kitchen.table_gap(Vector2(hit.position.x, hit.position.z)) > 0.0:
 		return null
 	_v = null
