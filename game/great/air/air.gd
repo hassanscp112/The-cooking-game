@@ -92,10 +92,10 @@ func _ready() -> void:
 
 
 ## the land it lies over. overview: the pictures for every paint (gaps, spot, high_map); ground(Vector2): its height; open(Vector2): how open the sky is there, 0 to 1;
-## area: where the overview begins (x, z) and how wide it is
-func over(overview: Dictionary, area: Vector3, ground: Callable, open: Callable) -> void:
+## area: where the land begins (x, z) and how wide it is. hollows: the mist's floor if it is made already (see _hollows), n x n numbers in metres over the same area
+func over(overview: Dictionary, area: Vector3, ground: Callable, open: Callable, hollows := PackedFloat32Array()) -> void:
 	_told = overview
-	_told.mist_map = _hollows(area, ground)
+	_told.mist_map = _hollows(area, ground) if hollows.is_empty() else _lies(area, hollows)
 	_open = open
 	_sheet("sky", 60)                                          # after all that hides it: then only what shows between the leaves is worked out
 	_sheet("beams", 120)
@@ -123,11 +123,15 @@ func _hollows(area: Vector3, ground: Callable) -> Texture2D:
 					var q := a[clampi(j + (k if turn % 2 else 0), 0, n - 1) * n + clampi(i + (0 if turn % 2 else k), 0, n - 1)]
 					v = minf(v, q) if turn < 2 else v + q / 7.0
 				low[j * n + i] = v
+	return _lies(area, low)
+
+
+func _lies(area: Vector3, low: PackedFloat32Array) -> Texture2D:
 	_floor = low
-	_floor_n = n
+	_floor_n = roundi(sqrt(low.size()))
 	_floor_at = area
 	RenderingServer.global_shader_parameter_set("wood_mist_area", Vector4(area.x, area.y, area.z, 0))
-	return ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, low.to_byte_array()))
+	return ImageTexture.create_from_image(Image.create_from_data(_floor_n, _floor_n, false, Image.FORMAT_RF, low.to_byte_array()))
 
 
 func _hollow(p: Vector2) -> float:

@@ -6,7 +6,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_dis
 uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D waves : filter_linear_mipmap, repeat_enable, hint_default_black;
-uniform sampler2D run_map : filter_linear, repeat_disable;      // which way it runs; 0.5, 0.5: it stands
+uniform sampler2DArray run_map : filter_linear, repeat_disable;      // which way it runs; 0.5, 0.5: it stands
 varying vec3 at;
 
 void vertex() {

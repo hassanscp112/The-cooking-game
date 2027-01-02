@@ -22,23 +22,26 @@ global uniform vec4 wood_gust;                                 // which way the 
 global uniform vec4 wood_year;                                 // how far the leaves have turned, how many have fallen, nothing, snow (not yet)
 global uniform sampler2D wood_sky : filter_linear_mipmap, repeat_enable;     // great/air/sky.png: heaps, small bulges, veils, where much is gathered
 uniform sampler2D gaps : filter_linear_mipmap, repeat_enable, hint_default_black;       // holes in the roof: r sharp, g blurred (12 m)
-global uniform vec4 wood_mist_area;                            // the same for mist_map, which may be another and wider one
-global uniform vec4 wood_area;                                 // where the overview begins, how wide it is
+global uniform vec4 wood_mist_area;                            // where mist_map begins, how wide it is
 global uniform vec4 wood_foot_0;                               // where somebody treads: place and how wide
 global uniform vec4 wood_foot_1;
 global uniform vec4 wood_foot_2;
 global uniform vec4 wood_foot_3;
-uniform sampler2D spot : filter_linear, repeat_disable, hint_default_white;              // r sky, g how free the ground is, b trodden or bare, a rush; 1/2 m
-uniform sampler2D high_map : filter_linear, repeat_disable;     // the ground: r its height, g how high it lies over the water; 1/4 m
+// The overview: one layer for each tile of 32 m, 16 x 16 of them, used again and again while one rides on, so that a tile that comes changes its own layer only.
+uniform sampler2DArray spot : filter_linear, repeat_disable, hint_default_white;         // r sky, g how free the ground is, b trodden or bare, a rush; 1/2 m
+uniform sampler2DArray high_map : filter_linear, repeat_disable; // the ground: r its height, g how high it lies over the water; 1/4 m
 uniform sampler2D mist_map : filter_linear, repeat_disable, hint_default_black;         // r: how high the floor of the hollow lies that this place belongs to
 
-vec2 in_spot(vec2 xz) {
-	return (xz - wood_area.xy) / wood_area.z;
+/// where a place lies in every picture of the overview. Each layer has half a metre of its neighbours round it
+vec3 in_spot(vec2 xz) {
+	vec2 q = xz / 32.0, t = floor(q);
+	ivec2 i = ivec2(t) & ivec2(15);
+	return vec3(((q - t) * 32.0 + 0.5) / 33.0, float(i.y * 16 + i.x));
 }
 
 /// what the overview says of a place, see `spot`
 vec4 spot_at(vec2 xz) {
-	return textureLod(spot, clamp(in_spot(xz), 0.002, 0.998), 0.0);
+	return textureLod(spot, in_spot(xz), 0.0);
 }
 
 vec2 bed_at(vec2 xz) {

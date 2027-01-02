@@ -11,13 +11,19 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 `game/great/floor/floor.gd` (ForestFloor) puts it up: `hour`, `wet`, `rain`, `wind`, `feet`, `high(xz)`. The shaders share `light.gdshaderinc`. project.godot holds its `[shader_globals]` (wood_*).
 
 ## The same forest on 200 x 200 m (wood.py)
-    python3 land.py; python3 wood.py; (or `python3 wood.py map OUT.png`)      # 15 s and 110 s, writes game/assets/great/floor/wood/ (61 MB, commit it rarely)
+    python3 land.py; python3 wood.py; (or `python3 wood.py map OUT.png`)      # 15 s and 130 s, writes game/assets/great/floor/wood/ (64 MB, commit it rarely)
 - Middle as above, the camp at (24, -52). Walked: x -96..128, z -160..64 in 7 x 7 tiles of 32 m, three more tiles round about only to look into. land.py's 20 m lie in the middle, blended in between 27 and 31.5 m.
 - By rule: brook bends and riffles (where the bend changes sign, there one can cross), bog where water gathers, ways (the cheapest over the ground), old trees and gaps, light from the crowns' cover, then layers, then plants out of light, damp and noise. Each tile comes out the same whoever is made first (`noise()` is tied to the world).
 - `all.bin` the overview (ground 1/4 m, layers 1/2 m, trunks, logs), `shapes.bin` shared shapes, `far_i_j` trees by squares of 16 m, `near_i_j` own ground tables, moss, crowds. Near ones are there within 52 m, far ones within 210 m.
 - floor.gd: `see(cam)` once a picture. Files are read beside the picture, and handed over in jobs for at most `budget` microseconds; sorting the trees counts into it. `see(cam, true)` waits (start, leaps). Free nodes with free() inside a job, never queue_free by the hundred.
 - trees.gd sorts the trees by distance into the tree thread's four shapes. Keep physics interpolation off for all of it, or every crowd is held twice.
 - Measuring a ride with drawing switched off: make and free one RenderingServer instance a picture, or all new ones pile up and one picture seems to take 0.2 s.
+
+- Nothing is made for one single place any more but land.py's 20 m (its log, roots and moss; a bigger land need not copy them). All else is a list of shared shapes and rows that say where: what a new land needs is only the rules.
+- Trees: `KIND` in wood.py is the list of names, trees.gd takes it from `all.bin` (`told.kinds`), those with a picture for far away come first and in the order of the trees' sheet. Numbers by name: `THICK`, `TALL_`, `WIDE`, `THROWS`. Beech and oak by light and damp, one broad oak by the camp (`OAK`), black alders on the brook's banks and in bogs (`ALDERS`, leaning over the water), hazels in groups where light falls in, beeches bitten low by deer, stumps (sawn by road and camp, rotten elsewhere).
+- Fallen trunks (`GIANT`, `LIES`, `lay()`): one shape, turned into the slope, no tree stands where it lies, earth thrown up and a pit at its root end (`hole()`), a gap in the roof over it. What lives on it is sown along it: moss fur, young trees, sorrel, toadstools, shelves.
+- Ivy climbs 40 % of the full-grown oaks (`climbing()`), up to 4 m.
+- The road (`carriage`, `rut`, `crown`, `packed`): 1.9 m wide, two ruts, packed earth with stones pressed in, short grass on the crown where light falls. Packed earth shares the gravel's layer: by the water it is gravel, up in the wood it is earth (`up_` in ground_body). Roots sink 22 cm under it, or they lie on it like pills.
 
 ## What makes a wood real, and where today's camp wood falls short
 1. The floor is made of leaves, not of brown with leaves on it. Camp: bare earth with a few single bright leaves.
@@ -53,7 +59,8 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 
 ## Measured
 - On an RTX 3060 with a Ryzen 5 5600X, window 1280 x 720, 360 lines (2027-01-02, build 654361ca): the 20 m piece 165 to 173 pictures a second, the 200 m land 99, 60, 120, 99, 85 at the five places of key P.
-- What made place 2 (close wood, many young trees) slow was the crowns' shade: at 4096 dots a side it took 3 to 11 ms, the whole rest about 5. Triangles hardly matter, covered dots do: leaves with holes are drawn many times over each other. So the shade is now 2048 dots wide (a quarter of the dots), which a picture of 360 lines cannot tell from 4096. Not measured on a PC yet.
+- Build df0ad2d9, the same PC, 200 m land: window 101 to 133, full screen 3440 x 1440 82 to 108. Dearest: the beams 2.4 to 3.5 ms, then the shade 1.4 to 2.6 ms. Below 1 ms is noise.
+- What made place 2 (close wood, many young trees) slow was the crowns' shade: at 4096 dots a side it took 3 to 11 ms, the whole rest about 5. Triangles hardly matter, covered dots do: leaves with holes are drawn many times over each other. So the shade is now 2048 dots wide (a quarter of the dots), which a picture of 360 lines cannot tell from 4096: place 2 went from 60 to 109.
 - `weigh N [NAME]` in look.gd says what each paint costs here, without a graphics card. Its times for the shade went up and down like the PC's (five places, all within 1.1 ms of one line), so it is a good hint. P in walk.gd does the same on a PC, at places 2 and 5.
 - Triangles and draws: see speed.txt. Keep the tree files' own meshes: a mesh made anew in code loses the lighter steps the import gave it.
 - A gallop of 12.5 m/s, three rides of 12 s, drawing left out: middle picture 2 to 4 ms, slowest in a hundred 7.5 ms, slowest 12 ms; the fine floor was always there in time. A leap takes about a second.
@@ -65,6 +72,9 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 - A leaf cut flat out of a scan looks like a coin. `worn()` in tiles.py narrows it, draws out the tip, bends the rib and folds one half.
 - Bark that is right from 4 m is a blur from 1 m: `bark_fine` lays a second, finer picture over it.
 - Water: bend what lies under it only as much as its depth does, and let the sky stand in it in torn pieces, or it turns to milk.
+
+- Stems thinner than a dot vanish while their leaves stay, and the ink then draws the leaves as black specks in the air. So thin stalks are bands that turn to the eye (`ribbon`), never thinner than a dot but paler, and everything thin is drawn after the ink (plant_after, tree_wood_thin, tree_leaves_near).
+- Where nobody walks there are no fine tiles: the plain ground must begin at the eye there (`ground_out`), or trees hang over a hole at the edge of the walked land.
 
 ## Not good yet
 - Water and the beams in the mist still ask the roof's picture, not the crowns' own shade. Nobody has looked at it while really riding.

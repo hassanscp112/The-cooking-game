@@ -103,20 +103,15 @@ static func meshed(a: Array) -> ArrayMesh:
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # or every crowd is held twice
-	var all := opened("all")
-	told = all.told
-	heights = taken(all, told.heights).to_float32_array()
-	RenderingServer.global_shader_parameter_set("wood_area", Vector4(told.x, told.z, told.wide, 0))
-	var table := func(k: String, n: int, f: Image.Format) -> ImageTexture: return ImageTexture.create_from_image(Image.create_from_data(n, n, false, f, taken(all, told[k])))
-	_over = Image.create_from_data(int(told.high_n), int(told.high_n), false, Image.FORMAT_RGH, taken(all, told.high))
-	_overview = {high_map = ImageTexture.create_from_image(_over), spot = table.call("spot", int(told.n), Image.FORMAT_RGBA8), gaps = picture("gaps")}
-	_open = Image.create_from_data(int(told.n), int(told.n), false, Image.FORMAT_RGBA8, taken(all, told.spot))
+	_land()
+	_overview = {high_map = layers_.high, spot = layers_.spot, gaps = picture("gaps")}
 	add_child(air)
-	air.over(_overview, Vector3(told.x, told.z, told.wide), high, func(p: Vector2) -> float: return _open.get_pixel(clampi(int((p.x - told.x) / told.wide * told.n), 0, int(told.n) - 1), clampi(int((p.y - told.z) / told.wide * told.n), 0, int(told.n) - 1)).r)
+	air.over(_overview, Vector3(told.x, told.z, told.wide), high, _open_at)
 	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6"])
 	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n"])}
-	_paint("ground_far", _ground.merged({layers = table.call("layers", int(told.n), Image.FORMAT_RGBA8), starts = GROUND}), "ground_far")
-	var w := _paint("water", {waves = picture("waves"), run_map = table.call("run", int(told.n), Image.FORMAT_RG8)}, "water")
+	_paint("ground_far", _ground.merged({layers = layers_.layers, starts = GROUND}), "ground_far")
+	_paint("ground_far", _ground.merged({layers = layers_.layers}), "ground_out")      # where nobody walks there is no fine floor to begin after
+	var w := _paint("water", {waves = picture("waves"), run_map = layers_.run}, "water")
 	w.render_priority = 10
 	_coat = picture("ground_3")
 	_things = {
@@ -157,6 +152,52 @@ func _ready() -> void:
 		_grids[Vector2(g[0], g[1])] = _grid(g[0], g[1])
 	add_child(trees)
 	trees.make(_paint, _coat, told.kinds)
+
+
+const ROUND := 16                                            # so many tiles of 32 m along each side have a layer of their own in the overview, then it begins again
+var layers_ := {}                                            # high, spot, layers, run: Texture2DArray
+
+
+static func layer_of(x: int, z: int) -> int:
+	return posmod(z, ROUND) * ROUND + posmod(x, ROUND)
+
+
+## empty pictures of the overview. high to 1/4 m, the others to 1/2 m, each layer with half a metre of its neighbours all round
+func _layers(high_: Image.Format) -> void:
+	for k: String in ["high", "spot", "layers", "run"]:
+		var n := 132 if k == "high" else 66
+		var i := Image.create_empty(n, n, false, high_ if k == "high" else Image.FORMAT_RG8 if k == "run" else Image.FORMAT_RGBA8)
+		if k == "spot":
+			i.fill(Color.WHITE)
+		var all: Array[Image] = []
+		for l in ROUND * ROUND:
+			all.append(i)
+		var t := Texture2DArray.new()
+		t.create_from_images(all)
+		layers_[k] = t
+
+
+## what the whole land says of itself: `told`, the heights, the overview, the tiles there are. A land that is made while one rides has its own (great/wood)
+func _land() -> void:
+	var all := opened("all")
+	told = all.told
+	heights = taken(all, told.heights).to_float32_array()
+	_layers(Image.FORMAT_RGH)
+	_over = Image.create_from_data(int(told.high_n), int(told.high_n), false, Image.FORMAT_RGH, taken(all, told.high))
+	var wide: Array[Image] = [_over]
+	for k: String in ["spot", "layers", "run"]:
+		wide.append(Image.create_from_data(int(told.n), int(told.n), false, Image.FORMAT_RG8 if k == "run" else Image.FORMAT_RGBA8, taken(all, told[k])))
+	_open = wide[1]
+	for z in int(told.wide) / 32:
+		for x in int(told.wide) / 32:
+			for k in 4:
+				var fine := 4 if k == 0 else 2
+				var n := 132 if k == 0 else 66
+				var i := Image.create_empty(n, n, false, wide[k].get_format())
+				var from := Vector2i(x, z) * 32 * fine - Vector2i(fine / 2, fine / 2)
+				var there := Rect2i(from, Vector2i(n, n)).intersection(Rect2i(Vector2i.ZERO, wide[k].get_size()))
+				i.blit_rect(wide[k], there, there.position - from)
+				(layers_[["high", "spot", "layers", "run"][k]] as Texture2DArray).update_layer(i, layer_of(int(told.x) / 32 + x, int(told.z) / 32 + z))
 	for t: Array in told.tiles:
 		tiles[Vector2i(int(t[0]), int(t[1]))] = {walked = t[2] > 0, far = 0, near = 0, far_nodes = [], near_nodes = []}      # 0 not there, 1 on its way, 2 there
 
@@ -314,7 +355,7 @@ func _arrived(box: Dictionary) -> void:
 		_jobs.append(func() -> void:
 			var low := _lowest(x0, z0)
 			for k: String in (["ground_far", "water"] if low.z < 0.1 else ["ground_far"]):
-				var n := _node(_grids[Vector2(32, 1)], paints[k], into)
+				var n := _node(_grids[Vector2(32, 1)], paints["ground_out" if k == "ground_far" and not t.walked else k], into)
 				n.position = Vector3(x0, 0, z0)
 				n.custom_aabb = AABB(Vector3(0, low.x - 1.0, 0), Vector3(32, low.y - low.x + 2.0, 32))
 				if k == "ground_far":
@@ -528,6 +569,12 @@ func _look_up(p: Vector2) -> Color:
 	var n := int(told.high_n)
 	var q := (p - Vector2(told.x, told.z)) / float(told.wide) * n
 	return _over.get_pixel(clampi(int(q.x), 0, n - 1), clampi(int(q.y), 0, n - 1))
+
+
+## how open the sky is over a place, 0 to 1
+func _open_at(p: Vector2) -> float:
+	var n := _open.get_width()
+	return _open.get_pixel(clampi(int((p.x - told.x) / told.wide * n), 0, n - 1), clampi(int((p.y - told.z) / told.wide * n), 0, n - 1)).r
 
 
 func show_hour() -> void:
