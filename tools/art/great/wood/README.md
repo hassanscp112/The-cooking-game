@@ -6,8 +6,12 @@ game, beside the picture, just ahead of the rider. The same place is the same al
 | what | where |
 |---|---|
 | the maker, C++ | `maker/` : `sums.h` sums that are the same everywhere, `land.h` what is stored of a land, `maker.h/.cpp` the rules, `gd.cpp` the class `WoodMaker` for the engine, `plain.cpp` the same for python |
-| what is stored | `land.py GROUND OUT.land [shared.pkl]` packs it: ground to 1 m, water, damp, trees, ways. 18.5 MB. GROUND is world 8's ground folder (project files `world-system/ground/`) |
+| what is stored | one file a land, `first.land`, 26 MB: ground to 1 m, water, damp, 1.33 million trees, road, old path and bridges, how the land looks from far, and the country round it to the horizon |
+| how it comes to be | `all.sh GROUND_FOLDER PLACES.json WORK_FOLDER RIVER_ROAD.json WORLD_FOLDER` : `ground.py`, `from_floor.py` (the floor's shared numbers), `brooks.py`, `road.py` (the river road, drivable heights, bridges where it crosses water), `plant.py` (which tree stands where, `kinds.py` its names and sizes), `land.py` packs. Two and a half minutes. Folders and lists: project files `world-system/` |
 | the loading | `game/great/wood/wood.gd`, `GreatWood`, a `ForestFloor` that asks the maker instead of reading files. How things look is all in `game/great/floor/` |
+| far away | `far.gd`, `far.gdshader`: from 190 m rings of squares round the eye, each twice as coarse, out to 12 km, and the same trees as pictures to 4,800 m. From 260 m on the ground rises into the crowns |
+| the ride | `ride.tscn`: the cook's horse through the whole land (keys are written on the picture), `mount.gd` its legs' laws, `bridge.gd` the bridges. Its checks stand in the head of `ride.gd` |
+| to give away | `pack.sh WORK LAND NAME`: a Windows game of its own, a folder with the exe and the maker's dll |
 
 ## The rules
 They are those of `../floor/wood.py`, in its order: ground, ways, trees and their feet, stones, what the floor is made of, what grows, the brook's small things, twigs. Two things differ:
@@ -24,10 +28,15 @@ A new rule must keep both, or seams show. `distances` and blurs must not reach f
 Pictures: `look.tscn` in `game/great/wood/`, with the words of the floor's `look.gd`, and `ride METRES_A_SECOND SECONDS`, which measures a ride in real time.
 The add-on is found beside the game (`res://great/wood/wood_maker.gdextension`), in `build/`, or where WOOD_MAKER says. It must not get into the phone's file.
 
+## When the floor gets something new
+Merge its branch, then carry over by hand: new rules of `wood.py` into `maker.cpp` (`piles`, `greens`, `grow`, `near_out`, `far_out`), new kinds into `maker.h` (enum), `maker.py`, `wood.gd` (KINDS, same order), new trees into `kinds.py`.
+If `from_floor.py` gives other numbers than before (trees' feet, roots, logs), pack the land anew. Colours of what covers wide ground go into `far.gdshader` too, or a clearing changes its green at 190 m.
+One wilful difference: the meadow's turf has no holes where the sky is wide open (`-.12f` in `piles`); round patches of dead leaves in the sun looked like plates.
+
 ## Measured (cloud machine, one core, 2027-01-02)
-A whole piece 26 ms (Windows build 30), of it ground, trees and far tables 21. Asked for in the game: near 33 ms, far 21 ms, longest 56. Gallop of 12.5 m/s, 20 s: no piece late, the nearest
-missing one 41 m (fine ground, seen up to 21 m) and 196 m (trees) away; the picture's own thread 2.6 ms, longest 5.3. When measuring without drawing, call
-`RenderingServer.force_draw(false)` each step: what has changed piles up otherwise, and the next `free()` pays for all of it (up to 290 ms).
+A near piece 33 to 59 ms with a meadow in it, a far one 21. The whole road, 6 km at a gallop of 10.5 m/s: no piece late, the horse crosses all 16 bridges, never more than 1.6 m beside the way.
+When measuring without drawing, call `RenderingServer.force_draw(false)` each step: what has changed piles up otherwise, and the next `free()` pays for all of it (up to 290 ms).
+Small crowds are bare instances of the RenderingServer, not nodes: nodes took three times as long to come and to go.
 
 ## Not yet
-Trees only round the camp (416 m, from the floor's wood.py). Fallen trunks, shelves on them, pits: the floor makes shared shapes of them first. Nothing farther than 210 m.
+Never measured on a real graphics card. The village's place is empty ground, as is the camp's. No animals. Snow, leaves coming down: the air's thread.
