@@ -104,6 +104,7 @@ def grounds(w):
     X['stream'] = np.log1p(around(maximum_filter, np.where(land == 0, 0, q), 5)[on]) - 2 * np.log(np.maximum(rough(3), FLAT) + 3)                                                  # much water, little slope
     X['flow'] = np.where(land == 0, 0, q)[on]; X['snow'] = np.where(T < 1, P, 0).sum(0); X['melt'] = MELT * 30.44 * (SWAY / math.sqrt(2 * math.pi) * np.exp(-T ** 2 / 2 / SWAY ** 2) + T / 2 * erfc(-T / math.sqrt(2) / SWAY)).sum(0)
     X['ice'] = (around_soft(np.minimum(w.get('glacier'), 150), 1.)[on] - ICY) / 20 if w.has('glacier') else 4 * np.log((X['snow'] + 20) / (X['melt'] + 20))               # more than 0: ice wins
+    X['ice'] = np.maximum(X['ice'], -10 * (T.max(0) + .3))                                         # a land that never thaws is ice, however little snow falls there (the inside of Antarctica)
     return X, row, col
 
 
