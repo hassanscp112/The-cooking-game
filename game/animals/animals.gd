@@ -492,13 +492,14 @@ func _process(dt: float) -> void:
 		_sizzles(dt)
 	_looks -= dt
 	if _looks < 0.0:
+		var since := 0.2 - _looks                               # a slow machine gets here later
 		_looks = 0.2
 		var st := kitchen.get_node_or_null("Stock") as Stock
 		for s: Array in AnimalCart.SLOTS if st else []:          # so many of each there are at most, see Stock.pile()
 			st.pile(s[0], s[0], cart, AnimalCart.SLOTS.filter(func(o: Array) -> bool: return o[0] == s[0]).size())
 		_fold()
 		if Stock.counts and kitchen.host():
-			_counts(0.2)
+			_counts(since)
 		_count_big()
 		if kitchen.host():
 			_soaks()
