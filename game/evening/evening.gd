@@ -344,10 +344,19 @@ func remembers(n: int) -> Dictionary:
 ## In the middle first, but not where a bowl or a jug is in the way. Who has paid and is on the way home needs its place no more: when no other
 ## is left it is the next one's, and its slip goes when the new one is laid (papers.gd). Until then one can read its answer
 func _free_spot() -> int:
+	var all := _spots()
 	var best := -1
-	var least := INF
+	for i: int in all:
+		if best < 0 or all[i] < all[best]:
+			best = i
+	return best
+
+
+## those nobody needs, and how little each is wanted. `mine`: whose own one counts as free
+func _spots(mine := -1) -> Dictionary:
+	var out := {}
 	for i in SPOTS.size():
-		var here := slips.keys().filter(func(n: int) -> bool: return slips[n].spot == i)
+		var here := slips.keys().filter(func(n: int) -> bool: return slips[n].spot == i and n != mine)
 		if not here.all(_goes_home):
 			continue
 		var cost := i * 0.5 + 1000.0 * here.size()
@@ -359,10 +368,29 @@ func _free_spot() -> int:
 			var p: Vector3 = purse.heaps[id][0]
 			if absf(p.x - SPOTS[i]) < 0.08 and p.z > SERVE_Z:
 				cost += 5.0
-		if cost < least:
-			least = cost
+		out[i] = cost
+	return out
+
+
+## At the counter there is no room before the place its slip should get, and it hasn't laid it yet: another one, where there is. `fits` knows,
+## of a place along the counter. Gives that, or INF. Only on the host
+func other_spot(n: int, fits: Callable) -> float:
+	var all := _spots(n) if slips.has(n) else {}
+	var best := -1
+	for i: int in all:
+		if (best < 0 or all[i] < all[best]) and fits.call(SPOTS[i]):
 			best = i
-	return best
+	if best < 0:
+		return INF
+	if slips[n].spot != best:
+		_all(_moves, [n, best])
+	return SPOTS[best]
+
+
+@rpc("authority", "reliable")
+func _moves(n: int, spot: int) -> void:
+	if slips.has(n):
+		slips[n].spot = clampi(spot, 0, SPOTS.size() - 1)
 
 
 func _goes_home(n: int) -> bool:

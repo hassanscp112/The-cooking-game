@@ -157,30 +157,59 @@ static func yaw_to(d: Vector3) -> float:
 
 ## walks through these points and turns to `facing` at the end (INF: stays the way it came)
 func walk(points: Array, facing := INF) -> void:
+	var list := corners(points)
+	take_way(rounded(list) if list.size() > 1 else null, facing)
+
+
+## from here through these points, without those it stands on already
+func corners(points: Array) -> Array:
 	var list := [spot]
 	for p: Vector3 in points:
 		if Vector2(p.x - list[-1].x, p.z - list[-1].z).length() > 0.12:
 			list.append(Vector3(p.x, 0, p.z))
-	_facing_after = facing
-	if list.size() < 2:
-		_way = null
-		want_yaw = facing if facing != INF else yaw
-		_done.call_deferred()
-		return
-	_way = Curve3D.new()
-	_way.bake_interval = 0.08
+	return list
+
+
+## With its corners rounded off, `soft` of the usual. `first`, `last`: this piece of it stays as straight as it is
+func rounded(list: Array, soft := 1.0, first := false, last := false) -> Curve3D:
+	var out := Curve3D.new()
+	out.bake_interval = 0.08
 	for i in list.size():
 		var before: Vector3 = list[maxi(i - 1, 0)]
 		var after: Vector3 = list[mini(i + 1, list.size() - 1)]
 		var d := (after - before) * 0.5
-		var a := d.limit_length((list[i] - before).length()) * 0.36
-		var b := d.limit_length((after - list[i]).length()) * 0.36
-		_way.add_point(list[i], -a, b)
+		var a := d.limit_length((list[i] - before).length()) * 0.36 * soft
+		var b := d.limit_length((after - list[i]).length()) * 0.36 * soft
+		if i == 1 and first:                                     # here it turns round
+			a = (list[i] - before) * 0.3
+			b = (after - list[i]).normalized() * minf(0.3, b.length())
+		if i == list.size() - 2 and last and not (i == 1 and first):
+			b = (after - list[i]) * 0.3
+			a = b.normalized() * minf(0.3, a.length())
+		out.add_point(list[i], -a, b)
+	return out
+
+
+## along this line, as rounded() makes it. null: it is there already. For so many metres, `backwards`, it goes on looking where it looks now
+func take_way(way: Curve3D, facing: float, backwards := 0.0) -> void:
+	_facing_after = facing
+	_backwards = backwards
+	_facing_back = want_yaw
+	var on := _way != null and speed > 0.1                       # goes on walking, only another way
+	_way = way
+	if way == null:
+		want_yaw = facing if facing != INF else yaw
+		_done.call_deferred()
+		return
+	if not on:
+		_phase = STANCE
 	_gone = 0.0
-	_phase = STANCE
 
 
 var _facing_after := INF
+var _backwards := 0.0
+var _facing_back := 0.0
+const TURN_ROOM := 0.3                         # metres in which somebody turns round who starts off in another direction
 
 
 func _done() -> void:
@@ -202,6 +231,7 @@ func stop() -> void:
 		for i in 9:
 			short.add_point(_way.sample_baked(lerpf(_gone, end, i / 8.0)))
 		_way = short
+		_backwards = maxf(0.0, _backwards - _gone)
 		_gone = 0.0
 		_facing_after = INF
 
@@ -213,9 +243,19 @@ func _heading(d: float) -> float:
 	return yaw_to(b - a) if a.distance_squared_to(b) > 1e-6 else yaw
 
 
+## the same, but it may be going backwards there
+func _looks(at: float, more: float) -> float:
+	return _facing_back if at < _backwards else _heading(at + more)
+
+
 func _home(s: int, a: float) -> Vector3:
 	var r := Vector3(cos(a), 0, -sin(a))
 	return spot + r * Puppet.SIGN[s] * wide * (1.0 + 0.45 * sitting) - dir(a) * 0.01
+
+
+## how fast it goes by itself when it has so far to go
+func top_speed(left: float) -> float:
+	return pace * lerpf(1.0, hurry, smoothstep(1.5, 5.0, left))
 
 
 ## how fast it may go right now, however fast it wants to
@@ -225,21 +265,20 @@ func _at_most(fast: float) -> float:
 
 func _travel(dt: float) -> void:
 	if _way:
-		var left := left_to_go()
-		var top_speed := pace * lerpf(1.0, hurry, smoothstep(1.5, 5.0, left))
-		if led.is_valid():
-			top_speed = led.call()
-		top_speed = _at_most(top_speed)
-		var want := minf(top_speed, sqrt(maxf(0.0, 2.0 * 1.6 * left)) + 0.05)
+		var left := _way.get_baked_length() - _gone              # (left_to_go() also counts what somebody still waits for, see Traveler)
+		var top := _at_most(led.call() if led.is_valid() else top_speed(left))
+		var want := minf(top, sqrt(maxf(0.0, 2.0 * 1.6 * left)) + 0.05)
+		if _gone < _backwards:
+			want = minf(want, sqrt(4.0 * (_backwards - _gone)) + 0.25)
 		speed = move_toward(speed, want, dt * (3.2 if want > speed else 4.0) * (2.0 if led.is_valid() else 1.0))
 		# somebody who starts off in another direction turns first
-		var off := absf(angle_difference(yaw, _heading(_gone + 0.25)))
-		if off > 0.9 and _gone < 0.3:
+		var off := absf(angle_difference(yaw, _looks(_gone, 0.25)))
+		if off > 0.9 and _gone < _backwards + TURN_ROOM:
 			speed = minf(speed, 0.25)
 		_gone += speed * dt
 		var q := _way.sample_baked(_gone)
 		spot = Vector3(q.x, 0, q.z)
-		want_yaw = _heading(_gone + 0.22)
+		want_yaw = _looks(_gone, 0.22)
 		if left <= 0.015:
 			_way = null
 			if _facing_after != INF:
@@ -247,11 +286,31 @@ func _travel(dt: float) -> void:
 			there.emit()
 	else:
 		speed = move_toward(speed, 0.0, dt * 4.0)
+	_face_round(dt)
+
+
+func _face_round(dt: float) -> void:
 	var d := angle_difference(yaw, want_yaw)
-	var top := 3.6 if _way else 3.2
-	_turn_speed = move_toward(_turn_speed, clampf(d * 5.5, -top, top), dt * 16.0)
+	var quick := (3.6 if _way else 3.2) * turns_round()
+	_turn_speed = move_toward(_turn_speed, clampf(d * 5.5, -quick, quick), dt * 16.0)
 	yaw += _turn_speed * dt
 	_high = lerpf(_high, _ground(spot), 1.0 - exp(-7.0 * dt)) if dt > 0.0 else _ground(spot)
+
+
+## so much its shoulders turn with its steps and its look
+func twists() -> float:
+	return 1.0
+
+
+## how quickly it turns, 1: as quickly as anybody by itself
+func turns_round() -> float:
+	return 1.0
+
+
+## where it is when it has gone so much further, and which way it looks there
+func _foot_goes(far: float) -> Array:
+	var at := minf(_gone + far, _way.get_baked_length())
+	return [_way.sample_baked(at), _looks(at, 0.0)]
 
 
 func turned() -> bool:
@@ -282,10 +341,9 @@ func _walk_feet(dt: float) -> void:
 				_from_yaw[s] = _sole_yaw[s]
 			var t := (q - down) / (1.0 - down)
 			_step[s] = t
-			var ahead := _gone + (1.0 - q + down * 0.5) * stride
-			var l := _way.get_baked_length()
-			var a := _heading(minf(ahead, l))
-			var c := _way.sample_baked(minf(ahead, l))
+			var there_ := _foot_goes((1.0 - q + down * 0.5) * stride)
+			var a: float = there_[1]
+			var c: Vector3 = there_[0]
 			var r := Vector3(cos(a), 0, -sin(a))
 			var to := Vector3(c.x, 0, c.z) + r * Puppet.SIGN[s] * wide * 0.72
 			var e := t * t * (3.0 - 2.0 * t)
@@ -530,7 +588,7 @@ func frame(dt: float) -> void:
 			if _step[s] >= 0.0:
 				over = -Puppet.SIGN[s] * 0.045 * sin(PI * _step[s])
 	var low_roof := stoop * (1.0 - smoothstep(1.65, 2.20, absf(spot.z))) * (1.0 - smoothstep(2.3, 2.8, absf(spot.x)))
-	_bowed = move_toward(_bowed, bows, dt * 0.15)
+	_bowed = move_toward(_bowed, bows, dt * 0.30)
 	low_roof = maxf(low_roof, _bowed)
 	var h := Vector3(over, bob - 0.018 - 0.012 * tired - low_roof, 0) + shift
 	h = _sway.follow(h, dt) if dt > 0.0 else h
@@ -563,7 +621,7 @@ func frame(dt: float) -> void:
 
 	# back and shoulders
 	var air := sin(_t * TAU * 0.23) * breath
-	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x - _stretch, lean.y - 0.20 * cos(ph - 0.35) * firm, -lean.z - 0.035 * sin(ph - 0.38) * firm)
+	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x - _stretch, lean.y - 0.20 * cos(ph - 0.35) * firm * twists(), -lean.z - 0.035 * sin(ph - 0.38) * firm)
 	var b: Vector3 = _back.follow(want, dt) if dt > 0.0 else want
 	puppet.back = b + Vector3(0.014 * air - 0.55 * bend, 0, 0)
 	var sh: Vector2 = _shrug.follow(shrug, dt)
@@ -575,10 +633,12 @@ func frame(dt: float) -> void:
 		var p: Variant = look.call()
 		if p is Vector3:
 			gaze = _towards(p, "head")
+			var most := looks_round()
+			gaze.y = clampf(gaze.y, -most, most)
 	gaze += tilt + Vector3(0.012 * air, 0.05 * cos(ph) * firm, 0)
 	var g: Vector3 = _head.follow(gaze, dt) if dt > 0.0 else gaze
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
-	puppet.back.y += g.y * 0.22                                  # the shoulders come round with the look
+	puppet.back.y += g.y * 0.22 * twists()                       # the shoulders come round with the look
 
 	# hands
 	_swing.follow(Vector2(cos(ph + PI), cos(ph)) * (0.42 + 0.12 * smoothstep(1.2, 2.4, speed)) * firm, dt)
@@ -591,6 +651,11 @@ func frame(dt: float) -> void:
 		puppet.hand[s] = hands[s].frame(dt)
 	_bend_over(dt)
 	puppet.limbs(dt)
+
+
+## so far its head turns after something, radians
+func looks_round() -> float:
+	return 1.25
 
 
 ## how a head has to turn to look at a place in the world

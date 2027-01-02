@@ -6,6 +6,7 @@ extends RefCounted
 
 const ROWS := 3
 const COLUMNS := 3
+const SITS := 0.58                      # the cloth of somebody who sits lies no further behind its feet (`room`)
 const DRAG := 2.6                      # how much the air holds the cloth back
 
 var body: Body
@@ -25,6 +26,7 @@ var _back := 0.185
 var _wide := 0.205
 var _thigh := 0.150
 var lets := 0.12                        # so far the cloth gets in one step. On a galloping horse that has to be more, or it is dragged along like a board
+var room := Vector2(INF, INF)           # so far to its side and so far behind it the cloth may fly, metres from the middle: others walk there
 var fresh := true                       # it was put somewhere else, the cloth has to fall anew
 
 
@@ -228,6 +230,8 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 			for s in 2:
 				q = _out_of(q, hips + Vector3(Puppet.SIGN[s] * body.wide * 0.8, 0, 0), knees[s], _thigh)
 				q = _out_of(q, knees[s], feet[s], _thigh * 0.77)
+			if room.y < INF:
+				q = _within(q, minf(room.y, SITS) if sit > 0.4 else room.y)
 			_now[i] = g * q
 			if sit > 0.6:
 				_now[i] += _off_log(_now[i], log_at, log_way, log_r + 0.035)
@@ -238,6 +242,15 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 			if _now[i].y < low:
 				_now[i].y = low
 				_old[i] = _old[i].lerp(_now[i], 0.5)
+
+
+## what flies out too far is held back, and hangs the lower for it
+func _within(q: Vector3, back: float) -> Vector3:
+	if q.z <= 0.0:
+		q.x = clampf(q.x, -room.x, room.x)
+		return q
+	var l := Vector2(q.x / room.x, q.z / back).length()
+	return q if l <= 1.0 else Vector3(q.x / l, q.y, q.z / l)
 
 
 static func _off_log(q: Vector3, at: Vector3, way: Vector3, r: float) -> Vector3:

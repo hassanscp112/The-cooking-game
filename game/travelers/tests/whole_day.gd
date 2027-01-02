@@ -127,7 +127,7 @@ func _open() -> Array:
 
 
 func _mine(n: int) -> bool:
-	return k.items.any(func(it: Item) -> bool: return it.get_meta("for", -1) == n)
+	return k.items.any(func(it: Item) -> bool: return it.get_meta("for", -1) == n and g._good(it))      # (one that was knocked over is made again)
 
 
 func _serve(n: int) -> void:

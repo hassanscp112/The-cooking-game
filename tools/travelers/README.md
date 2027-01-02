@@ -10,6 +10,7 @@ How the figures look: "Design several hooded figures" and "Design knights and ot
 - `guests.gd` who comes, which bowl is for whom, and the messages between players. A piece of the kitchen, like the soup and the cuts.
 - `traveler.gd` what one of them does: arrive, order, fetch, accept, taste, settle down, eat up, give back, pay, leave. `moods.gd` how it shows what it thinks of the food, `puff.gd` smoke or steam out of the hood, `ware.gd` how things are held and eaten.
 - `crowd.gd` when the next one comes: a cook must never stand idle (Hassan, 2026-12-25: "customers are too little / they should be more and more"). It counts who wants something now (on the way, ordering, waiting) and calls the next one as soon as that is less than `wanted(day, part, cooks, meals)`. No clock, no penalty: a slow cook simply gets fewer. All numbers are at its top.
+- `berth.gd` nobody goes through anybody: where and when each of them walks. `same_way.gd` tells friends. See "Nobody goes through anybody".
 - `little.gd` a child: a small Traveler that keeps to its parent. See "Families".
 - `body.gd` how it carries itself: walking without sliding feet, sitting, looking, holding. `puppet.gd` moves the bones, whatever the size.
 - `face.gd`, `face.gdshader` the face in the hood: thin white pixel lines, as in Hassan's first concept picture but "only white". The coloured round ones are in `archive/`. `taste.gd` is the only place that turns food into a face; its limits are a first guess.
@@ -25,6 +26,7 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 ## Try it
     godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn          # the rules; `-- _legs _faces` only these. All of them at once, each in its own Godot, take about a minute
     godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn -- _real_soup       # with the real soup, always alone
+    godot --headless --fixed-fps 20 --path game res://travelers/tests/room.tscn -- 5 170 6 14 4 1 10 14      # does anybody go through anybody? See "Nobody goes through anybody"
     game/travelers/tests/two.sh                                                         # four players see the same, two of them come late
     godot --fixed-fps 30 --path game res://travelers/tests/film.tscn -- OUT_DIR 15 "come; until waiting; soup 0.5; empty"
     godot --fixed-fps 30 --path game res://travelers/tests/friends.tscn -- OUT_DIR 3 "friend 1 -3 2 0; beside 1 2 1.2 2.4 0.95 42; fast 1 6.6; off 1 3 2; hop 1; gap"
@@ -99,9 +101,21 @@ A thing says on its own card how it is eaten; nothing here has to be changed for
 
 Checks: `-- _slip_and_coins _how_much _asleep _gates _low_fire _something_big _habits _hand_to_hand _of_another_part`, and `tests/two.sh orders` for four players. To see it: `film.tscn` with `orders` (the real slips and coins), `judge FACE EATS COINS`, `late`, `low`, `gift 0.7 0.8 0.5`, `bring glass 1` (the cook's left hand holds it out), `loaded 2.4` (all who carry, in a row).
 
+## Nobody goes through anybody
+Hassan, 2027-01-01: "customers clip to each other because of the crowding make it never clip." And there should not be fewer of them.
+- `berth.gd` (`Guests.berth`) is asked for every step: a traveler says where it wants to go (`walk`), the berth lays the way round all who stand, kneel or sit, and in time between all who walk. So they set off a moment later, wait half-way, or step aside where they are in nobody's way. Never move a traveler past it.
+- How wide somebody is stands in its line in `Figure.KINDS`: `round` (with hat and cloak, on all sides), `side` (at the counter), `flies` (the cloak behind it while it walks; `clothes.gd` holds the cloth inside that), `ahead` (arms, legs, a lantern before it) and `juts` (something on its head that hangs far out when it bends over a low table). After making a figure or changing one: `ROOM_CSV=1` with `tests/room.tscn` prints how wide everybody really gets, by what it does. A bundle, a horse and children at the hand are counted by themselves (`Berth._more`).
+- At the counter everybody takes the free place nearest to its slip that is wide enough for both neighbours, steps straight back before it turns, and keeps its elbows in beside others. Nobody waits for a place at its seat's cost: at most `QUEUE` stand about.
+- On a log a grown-up has one seat; a child takes the free one beside its parent, and no stranger gets a seat half under it (`Guests._crowded`). Round a shared tray four find room, two on each long side (`Feast.APART`), one with `juts` only with somebody across the corner.
+- `tests/room.tscn` counts touches: `bulk.gd` takes what every traveler really fills, in slices 4 cm high, and lays it beside all others five times a second. Look at 20 and at 60 pictures a second.
+- **Friends**: only the host lays ways. `same_way.gd` tells each of them to the friends, whose travelers walk that very line at that very time; what a traveler does besides walking every device still plays by itself. A friend's one that is late first walks to that line and hurries, and in the first seconds after a friend has come in it is put there. So a traveler must ask for its ways in the same order on every device. `two.sh` says how far apart they are for four players (a few centimetres; `QUICK=1 LONG=240` in front: as fast as the real game), and how often one had to find its way `alone`, which should be 0.
+- The next one sets out when the last one has left the far end of the road (`may_come`): called in the same moment they stood in each other.
+- To find out why somebody waits: `WHY=1` in front prints every decision. `ROOM_KIDS=1` with `tests/room.tscn`: everybody brings two children. Without that a run may have had no family in it at all.
+
 ## Families
 - Some travelers bring one or two children, never more than there are seats beside them (`Guests._children`, `FAMILY`, `TWO`; `Evening.may_bring()` says how many are allowed). Which child belongs to whom: `kid` in `Figure.KINDS`. For a test: `next_kids = ["kid_spoon"]`, or `[]` for nobody.
 - A child is a figure like all others with `child = true`, built by `hooded/kids.py` at about two thirds of the size; `top` is where its hood ends. It walks at its parent's hand, hangs from the counter to order and to fetch its food (`UP`, `OVER`), tastes there with its face to the cook, climbs on the log and lets its legs dangle.
+- A child walks beside its parent like the end of a line of people, `Little.apart()` from its middle (`will_be`); the parent makes room for both (`Berth._more`), turns more slowly and swings its shoulders less (`turns_round`, `twists`), and doesn't set off before each child stands beside it (`is_beside`). Who comes too late for that goes home alone.
 - Hand in hand: the parent says where the two hands meet (`Traveler.meet`), never further from either shoulder than that arm reaches, and the child, who moves after it, puts its hand there (`met`). A tall one bends its knees for a small child (`bows`). Check: `_hand_in_hand` in `tests/run.gd`, also with `--fixed-fps 20`, and with `ALL=lantern,nest` in front for every child with these parents. Do that after making a figure or a child taller, smaller or with other arms.
 - Everyone in a family has a slip, a meal and coins of their own. Who has eaten rests on the log (`resting`) until all have, then they go home together.
 
@@ -111,6 +125,5 @@ Checks: `-- _slip_and_coins _how_much _asleep _gates _low_fire _something_big _h
 - `tests/whole_day.tscn` plays a day with a stand-in cook and says how long nobody was there to serve. With ten seats and a pot of six bowls in 170 seconds: 24 meals on day 1, 29 on day 5, 59 for two cooks, 105 for four.
 
 ## Not decided or not there yet
-- Travelers walk through each other if two want the same spot.
 - Speed, on the cloud machine: moving one takes about 0.16 ms of script a frame, looking for food about 0.9 ms for all of them together (2026-12-25, with 217 things in the kitchen). `kitchen.riders`, and with it `food_in`, goes through all things: never call it for every traveler in every frame. Never measured on a phone.
 - No wrist bends further than `Puppet.BENDS`; the checks say which pose asks for more.

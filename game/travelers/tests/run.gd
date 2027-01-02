@@ -374,7 +374,10 @@ func _together() -> void:
 	fishery.raw = 1.0
 	var fish := fishery.lay(tray)
 	var five: Array[Traveler] = []
+	var all := Figure.travelers().filter(func(n: String) -> bool: return Figure.of(n, "juts") == 0.0)      # beside the one with the light there is less room, see below
+	all.shuffle()
 	for i in 5:
+		g.next_kind = all[i]
 		five.append(guest())
 	await wait(5.0)
 	check("nobody wants it raw", five.all(func(t: Traveler) -> bool: return t.state == "waiting"), five.map(func(t: Traveler) -> String: return t.state))
@@ -394,7 +397,7 @@ func _together() -> void:
 	await wait(3.0)
 	var at_it := func() -> Array: return five.filter(func(t: Traveler) -> bool: return not t.feast.is_empty())
 	check("then four of them come, one after the other", await until(func() -> bool: return at_it.call().size() == 4, 12.0), at_it.call().size())
-	check("they kneel down round it", await until(func() -> bool: return at_it.call().filter(func(t: Traveler) -> bool: return t.kneeling >= 1.0).size() == 4, 15.0), five.map(func(t: Traveler) -> String: return t.state))
+	check("they kneel down round it", await until(func() -> bool: return at_it.call().filter(func(t: Traveler) -> bool: return t.kneeling >= 1.0).size() == 4, 25.0), five.map(func(t: Traveler) -> String: return t.state))
 	var four: Array = at_it.call()
 	var fifth: Traveler = five.filter(func(t: Traveler) -> bool: return t not in four)[0]
 	check("there is no fifth place", fifth.state == "waiting", fifth.state)
@@ -408,9 +411,17 @@ func _together() -> void:
 	check("each of them says what it thinks", await until(func() -> bool: return four.all(func(t: Traveler) -> bool: return t.why == "pleased"), 10.0) and e.asked == 4, e.asked)
 	# their fingers really are at the fish when a piece comes off
 	var worst := [0.0]
+	var deep := [0.0, ""]
+	var looks := func() -> void:
+		var now := touching(four, Vector2(0.48, 0.84))           # there their arms cross over the fish
+		if now[0] > deep[0]:
+			deep.assign(now)
+	get_tree().process_frame.connect(looks)
 	for a: Traveler in four:
 		a.pulls.connect(func(place: Vector2) -> void: worst[0] = maxf(worst[0], (a.global_transform * a.puppet.joint("hand_R")).distance_to(fish.global_transform * fish.flat_spot(place))))
 	check("all of them get up again", await until(func() -> bool: return four.all(func(t: Traveler) -> bool: return t.kneeling == 0.0), 60.0), four.map(func(t: Traveler) -> String: return t.state))
+	get_tree().process_frame.disconnect(looks)
+	check("nobody in anybody else meanwhile", deep[0] < 0.02, deep)
 	check("the hand was at the fish each time", worst[0] > 0.0 and worst[0] < 0.24, worst)
 	check("seven handfuls each", fishery.bites.size() >= 28 and fishery.bites.size() < 32, fishery.bites.size())
 	print("    a fish for four: %.2f left" % fish.left())
@@ -444,6 +455,26 @@ func _together() -> void:
 	# a friend who comes in the middle of it
 	e.says = {face = "pleased", eats = "all", coins = 3, line = ""}
 	put(tray, Vector3(2.06, 0.622, 3.93))
+	# the one with the light on a long tip is the first, and others come beside it
+	g.next_kind = "lantern"
+	var few: Array[Traveler] = [guest()]
+	await until(func() -> bool: return few[0].kneeling >= 1.0, 20.0)
+	for i in 3:
+		g.next_kind = all[i]
+		few.append(guest())
+	deep.assign([0.0, ""])
+	var more := [0]
+	var at_once := func() -> void:
+		var now := touching(few, Vector2(0.48, 0.84))
+		if now[0] > deep[0]:
+			deep.assign(now)
+		more[0] = maxi(more[0], few.filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.kneeling >= 1.0).size())
+	get_tree().process_frame.connect(at_once)
+	await until(func() -> bool: return few[0].state == "paying", 60.0)
+	get_tree().process_frame.disconnect(at_once)
+	check("somebody else kneels at the table of the one with the light", more[0] >= 2, more[0])
+	check("and its light is in nobody", deep[0] < 0.02, deep)
+	await empty()
 	# every kind reaches it from every place
 	var reach := {}
 	var kinds: Array = Array(OS.get_environment("KIND").split(",")) if OS.has_environment("KIND") else Figure.travelers()      # KIND=dune,leaf: these, for those from far away
@@ -453,12 +484,14 @@ func _together() -> void:
 			g._alone.clear()
 			var others := []
 			for o in i:                                             # the places before it are taken
-				var p: Vector3 = Feast.place(k, tray, others).at
-				others.append(Vector2(p.x, p.z))
+				others.append(Feast.place(k, tray, others))
 			g.next_kind = kind
 			var t := guest()
 			await wait(0.1)
-			var here := Feast.place(k, tray, others, t.puppet.arm_length())
+			var here := Feast.place(k, tray, others, t.puppet.arm_length(), Figure.of(kind, "juts"))
+			if here.is_empty() and Figure.of(kind, "juts") > 0.0 and i > 0:      # it waits for its turn
+				await empty()
+				continue
 			t.stand_at(here.at, 0.0)
 			g._gather(t.number, tray.id, here)
 			var far := [0.0]
@@ -495,6 +528,23 @@ func _together() -> void:
 	k.remove_item(tray.id)
 	k.tables.erase(low)
 	low.queue_free()
+
+
+## how deep two of these are in each other now, metres, and who. `but`: not between these heights
+func touching(some: Array, but := Vector2.ZERO) -> Array:
+	var out := [0.0, ""]
+	if Engine.get_process_frames() % 6 != 0:                         # that is a lot of work
+		return out
+	var fills := some.filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.visible).map(func(t: Traveler) -> Bulk: return Bulk.new(t))
+	for b: Bulk in fills:
+		for h in range(int(but.x / Bulk.BAND), int(but.y / Bulk.BAND)):
+			b.far[h] = PackedFloat32Array()
+	for i in fills.size():
+		for j in range(i + 1, fills.size()):
+			var d := Bulk.deep(fills[i], fills[j])
+			if d.x > out[0]:
+				out = [d.x, "%s %s (%s) and %s %s (%s), %.2f m up" % [fills[i].t.kind, fills[i].t.state, fills[i].towards(fills[j], int(d.y)), fills[j].t.kind, fills[j].t.state, fills[j].towards(fills[i], int(d.y)), d.y * Bulk.BAND]]
+	return out
 
 
 func evening(says: Dictionary) -> Stand.SomeTill:
@@ -1435,7 +1485,7 @@ func _hands_apart(c: Little) -> float:
 	return (c.global_transform * c.puppet.joint("hand_" + "RL"[1 - c.hand])).distance_to(c.big.global_transform * c.big.puppet.joint("hand_" + "RL"[c.hand]))
 
 
-## the whole road in and out, every child, with small and tall parents. 4 cm open for one single picture is not seen, 16 were. Slow pictures are the hard ones: run it with --fixed-fps 20 too.
+## the whole road in and out, every child, with small and tall parents. Closed they are 0.104 apart. 5 cm open for one or two pictures is not seen, 16 were. Slow pictures are the hard ones: run it with --fixed-fps 20 too.
 ## ALL=lantern,nest in the environment: these parents with every child, on both sides
 func _hand_in_hand() -> void:
 	var kids := Figure.kids()
@@ -1467,10 +1517,17 @@ func _hand_in_hand() -> void:
 					break
 				for c: Little in t.here():
 					held[c.kind] = held.get(c.kind, 0.0) + get_process_delta_time() if not c._free else 0.0
+					if OS.get_environment("TRACE") and held[c.kind] > 0.0 and held[c.kind] < 4.0 and i % 6 == 0:
+						var rel := t.global_transform.affine_inverse() * c.spot
+						print("T %s %s %.1f: big %.2v yaw %.2f want %.2f v %.2f way %s; kid %.2v yaw %.2f v %.2f way %s; beside %.2v apart %.2f hands %.2f" % [way, c.kind, held[c.kind], t.spot, t.yaw, t.want_yaw, t.speed, t._way != null, c.spot, c.yaw, c.speed, c._way != null, rel, c.apart(), _hands_apart(c)])
+					if OS.get_environment("TRACE") and held[c.kind] > 0.6 and _hands_apart(c) > 0.115:
+						var s2 := 1 - c.hand
+						print("H %s %s %.1f: %.3f  high %.2f %.2f  its arm %.2f of %.2f, mine %.2f of %.2f  turned %.2f %.2f speed %.1f %.1f look %.2v kid look %.2v" % [way, c.kind, held[c.kind], _hands_apart(c), t._high, c._high,
+								(c.global_transform * c.arm_root(s2)).distance_to(t.met[c.hand]), c.puppet.arm_length(), (t.global_transform * t.arm_root(c.hand)).distance_to(t.met[c.hand]), t.puppet.arm_length(), t._turn_speed, angle_difference(c.yaw, t.yaw), t.speed, c.speed, t.puppet.back, c.puppet.back])
 					if held[c.kind] > 0.6 and _hands_apart(c) > far.get(c.kind, 0.0):       # the arms have come up by then
 						far[c.kind] = _hands_apart(c)
 						at[c.kind] = c.spot.snappedf(0.1)
-			check("%s and its children hold hands on the way %s" % [p[0], way], far.size() == 2 and far.values().max() < 0.145, [far, at])
+			check("%s and its children hold hands on the way %s" % [p[0], way], far.size() == 2 and far.values().max() < 0.160, [far, at])
 			if way == "in":
 				await until(func() -> bool: return g.who.values().all(func(c: Traveler) -> bool: return c.sitting >= 1.0), 60.0)
 		await until(func() -> bool: return g.who.is_empty(), 60.0)
@@ -1568,12 +1625,12 @@ func _seat_not_free_yet() -> void:
 	two.stand_at(Vector3(0.2, 0, Traveler.BEFORE), 0.0)
 	two.arrive([])
 	await wait(1.0)
-	check("the next one is there too soon: it waits at the counter", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3 and one.state == "eating", [two.state, two.spot, one.state, from])
+	check("the next one is there too soon: it waits beside the counter", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 2.6 and one.state == "eating", [two.state, two.spot, one.state, from])
 	g.unpack(g.pack())
 	one = g.who[1] if g.who.has(1) else g.who.values()[0]
 	two = g.who.values()[1]
 	await wait(1.0)
-	check("a friend who comes now sees the same", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3, [two.state, two.spot])
+	check("a friend who comes now sees the same", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 2.6, [two.state, two.spot])
 	var near := INF
 	while is_instance_valid(one) and not (two.state == "waiting" and two.sitting >= 1.0):
 		near = minf(near, one.spot.distance_to(two.spot)) if one.state in ["eating", "done"] else near

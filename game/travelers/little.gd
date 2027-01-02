@@ -4,8 +4,7 @@ extends Traveler
 ## the road at its parent's hand, pulls itself up to see over the counter, its legs hang down from the log, and it can't sit still.
 ## What a parent does with it is in traveler.gd, who brings one in guests.gd.
 
-const APART := 0.47                        # beside its parent on the road, metres
-const FAST := 3.4                          # keeps up with anybody
+const FAST := 4.2                          # keeps up with anybody
 const UP := 0.36                           # so high it hangs at the counter,
 const OVER := 0.50                         # and so high when it has to lie on it to reach something
 const LIES := 0.56                         # a bit higher still to pay: its coins go over its slip, not through it
@@ -30,8 +29,8 @@ func belongs_on(number_: int, seat_: Dictionary) -> void:
 
 
 func new_run() -> int:
-	led = Callable()
-	_free = true
+	if not _free:
+		_lets_go()
 	swings = 1.0
 	return super()
 
@@ -52,13 +51,16 @@ func _with_parent(what: String) -> bool:
 func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	var run := new_run()
 	state = "coming"
+	if is_instance_valid(big) and not big.visible:                     # somebody still stands where they come from
+		visible = false
+		if not await _until(func() -> bool: return not is_instance_valid(big) or big.visible, run): return
 	visible = true
 	if points and _with_parent("together") and big.spot.distance_to(spot) < 1.5:
 		state = "together"
-		_goes_along(points)
-		if not await _until(func() -> bool: return left_to_go() < 0.9 or not _with_parent("together"), run): return
+		_goes_along()
+		if not await _until(func() -> bool: return not _with_parent("together"), run): return
 		_lets_go()
-		points = [] if left_to_go() < 0.9 else points
+		points = [] if is_instance_valid(big) else points
 		state = "coming"
 	if slip.is_valid():
 		if not await _order(points, slip, sheet, run): return
@@ -69,23 +71,55 @@ func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	await _take_seat(run)
 
 
-## the same way as its parent, only a step to the side
-static func beside(points: Array, from: Vector3, s: int) -> Array:
-	var out := []
-	var last := from
-	for i in points.size():
-		var p: Vector3 = points[i]
-		var d: Vector3 = (points[i + 1] if i + 1 < points.size() else p) - last
-		if d.length_squared() > 0.0001:
-			var a := yaw_to(d)
-			out.append(p + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[s] * APART)
-		last = p
-	return out
+## so far beside its parent: neither goes through the other's cloak, and their hands still meet
+func apart() -> float:
+	return clampf(Berth.side(big) + Berth.side(self) - 0.09, 0.50, 0.62) if is_instance_valid(big) else 0.56
 
 
-func _goes_along(points: Array) -> void:
-	walk(beside(points, big.spot, hand))
-	led = _keeps_up
+## Beside its parent whatever that one does: where it turns, this one swings round it like the end of a line
+func _travel(dt: float) -> void:
+	if _free or not is_instance_valid(big):
+		super(dt)
+		return
+	if dt <= 0.0:
+		return
+	var was := spot                                                    # (its parent has made its step of this picture already)
+	var now := will_be(dt)
+	spot = Vector3(now.origin.x, 0, now.origin.z)
+	_goes = _goes.lerp((spot - was) / dt, 1.0 - exp(-12.0 * dt))
+	speed = _goes.length()
+	want_yaw = big.yaw                                                 # both look the same way, or their hands slip apart
+	yaw = now.basis.get_euler().y
+	_way = big._way if big._way else _way if speed > 0.12 else null      # (so that its feet walk)
+	_gone = big._gone
+	_turn_speed = big._turn_speed
+	_high = now.origin.y
+
+
+## where it is at the end of this picture, when its parent has made its step already
+func will_be(dt: float) -> Transform3D:
+	var off := apart() - 0.045 * minf(1.0, absf(big._turn_speed) / 1.3)      # in a quick bend their arms are stretched
+	var side := Vector3(cos(big.yaw), 0, -sin(big.yaw)) * Puppet.SIGN[hand]
+	var p := spot.move_toward(big.spot + side * off, FAST * dt)
+	var now := spot - big.spot
+	if now.length() > 0.25 and now.length() < 1.2:                            # round that one, not through it
+		now = now.rotated(Vector3.UP, clampf(now.signed_angle_to(side, Vector3.UP), -FAST * dt / off, FAST * dt / off))
+		p = big.spot + now.normalized() * move_toward(now.length(), off, FAST * dt)
+	return Transform3D(Basis(Vector3.UP, lerp_angle(yaw, big.yaw, 1.0 - exp(-30.0 * dt))), Vector3(p.x, _ground(p), p.z))
+
+
+var _goes := Vector3.ZERO                  # metres a second
+
+
+func holds_hands() -> bool:
+	return not _free
+
+
+func _foot_goes(far: float) -> Array:
+	return super(far) if _free else [spot + _goes.normalized() * far, yaw]
+
+
+func _goes_along() -> void:
 	_free = false
 	hands[1 - hand].go(_in_its_hand, 0.35)
 	if hand == 1:
@@ -96,7 +130,14 @@ func _goes_along(points: Array) -> void:
 
 
 func _lets_go() -> void:
-	led = Callable()
+	if not _free:
+		_way = null
+		if speed > 0.12:                                             # runs out, until it has a way of its own
+			var out := Curve3D.new()
+			out.add_point(spot)
+			out.add_point(spot + dir(yaw) * (0.45 * speed * speed + 0.1))
+			_way = out
+			_gone = 0.0
 	_free = true
 	hands_free(0.3)
 	if is_instance_valid(big):
@@ -105,14 +146,6 @@ func _lets_go() -> void:
 			big.close.x = 0.35
 		else:
 			big.close.y = 0.35
-
-
-func _keeps_up() -> float:
-	if not is_instance_valid(big):
-		return pace
-	# its parent has made its step of this picture already, and it makes its own right after this: without that one counted it is a
-	# step too far ahead, and on a slow phone that is too far for its arm
-	return clampf(big.speed + ((big.spot - spot).dot(dir(big.yaw)) - big.speed * _since + 0.03) * 6.0, 0.0, FAST)
 
 
 func _in_its_hand() -> Transform3D:
@@ -138,15 +171,15 @@ func leave(way: Array) -> void:
 	if is_down() and not await _get_up(run): return
 	if _with_parent("leaving"):
 		var a := yaw_to(way[1] - way[0])
-		var there: Vector3 = way[0] + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[hand] * APART
+		var there: Vector3 = way[0] + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[hand] * apart()
 		walk(_to(there), a)
 		if not await _arrived(run): return
 		_dark()
 		see(func() -> Variant: return big.global_transform * big.puppet.joint("head") if _with_parent("leaving") else null)
 		if not await _until(func() -> bool: return not _with_parent("leaving") or big.sets_off, run): return
 		see(null)
-		if _with_parent("leaving"):
-			_goes_along(way.slice(1))
+		if _with_parent("leaving") and spot.distance_to(big.spot) < 1.2:       # (else it came too late, and goes by itself)
+			_goes_along()
 			if not await rest(1.2, run): return
 			if cook.is_valid():                                          # looks back once more
 				see(cook)
@@ -156,7 +189,7 @@ func leave(way: Array) -> void:
 			walk(way)
 	else:
 		walk(_to(way[0]) + way.slice(1))
-	if not await _until(func() -> bool: return not walking(), run): return
+	if not await _until(func() -> bool: return not walking() and (_free or not _with_parent("leaving")), run): return
 	_lets_go()
 	visible = false
 	state = "away"
