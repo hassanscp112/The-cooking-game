@@ -360,11 +360,16 @@ static func drawn(o: Dictionary) -> Dictionary:
 		base = {}
 	var kinds := base.duplicate()
 	var c := Vector3.ZERO
+	var all := 0.0
 	for k: String in o.of:
 		var f := picture_of(k)
 		kinds[f] = float(kinds.get(f, 0.0)) + 0.15
-		var l: Color = Sketch.look_of(f)[1]
-		c += Vector3(l.r, l.g, l.b) / o.of.size()
+		var in_it: Dictionary = Brew.KINDS.get(f, {}) if what == "soup" else {}      # a soup looks like what comes out of its foods
+		var l: Color = in_it.colour if in_it else Sketch.look_of(f)[1]
+		var much: float = in_it.get("tint", 3.0)
+		c += Vector3(l.r, l.g, l.b) * much
+		all += much
+	c /= maxf(all, 0.001)
 	if what in ["pizza", "tea"]:
 		c = Vector3(0.80, 0.42, 0.20) if what == "pizza" else Vector3(0.56, 0.26, 0.12)
 	return {what = "wrap" if "flat" in o.of and what in ["kebab", "bread"] else "noodles" if what == "noodles" else what, patties = o.of.count("patty"), how = {fried = "pan", kebab = "coals", roast = "spit", grilled = "grill", steak = "grill", ribs = "grill", barbecue = "grill", pizza = "oven", masgouf = "fireside"}.get(what, "pot"), colour = Color(c.x, c.y, c.z), kinds = kinds}

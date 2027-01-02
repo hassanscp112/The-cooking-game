@@ -514,7 +514,7 @@ static func _pigment(c: Color) -> Color:
 
 
 ## pieces on a round place, none on top of another; the most of what there is the most of
-static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vector2, wide: Vector2, r: float, most := 9) -> void:
+static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vector2, wide: Vector2, r: float, most := 9, least := 1) -> void:
 	var solid := []
 	for k in foods:
 		if look_of(k)[0] not in FLAT:
@@ -525,6 +525,8 @@ static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vect
 		for n in clampi(roundi(share * 9.0), 1, 4 if solid.size() > 1 else 7):
 			list.append([n + i * 0.1, solid[i]])                 # first one of each, then the second ...
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	while list and list.size() < least:
+		list.append(list[list.size() % solid.size()])
 	var spots: Array[Vector2] = []
 	var n_ := mini(list.size(), most)
 	var spread := 1.0 if n_ > 4 else 0.72                    # a few of them stay near the middle
@@ -598,7 +600,7 @@ static func _soup(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) ->
 		p.bow(m + Vector2(3, 2), Vector2(18, 7), 0.4, 2.6)
 		p.bow(m + Vector2(3, 1), Vector2(11, 4), 0.2, 2.2)
 	_streaks(p, foods, top, m, wide - Vector2(5, 4))
-	_scatter(p, foods, d, m + Vector2(0, 1), wide - Vector2(5, 3), 4.6)
+	_scatter(p, foods, d, m + Vector2(0, 1), wide - Vector2(5, 3), 4.6, 9, 5)                                  # two in a round soup look like a snout from afar, three like a face
 	_hatch(p, [m + Vector2(24, 9), m + Vector2(21, 12), m + Vector2(18, 15), m + Vector2(14.5, 17.5)], Vector2(3.0, 3.0))
 	_shadow(p, m + Vector2(6, 25), Vector2(28, 3.5))
 	if d.get("heat", 60.0) > 35.0:

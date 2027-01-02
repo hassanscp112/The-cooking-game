@@ -17,7 +17,7 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color(0.2, 0.18, 0.16))
 	for i in ids.size():
 		var o := Orders.order(ids[i]) if ":" not in ids[i] else {name = "", what = [ids[i].get_slice(":", 0)], of = Array(ids[i].get_slice(":", 1).split("+"))}
-		var says: String = o.name + "." if o.name else Orders.OWN[o.what[0]][0]
+		var says: String = o.name + "." if o.name else Orders.OWN.get(o.what[0], ["A soup."])[0]
 		for after in 2:
 			var p := Paper.new()
 			add_child(p)
