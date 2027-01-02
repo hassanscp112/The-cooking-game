@@ -87,6 +87,7 @@ def grow(seed):
     p = np.vstack(p)
     print('limbs', n, 'tufts', len(kept), 'of', len(tufts))
     s.fill(p, gap=gap * .9, lift=.05, first=on(BARE - .3 * kk), near=.85 * gap, seed=seed, reach=2.0 * fs)
+    shoots = []
     # water shoots: short leafy twigs straight out of the old bark
     for _ in range(int(g.integers(*A.low))):
         y, a = g.uniform(.30, .96) * BARE, g.random() * 2 * np.pi
@@ -95,7 +96,7 @@ def grow(seed):
         long = g.uniform(.55, 1.1)
         c = np.cross(UP, e) * g.normal(0, .25)
         r0 = np.interp(y / TALL * 30, [1.3, 12], [1., .8]) * THICK
-        s.line([way[k] + e * (r0 * .7), way[k] + e * (r0 + long * .35) + UP * long * .2 + c * .3, way[k] + e * (r0 + long * .7) + UP * long * .45 + c], k)
+        shoots.append(s.line([way[k] + e * (r0 * .7), way[k] + e * (r0 + long * .35) + UP * long * .2 + c * .3, way[k] + e * (r0 + long * .7) + UP * long * .45 + c], k))
     # the lowest limb died long ago: bare, crooked and broken off
     k, a = on(BARE * .86), w1 + 2.6
     e, c = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
@@ -109,6 +110,8 @@ def grow(seed):
     for c in range(fixed, len(s.p)):                           # an oak's limbs are heavy far out
         s.r[c] = min(s.r[c] * (1 + .75 * step(.012, .05, s.r[c])), s.r[s.up[c]] * (.72 if s.up[c] < fixed else 1.))
     s.r[died] = np.linspace(.115, .060, len(died))
+    for c in shoots:                                           # thick enough to be seen: without its twig such a bunch hangs in the air
+        s.r[c] = np.linspace(.019, .011, len(c))
     s.bare = set(died)
     return s, way, t, fixed, [(s.p[died[-1]], .30)]
 

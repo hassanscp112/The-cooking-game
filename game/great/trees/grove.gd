@@ -115,7 +115,7 @@ func _kind(k: String) -> void:
 			n.multimesh = _crowd(mesh.mesh)
 			var m := bark(k) if part == "wood" else leaves(way in ["0", "1"], k)
 			if shade and part == "wood":
-				m.set_shader_parameter("slim", {beech_young = 0.015, beech_pole = 0.0, beech_sapling = 0.0}.get(k, 0.07))
+				m.set_shader_parameter("slim", {beech_young = 0.015, beech_pole = 0.0, beech_sapling = 0.0}.get(k, 0.17))
 			if not shade:
 				var from: Array = steps[l - 1] if l else [-2.0, -1.0]
 				var to: Array = steps[l]

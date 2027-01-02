@@ -125,37 +125,123 @@ def _moss(out):
     Image.fromarray((np.clip(np.dstack([green, np.clip(.5 + .2 * l, 0, 1)]), 0, 1) * 255).astype('u1')).save(out + '/moss.png')
 
 
+def _quilt(src, good, w, h, pw, ph, ow, oh, seed):
+    """A big cloth sewn out of pieces of a small one: each piece is the one that fits its neighbours best, and the seam runs where they are most alike. Closed from left to right.
+    src: layers (rows, columns, n), the first two are compared. good: where a piece may begin"""
+    from numba import njit
+
+    @njit(cache=False)
+    def misfit(src, ys, xs, want, weigh, step_):
+        best = np.empty(len(ys))
+        for k in range(len(ys)):
+            e = 0.
+            for i in range(0, want.shape[0], step_):
+                for j in range(0, want.shape[1], step_):
+                    if weigh[i, j] > 0:
+                        for c in range(2):
+                            d = src[ys[k] + i, xs[k] + j, c] - want[i, j, c]
+                            e += d * d
+            best[k] = e
+        return best
+
+    def seam(e):
+        """the cheapest way from the first row to the last: for each row, where it crosses"""
+        c = e.copy()
+        for i in range(1, len(c)):
+            p = np.pad(c[i - 1], 1, constant_values=1e18)
+            c[i] += np.minimum(np.minimum(p[:-2], p[1:-1]), p[2:])
+        j = int(c[-1].argmin())
+        way = [j]
+        for i in range(len(c) - 2, -1, -1):
+            a = max(0, j - 1)
+            j = a + int(c[i, a:j + 2].argmin())
+            way.append(j)
+        return np.array(way[::-1])
+    g = np.random.default_rng(seed)
+    nx, ny = int(round(w / (pw - ow))), int(np.ceil(h / (ph - oh)))
+    W_, H_ = nx * (pw - ow), ny * (ph - oh) + oh
+    out = np.zeros((H_, W_ + ow, src.shape[2]), np.float32)
+    ys, xs = np.nonzero(good)
+    for r in range(ny):
+        for c in range(nx):
+            y, x = r * (ph - oh), c * (pw - ow)
+            want, weigh = out[y:y + ph, x:x + pw].copy(), np.zeros((ph, pw))
+            if r:
+                weigh[:oh] = 1
+            if c:
+                weigh[:, :ow] = 1
+            last = c == nx - 1
+            if last:                                           # it has to fit the first one of its row as well
+                want[:, -ow:] = out[y:y + ph, :ow]
+                weigh[:, -ow:] = 1
+            k = g.choice(len(ys), 1500)
+            e = misfit(src, ys[k], xs[k], want.astype(np.float64), weigh, 3)
+            k = k[g.choice(np.argsort(e)[:4])] if weigh.any() else k[0]
+            new = src[ys[k]:ys[k] + ph, xs[k]:xs[k] + pw]
+            d = ((new[..., :2] - want[..., :2]) ** 2).sum(-1)
+            take = np.ones((ph, pw), np.float32)
+            jj, ii = np.arange(pw)[None], np.arange(ph)[:, None]
+            soft = lambda t: np.clip(t / 3 + .5, 0, 1)
+            if c:
+                take *= soft(jj - seam(d[:, :ow])[:, None])
+            if last:
+                take *= soft(pw - ow + seam(d[:, -ow:])[:, None] - jj)
+            if r:
+                take *= soft(ii - seam(d[:oh].T)[None])
+            out[y:y + ph, x:x + pw] = want * (1 - take[..., None]) + new * take[..., None]
+            if last:
+                out[y:y + ph, :ow] = out[y:y + ph, W_:]
+    return out[:h, :W_]
+
+
 def oak(out, wide, seed):
-    """An oak's bark is torn open along the trunk: long ridges that part and meet again, grey on their backs, brown in their flanks, nearly black between. Rain and frost break the ridges across.
-    No knots: a knot in a rim is an eye."""
+    """An oak's bark is torn open along the trunk: long ridges broken across into plates, grey on their backs, brown in their flanks, nearly black between. Sewn out of the clean parts of a real scan
+    (Poly Haven tree_bark_03, CC0), with no knot in it: a knot in a rim is an eye. Light in the wood comes from everywhere, so the depth has to be in the colour as well."""
+    W, H = 2048, 4096                                          # finer across than along, as the cracks are
+    BIG = 2.2                                                 # so many metres the scan's one metre becomes: an old tree has wider plates
     hh = HIGH - (np.arange(H) + .5) / H * (HIGH - LOW)
     u = (np.arange(W) + .5) / W
     px, py = wide / W, (HIGH - LOW) / H
     U, Y = np.meshgrid(u, hh)
     n = lambda metres, k, long=1.: waves((H, W), 1., seed * 100 + k, (metres * long / py, metres / px)).astype(np.float32)
-    big, mid, small, grain = n(1.3, 1, 2.), n(.35, 2), n(.06, 3), n(.018, 4, 2.)
-    wander = (.034 * n(.9, 5, 2.2) + .007 * n(.10, 6, 2.)) / px                # the ridges wander a little
-    jj, ii = np.meshgrid(np.arange(W), np.arange(H))
-    bend = lambda a: map_coordinates(a, [ii, (jj + wander) % W], order=1, mode='grid-wrap')
-    coarse = np.abs(bend(n(.170, 7, 8.5)))                     # 0 in the middle of a crack
-    fine = np.abs(bend(n(.100, 8, 6.)))
-    old = step(13., 1., Y + .8 * big)                          # deep below, finer higher up
-    crack = 1 - step(.02, .17 + .09 * old, coarse)
-    crack2 = (1 - step(.01, .15, fine)) * (.75 - .25 * old)
-    across = (1 - step(.01, .09, np.abs(n(.17, 9, .55) + .25 * small))) * step(.15, .5, coarse) * .42
-    deep = np.clip(np.maximum(np.maximum(crack, crack2), across), 0, 1)
-    back = step(.16, .62, coarse) * step(.06, .32, fine) * (1 - across)
-    height = (1 - deep) * (.70 + .30 * old) + .22 * back + .07 * small + .05 * grain + .08 * mid
+    f = '/mnt/project-files/cc0/scans-rainforest/tree_bark_03/'
+    size = (int(BIG / px), int(BIG / py))
+    c = np.asarray(Image.open(f + 'colour.jpg').convert('RGB').resize(size, Image.LANCZOS), np.float32) / 255
+    d = np.asarray(Image.fromarray(np.asarray(Image.open(f + 'height.png')).astype(np.float32)).resize(size, Image.BICUBIC)) / 65535.
+    soft = lambda a, m: gaussian_filter(a, (m / py, m / px), mode='wrap')
+    d = d - soft(d, .10)
+    d /= np.sqrt(soft(d * d, .25)) + .25 * d.std()             # as deep everywhere
+    l = c @ np.array([.3, .59, .11], np.float32)
+    l = np.log(l + .02) - np.log(soft(l, .12) + .02)
+    src = np.dstack([np.clip(d, -3, 3), np.clip(l * 4, -4, 4)]).astype(np.float32)
+    pw, ph = 190, 124
+    bad = np.zeros(l.shape, bool)
+    bad[:, :int(.43 * size[0])] = bad[:, int(.90 * size[0]):] = True                                     # moss to both sides, a scar on the left
+    bad |= soft((l < -.9).astype(np.float32), .010) > .55                                             # pits
+    s = np.pad(bad.astype(np.int64).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    good = (s[ph:, pw:] - s[:-ph, pw:] - s[ph:, :-pw] + s[:-ph, :-pw]) == 0
+    print('places to cut from', good.sum())
+    src = np.concatenate([src, src[:, ::-1]], 1)               # and mirrored
+    good = np.concatenate([np.pad(good, ((0, ph - 1), (0, pw - 1))), np.pad(good[:, ::-1], ((0, ph - 1), (pw - 1, 0)))], 1)
+    q = _quilt(src, good, W, H, pw, ph, 48, 34, seed)
+    q = np.dstack([np.asarray(Image.fromarray(q[..., i]).resize((W, H), Image.BICUBIC)) for i in range(2)])
+    h, fine = q[..., 0], q[..., 1] / 4
+    big, mid, small = n(1.3, 1, 2.), n(.35, 2), n(.06, 3)
+    old = step(13., 1., Y + .8 * big)
+    h = h + .50 * n(.27, 7, 6.)                                # some cracks are deeper than others
+    crack = step(-.55 - .25 * (1 - old), -1.45 - .35 * (1 - old), h)
+    back = step(-.35, .75, h)
     mix = lambda a, b, t: a + (np.asarray(b) - a) * np.clip(t, 0, 1)[..., None]
-    col = np.array([.275, .232, .180])[None, None] * (1 + .12 * big + .12 * mid + .10 * small + .10 * grain)[..., None]
-    col = mix(col, np.array([.445, .430, .390]) * (1 + .10 * mid + .12 * small + .10 * grain)[..., None], .80 * back)
-    col = mix(col, [.315, .235, .165], .30 * step(.1, .9, n(.45, 10, 2.)) * (1 - back))
-    col = mix(col, [.072, .058, .046], np.clip(1.10 * deep ** 1.4, 0, .96))
-    lich = step(.60, .78, .75 * n(.20, 11, 1.5) + .5 * n(.06, 12) + .8 * n(1.7, 13)) * back        # pale crusts on the backs only
-    col = mix(col, np.array([.520, .545, .500]) * (1 + .12 * small)[..., None], .58 * lich)
-    run = step(.5, 1.1, n(.55, 14, 9.))
-    col = mix(col, [.150, .135, .110], .40 * run)
-    col = mix(col, [.190, .155, .110], .45 * step(.50, -.1, Y + .18 * big + .12 * mid))
+    col = np.array([.262, .218, .168])[None, None] * (1 + .12 * big + .12 * mid)[..., None]
+    col = mix(col, np.array([.415, .400, .362]) * (1 + .10 * mid + .08 * big)[..., None], .88 * back)
+    col = mix(col, [.315, .235, .165], .28 * step(.1, .9, n(.45, 10, 2.)) * (1 - back))
+    lich = step(.60, .78, .75 * n(.20, 11, 1.5) + .5 * n(.06, 12) + .8 * n(1.7, 13)) * back
+    col = mix(col, np.array([.520, .545, .500]) * (1 + .12 * small)[..., None], .50 * lich)
+    col = mix(col, [.150, .135, .110], .30 * step(.5, 1.1, n(.55, 14, 9.)))
+    col *= np.exp(np.clip(fine * 1.55, -1.8, .55))[..., None]  # the scan's own fine lines and grains
+    col = mix(col, [.050, .040, .032], .90 * crack)
+    col = mix(col, [.190, .155, .110], .40 * step(.50, -.1, Y + .18 * big + .12 * mid) * (1 - crack))
     moss = .5 + .175 * big + .10 * mid + .042 * small + .05 * (back - .5)
     Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/oak_bark.png')
-    _way(gaussian_filter(height, .8, mode=('nearest', 'wrap')) * .019, px, py).save(out + '/oak_bark_way.png')
+    high = (np.clip(h, -2.2, 1.6) * (.75 + .35 * old) + .5 * fine) * .0052
+    _way(gaussian_filter(high, (.5, .9), mode=('nearest', 'wrap')), px, py).save(out + '/oak_bark_way.png')
