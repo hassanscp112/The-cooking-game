@@ -30,6 +30,8 @@ func _do(c: String) -> void:
 		"soup":                                             # soup [WHEN]: one line, to compare players. WHEN: at this second of the clock
 			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame
+			if w.size() > 1 and Time.get_unix_time_from_system() > float(w[1]) + 0.5:
+				print("LATE by %.1f s: what this one says is from another moment" % (Time.get_unix_time_from_system() - float(w[1])))
 			var out := ""
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
