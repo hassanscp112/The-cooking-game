@@ -4,13 +4,13 @@ from PIL import Image
 from scipy.ndimage import label, gaussian_filter, find_objects
 
 SCANS = '/mnt/project-files/cc0/scans/leaves_beech/'
-MANY, SIZE, BIG = 4, 384, 3
+MANY, SMALL, SIZE, BIG, ACROSS = 4, 2, 384, 3, 3              # four sprays of a metre, then two small ones of half a metre with the same leaves
 
 
 def box(i):
-    x, y = (i % 2) * .5, (i // 2) * .5
+    x, y = (i % ACROSS) / ACROSS, (i // ACROSS) * .5
     e = .5 / (SIZE * 2)
-    return x + e, y + e, x + .5 - e, y + .5 - e
+    return x + e, y + e, x + 1 / ACROSS - e, y + .5 - e
 
 
 def _leaves():
@@ -30,38 +30,42 @@ def _leaves():
 
 def beech(path):
     cut = _leaves()
-    sheet = Image.new('RGBA', (SIZE * 2, SIZE * 2), (0, 0, 0, 0))
-    for k in range(MANY):
+    sheet = Image.new('RGBA', (SIZE * ACROSS, SIZE * 2), (0, 0, 0, 0))
+    for k in range(MANY + SMALL):
         g = np.random.default_rng(40 + k)
         n = SIZE * BIG
         im = Image.new('RGBA', (n, n), (0, 0, 0, 0))
         todo = []
 
+        one = .090 if k < MANY else .172                       # how long a leaf is, in parts of the picture
+        fan = lambda t: np.interp(t, [0, .12, .35, .60, .85, 1], [.30, .62, 1., .88, .50, .2])
+
         def twig(p, a, long, thick, deep):
-            """todo: what is drawn, the lowest first"""
-            many = max(3, int(long / (.036 if deep else .052)))
-            bend = g.normal(0, .25)
+            """a zigzag twig with a leaf or a side twig at every turn. Nothing stands out as a lobe: the twigs end along one soft curve, only single leaves make the edge"""
+            many = max(3, int(round(long / (one * (.40 if deep else .47)))))
+            bend = g.normal(0, .18)
             pts = [np.array(p)]
             for i in range(many):
-                a2 = a + bend * i / many + (.16 if i % 2 else -.16)
+                a2 = a + bend * i / many + (.13 if i % 2 else -.13)
                 q = pts[-1] + np.array([np.cos(a2), -np.sin(a2)]) * long / many
                 t = (i + 1) / many
                 todo.append((0 if deep else .5, 'line', pts[-1], q, thick * (1 - .7 * t)))
                 pts.append(q)
                 side = 1 if i % 2 else -1
-                if deep == 0 and i < many - 2 and i > 1:
-                    twig(q, a2 + side * g.uniform(.78, 1.08), long * (.56 - .42 * abs(t - .36)) * g.uniform(.85, 1.08), thick * .5, 1)
-                else:
-                    todo.append((g.random(), 'leaf', q, a2 + side * g.uniform(.65, 1.0), g.uniform(.100, .136) * (1 - .22 * t)))
-            todo.append((g.random(), 'leaf', pts[-1], a2 + g.normal(0, .2), g.uniform(.105, .13)))
-        twig((.5, 1.0), np.pi / 2 + g.normal(0, .06), .82, .013, 0)
+                far = .42 * fan(t) * g.uniform(.84, 1.10) - one
+                if deep == 0 and t < .93 and far > one * 1.2:
+                    twig(q, a2 + side * g.uniform(.80, 1.02), far / .86, thick * .5, 1)
+                elif g.random() < .90:                         # here and there one is missing
+                    todo.append((g.random(), 'leaf', q, a2 + side * g.uniform(.60, 1.05), one * g.uniform(.82, 1.14) * (1 - .18 * t)))
+            todo.append((g.random(), 'leaf', pts[-1], a2 + g.normal(0, .2), one * g.uniform(.85, 1.1)))
+        twig((.5, 1.0), np.pi / 2 + g.normal(0, .05), .90, .009, 0)
         todo.sort(key=lambda x: x[0])
         for z, what, p, q, w in todo:
             p = np.asarray(p) * n
             if what == 'line':
                 from PIL import ImageDraw
                 q = np.asarray(q) * n
-                ImageDraw.Draw(im).line([tuple(p), tuple(q)], fill=(92, 74, 54, 255), width=max(3, int(w * n)))
+                ImageDraw.Draw(im).line([tuple(p), tuple(q)], fill=(92, 74, 54, 255), width=max(4, int(w * n)))
                 continue
             a = cut[g.integers(len(cut))].copy()
             l = a[..., :3] @ [.3, .59, .11]
@@ -72,7 +76,7 @@ def beech(path):
             a[..., :3] = np.clip(l[..., None] * tone, 0, 1)
             leaf = Image.fromarray((a * 255).astype('u1'), 'RGBA')
             s = w * n
-            leaf = leaf.resize((max(2, int(s * leaf.width / leaf.height * g.uniform(.72, 1.))), int(s)), Image.LANCZOS)      # some are seen a little from the side
+            leaf = leaf.resize((max(2, int(s * leaf.width / leaf.height * g.uniform(.76, 1.))), int(s)), Image.LANCZOS)      # some are seen a little from the side
             pad = Image.new('RGBA', (int(s * 2.3),) * 2, (0, 0, 0, 0))
             pad.paste(leaf, ((pad.width - leaf.width) // 2, pad.height // 2 - leaf.height))      # the stalk in the middle
             pad = pad.rotate(np.degrees(q) - 90, Image.BICUBIC)
@@ -86,7 +90,7 @@ def beech(path):
             layer.paste(pad, at)
             im.alpha_composite(layer)
         im = im.resize((SIZE, SIZE), Image.LANCZOS)
-        sheet.paste(im, ((k % 2) * SIZE, (k // 2) * SIZE))
+        sheet.paste(im, ((k % ACROSS) * SIZE, (k // ACROSS) * SIZE))
     a = np.asarray(sheet, float) / 255                         # the leaves' colour goes on under what is not there, or pale rims come
     w = a[..., 3:]
     c = a[..., :3] * w
