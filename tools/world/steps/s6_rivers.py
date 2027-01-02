@@ -208,7 +208,7 @@ def run(w, log=print):
     if w.has('raw'): m, fine = carve_world(w, bare(w), log)
     else: m, fine = found_world(w, log), None
     for n, a in finish(w, m, fine).items(): w.put(n, a) if n in LAYERS else np.save(f'{MINE}/{w.name}/{n}.npy', a)
-    if fine: os.makedirs(f'{MINE}/{w.name}', exist_ok=True); np.save(f'{MINE}/{w.name}/fine.npy', fine['z']); np.savez(f'{MINE}/{w.name}/fine_more.npz', **{n: fine[n] for n in ('q', 'lake', 'sea', 'down', 'level', 'ice')})
+    if fine: os.makedirs(f'{MINE}/{w.name}', exist_ok=True); np.save(f'{MINE}/{w.name}/fine.npy', fine['z']); np.savez_compressed(f'{MINE}/{w.name}/fine_more.npz', **{n: fine[n] for n in ('q', 'lake', 'sea', 'down', 'level', 'ice')})
     log(f'  rivers, ice and coasts: {time.time() - t0:.0f} s', flush=True)
 
 

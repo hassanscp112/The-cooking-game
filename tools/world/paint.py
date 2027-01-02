@@ -51,7 +51,7 @@ def paint(w, month=6):
     sea = land == 0; fill = D(sea, return_distances=False, return_indices=True)
     U = lambda a: up(np.asarray(a, 'f4')[fill[0], fill[1]])                                             # land's numbers run on a little way into the sea, so no dark rims
     n1, n2, n3 = fb(1, 60), fb(2, 14), fb(3, 3, 3); wet, low, cold, warm, mean = U(wet) * np.exp(.10 * n2 + .05 * n3), U(low), U(cold), U(warm), U(mean)
-    more = np.load(w._where('fine_more', '.npz')) if fine else None; more = {k: w.cut4(more[k]) for k in ('q', 'lake', 'sea')} | {'down': more['down']} if isinstance(w, Part) else more; Zs = half(w.fine()) if fine else up(z); rough = np.sqrt(np.maximum(G((Zs - G(Zs, 3)) ** 2, 4), 0)); Z = Zs + np.clip(rough, 0, 500) * .55 * fb(4, 3.5, 4) * (Zs > 0); L = G(1 - half(more['sea']), .55) + .05 * n3 > .47 if fine else up(G(~sea, .75)) + .05 * n3 > .47
+    more = np.load(w._where('fine_more', '.npz')) if fine else None; more = {k: w.cut4(more[k]) for k in ('q', 'lake', 'sea', 'ice') if k in more} | {'down': more['down']} if isinstance(w, Part) else more; Zs = half(w.fine()) if fine else up(z); rough = np.sqrt(np.maximum(G((Zs - G(Zs, 3)) ** 2, 4), 0)); Z = Zs + np.clip(rough, 0, 500) * .55 * fb(4, 3.5, 4) * (Zs > 0); L = G(1 - half(more['sea']), .55) + .05 * n3 > .47 if fine else up(G(~sea, .75)) + .05 * n3 > .47
     # ground
     sand = step(fb(5, 70), -.2, .9); im = np.ones(Z.shape + (3,), 'f4') * np.array((196, 168, 124), 'f4'); im = mix(im, (214, 184, 132), sand); im = mix(im, (150, 112, 84), step(rough, 60, 260) * .75); im = mix(im, (176, 118, 78), step(fb(6, 90), .5, 1.4) * .6)
     im = mix(im, (150, 142, 126), step(-mean, -9, -1) * .8)                                              # cold deserts are grey
@@ -62,7 +62,8 @@ def paint(w, month=6):
     rock = step(rough, 190, 420) * step(Zs, 900, 2200); im = mix(im, (122, 113, 103), rock * .7)
     # snow that stays in the warmest month, ice
     peak = warm - np.clip(Z - Zs, -900, 1500) * .0062; snow = step(-peak, -3.6, -.4)
-    if w.has('glacier'): snow = np.maximum(snow, step(U(w.get('glacier')), 30, 150))
+    if fine and 'ice' in more: snow = np.maximum(snow, step(G(half(more['ice']), .7 * BIG) + 12 * n3, 20, 90))
+    elif w.has('glacier'): snow = np.maximum(snow, step(U(w.get('glacier')), 30, 150))
     im = mix(im, (236, 240, 244), snow)
     # light from the north-west
     gy, gx = np.gradient(Z); a = (gx + gy) / 260.; gy2, gx2 = np.gradient(G(Zs, 5)); b = (gx2 + gy2) / 120.; im *= np.clip(1 + .42 * np.tanh(a) + .30 * np.tanh(b), .42, 1.5)[..., None]
