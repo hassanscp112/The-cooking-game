@@ -214,9 +214,14 @@ WAY = np.concatenate(WAYS)
 way_far, _ = line_far(WAY, GX[::2, ::2], GZ[::2, ::2]); way_far = nd.zoom(way_far, 2, order=1, grid_mode=True, mode="nearest")
 road_far, _ = line_far(ROAD, GX[::2, ::2], GZ[::2, ::2]); road_far = nd.zoom(road_far, 2, order=1, grid_mode=True, mode="nearest")
 trod = smooth(.50, .18, way_far + .06 * noise(.5, 9)) * smooth(-.4, .1, shore) * smooth(6, 9, camp_far)
-rut = smooth(.42, .12, np.abs(road_far - .80) + .05 * noise(.7, 10))      # two ruts, and green between them
-trod = np.maximum(trod, np.maximum(rut, .45 * smooth(1.75, 1.2, road_far + .12 * noise(1.1, 11)))) * inner
-H -= trod * (.045 + .05 * rut + .07 * smooth(1.5, .2, shore))
+# the road: two ruts where wheels and hooves keep the earth bare, a crown between them where leaves and grass hold on, and no edge, only fewer and fewer leaves
+along_ = noise(3.1, 14)
+carriage = smooth(2.7, .95, road_far + .24 * noise(1.9, 12) + .13 * noise(.5, 13)) * inner * smooth(-.4, .1, shore)
+rut = smooth(.44, .10, np.abs(road_far - .80 - .07 * along_) + .06 * noise(.7, 10)) * carriage
+crown = smooth(.55, .15, road_far + .10 * noise(.6, 15)) * carriage
+packed = np.clip(carriage * (.62 + .10 * noise(1.1, 11)) + .30 * rut - .12 * crown, 0, 1)
+H -= trod * (.045 + .07 * smooth(1.5, .2, shore))
+H += .035 * crown - .03 * carriage - rut * (.065 + .03 * along_) + .030 * np.exp(-((road_far - 1.5) / .30) ** 2) * carriage
 say("ground")
 
 # ---------------------------------------------------------------- the trees: where the grey ride has them
@@ -546,7 +551,7 @@ beside = np.clip(nd.gaussian_filter(full, .16 / C) * 2.2 - full, 0, 1)
 sky = at1(open1, GX, GZ).astype(np.float32)
 sky = np.clip(np.maximum(sky, .30 + .55 * np.exp(-(np.clip(shore + 3.2, 0, None) / 4.5) ** 2) * (bog < .02)) + .06 * noise(2.5, 50), 0, 1)
 patchy = noise(1.7, 20) * .6 + noise(.6, 21) * .4
-litter = .74 + .34 * hollow + .5 * beside + .17 * patchy - .55 * smooth(.55, 1.1, slope) - .62 * trod - .52 * smooth(.62, .95, sky + .12 * noise(1.6, 23)) * smooth(7, 13, camp_far) + .12 * smooth(.35, .2, sky)
+litter = .74 + .34 * hollow + .5 * beside + .17 * patchy - .55 * smooth(.55, 1.1, slope) - .62 * trod - .20 * carriage - .34 * rut + .10 * crown + .20 * carriage * noise(.8, 17) - .36 * smooth(.62, .95, sky + .12 * noise(1.6, 23)) * smooth(7, 13, camp_far) + .12 * smooth(.35, .2, sky)
 litter *= smooth(.02, .45, shore + .10 * noise(.4, 22))
 humps = -hollow * .55 + .5 * noise(1.2, 30) + .25 * noise(.35, 31)
 foot_ = np.zeros((N, N), np.float32)
@@ -556,16 +561,19 @@ for x, z, t in TREES[:, :3]:
         s = np.s_[max(0, i - k):i + k + 1, max(0, j - k):j + k + 1]
         foot_[s] = np.maximum(foot_[s], smooth(t * 3.2 + .5, t, np.hypot(GX[s] - x, GZ[s] - z + t * .7)))
 moss = smooth(.55, 1.15, humps * .8 + .95 * foot_ + .55 * np.clip(nd.gaussian_filter(full, .3 / C) * 1.5, 0, 1) + .9 * (damp - .6) + .30 * smooth(1.6, .3, shore) + .25 * noise(9, 32))
-moss *= smooth(.02, .2, shore) * (1 - trod) * (1 - .8 * smooth(.5, 1.2, hollow)) * (1 - .6 * smooth(.6, .95, sky))
-bare = np.clip(.9 * trod + smooth(.45, .9, slope) * smooth(.0, .1, shore) + .25 * smooth(.9, 1.6, noise(1.1, 33)) + .9 * bog * smooth(.10, -.02, H - W), 0, 1)
+moss *= smooth(.02, .2, shore) * (1 - trod) * (1 - .93 * carriage) * (1 - .8 * smooth(.5, 1.2, hollow)) * (1 - .6 * smooth(.6, .95, sky))
+bare = np.clip(.5 * trod + smooth(.45, .9, slope) * smooth(.0, .1, shore) + .25 * smooth(.9, 1.6, noise(1.1, 33)) + .9 * bog * smooth(.10, -.02, H - W), 0, 1)
 bar = smooth(.010, .045, bend) * smooth(1.5, .2, shore + .25 * noise(.8, 34)) * (bog < .02) * (np.abs(shore) < 9)
 gravel = np.clip(smooth(.14, -.05, shore) * (bog < .02) + bar, 0, 1)
 old_ = smooth(.5, .95, damp + .18 * noise(1.4, 35) + .22 * hollow)
 litter = np.clip(litter, 0, 1.3) * (1 - .9 * gravel) * (1 - .55 * moss)
-LAYERS = np.stack([litter * (1 - old_), litter * old_, moss, gravel], -1).clip(0, 1)
+packed = np.maximum(packed, .55 * trod)                      # foot paths are trodden too
+LAYERS = np.stack([litter * (1 - old_), litter * old_, moss, np.maximum(gravel, packed)], -1).clip(0, 1)      # the last one is gravel by the water and a road's packed earth up in the wood
 H += .035 * beside * dry * inner + .018 * moss * dry * inner
 occ = np.clip(1 - .75 * nd.gaussian_filter(full, .10 / C) - .55 * nd.gaussian_filter(full, .38 / C) - .10 * np.clip(hollow, 0, 2), .25, 1)
 say("layers; sky", np.percentile(sky, [5, 25, 50, 75, 95]).round(2))
+
+ROADSIDE = carriage * (1 - rut) * (.25 + .75 * smooth(.35, .8, sky)) * smooth(-.3, .7, noise(1.3, 16) + .5 * crown)
 
 # land.py's piece goes in as it is; only from 27 m on it turns into its neighbours
 n16 = MADE["n"]
@@ -591,7 +599,8 @@ sky = MORE[..., 3]
 busy = nd.maximum_filter(full, 3) > .5
 here = np.maximum(np.abs(GX), np.abs(GZ)) < 32
 busy |= here                                                 # there it has been sown
-bare_ = lambda e: 1 - np.clip(trod * e, 0, 1)
+onroad = np.maximum(trod, np.maximum(rut, .8 * carriage))
+bare_ = lambda e: 1 - np.clip(onroad * e, 0, 1)
 at_camp = smooth(9, 15, camp_far)
 wood_edge = smooth(1.3, .3, shore) * smooth(.10, .2, shore)
 fernish = np.clip(smooth(.35, 1.1, noise(3.2, 60) + .6 * noise(17, 64) + 2.2 * (damp - .58) + .5 * (sky - .4)) * bare_(1.5) * smooth(.25, .7, shore) * (1 - bar) * at_camp, 0, 1)
@@ -628,6 +637,7 @@ sow("sapling", young, .11, .12, bunch=(4, .6), big=(.6, 1.5), kinds=7)
 sow("sedge", sedgish, 1.6, .12, big=(.8, 1.25), kinds=3, lie=.3, bunch=(4, .22))
 sow("sorrel", sorrelish, .95, .07, bunch=(11, .26), big=(.8, 1.25), lie=.9, sink=.004)
 sow("grass", grassish * (.35 + .65 * smooth(.72, 1, sky)), 5.5, .05, bunch=(9, .25), big=(.75, 1.5), lie=.5)
+sow("grass", ROADSIDE, 9., .04, bunch=(6, .16), big=(.38, .8), lie=.5)      # short grass on the crown and beside the ruts
 sow("toad", np.clip(2.5 * beside + .5 * foot_, 0, 1) * bare_(1) * smooth(.3, .6, shore), .05, .07, bunch=(3, .22), big=(.7, 1.1), kinds=3)
 say("sown", COUNT)
 
@@ -661,7 +671,7 @@ def twigs():
     n = 0
     for x, z in np.c_[rnd.uniform(X0, X0 + 224, 42000), rnd.uniform(Z0, Z0 + 224, 42000)]:
         k = rnd.choice(3, p=[.45, .35, .20]); l = [.25, .5, .95][k]
-        if sample(shore, x, z) < .2 or sample(trod, x, z) > .5 or rnd.random() < .6 * (sample(sky, x, z) > .8):
+        if sample(shore, x, z) < .2 or sample(onroad, x, z) > .5 or rnd.random() < .6 * (sample(sky, x, z) > .8):
             continue
         yaw = np.arctan2(-STORM[1], STORM[0]) + rnd.normal() * .38
         px, pz = x + np.linspace(-.5, .5, 9) * l * np.cos(yaw), z - np.linspace(-.5, .5, 9) * l * np.sin(yaw)
@@ -674,6 +684,20 @@ def twigs():
     return n
 
 
+def road_stones():
+    """small ones pressed into the road, larger ones pushed to its sides by wheels"""
+    n = 0
+    k = rnd.integers(len(ROAD), size=16000); u = F.unit(np.gradient(ROAD, axis=0))
+    for (x, z), (a, b) in zip(ROAD[k] + rnd.normal(size=(16000, 2)) * .15, u[k]):
+        s = float(rnd.choice([-1, 1]) * (abs(rnd.normal() * .55) if rnd.random() < .6 else rnd.uniform(1.0, 2.1))); x, z = x - b * s, z + a * s
+        if not inside(x, z, EDGE) or rnd.random() > .28 + .5 * float(smooth(-.2, .9, np.sin(x * .9 + 2 * np.sin(z * .37)))) or float(sample(shore, x, z)) < .1 or float(sample(rut, x, z)) > .75 and rnd.random() < .6:
+            continue
+        size = float(np.clip(rnd.lognormal(-3.05 if abs(s) < 1 else -2.7, .42), .022, .17)); n += 1
+        add(f"pebble_{rnd.integers(4)}", row(turned(rnd.uniform(0, 6.28), size), (x, float(ground(x, z)) - size * .12, z), (rnd.uniform(.8, 1.2), 0, 0, 0)))
+    return n
+
+
+say("stones of the road", road_stones())
 say("pebbles and leaves at the brook", brook_bits(), "twigs", twigs())
 OLD_LEAF = 16.
 for name, rows in OLD.items():
@@ -752,6 +776,8 @@ for k in range(4):                                           # wood sorrel from 
     f.told["shapes"][f"sorrel_{k}~2"] = f.shape(F.sorrel(k, [10, 13, 8, 15][k], [.11, .14, .09, .15][k], plain=True, big=1.4))
 for k in range(4):                                           # grass and sedge from some metres on: fewer and wider blades
     f.told["shapes"][f"grass_{k}~2"] = f.shape(F.grass(k, [4, 5, 3, 6][k], [.20, .27, .16, .24][k] * 1.05, .0155, parts=2))
+for k in range(7):                                           # little trees further off: fewer, larger leaves, and stalks that turn to the eye
+    f.told["shapes"][f"sapling_{k}~1"] = f.shape(F.sapling(k, [.32, .5, .24, .62, .42, 1.25, 1.7][k], [6, 9, 5, 11, 8, 20, 26][k], (4, 7) if k < 5 else (6, 10), .062 if k < 5 else .072, far=True))
 for k in range(3):
     f.told["shapes"][f"sedge_{k}~2"] = f.shape(F.grass(20 + k, 11, .48, .026, (1.5, 2.6), .06, parts=2))
 for k, l in enumerate((.25, .5, .95)):                       # a twig seen from some metres: a little roof of two strips
@@ -852,7 +878,7 @@ spot[..., 0] = np.maximum(at1(open1, q2[..., 0], q2[..., 1]), .85 * wet2); spot[
 s2 = np.s_[RING * TILE * 2:-RING * TILE * 2, RING * TILE * 2:-RING * TILE * 2]
 fade = fade[::2, ::2, None]; c4 = lambda T: two(T, 4)[16:-16, 16:-16]
 olay[s2] = olay[s2] * (1 - fade) + fade * c4(LAYERS)
-spot[s2] = spot[s2] * (1 - fade) + fade * np.stack([c4(sky), c4(MORE[..., 2]), c4(bare), c4(rush)], -1)
+spot[s2] = spot[s2] * (1 - fade) + fade * np.stack([c4(sky), c4(MORE[..., 2]), c4(np.maximum(bare, packed)), c4(rush)], -1)
 _, bi2 = line_far(BROOK, q2[..., 0], q2[..., 1])
 run = np.where((_ < 11)[..., None], RUN[bi2], 0)             # other water stands
 f.told.update(x=SX, z=SZ, wide=SEEN, tile=TILE, x0=X0, z0=Z0, nt=NT, high_n=n, n=n2, level=LEVEL, middle=MIDDLE, camp=CAMP.tolist(), beech=MADE["beech"], tiles=TILES,

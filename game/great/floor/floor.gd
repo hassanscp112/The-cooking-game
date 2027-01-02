@@ -123,15 +123,15 @@ func _ready() -> void:
 	var table := func(k: String, n: int, f: Image.Format) -> ImageTexture: return ImageTexture.create_from_image(Image.create_from_data(n, n, false, f, taken(all, told[k])))
 	_over = Image.create_from_data(int(told.high_n), int(told.high_n), false, Image.FORMAT_RGH, taken(all, told.high))
 	_overview = {high_map = ImageTexture.create_from_image(_over), spot = table.call("spot", int(told.n), Image.FORMAT_RGBA8), gaps = picture("gaps")}
-	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5"])
-	for i in 6:
+	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6"])
+	for i in 7:
 		var c := tiles_.get_layer_data(i)
 		c.clear_mipmaps()
 		c.convert(Image.FORMAT_RGBA8)
 		c.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
 		var p := c.get_pixel(0, 0).srgb_to_linear()
 		_mean.append(Vector3(p.r, p.g, p.b))
-	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n"]), mean = _mean}
+	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n"]), mean = _mean}
 	_paint("ground_far", _ground.merged({layers = table.call("layers", int(told.n), Image.FORMAT_RGBA8), starts = GROUND}), "ground_far")
 	var w := _paint("water", {waves = picture("waves"), run_map = table.call("run", int(told.n), Image.FORMAT_RG8)}, "water")
 	w.render_priority = 10
@@ -670,7 +670,7 @@ func _limits(m: ShaderMaterial, kind: String, level: int, whole := false) -> voi
 	m.set_shader_parameter("starts", Vector2(-2, -1) if first else Vector2(to[level - 1] - CHANGE, to[level - 1]))
 	var ends := Vector2(1e6, 2e6)
 	if whole:
-		ends = Vector2(9.0, 14.0)                                 # the stalks of a little tree are not seen far
+		ends = Vector2(to[0] - CHANGE, to[0])                     # the round stalks of a little tree, further off its plainer shape has its own
 	elif level < 9:
 		ends = Vector2(to[level] * 0.66 if level == to.size() - 1 else to[level] - CHANGE, to[level])      # where it ends for good it thins out slowly
 	m.set_shader_parameter("ends", ends)
@@ -685,7 +685,12 @@ func _level(kind: String, level: int, whole := false) -> ShaderMaterial:
 			m = (_things[kind] as ShaderMaterial).duplicate()
 			paints[name] = m
 		else:
-			m = _paint("plant", _green[kind], name)
+			var little := kind == "sapling"
+			m = _paint("plant_after" if little and level < 9 else "plant", _green[kind], name)
+			if little:
+				m.set_shader_parameter("ribbon", 0.0 if level == 0 or whole else 2.0 if level == 9 else 1.0)
+				if level < 9:
+					m.render_priority = 105
 		_limits(m, kind, level, whole)
 	return paints[name]
 
