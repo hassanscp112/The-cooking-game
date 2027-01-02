@@ -5,6 +5,9 @@ extends RefCounted
 ##   plateat X Y Z          or stands there
 ##   plateby NAME [FAR]     or stands on the same table as this, where there is room, as near to the cook as it gets
 ##   onto NAME KIND [DX DZ] a new thing of this kind falls on that
+##   cooked new|NAME BROWN  as if the fire had had it
+##   flip new|NAME          on its other side
+##   blind 1|0              nothing is drawn: a minute of cooking goes by quickly
 ##   upto NAME [S]          stands before it where its cook stands, and looks at its middle
 ##   on_plate               what lies on every plate that isn't in the pile, and what somebody who eats it would say
 ##   handful WHICH          stands before this roll of shawarma (0 the lying one, 1 the tower) and looks at the meat in its pan
@@ -46,10 +49,20 @@ static func did(run: Node, c: String) -> bool:
 				p.global_transform = Transform3D(Basis(), best)
 				p.reset_physics_interpolation()
 		"onto":                                                # onto NAME KIND [DX DZ]: a new one falls on that
-			var on: Item = run.thing(w[1])
+			var on: Item = run.thing(w[1]) if w[1] != "plate" else k.items.filter(func(o: Item) -> bool: return o.kind == "dinner_plate" and not Plates.at(k).piled(o)).front()
 			k.make(w[2], k.new_id(), Transform3D(Basis(), on.global_transform * (on.shapes_middle() + Vector3(float(w[3]) if w.size() > 3 else 0.0, 0.10, float(w[4]) if w.size() > 4 else 0.0))))
+		"cooked":                                              # cooked new|NAME BROWN: as if the fire had had it
+			var it: Item = k.items.back() if w[1] == "new" else run.thing(w[1])
+			Morsels.at(k).tell(it, {done = 0.7, brown = float(w[2]), how = "grill", heat = 75.0})
+		"blind":                                               # blind 1|0: nothing is drawn, so a minute of cooking goes by quickly
+			RenderingServer.render_loop_enabled = w[1] == "0"
+			for i in 4:
+				await run.get_tree().process_frame
+		"flip":                                                # flip new|NAME: on its other side
+			var it: Item = k.items.back() if w[1] == "new" else run.thing(w[1])
+			it.global_transform = Transform3D(Basis(Vector3.RIGHT, PI) * it.global_basis, it.global_transform * it.shapes_middle() + Vector3.UP * 0.03 - Basis(Vector3.RIGHT, PI) * it.global_basis * it.shapes_middle())
 		"upto":                                                # "plate" is the one that isn't in the pile, "new" what was made last
-			var it: Item = k.items.back() if w[1] == "new" else run.thing(w[1]) if w[1] != "plate" else k.items.filter(func(o: Item) -> bool: return Plates.is_one(o) and not Plates.at(k).piled(o)).front()
+			var it: Item = k.items.back() if w[1] == "new" else run.thing(w[1]) if w[1] != "plate" else k.items.filter(func(o: Item) -> bool: return o.kind == "dinner_plate" and not Plates.at(k).piled(o)).front()
 			if it == null:
 				print("ASK there is no ", w[1])
 				return true
