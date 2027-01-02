@@ -16,7 +16,7 @@ import no_cross
 
 K = 72                                                  # directions of the ring
 ARMS = (2.3, 3, 4.2, 6, 8.5, 12, 17, 24, 34, 48, 68, 96)     # cells
-LEAST = .35                                             # fainter finds are not told
+LEAST = .4                                              # fainter finds are not told
 WRAP = dict(mode=('nearest', 'wrap'))
 GROUPS = {'woods': (1, 2, 3, 4, 5, 6, 14), 'dry land': (12, 13), 'grass': (7, 8, 9, 10), 'cold land': (11, 15)}
 
@@ -47,8 +47,21 @@ def _ring(m, r, c, s, lat, globe):
     at = lambda far: map_coordinates(m, [(r[:, None] - far * s * np.sin(t)).ravel(), ((c[:, None] + far * s * np.cos(t) * wide[:, None]) % w).ravel()], order=1, mode='nearest').reshape(len(r), K) > .5
     a92, a75, a55, a35 = at(.92), at(.75), wider(wider(at(.55))), wider(wider(at(.35))); best = {}
     for ring in (a92 & wider(a75) & a55 & a35, a75 & a55 & a35, at(1.1) & wider(a92) & wider(wider(a75)) & a55 & a35):
-        for a, i, j in _four(ring, r, c): best[i, j] = max(a, best.get((i, j), 0))
-    return [(a, i, j) for (i, j), a in best.items()]
+        for a, i, j, mid, row in _four(ring, r, c):
+            a *= _fit(m, i, j, s, mid, wide[row])
+            if a > best.get((i, j), 0): best[i, j] = a
+    return [(round(a, 2), i, j) for (i, j), a in best.items()]
+
+
+_x = np.linspace(-1.5, 1.5, 31); _V, _U = np.meshgrid(-_x, _x, indexing='ij'); _IN = np.hypot(_U, _V) <= 1.5; _U, _V = _U[_IN], _V[_IN]
+
+
+def _fit(m, r, c, s, mid, wide):
+    """0 to 1: how well a drawn cross with these four arms covers what is there, half an arm further than its own end included (share of both together that they have in common: .4 and less is nothing, .75 is all). An arm may run on, like a stem"""
+    on = map_coordinates(m, [r - s * _V, (c + s * _U * wide) % m.shape[1]], order=1, mode='nearest') > .5; t = np.radians(mid); along = _U[:, None] * np.cos(t) + _V[:, None] * np.sin(t); aside = np.where(along > 0, np.abs(-_U[:, None] * np.sin(t) + _V[:, None] * np.cos(t)), 9.); arm = aside.argmin(1); k = np.arange(len(arm)); off, along = np.minimum(aside[k, arm], np.hypot(_U, _V)), along[k, arm]; best = 0.
+    for b in (.1, .15, .21, .28, .36):
+        bar = off <= b; tip = bar & (along > 1.05); runs = np.array([on[tip & (arm == a)].mean() > .5 if (tip & (arm == a)).any() else False for a in range(4)]); drawn = bar & (~tip | runs[arm]); best = max(best, (on & drawn).sum() / max((on | drawn).sum(), 1))
+    return float(np.clip((best - .4) / .35, 0, 1))
 
 
 def _four(ring, r, c):
@@ -57,7 +70,7 @@ def _four(ring, r, c):
     for i in np.nonzero(up.sum(1) == 4)[0]:
         a = np.nonzero(up[i])[0]; b = np.nonzero(ring[i] & ~np.roll(ring[i], -1))[0]; b = np.array([b[b >= x][0] if (b >= x).any() else b[0] + K for x in a]); long = (b - a + 1) * 360 / K; mid = (a + b) / 2 * 360 / K; step = np.diff(np.append(mid, mid[0] + 360)); gap = step - (long + np.roll(long, -1)) / 2
         skew = np.abs(step - 90).max(); thick = long.max(); score = np.clip(1.25 - skew / 45, 0, 1) * np.clip(1.4 - thick / 90, 0, 1) * np.clip(gap.min() / 25, 0, 1)
-        if score > 0: got.append((round(float(score), 2), int(r[i]), int(c[i])))
+        if score > 0: got.append((float(score), int(r[i]), int(c[i]), mid, i))
     return got
 
 
@@ -99,7 +112,7 @@ def maps(w):
 
 def look(w, tell=print):
     see, fine, more = maps(w); out = []
-    for n, m in see.items(): out += [dict(what=n, score=a, row=round(r, 1), col=round(c, 1), arm=s, view=v) for a, r, c, s, v in find(m, bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .8 if n.startswith('above') else .6)]
+    for n, m in see.items(): out += [dict(what=n, score=a, row=round(r, 1), col=round(c, 1), arm=s, view=v) for a, r, c, s, v in find(m, bridge=n in ('land', 'lake', 'ice') or n.startswith('above'), least=LEAST if n in ('land', 'sea', 'lake', 'ice') else .7 if n.startswith('above') else .55)]
     for n, m in fine.items(): out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view=v) for a, r, c, s, v in find(m, (3, 4, 6, 9), bridge=n != 'small water')]
     out += [dict(what=n, score=a, row=r, col=c, arm=s, view='map') for n, m in see.items() for a, r, c, s in tiny(m)]
     out += [dict(what=n, score=a, row=round((r + .5) / 4 - .5, 2), col=round((c + .5) / 4 - .5, 2), arm=s / 4, view='map') for n, m in fine.items() for a, r, c, s in tiny(m)]
