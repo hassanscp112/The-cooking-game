@@ -278,6 +278,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/tea.tscn     # tea: steeping, strewing, the long pour, a glass in the other hand, a traveler who drinks it
     godot --headless --fixed-fps 60 res://tests/dolma.tscn   # rice and dolma from the raw leaf to the empty plate, by mouse and finger. Two minutes; quicker in parts: -- _rolling _chops
     godot --headless --fixed-fps 60 res://tests/dolma_hands.tscn -- check      # wrists, arms and jumps while dolma is made; a folder for `check` takes pictures
+    godot --headless --fixed-fps 60 res://tests/rice_hands.tscn -- check       # the same for rice, from the sack to the plate. The whole way with clicks only: tests/dolma.tscn -- _sack_to_plate
+    tests/rice_two.sh                                        # two players cook rice together and fill a plate from the same pot, a third one comes while rice is falling
     tests/dolma_two.sh                                       # two players roll, wash rice, turn the pot over together and serve; a third one comes late
     godot --headless --fixed-fps 60 res://tests/play.tscn -- /tmp "start; wait 1; spent"      # what every part of the kitchen takes a frame, in ms
     godot --headless --fixed-fps 60 res://noodles/tests/run.tscn   # ramen: pulling, boiling, lifting, toppings, the egg, a traveler eats it. Names behind -- run only those (`_egg _toppings`)
