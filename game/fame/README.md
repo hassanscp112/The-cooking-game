@@ -47,4 +47,4 @@ It comes out of the bag tied up in a cloth of their colour, is put down beside t
     godot --headless res://fame/tests/rules.tscn                                # levels, who comes when, all their meals: two seconds
     godot --headless --fixed-fps 60 res://fame/tests/visit.tscn -- _dune        # a whole visit. Also _cliff _diver _frost _leaf, and
     godot --headless --fixed-fps 60 res://fame/tests/visit.tscn -- _it_sends_them _nobody_unties _cloth_stays _late_friend_sees _stop_in_between
-To look at one: `tests/play.tscn -- OUT "start; fame 60; far diver prawn_soup; bundle; shot there"`. `fame N` sets the points, `fame +N` adds some, `bundle open` waits until the gift lies open.
+To look at one: `tests/play.tscn -- OUT "start; fame 60; far diver prawn_soup; bundle; shot there"`. `fame N` sets the points, `fame +N` adds some, `bundle open` waits until the gift lies open. `served bowl water=230 broth=70 red_prawn=12 onion=30 ~salt=2.3` makes the meal out of what lies there, `served tasted`, `served pays` and `served gone` wait.

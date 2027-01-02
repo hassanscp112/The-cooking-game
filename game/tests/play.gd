@@ -390,6 +390,30 @@ func _do(c: String) -> void:
 			var gifts: Bundles = (main.kitchen.get_node("Fame") as Fame).gifts
 			while not gifts.all.values().any(func(b: Dictionary) -> bool: return b.open or w.size() < 2 and b.node.visible):
 				await get_tree().process_frame
+		"served":                                            # served BOWL WHAT=ML ...: a soup of that, with all the prawns and meat on their cloth in it, all of it done, stands before their slip. served tasted | pays | gone: waits for that
+			var eve: Evening = main.kitchen.get_node("Evening")
+			var gifts: Bundles = (main.kitchen.get_node("Fame") as Fame).gifts
+			var n: int = eve.slips.keys().filter(func(i: int) -> bool: return str(eve.slips[i].get("far", "")) != "").back()
+			if w[1] == "tasted":
+				while not eve.slips.get(n, {}).has("verdict"):
+					await get_tree().process_frame
+				return
+			if w[1] == "pays":
+				var it_is: Traveler = (main.kitchen.get_node("Guests") as Guests).who[n]
+				while it_is.state != "paying":
+					await get_tree().process_frame
+				return
+			if w[1] == "gone":
+				while gifts.all.has(n):
+					await get_tree().process_frame
+				return
+			await _do("lay %s %f %f %f" % [w[1], Evening.SPOTS[eve.slips[n].spot] + 0.02, Kitchen.TOP + 0.002, Places.front("bowls")])
+			await _do("fill " + " ".join(w.slice(1)))
+			(main.kitchen.get_node("Liquids") as Liquids).brews[thing(w[1]).id].heat = 66.0
+			for it in main.kitchen.items.duplicate():
+				if it is Shrimp and it.global_position.distance_to(gifts.all[n].at.origin) < 0.3:
+					Morsels.at(main.kitchen).tell(it, {done = 1.1, heat = 66.0, how = "pot"})
+					(main.kitchen.get_node("Liquids") as Liquids)._go(it.id, thing(w[1]).id)
 		"farsay":                                            # farsay LABEL: fame, what lies open and with what on it, and who has it, for two to compare
 			var fame: Fame = main.kitchen.get_node("Fame")
 			var lie := []
