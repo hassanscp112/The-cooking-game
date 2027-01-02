@@ -1271,6 +1271,7 @@ func _water_in_soup() -> void:
 ## a big gulp out of a pot, with what swims in there
 func _dipping_out() -> void:
 	thing("ladle").global_position += Vector3(0.55, 0.0, 0.95)       # out of the way of the bowl
+	thing("tasting_spoon").global_position = Vector3(-2.2, 0.05, 1.4)      # so near to the bowl that it may count as lying in it, and then the bowl pours
 	var big := thing("cauldron")
 	var pot := thing("pot")
 	for way: Array in [["bowl", pot], ["bucket", big], ["jug", big], ["pot", big]]:
