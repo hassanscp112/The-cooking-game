@@ -12,16 +12,19 @@ global uniform vec3 wood_glow;                                 // the air toward
 global uniform vec4 wood_haze;                                 // after how many metres most is haze, mist near the ground, how high that is, how open the roof
 global uniform vec4 wood_wet;                                  // how wet everything is, rain that falls, wind, the hour's own time for the wind
 uniform sampler2D gaps : filter_linear_mipmap, repeat_enable, hint_default_black;       // holes in the roof: r sharp, g blurred (12 m)
-global uniform vec4 wood_area;                                 // where the overview begins, how wide it is
 global uniform vec4 wood_foot_0;                               // where somebody treads: place and how wide
 global uniform vec4 wood_foot_1;
 global uniform vec4 wood_foot_2;
 global uniform vec4 wood_foot_3;
-uniform sampler2D spot : filter_linear, repeat_disable, hint_default_white;              // r sky, g how free the ground is, b trodden or bare, a rush; 1/2 m
-uniform sampler2D high_map : filter_linear, repeat_disable;     // the ground: r its height, g how high it lies over the water; 1/4 m
+// The overview: one layer for each tile of 32 m, 16 x 16 of them, used again and again while one rides on, so that a tile that comes changes its own layer only.
+uniform sampler2DArray spot : filter_linear, repeat_disable, hint_default_white;         // r sky, g how free the ground is, b trodden or bare, a rush; 1/2 m
+uniform sampler2DArray high_map : filter_linear, repeat_disable; // the ground: r its height, g how high it lies over the water; 1/4 m
 
-vec2 in_spot(vec2 xz) {
-	return (xz - wood_area.xy) / wood_area.z;
+/// where a place lies in every picture of the overview. Each layer has half a metre of its neighbours round it
+vec3 in_spot(vec2 xz) {
+	vec2 q = xz / 32.0, t = floor(q);
+	ivec2 i = ivec2(t) & ivec2(15);
+	return vec3(((q - t) * 32.0 + 0.5) / 33.0, float(i.y * 16 + i.x));
 }
 
 vec2 bed_at(vec2 xz) {
@@ -39,7 +42,7 @@ float sun_through(vec3 at) {
 	float t = wood_wet.w;
 	vec2 sway = vec2(sin(t * 0.83 + q.y * 0.35), cos(t * 0.67 + q.x * 0.31)) * 0.05 * (0.4 + wood_wet.z);
 	vec2 brook = (at.xz + wood_sun_to.xz / max(wood_sun_to.y, 0.16) * 7.0);      // the roof is open over the brook
-	float open = textureLod(spot, clamp(in_spot(brook), 0.002, 0.998), 0.0).r;
+	float open = textureLod(spot, in_spot(brook), 0.0).r;
 	float a = textureLod(gaps, (q + sway) / 12.0, 0.0).r;
 	float b = textureLod(gaps, (q.yx - sway * 1.7) / 17.0 + 0.37, 0.0).r;
 	float more = (wood_haze.w - 0.5) * 0.5 + 0.22 * smoothstep(0.45, 0.95, open) - 0.14 * smoothstep(0.34, 0.20, open);      // and nearly closed where the trees stand close

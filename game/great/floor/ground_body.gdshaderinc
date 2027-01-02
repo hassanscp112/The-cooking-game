@@ -3,7 +3,11 @@
 uniform sampler2DArray tiles : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray tile_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 mean[6];                                          // the middle colour of each pile
-uniform sampler2D layers : filter_linear, repeat_disable;      // dry leaves, wet leaves, moss, gravel
+#ifdef PLAIN
+uniform sampler2DArray layers : filter_linear, repeat_disable; // dry leaves, wet leaves, moss, gravel
+#else
+uniform sampler2D layers : filter_linear, repeat_disable;
+#endif
 uniform sampler2D more_ : filter_linear, repeat_disable;       // bare, damp, how free, how much sky
 uniform sampler2D high : filter_linear, repeat_disable;       // this tile's own ground
 uniform vec4 tile;                                            // where it begins, how high its zero lies, how many cells
