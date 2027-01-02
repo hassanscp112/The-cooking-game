@@ -6,7 +6,7 @@ then closed basins as flat pans, then builds deltas into the sea. What was taken
 import heapq, threading
 import numpy as np
 from numba import njit, prange
-from s6_flow import DX, DY, ways, gather, hollows
+from s6_flow import DX, DY, ways, gather, hollows, roots
 
 
 alone = threading.Lock()          # parallel loops of numba must not run in two threads at once
@@ -50,15 +50,18 @@ def cut(h0, down, order, F, wide, area, G, dist, steep, rounds):
 
 
 @njit(cache=True, nogil=True)
-def pan(h, load, pits, area, hh, w):
-    """Ground that arrives in a closed basin fills it from the bottom, level."""
+def pan(h, load, pits, area, hh, w, wave, root):
+    """Ground that arrives in a closed basin fills it from the bottom, level but for `wave` (m). root: the pit every cell drains to."""
     for p in pits:
         v = load[p]
         if v <= 0: continue
         heap = [(h[p], np.int32(p))]; seen = {np.int32(p)}; cells = [np.int32(0)]; cells.pop(); a = 0.; lev = h[p]
         while heap:
             z, c = heapq.heappop(heap)
-            if z < lev - .01: v = 0.; break                    # over the pass: the basin is full, the rest will run out of it
+            if z < lev - .01:
+                if root[c] != p: v = 0.; break                 # over the pass: the basin is full, the rest will run out of it
+                if v < (lev - z) * area[c]: v = 0.; break      # a small hollow in its own floor
+                v -= (lev - z) * area[c]
             if z > lev:
                 if v < (z - lev) * a: break
                 v -= (z - lev) * a; lev = z
@@ -70,13 +73,14 @@ def pan(h, load, pits, area, hh, w):
                 if q in seen: continue
                 seen.add(q); heapq.heappush(heap, (h[q], q))
         if a > 0: lev += v / a
-        for c in cells: h[c] = max(h[c], lev)
+        for c in cells: h[c] = max(h[c], lev + wave[c])
 
 
 @njit(cache=True, nogil=True)
-def lake_floors(h, h0, z, level, ends, area, hh, deep=1.):
+def lake_floors(h, h0, z, level, ends, area, hh, wave, deep=1.):
     """cut() lets a river lay its load down along its own line, which in a lake would grow into a wall. Here all that came down in one lake (ground z under the height `level` at which
-    water leaves it) is spread over its floor, the deepest places first, as mud does."""
+    water leaves it) is spread over its floor, the deepest places first, as mud does.
+    wave: how uneven such a floor is (m): old river arms, natural banks and fans. On a dead flat one water would run straight as a ruler."""
     n = len(h); w = n // hh; seen = np.zeros(n, np.uint8); cells = np.empty(n, np.int32)
     for s in range(n):
         if seen[s] or ends[s] or level[s] <= z[s] + deep: continue
@@ -96,7 +100,7 @@ def lake_floors(h, h0, z, level, ends, area, hh, deep=1.):
             if u <= (t[i + 1] - t[i]) * a[i]: lev = t[i] + u / a[i]; break
             u -= (t[i + 1] - t[i]) * a[i]
         else: lev = t[-1] + u / a[-1]
-        for i in range(m): c = cells[i]; h[c] = max(h[c], lev)
+        for i in range(m): c = cells[i]; h[c] = max(h[c], min(lev + wave[c], max(top, lev)))
 
 
 @njit(cache=True, nogil=True)
@@ -195,7 +199,7 @@ class Ground:
         s.h, s.w = z.shape; s.z = z.astype('f4').ravel().copy(); s.lift, s.K, s.run, s.thirst = (np.broadcast_to(np.asarray(x, 'f4'), z.shape).ravel() for x in (lift, K, run, thirst))
         s.ns, s.ew = float(ns), np.broadcast_to(np.asarray(ew, 'f8'), (s.h,)).copy(); s.far = steps_of(s.ns, s.ew); s.area = np.repeat(s.ns * s.ew, s.w)
         s.G, s.steep, s.cutk, s.zero, s.keep, s.uneven, s.shelf, s.tough = G, steep, cutk, zero, keep, uneven, shelf, tough; s.rim = None if rim is None else rim.ravel(); r = np.random.default_rng(seed); s.rough = r.random(s.h * s.w).astype('f4') ** 2 * 3 + .5
-        s.humid, s.waves = humid, 0.; s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
+        s.wave = np.zeros(len(s.z), 'f4'); s.humid, s.waves = humid, 0.; s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
         s.room = np.zeros(len(s.z)); s.laid = np.zeros(len(s.z), 'f4'); s.years = 0.; s.gone = np.zeros(len(s.z), 'f4')
 
     def sea(s):
@@ -216,7 +220,7 @@ class Ground:
         before = s.z.copy(); dist = pull(s.far, s.w, s.down, s.order); wide = gather(s.area, s.down, s.order)
         h0 = s.z + np.where(s.sink > 0, 0, s.lift * years).astype('f4'); closed = (s.sink > 0) & (s.ends == 0); h0[closed] += s.lift[closed] * years
         wet = np.hypot(np.maximum(s.q, 0) * 3.1557e7, s.humid * wide); F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')
-        h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w); lake_floors(h, h0, before, s.level, (s.ends > 0).astype('u1'), s.area, s.h)
+        h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w, s.wave, roots(s.down, s.order)); lake_floors(h, h0, before, s.level, (s.ends > 0).astype('u1'), s.area, s.h, s.wave)
         sea = (s.ends > 0) & (h <= s.zero) if s.rim is None else (s.ends > 0) & (h <= s.zero) & ~s.rim
         delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0], s.waves * years); s.load = load
         change = (h - h0).astype('f4'); s.laid = np.maximum(s.laid + change, 0); s.gone -= change; s.z = h
