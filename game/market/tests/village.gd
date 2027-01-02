@@ -162,7 +162,7 @@ func _buys(shop: String) -> void:
 	for round in 4:
 		var got := []
 		for id: String in left:
-			if not m.could_have_room(trug(), "ware_" + id, s.shelves[id].lot):
+			if not s.shelves.has(id) or not m.could_have_room(trug(), "ware_" + id, s.shelves[id].lot):      # (what it brings along by chance lies in a place of another name)
 				continue
 			var was := lies_in(id)
 			await grab_here(id)
