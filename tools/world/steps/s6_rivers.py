@@ -35,6 +35,7 @@ THIN_AIR = .21       # and so much more for every km of height, where the sun is
 HUMID = 60.         # mm a year that run off even the driest land on the average of millions of years: deserts were green again and again, and their dead valleys are from then
 LOW_SEA = -110.     # m: the sea in an ice age
 LOW_TIME = 6e4      # a: how long rivers ran out over the dry shelf, in all ice ages that still show
+WAVES = 5e6          # m3 a year that waves and tides take from every river mouth: the Elbe, the Loire or the Hudson bring less and keep open bays, the Po and the Rhone more and build deltas
 FLOOD = 60.         # root of the m3/s that put all of a flat cell of 20 km under water
 WETTER = 4.         # so many times more water reached closed basins in the wettest times: the salt flats of today
 
@@ -166,7 +167,7 @@ def iced(g, b, k, age, seed, **kw):
     if age['H'].max() < 20: return z, np.zeros_like(z)
     rough = noise(sh, b['cell'] / k, seed + 31, (45, 20, 9), .6); soft = np.minimum((g.K.reshape(sh) / K) ** .5, 2)
     new, laid = ice_.scour(z, {n: bigger(a, k) for n, a in age.items()}, soft, rough, g.ns, g.ew, LOW_SEA, **kw)
-    up = carve.rebound(z - new, g.ns, g.ew.mean()); new = new + up; new = np.where((z <= 0) & (new > -2) & (laid < 100), -2, new); new = np.minimum(new, np.maximum(g.top.reshape(sh), z)); return new.astype('f4'), laid             # what was sea stays sea, but for the biggest moraines
+    up = carve.rebound(z - new, g.ns, g.ew.mean()); new = np.where(z > 0, new + up, new); new = np.where((z <= 0) & (new > -2) & (laid < 100), -2, new); new = np.minimum(new, np.maximum(g.top.reshape(sh), z)); return new.astype('f4'), laid             # what was sea stays sea, but for the biggest moraines
 
 
 def steepest(cell): return min(.43 * (2000 / cell) ** .62, .7)        # how steep ground gets on the whole between two cells so far apart (99.9 % of the real mountains of the west)
@@ -194,7 +195,7 @@ def after(g, b, k, age, seed, log=print):
     sh = (g.h, g.w); z, till = iced(g, b, k, age, seed); g.z = z.astype('f4').ravel().copy(); g.laid = g.laid + till.ravel(); g.room[:] = 0; old = g.wet.copy()
     g.zero, g.years, g.lift = LOW_SEA, 0., np.zeros_like(g.lift)
     for i in range(3): g.step(LOW_TIME / 3)
-    g.zero, g.shelf, g.keep = 0., (1., 1e-5), .8; g.wet = carve.shores(g.z, old | g.wet, 0., g.h); before = g.z.copy()
+    g.zero, g.shelf, g.keep, g.waves = 0., (1., 1e-5), .8, WAVES; g.wet = carve.shores(g.z, old | g.wet, 0., g.h); before = g.z.copy()
     for i in range(5): g.water(1, quick=True); g.step(8e3 / 5, float_up=False, look=False)         # 8,000 years since the sea stands where it stands. A delta that has grown carries its river further out
     g.new = np.where(g.ends > 0, g.z - before, 0) * (before <= 0); g.water(3)
     return g

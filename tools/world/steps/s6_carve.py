@@ -100,12 +100,12 @@ def lake_floors(h, h0, z, level, ends, area, hh, deep=1.):
 
 
 @njit(cache=True, nogil=True)
-def delta(h, load, sea, area, far, rough, zero, keep, slope, reach, top):
+def delta(h, load, sea, area, far, rough, zero, keep, slope, reach, top, waves=0.):
     """Ground that arrives at the sea builds outward from the mouth, nearest water first, up to `top` m above the sea's height `zero` (below it: waves keep the shelf that deep).
-    keep: share that stays near the coast, the rest goes down to the deep sea. slope: how the building's top falls seaward. rough: what makes lobes uneven."""
+    keep: share that stays near the coast, the rest goes down to the deep sea. waves: m3 that waves and tides take from every mouth, so that rivers with little mud keep open bays. slope: how the building's top falls seaward. rough: what makes lobes uneven."""
     hh = len(far); n = len(h); w = n // hh; new = np.zeros(n, np.float32); seen = np.zeros(n, np.int32); tag = 0
     for m in range(n):
-        v = load[m] * keep
+        v = load[m] * keep - waves
         if not sea[m] or v <= 0: continue
         room = (zero + top - h[m]) * area[m]
         if room > 0: t = min(room, v); h[m] += t / area[m]; new[m] += t / area[m]; v -= t
@@ -195,7 +195,7 @@ class Ground:
         s.h, s.w = z.shape; s.z = z.astype('f4').ravel().copy(); s.lift, s.K, s.run, s.thirst = (np.broadcast_to(np.asarray(x, 'f4'), z.shape).ravel() for x in (lift, K, run, thirst))
         s.ns, s.ew = float(ns), np.broadcast_to(np.asarray(ew, 'f8'), (s.h,)).copy(); s.far = steps_of(s.ns, s.ew); s.area = np.repeat(s.ns * s.ew, s.w)
         s.G, s.steep, s.cutk, s.zero, s.keep, s.uneven, s.shelf, s.tough = G, steep, cutk, zero, keep, uneven, shelf, tough; s.rim = None if rim is None else rim.ravel(); r = np.random.default_rng(seed); s.rough = r.random(s.h * s.w).astype('f4') ** 2 * 3 + .5
-        s.humid = humid; s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
+        s.humid, s.waves = humid, 0.; s.top = None if top is None else top.ravel(); s.wet = (s.z <= zero).astype('u1') if wet is None else wet.ravel().astype('u1')
         s.room = np.zeros(len(s.z)); s.laid = np.zeros(len(s.z), 'f4'); s.years = 0.; s.gone = np.zeros(len(s.z), 'f4')
 
     def sea(s):
@@ -218,9 +218,9 @@ class Ground:
         wet = np.hypot(np.maximum(s.q, 0) * 3.1557e7, s.humid * wide); F = (s.K * np.sqrt(wet) * (wet / (wet + s.tough * wide + 1e-9)) * years / dist).astype('f4')
         h, load = cut(h0, s.down, s.order, F, wide, s.area, s.G, dist, s.steep, rounds); pits = np.nonzero(closed)[0]; pan(h, load, pits, s.area, s.h, s.w); lake_floors(h, h0, before, s.level, (s.ends > 0).astype('u1'), s.area, s.h)
         sea = (s.ends > 0) & (h <= s.zero) if s.rim is None else (s.ends > 0) & (h <= s.zero) & ~s.rim
-        delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0]); s.load = load
+        delta(h, load, sea, s.area, s.far, s.rough, s.zero, s.keep, s.shelf[1], 4e5, s.shelf[0], s.waves * years); s.load = load
         change = (h - h0).astype('f4'); s.laid = np.maximum(s.laid + change, 0); s.gone -= change; s.z = h
-        if float_up: up = rebound(-change.reshape(s.h, s.w), s.ns, s.ew.mean()).ravel(); s.z = s.z + (up if s.rim is None else np.where(s.rim, 0, up)); s.z = np.where(sea & (s.z > s.zero) & (h <= s.zero), s.zero - .5, s.z).astype('f4')
+        if float_up: up = rebound(-change.reshape(s.h, s.w), s.ns, s.ew.mean()).ravel(); s.z = np.where(sea if s.rim is None else sea | s.rim, s.z, s.z + up).astype('f4')          # the floor of the sea sinks under its mud as much as the land beside it floats up, so narrow seas stay open
         s.fall_apart(); s.years += years
 
     def fall_apart(s, left=.2):
