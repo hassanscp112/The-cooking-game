@@ -116,10 +116,10 @@ def facing(m):
 
 # ---------------------------------------------------------------- trunks
 
-def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0.):
+def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0., rows=(5, 30, 12), bow=.10):
     """a trunk that widens into its roots. arms: [(direction in radians, how far it reaches, how wide, how high it climbs)]"""
     r = rng(seed)
-    y = np.r_[np.linspace(-.35, .0, 5), np.geomspace(.03, 2.6, 30), np.linspace(3.2, tall, 12)]
+    y = np.r_[np.linspace(-.35, .0, rows[0]), np.geomspace(.03, 2.6, rows[1]), np.linspace(3.2, tall, rows[2])]
     a = np.linspace(0, 2 * np.pi, sides + 1)
     Y, A = np.meshgrid(y, a, indexing="ij")
     u = np.maximum(Y, 0)
@@ -135,9 +135,9 @@ def trunk(r0, tall, arms, seed, sides=72, lean=(0, 0), ridges=0.):
     R2 = R * (1 + .035 * lump(P, seed + 1, .5) + ridges * lump(P * [1, .12, 1], seed + 2, .10))
     P = np.stack([R2 * np.cos(A), Y, R2 * np.sin(A)], -1)
     P[:, -1] = P[:, 0]
-    bow = np.clip(Y, 0, None)
-    P[..., 0] += lean[0] * bow + .10 * np.sin(bow * .33 + seed) * (bow / tall)
-    P[..., 2] += lean[1] * bow + .10 * np.sin(bow * .27 + seed * 2) * (bow / tall)
+    u = np.clip(Y, 0, None)
+    P[..., 0] += lean[0] * u + bow * np.sin(u * .33 + seed) * (u / tall)
+    P[..., 2] += lean[1] * u + bow * np.sin(u * .27 + seed * 2) * (u / tall)
     round_ = max(1, round(2 * np.pi * r0 / .8)) * .8
     dist = np.cumsum(np.r_[np.zeros((1, sides + 1)), np.linalg.norm(np.diff(P, axis=0), axis=-1)], 0)
     U = np.stack([A / (2 * np.pi) * round_, dist], -1)
@@ -171,6 +171,29 @@ def root_line(start, way, long, ground, r, rad, dive=True):
     return np.array(pts), np.array(rads), d
 
 
+def splintered(m, path, rad, flat, seed, long=.55, sides=44):
+    """the torn end of a broken trunk (its last ring): long splinters all round, hollow in the middle. Nobody sawed here"""
+    r = rng(seed)
+    t = unit(path[-1] - path[-3])
+    side = unit(np.cross(t, [0, 1, 0])); top = np.cross(side, t)
+    a = np.linspace(0, 2 * np.pi, sides + 1)
+    w = np.abs(np.interp(a, np.linspace(0, 2 * np.pi, 15), np.r_[q := r.uniform(0, 1, 14), q[0]])) ** 2.2        # broad tongues
+    w = long * (w + .22 * np.r_[q := r.uniform(0, 1, sides), q[0]] * (.3 + w)) + .03
+    ring = np.cos(a)[:, None] * side + np.sin(a)[:, None] * top * flat
+    ring = ring * (1 + .06 * np.r_[q := r.normal(size=sides), q[0]])[:, None]
+    inner = np.r_[q := r.uniform(.0, .5, sides), q[0]]
+    rows = [(1.0, 0 * w - .02), (.95, w * .5), (.84, w), (.70, w * .62), (.48, w * .25 + .10 * inner), (.24, .10 * inner - .05)]
+    P = np.stack([path[-1] + rad[-1] * k * ring + t * h[:, None] for k, h in rows])
+    U = np.stack([np.tile(a / 6.2832 * 1.5, (len(rows), 1)), np.stack([h for _, h in rows]) * 1.3 + 3], -1)
+    e = sheet(P, U, wrap=True)
+    f = np.cross(e["v"][e["i"][:, 1]] - e["v"][e["i"][:, 0]], e["v"][e["i"][:, 2]] - e["v"][e["i"][:, 0]])
+    out = np.vstack([ring, ring, ring * .2 + t, -ring + t, -ring * .4 + t, 0 * ring + t])
+    if (e["n"] * out).sum() < 0:
+        e["n"] = -e["n"]
+    e["c"][:, 0] = np.repeat([1, 1, 1, .75, .5, .35], sides + 1)
+    return join([m, facing(e)])
+
+
 # ---------------------------------------------------------------- stones
 
 def ball(n=3):
@@ -198,6 +221,17 @@ def stone(seed, fine=4, flat=.62):
     v = v * (1 + .05 * lump(v, seed, .5) + .022 * lump(v, seed + 1, .13))[:, None]
     v *= [1.0, flat, r.uniform(.68, .92)]
     return facing(dict(v=v, n=normals(v, i), uv=v[:, [0, 2]], c=np.tile([1., 0, 0, 1], (len(v), 1)), i=i))
+
+
+def plainer(m, many):
+    """the same stone with so many triangles"""
+    import fast_simplification
+    from scipy.spatial import cKDTree
+    if len(m["i"]) <= many:
+        return m
+    v, i = fast_simplification.simplify(m["v"].astype(np.float32), m["i"][:, ::-1].astype(np.int32), target_count=many)
+    _, k = cKDTree(m["v"]).query(v)
+    return facing(dict(v=v.astype(float), n=m["n"][k], uv=m["uv"][k], c=m["c"][k], i=i))
 
 
 def normals(v, i):
@@ -233,19 +267,20 @@ def blade(p0, way, long, wide, bow, parts=4, tint=1., twist=0., up=1.2, fold=0.)
     return m
 
 
-def grass(seed, many, long, wide, bow=(.9, 2.0), spread=.05):
+def grass(seed, many, long, wide, bow=(.9, 2.0), spread=.05, parts=4):
     r = rng(seed)
     out = []
     for k in range(many):
         w = k * 2.39996 + r.normal() * .3
         q = spread * np.sqrt(r.random())
-        out.append(blade((q * np.cos(w), -.015, q * np.sin(w)), w + r.normal() * .5, long * r.uniform(.55, 1.15), wide * r.uniform(.7, 1.2), r.uniform(*bow), tint=r.uniform(.75, 1.12), up=r.uniform(1.15, 1.55)))
+        out.append(blade((q * np.cos(w), -.015, q * np.sin(w)), w + r.normal() * .5, long * r.uniform(.55, 1.15), wide * r.uniform(.7, 1.2), r.uniform(*bow), tint=r.uniform(.75, 1.12), up=r.uniform(1.15, 1.55), parts=parts))
     return join(out)
 
 
-def leaf_card(at, out, up, long, wide, cell, cells, bend=.25, fold=.2, light=1., move=.5, rows=3):
+def leaf_card(at, out, up, long, wide, cell, cells, bend=.25, fold=.2, light=1., move=.5, rows=3, flat=False):
     """one leaf: bowed along itself and folded along its middle line. cell: which one on its picture. Its stalk is at `at`"""
     out, up = unit(np.asarray(out, float)), np.asarray(up, float)
+    rows = 2 if flat else rows
     side = unit(np.cross(out, up))
     up = np.cross(side, out)
     t = np.linspace(0, 1, rows)
@@ -254,6 +289,8 @@ def leaf_card(at, out, up, long, wide, cell, cells, bend=.25, fold=.2, light=1.,
     x, y = cell
     u0, v0, du, dv = x / cells[0], y / cells[1], 1 / cells[0], 1 / cells[1]
     U = np.stack(np.broadcast_arrays((u0 + du * np.array([.02, .5, .98]))[None], (v0 + dv * (.985 - .97 * t))[:, None]), -1)
+    if flat:
+        P, U = P[:, [0, 2]], U[:, [0, 2]]
     m = sheet(P, U)
     if (m["n"] @ up).sum() < 0:
         m["n"] = -m["n"]
@@ -262,7 +299,7 @@ def leaf_card(at, out, up, long, wide, cell, cells, bend=.25, fold=.2, light=1.,
     return m
 
 
-def fern(seed, fronds, long, young=0):
+def fern(seed, fronds, long, plain=False):
     """male fern: a shuttlecock of fronds, each with two rows of feathers that get shorter to both ends. Real feathers, not one flat card"""
     r = rng(seed)
     out = []
@@ -272,7 +309,7 @@ def fern(seed, fronds, long, young=0):
         low = r.random() < .25                                # old ones lie low
         a0 = r.uniform(.35, .7) if low else r.uniform(.95, 1.30)
         bow = r.uniform(.6, .9) if low else r.uniform(1.0, 1.6)
-        N = 22
+        N = 11 if plain else 22
         t = np.linspace(0, 1, N)
         a = a0 - bow * t ** 1.5
         d = np.array([np.cos(way), np.sin(way)])
@@ -285,11 +322,12 @@ def fern(seed, fronds, long, young=0):
         st["uv"][:] = [.02, .98]
         st["c"][:, 0] = .6
         st["c"][:, 2] = np.repeat(t[::3] ** 1.5, 4)
-        out.append(st)
+        if not plain:
+            out.append(st)
         tan = unit(np.gradient(c, axis=0))
         side = unit(np.cross(tan, [0, 1, 0]))
         up = np.cross(side, tan)
-        for j in range(4, N - 1):
+        for j in range(2 if plain else 4, N - 1):
             s = t[j]
             w = L * .19 * np.sin(np.clip((s - .12) / .88, 0, 1) ** .62 * np.pi * .97 + .05) ** .8
             if w < .008:
@@ -306,15 +344,17 @@ def fern(seed, fronds, long, young=0):
                 U = np.array([[[0, 1], [1, 1]], [[0, .45], [1, .45]], [[.4, 0], [.6, 0]]], float)
                 if e < 0:
                     U[..., 0] = 1 - U[..., 0]
+                if plain:                                    # the same feather as two triangles, for what stands farther off
+                    P, U = P[[0, 2]], U[[0, 2]]
                 m = sheet(P, U)
-                m["n"] = np.tile(unit(up[j] * .9 + o * .15), (6, 1))
-                m["c"][:, 0] = tint * (.52 + .48 * min(1, s * 1.7)) * np.repeat([.82, 1, 1.06], 2)
+                m["n"] = np.tile(unit(up[j] * .9 + o * .15), (len(m["v"]), 1))
+                m["c"][:, 0] = tint * (.52 + .48 * min(1, s * 1.7)) * np.repeat([.86, 1.03] if plain else [.82, 1, 1.06], 2)
                 m["c"][:, 2] = s ** 1.4
                 out.append(m)
     return join(out)
 
 
-def sorrel(seed, many, wide=.16):
+def sorrel(seed, many, wide=.16, plain=False):
     """wood sorrel: three hearts on every thin stalk, each folded like a little roof. A mat of them"""
     r = rng(seed)
     out, put = [], []
@@ -334,17 +374,18 @@ def sorrel(seed, many, wide=.16):
         st["uv"][:] = [.5, .96]
         st["c"][:, 0] = .5
         st["c"][:, 2] = .2
-        out.append(st)
+        if not plain:
+            out.append(st)
         a = r.uniform(0, 6.28)
         droop = r.uniform(.05, .55)
         light = r.uniform(.75, 1.1)
         for k in range(3):
             o = np.array([np.cos(a + k * 2.0944), -droop, np.sin(a + k * 2.0944)])
-            out.append(leaf_card(top, o, [0, 1, 0], size, size * 1.16, (0, 0), (1, 1), .10, -.28, light, .25, rows=3))
+            out.append(leaf_card(top, o, [0, 1, 0], size, size * 1.16, (0, 0), (1, 1), .10, -.28, light, .25, rows=3, flat=plain))
     return join(out)
 
 
-def sapling(seed, tall, twigs, leaves=(4, 7), size=.062):
+def sapling(seed, tall, twigs, leaves=(4, 7), size=.062, plain=False):
     """a young beech: leaves lie in flat steps, left and right by turns"""
     r = rng(seed)
     n = 7
@@ -380,7 +421,7 @@ def sapling(seed, tall, twigs, leaves=(4, 7), size=.062):
             o = d if j == m - 1 else d * .55 + sd * e
             o = o + np.array([0, r.normal() * .12 - .10, 0])
             z = size * r.uniform(.75, 1.15)
-            out.append(leaf_card(at, o, [0, 1, 0], z, z * .68, (r.integers(3), r.integers(3)), (3, 3), .12, .10, r.uniform(.75, 1.1), min(1, s ** 2 * .6 + .35), rows=3))
+            out.append(leaf_card(at, o, [0, 1, 0], z, z * .68, (r.integers(3), r.integers(3)), (3, 3), .12, .10, r.uniform(.75, 1.1), min(1, s ** 2 * .6 + .35), rows=3, flat=plain))
     return join(wood), join(out)
 
 

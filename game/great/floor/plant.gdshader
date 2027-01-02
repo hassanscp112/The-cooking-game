@@ -12,6 +12,7 @@ uniform float cut = 0.5;
 uniform float sways = 1.0;
 uniform float gives = 1.0;                                     // 1: bends away from feet. 2: a loose leaf, pressed flat and pushed aside
 uniform vec2 ends = vec2(20.0, 28.0);                          // goes dot by dot between these distances
+uniform vec2 starts = vec2(-2.0, -1.0);                        // and comes dot by dot between these, where a fuller shape of it goes
 uniform float crowd = 1.0;
 uniform float plain = 0.0;                                     // 1: no picture, only tint
 uniform float roof = 0.0;                                      // 1: leaves overhead, they stand in the sun themselves
@@ -52,7 +53,7 @@ void vertex() {
 		}
 	}
 	far_ = length(foot * step(0.5, crowd) + at * (1.0 - step(0.5, crowd)) - CAMERA_POSITION_WORLD);
-	if (far_ > ends.y) {
+	if (far_ > ends.y || far_ < starts.x) {
 		VERTEX = vec3(0.0, -500.0, 0.0);
 	} else {
 		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
@@ -75,7 +76,8 @@ void fragment() {
 			col = wood;
 		}
 	}
-	if (noise_dot(FRAGCOORD.xy) < smoothstep(ends.x, ends.y, far_)) {
+	float dotted = noise_dot(FRAGCOORD.xy);
+	if (dotted < smoothstep(ends.x, ends.y, far_) || dotted >= smoothstep(starts.x, starts.y, far_)) {
 		discard;
 	}
 	vec3 face = normalize(side);

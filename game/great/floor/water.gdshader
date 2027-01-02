@@ -6,6 +6,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_dis
 uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D waves : filter_linear_mipmap, repeat_enable, hint_default_black;
+uniform sampler2D high_map : filter_linear, repeat_disable;     // the bed: r its height, g how high it lies over the water
 varying vec3 at;
 
 void vertex() {
@@ -21,18 +22,27 @@ float far_at(vec2 uv, mat4 back) {
 	return -v.z / v.w;
 }
 
+/// folds of the water, asked as fine as they can be seen from here: finer ones would only flicker as grain
+vec3 fold(vec2 q, float lod) {
+	return textureLod(waves, q, lod).rgb - 0.5;
+}
+
 void fragment() {
 	vec4 s = textureLod(spot, clamp(in_spot(at.xz), 0.001, 0.999), 0.0);
 	bool near = max(abs(at.x), abs(at.z)) < 31.0;
-	float rush = near ? s.a : 0.0;
+	float deep = near ? max(-textureLod(high_map, in_spot(at.xz), 0.0).g, 0.0) : 0.5;
+	float rush = near ? smoothstep(0.35, 0.85, s.a) : 0.0;
 	float t = TIME;
 	vec2 run = normalize(vec2(0.32, 1.0));                     // it runs to the south-south-east
 	vec2 p = at.xz;
 	vec2 q = vec2(dot(p, vec2(run.y, -run.x)), dot(p, run));
-	vec3 a = textureLod(waves, vec2(q.x * 0.55, q.y * 0.30 - t * 0.10), 0.0).rgb - 0.5;
-	vec3 b = textureLod(waves, vec2(q.x * 0.9 + 0.3, q.y * 0.5 - t * 0.17), 0.0).rgb - 0.5;
-	vec3 c = textureLod(waves, vec2(q.x * 1.7 + 0.6, q.y * 0.8 - t * 0.42), 0.0).rgb - 0.5;
-	vec2 tilt = (a.xy + b.xy) * mix(0.10, 0.30, rush) + c.xy * rush * 0.55;
+	vec3 see = normalize(CAMERA_POSITION_WORLD - at);
+	float away = length(CAMERA_POSITION_WORLD - at);
+	float seen = log2(max(away * away / max(abs(CAMERA_POSITION_WORLD.y - at.y), 0.3) * 0.0042 * 256.0 * 0.5, 1.0));
+	vec3 a = fold(vec2(q.x * 0.55, q.y * 0.30 - t * 0.10), seen - 1.0);
+	vec3 b = fold(vec2(q.x * 0.9 + 0.3, q.y * 0.5 - t * 0.17), seen - 0.3);
+	vec3 c = fold(vec2(q.x * 1.7 + 0.6, q.y * 0.8 - t * 0.42), seen + 0.5);
+	vec2 tilt = (a.xy + b.xy) * mix(0.045, 0.34, rush) + c.xy * rush * 0.60;      // a pool is nearly a mirror, over the stones it runs in folds
 	float drop = max(wood_wet.y, 0.07 * smoothstep(0.3, 0.7, wood_wet.x));      // after the rain the leaves still drip
 	if (drop > 0.01) {                                         // rings of the rain
 		vec2 cell = floor(p * 3.0);
@@ -43,7 +53,6 @@ void fragment() {
 		tilt += normalize(o + 0.001) * sin(ring * 42.0) * exp(-abs(ring) * 22.0) * (1.0 - age) * 0.5 * step(r.y, drop);
 	}
 	vec3 face = normalize(vec3(-tilt.x, 1.0, -tilt.y));
-	vec3 see = normalize(CAMERA_POSITION_WORLD - at);
 	float mine = -VERTEX.z;
 	// through it
 	vec2 off = (VIEW_MATRIX * vec4(face.x, 0.0, face.z, 0.0)).xy * 0.10 / max(mine, 0.6);
@@ -56,17 +65,23 @@ void fragment() {
 	float thick = max(under - mine, 0.0) * length(VERTEX) / mine;
 	vec3 bed = textureLod(picture, uv, 0.0).rgb;
 	float open = near ? s.r : 0.6;
-	vec3 murk = shown(vec3(0.030, 0.038, 0.023) * (wood_up * 0.8 * open + wood_sun * 0.12));
-	bed = mix(murk, bed * exp(-thick * vec3(0.42, 0.40, 0.75)), exp(-thick * 0.62));
-	// what it mirrors
+	// the sun writes moving nets of light on the bed
+	float gate = sun_through(at);
+	float net = pow(1.0 - min(abs(fold(p * 0.34 + vec2(t * 0.02, 0.0), seen).r + fold(p.yx * 0.29 - vec2(0.0, t * 0.023), seen).g) * 2.6, 1.0), 4.0);
+	bed *= 1.0 + net * gate * 0.8 * smoothstep(0.02, 0.10, deep) * exp(-deep * 1.6) * min(wood_sun.g, 1.0);
+	vec3 murk = shown(vec3(0.020, 0.026, 0.012) * (wood_up * 0.8 * open + wood_sun * 0.10 * gate));
+	bed = mix(murk, bed * exp(-thick * vec3(0.20, 0.19, 0.46)), exp(-thick * 0.34));
+	// what it mirrors: the far bank and the crowns, and the sky only where the roof is open above it
 	vec3 way = reflect(-see, face);
 	way.y = abs(way.y) + 0.02;
-	vec3 mirrored = shown(mix(wood_air, wood_up * vec3(0.26, 0.36, 0.18), smoothstep(0.05, 0.6, way.y)) * mix(0.7, 1.15, open));
+	vec3 crowns = wood_up * vec3(0.095, 0.135, 0.050) + wood_sun * vec3(0.016, 0.020, 0.004);
+	vec3 gap = wood_up * vec3(0.42, 0.50, 0.50);
+	float torn = smoothstep(0.35, 0.65, textureLod(gaps, (at.xz + way.xz / way.y * 9.0) / 15.0, 1.5).g + (open - 0.5) * 0.5);
+	vec3 mirrored = shown(mix(mix(crowns, wood_air, 0.45 * smoothstep(0.30, 0.02, way.y)), gap, torn * smoothstep(0.25, 0.8, way.y)));
 	vec3 v = (VIEW_MATRIX * vec4(way, 0.0)).xyz;
 	float step_ = 0.16;
 	vec3 at_ = VERTEX;
-	float jitter = noise_dot(FRAGCOORD.xy);
-	at_ += v * step_ * jitter;
+	at_ += v * step_ * 0.5;
 	for (int i = 0; i < 26; i++) {
 		at_ += v * step_;
 		step_ *= 1.17;
@@ -85,14 +100,13 @@ void fragment() {
 	float f = 0.03 + 0.97 * pow(1.0 - max(dot(see, face), 0.0), 5.0);
 	vec3 col = mix(bed, mirrored, clamp(f * 1.3 + 0.05, 0.0, 1.0));
 	// sun on the folds, and white water
-	float gate = sun_through(at);
 	float glint = pow(max(dot(reflect(-see, face), wood_sun_to), 0.0), 180.0);
 	col += wood_sun * gate * glint * 0.6;
-	float white = smoothstep(0.17, 0.30, c.z + b.z * 0.8) * rush * smoothstep(0.0, 0.07, thick);
-	white += smoothstep(0.045, 0.0, thick) * (0.25 + 0.45 * rush) * step(0.0, c.z + 0.12);
+	float white = smoothstep(0.12, 0.26, c.z + b.z * 0.8 + 0.10 * smoothstep(0.16, 0.05, deep)) * rush * smoothstep(0.0, 0.05, thick);
+	white += smoothstep(0.03, 0.0, thick) * 0.55 * rush * step(0.0, c.z + 0.05);      // and round every stone it meets
 	vec3 foam = shown(vec3(0.40, 0.42, 0.37) * (wood_up * 0.55 * (0.5 + 0.5 * open) + wood_sun * 0.35 * gate));
 	col = mix(col, foam, clamp(white, 0.0, 1.0) * 0.62);
 	vec4 air = air_to(at, CAMERA_POSITION_WORLD);
 	ALBEDO = mix(col, shown(air.rgb), air.a);
-	ALPHA = smoothstep(0.0, 0.015, thick);
+	ALPHA = smoothstep(0.0, 0.05, thick);                        // no line where it begins: it only wets the earth there
 }

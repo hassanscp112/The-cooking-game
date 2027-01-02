@@ -111,6 +111,8 @@ H = np.where(cut > 0, H + cut * (.34 * smooth(.0, .32, shore) * np.exp(-np.clip(
 rush = np.exp(-((GZ - .5 - .25 * GX) / 3.0) ** 2)
 deep = np.clip(W - H, 0, None)
 H = np.where(shore < 0, W - np.minimum(deep, .55 * deep + .12) * (1 - rush) - rush * (.05 + .10 * smooth(0, -2.5, shore)) + .035 * noise(.5, 4) * smooth(0, -.6, shore), H)
+# the water's edge is no drawn line: small bays, humps and steps
+H += np.exp(-(shore / .55) ** 2) * (.055 * noise(.7, 41) + .040 * noise(.28, 42)) * (1 - .4 * cut)
 # an old pit and its mound, where the fallen trunk once stood
 pit, hump = LOG["a"] - STORM * 1.55, LOG["a"] - STORM * .25
 q = np.array([-STORM[1], STORM[0]])
@@ -253,9 +255,12 @@ def log():
     c = LOG["a"] + STORM * s[:, None] + np.array([-STORM[1], STORM[0]]) * (.16 * np.sin(s * .55))[:, None]
     rad = LOG["r"] * np.interp(s, [0, L], [1.0, .62])
     y = nd.gaussian_filter1d(ground(c[:, 0], c[:, 1]), 5) + rad * .52
+    y -= .30 * smooth(1.3, .2, s) + .10 * smooth(L - 1.6, L, s)                    # its foot has sunk into the mound, its broken end into the leaves
     p = np.stack([c[:, 0], y, c[:, 1]], 1)
-    m = F.tube(p, rad, 26, .92, seed=5, rough=.10)
+    m = F.tube(p, rad, 26, .92, seed=5, rough=.10, cap=False)
+    m = F.splintered(m, p, rad, .92, 9)
     m = coat(m, base=.20, seed=7)
+    m["c"][:, 1] *= smooth(L - .1, L - .9, (m["v"][:, [0, 2]] - LOG["a"]) @ STORM)      # torn wood is the last thing moss takes
     solid.append(("dead", m))
     for k, (u, e, l) in enumerate(((3.1, 1, .7), (5.6, -1, .55), (7.2, 1, .4))):      # stubs, each on its own side and place
         i = int(np.argmin(np.abs(s - u)))
@@ -284,7 +289,7 @@ def stones():
             put.append((x, z, rnd.choice([.3, .5, .9]), len(put)))
     kinds = {f: [F.stone(50 + k, f) for k in range(7)] for f in (3, 4)}
     for (x, z, size, s) in put:
-        m = kinds[4 if size > .45 else 3][s % 7]
+        m = F.plainer(kinds[4 if size > .45 else 3][s % 7], 1100 if size > .55 else 560 if size > .3 else 260)
         m = F.moved(dict(m, c=m["c"].copy()), (0, 0, 0), s * 2.1, size)
         low = m["v"][:, 1].min()
         y = float(ground(x, z)) - low - size * .17
@@ -321,7 +326,9 @@ H += .035 * beside * dry + .018 * moss * dry                  # and that lifts t
 occ = np.clip(1 - .75 * nd.gaussian_filter(full, .10 / CELL) - .55 * nd.gaussian_filter(full, .38 / CELL) - .10 * np.clip(hollow, 0, 2), .25, 1)
 # how much sky the place sees: gaps between the crowns, and the open strip over the brook
 gaps = smooth(.4, 1.5, noise(7., 50))
-sky = np.clip(.30 + .55 * np.exp(-(np.clip(shore + 3.2, 0, None) / 4.5) ** 2) + .42 * gaps, 0, 1)
+GAP = np.array([-21., 17.]); GAP_R = 11.                     # an old giant fell there, and light comes in
+in_gap = smooth(GAP_R + 3, GAP_R - 4, np.hypot(GX - GAP[0], GZ - GAP[1]))
+sky = np.clip(.30 + .5 * in_gap + .55 * np.exp(-(np.clip(shore + 3.2, 0, None) / 4.5) ** 2) + .42 * gaps, 0, 1)
 busy = nd.maximum_filter(full, 3) > .5
 
 
@@ -330,7 +337,7 @@ def put_ground():
         a = [0.]
         while a[-1] < FAR:
             d = a[-1]
-            a.append(d + (.075 if d < 11 else min(.075 + (d - 11) * .055, 4.)))
+            a.append(d + (.11 if d < 11 else min(.11 + (d - 11) * .07, 5.)))
         a = np.array(a)
         return np.r_[-a[:0:-1], a]
     x = axis(); z = axis()
@@ -402,10 +409,24 @@ young = np.clip(smooth(.1, 1.0, noise(4, 63) + .5 * sky) * smooth(.5, 1, shore) 
 counts = {}
 counts["fern"] = sow("fern", 270, S_(fernish), .22, bunch=(4, .55), big=(.7, 1.4), lie=.35)
 counts["sapling"] = sow("sapling", 120, S_(young), .10, bunch=(4, .6), big=(.6, 1.5), kinds=7)
-counts["sedge"] = sow("sedge", 110, lambda x, z: 3 * sample(smooth(1.3, .3, shore) * smooth(.10, .2, shore) * (1 - bar * .6), x, z), .10, big=(.8, 1.25), kinds=3, lie=.3)
+counts["sedge"] = sow("sedge", 170, lambda x, z: 3 * sample(smooth(1.3, .3, shore) * smooth(.10, .2, shore) * (1 - bar * .6), x, z), .10, big=(.8, 1.25), kinds=3, lie=.3, bunch=(4, .22))
 counts["sorrel"] = sow("sorrel", 1600, S_(sorrelish), .07, bunch=(11, .26), big=(.8, 1.25), lie=.9, sink=.004)
 counts["grass"] = sow("grass", 950, S_(grassish), .05, bunch=(9, .25), big=(.7, 1.25), lie=.5)
 counts["toad"] = sow("toad", 22, lambda x, z: sample(np.clip(2.5 * beside + .5 * foot, 0, 1) * (1 - trod) * smooth(.3, .6, shore), x, z), .05, bunch=(3, .22), big=(.7, 1.1), kinds=3)
+for _ in range(9000):                                        # pebbles where the water has sorted them, leaves that have drifted to the edge
+    x, z = rnd.uniform(-15, 6), rnd.uniform(-15, 15)
+    d = float(sample(shore, x, z))
+    if not -.9 < d < .5:
+        continue
+    b = .5 + .5 * np.sin(z * 1.7 + 2.2 * np.sin(z * .61 + x)); q_ = float(sample(rush, x, z))
+    if rnd.random() < .45 * b + .35 * q_ + .30 * float(sample(bar, x, z)):
+        size = float(np.clip(rnd.lognormal(-2.45, .45), .035, .24))
+        add(f"pebble_{rnd.integers(4)}", x, z, rnd.uniform(0, 6.28), size, y=float(ground(x, z)) + size * .10, extra=(rnd.uniform(.75, 1.2), 0, 0, 0))
+    elif -.45 < d < .03 and rnd.random() < .42 * (1 - b) * (1 - q_) + .02:
+        y = float(water(x, z)) + .006
+        if y > float(ground(x, z)) - .01:
+            cell = rnd.integers(8) if rnd.random() < .7 else rnd.integers(8, 16)
+            add(f"leaf_{rnd.integers(0, 2)}", x, z, rnd.uniform(0, 6.28), .072 * rnd.uniform(.75, 1.2), np.array([0, 1., 0]), y=y, extra=(rnd.uniform(.6, 1.0), cell, rnd.random(), 0))
 # twigs: along the storm's way, none over another
 for _ in range(1300):
     x, z = rnd.uniform(-16, 16, 2)
@@ -513,20 +534,34 @@ STEMS = []                                                   # what one can walk
 
 
 def wood_round():
-    """the trees farther out, until the haze has them: (x, z, thick, kind). 300 a hectare, thick and thin ones, never in the water or the camp"""
+    """the trees farther out, until the haze has them: (x, z, thick, how it leans x, z). Old ones far apart, between them some of middle age, and the young in
+    groups, where once a giant fell and let light in. Never in the water, the camp or the gap"""
     put = [(a, b, c) for a, b, c, _, _ in TREES]
     out = []
-    for _ in range(30000):
-        if len(out) > 950:
-            break
+
+    def may(x, z, t, room):
+        if max(abs(x), abs(z)) < 10.5 or np.hypot(x, z) > 100 or np.hypot(x - 24, z + 52) < 13 or np.hypot(x - GAP[0], z - GAP[1]) < GAP_R + (2 if t > .2 else -3):
+            return False
+        return ground(x, z) > water(x, z) + .25 and not any((x - a) ** 2 + (z - b) ** 2 < (room + .9 * (c + t)) ** 2 for a, b, c in put)
+
+    def stand(x, z, t):
+        much = .018 if t > .3 else .035 if rnd.random() < .78 else .13
+        put.append((x, z, t)); out.append((x, z, t, *(rnd.normal(size=2) * much)))
+
+    for many, lo, hi, room in ((150, .50, .98, 6.2), (210, .22, .48, 3.0)):
+        n = 0
+        for _ in range(9000):
+            x, z = rnd.uniform(-100, 100, 2); t = rnd.uniform(lo, hi)
+            if n < many and may(x, z, t, room):
+                stand(x, z, t); n += 1
+    for _ in range(95):                                      # the groups: all of one age, the thickest in the middle
         x, z = rnd.uniform(-100, 100, 2)
-        d = np.hypot(x, z)
-        if max(abs(x), abs(z)) < 10.5 or d > 100 or np.hypot(x - 24, z + 52) < 13:
-            continue
-        t = float(np.clip(rnd.lognormal(-1.55, .62), .07, 1.0))
-        if ground(x, z) < water(x, z) + .25 or any((x - a) ** 2 + (z - b) ** 2 < (1.3 + 2.6 * (c + t)) ** 2 for a, b, c in put):
-            continue
-        put.append((x, z, t)); out.append((x, z, t))
+        age, wide = rnd.uniform(.055, .15), rnd.uniform(1.3, 3.6)
+        for _ in range(int(rnd.integers(3, 15))):
+            d = np.abs(rnd.normal()) * wide; w = rnd.uniform(0, 6.28)
+            a, b, t = x + d * np.cos(w), z + d * np.sin(w), age * rnd.uniform(.65, 1.25) * (1.2 - .25 * min(d / wide, 2))
+            if may(a, b, t, .42):
+                stand(a, b, t)
     STEMS.extend([(a, b, c) for a, b, c in put if max(abs(a), abs(b)) < 18])
     return out
 
@@ -536,26 +571,27 @@ def far_trees():
     for k in range(6):
         q_ = np.random.default_rng(k)
         arms = [(a * 2.1 + q_.normal() * .3, .5, .3, .7) for a in range(3)]
-        m = F.trunk(.25, 24., arms, 100 + k, sides=14, ridges=.0)
-        m["c"][:, 1] = np.clip(1.0 - m["v"][:, 1] / .7 - .5 * m["n"][:, 2], 0, 1) * .9
-        m["c"][:, 0] = np.clip(.55 + .6 * m["v"][:, 1], 0, 1)
-        shapes[f"trunk_{k}"] = m
-    for (x, z, t) in wood_round():
+        for end, sides, rows in (("", 14, (5, 30, 12)), ("~1", 8, (2, 7, 5)), ("~2", 5, (2, 2, 3))):
+            m = F.trunk(.25, 24., arms, 100 + k, sides=sides, ridges=.0, rows=rows, bow=[.15, .7, .3, 1.1, .5, 1.5][k])
+            m["c"][:, 1] = np.clip(1.0 - m["v"][:, 1] / .7 - .5 * m["n"][:, 2], 0, 1) * .9
+            m["c"][:, 0] = np.clip(.55 + .6 * m["v"][:, 1], 0, 1)
+            shapes[f"trunk_{k}" + end] = m
+    for (x, z, t, lx, lz) in wood_round():
         k = rnd.integers(6)
         w = t / .5
         h = float(np.clip(.45 + 1.1 * t, .4, 1.25))
         a = rnd.uniform(0, 6.28); c, s = np.cos(a) * w, np.sin(a) * w
-        M = np.array([[c, rnd.normal() * .012, s], [0, h, 0], [-s, rnd.normal() * .012, c]])
+        M = np.array([[c, lx, s], [0, h, 0], [-s, lz, c]])
         crowds.setdefault(f"trunk_{k}", []).append(np.r_[M[0], x, M[1], float(ground(x, z)) - .04, M[2], z, rnd.uniform(.8, 1.1), float(k % 3 == 0), 0, 0])
-        crown(x, z, t, 24 * h, rnd)
-    for (x, z, t, _, _) in TREES:
+        crown(x, z, t, 24 * h, rnd, (lx * 24, lz * 24))
+    for (x, z, t, _, _) in TREES[1:]:                        # the first one brings its own
         crown(x, z, t, 21. if t > .3 else 13., rnd)
     return shapes
 
 
-def crown(x, z, t, tall, r):
+def crown(x, z, t, tall, r, lean=(0, 0)):
     """boughs in flat steps, as beeches hold them. Light falls through by a picture of its own (see light.gdshaderinc), so these throw no shade"""
-    n = int(np.clip(26 + 70 * t, 26, 78) * (1 if np.hypot(x, z) < 55 else .55))
+    n = int(np.clip(8 + 130 * t, 12, 78) * (1 if np.hypot(x, z) < 55 else .55))
     wide = 1.3 + 4.6 * t ** .7
     low = .42 if t > .22 else .30
     for k in range(n):
@@ -563,7 +599,7 @@ def crown(x, z, t, tall, r):
         a = k * 2.4 + r.normal() * .4
         d = wide * np.sqrt(1 - ((s - low) / (1.06 - low)) ** 2) * r.uniform(.25, 1.0)
         up = F.unit(np.array([np.cos(a) * .28, 1, np.sin(a) * .28]) + r.normal(size=3) * .14)
-        add("bough", x + np.cos(a) * d, z + np.sin(a) * d, -a + r.normal() * .5, r.uniform(1.7, 3.0), up, y=float(ground(x, z)) + s * tall, extra=(r.uniform(.8, 1.15), r.integers(4), 0, 0))
+        add("bough", x + lean[0] * s + np.cos(a) * d, z + lean[1] * s + np.sin(a) * d, -a + r.normal() * .5, r.uniform(1.7, 3.0), up, y=float(ground(x, z)) + s * tall, extra=(r.uniform(.8, 1.15), r.integers(4), 0, 0))
 
 
 def low_boughs():
@@ -582,8 +618,14 @@ for k in range(4):
     shapes[f"sorrel_{k}"] = F.sorrel(k, [20, 26, 15, 30][k], [.11, .14, .09, .15][k])
     shapes[f"grass_{k}"] = F.grass(k, [16, 22, 12, 26][k], [.20, .27, .16, .24][k], .0045)
     shapes[f"leaf_{k}"] = F.litter_leaf(k, k)
+    shapes[f"fern_{k}~1"] = F.fern(k, [9, 12, 7, 11][k], [.62, .78, .5, .70][k], plain=True)
+    shapes[f"sorrel_{k}~1"] = F.sorrel(k, [20, 26, 15, 30][k], [.11, .14, .09, .15][k], plain=True)
+    shapes[f"grass_{k}~1"] = F.grass(k, [9, 12, 7, 14][k], [.20, .27, .16, .24][k], .0075, parts=2)
+    l = shapes[f"leaf_{k}"]; P = l["v"].reshape(5, 5, 3)[::2, ::4]; U = l["uv"].reshape(5, 5, 2)[::2, ::4]
+    shapes[f"leaf_{k}~1"] = F.sheet(P, U)
 for k in range(3):
     shapes[f"sedge_{k}"] = F.grass(20 + k, 46, .46, .008, (1.5, 2.6), .06)
+    shapes[f"sedge_{k}~1"] = F.grass(20 + k, 24, .46, .013, (1.5, 2.6), .06, parts=2)
     shapes[f"toad_{k}"] = F.toadstools(k, [5, 9, 3][k])
     shapes[f"twig_{k}"] = F.twig(k, [.25, .5, .95][k])
     w, l = F.spray(k)
@@ -591,9 +633,14 @@ for k in range(3):
 for k in range(7):
     w, l = F.sapling(k, [.32, .5, .24, .62, .42, 1.25, 1.7][k], [6, 9, 5, 11, 8, 20, 26][k], (4, 7) if k < 5 else (6, 10), .062 if k < 5 else .072)
     shapes[f"sapling_{k}"], shapes[f"sapling_{k}_wood"] = l, w
+    shapes[f"sapling_{k}~1"] = F.sapling(k, [.32, .5, .24, .62, .42, 1.25, 1.7][k], [6, 9, 5, 11, 8, 20, 26][k], (4, 7) if k < 5 else (6, 10), .062 if k < 5 else .072, plain=True)[1]
+for k in range(4):
+    shapes[f"pebble_{k}"] = F.plainer(F.stone(70 + k, 3), 120)
 shapes["shelf_0"], shapes["shelf_1"] = F.shelf(1), F.shelf(4, .12)
 P = np.stack(np.meshgrid(np.linspace(0, 1, 4), np.linspace(-.5, .5, 3)), -1)
 shapes["bough"] = F.sheet(np.stack([P[..., 0], -.22 * P[..., 0] ** 2 - .25 * P[..., 1] ** 2, P[..., 1]], -1), np.stack([P[..., 1] + .5, 1 - P[..., 0]], -1))
+P = P[::2, [0, 3]]
+shapes["bough~1"] = F.sheet(np.stack([P[..., 0], -.22 * P[..., 0] ** 2 - .25 * P[..., 1] ** 2, P[..., 1]], -1), np.stack([P[..., 1] + .5, 1 - P[..., 0]], -1))
 for m in shapes.values():
     m.setdefault("uv2", None)
 
@@ -608,17 +655,37 @@ def shells(m, least=.12):
     return dict(v=m["v"][u], n=m["n"][u], uv=m["uv"][u], c=m["c"][u], i=j.reshape(-1, 3))
 
 
+def squares(m, wide):
+    """a big shape cut into squares, so that what lies behind one's back costs nothing"""
+    q = np.floor(m["v"][m["i"]].mean(1)[:, [0, 2]] / wide).astype(int)
+    out = []
+    for s in np.unique(q, axis=0):
+        u, j = np.unique(m["i"][(q == s).all(1)], return_inverse=True)
+        out.append({k: (m[k][u] if k != "i" else j.reshape(-1, 3)) for k in m if m[k] is not None})
+    return out
+
+
 G = put_ground()
 by = {}
 for k, m in solid:
     by.setdefault(k, []).append(m)
-shapes.update({"solid_" + k: F.join(v) for k, v in by.items()})
+parts = {}                                                   # name: how many squares
+
+
+def lay(name, m, wide):
+    q = squares(m, wide)
+    parts[name] = len(q)
+    shapes.update({f"{name}@{k}": p for k, p in enumerate(q)})
+
+
+for k, v in by.items():
+    lay("solid_" + k, F.join(v), 12. if k == "rock" else 200.)
 coats = [shells(m) for _, m in solid if np.abs(m["v"][:, [0, 2]].mean(0)).max() < 16]
 near = (np.abs(G["v"][:, [0, 2]]).max(1) < 12)
 gm = dict(G, c=np.stack([G["uv2"][:, 0], G["c"][:, 2] * near * (1 - .6 * np.clip(G["c"][:, 0], 0, 1)), 0 * near, 1. * near], 1))
 coats.append(shells(gm, .30))
-shapes["moss"] = F.join([c for c in coats if c is not None])
-shapes["ground"] = G
+lay("moss", F.join([c for c in coats if c is not None]), 4.)
+lay("ground", G, 12.)
 shapes["ivy"], shapes["ivy_wood"] = IL, IW
 
 
@@ -659,19 +726,24 @@ SQ = 8.
 total = 0
 for name, rows in crowds.items():
     a = np.array(rows, np.float32)
-    sq = np.floor(a[:, [3, 11]] / (SQ if not name.startswith(("trunk", "bough")) else 40.)).astype(int)
-    for s in np.unique(sq, axis=0):
-        told["crowds"].setdefault(name, []).append(give(a[(sq == s).all(1)], "<f4"))
+    wood_ = name.startswith(("trunk", "bough"))
+    far_ = np.hypot(a[:, 3], a[:, 11]) > (44 if wood_ else 999)          # nobody walks out there, so big squares will do
+    sq = np.floor(a[:, [3, 11]] / np.where(far_, 50., 12. if wood_ else SQ)[:, None]).astype(int)
+    for s in np.unique(np.c_[sq, far_], axis=0):
+        told["crowds"].setdefault(name, []).append(give(a[(sq == s[:2]).all(1) & (far_ == s[2])], "<f4"))
     total += len(a) * len(shapes[name]["i"])
 M4 = lambda T: nd.zoom(T, .25, order=1)
 flow = np.stack(np.gradient(-nd.gaussian_filter(np.where(under, W - H, 0), 8)), 0)
 Image.fromarray((np.stack([M4(sky), M4(occ), M4(np.clip(-shore / 4, 0, 1)), M4(rush)], -1).clip(0, 1) * 255).astype("uint8")).save(OUT + "/spot.png")
 h16 = ((H + 8) / 16 * 65535).clip(0, 65535)
+told["parts"] = parts
+told["tables"] = dict(layers=give((LAYERS * 255 + .5).astype("u1"), "u1"), more=give((np.stack([bare, damp, occ, sky], -1).clip(0, 1) * 255 + .5).astype("u1"), "u1"), high=give(np.stack([H, H - W], -1), "<f2"))
 told.update(beech=BEECH, wide=WIDE, middle=MIDDLE, level=LEVEL, trees=[list(map(float, t[:3])) for t in TREES], log=[LP[0].tolist(), LP[-1].tolist()], stems=[[float(q[0]), float(q[1]), float(q[2])] for q in STEMS], stones=[list(map(float, s[:3])) for s in STONES[:8]], n=N, height=give(H.astype(np.float32), "<f4"))
 open(OUT + "/floor.bin", "wb").write(b"".join(blob))
 json.dump(told, open(OUT + "/floor.json", "w"))
 print({k: len(v) for k, v in crowds.items()})
-print("counts", counts, "instanced triangles", total, {k: len(m["i"]) for k, m in shapes.items() if k.startswith(("solid", "moss", "ground", "ivy", "water"))}, at // 1000000, "MB")
+print("water level in the piece", W.min(), W.max())
+print("counts", counts, "instanced triangles", total, {k: len(m["i"]) for k, m in shapes.items() if k.startswith(("ivy", "water"))}, at // 1000000, "MB")
 import sys
 if "map" in sys.argv:
     c = (LAYERS[..., :1] * [.6, .4, .2] + LAYERS[..., 1:2] * [.35, .22, .12] + LAYERS[..., 2:3] * [.2, .5, .1] + LAYERS[..., 3:] * [.5, .5, .5]) * occ[..., None] + full[..., None] * .5

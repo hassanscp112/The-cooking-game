@@ -6,7 +6,8 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled;
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
-uniform sampler2D spot : filter_linear, repeat_disable, hint_default_black;
+#include "light.gdshaderinc"
+uniform sampler2D high_map : filter_linear, repeat_disable;
 uniform vec3 ink_color : source_color = vec3(0.012, 0.010, 0.010);
 uniform float strength = 0.55;
 uniform float normal_strength = 0.20;
@@ -76,8 +77,12 @@ void fragment() {
 	float normal_edge = smoothstep(normal_edge_range.x, normal_edge_range.y, length(na - nb)) * whole;
 	vec2 rim = step(px * 1.01, uv) * step(uv, 1.0 - px * 1.01);      // no neighbours beyond the picture
 	vec3 place = (INV_VIEW_MATRIX * vec4(vec3(ray.x, ray.y, -1.0) * center, 1.0)).xyz;
-	float depth = max(abs(place.x), abs(place.z)) < 31.5 ? textureLod(spot, place.xz / 64.0 + 0.5, 0.0).b : 0.0;
-	float drowned = step(0.004, depth) * step(place.y, 0.02);
+	vec2 bed = max(abs(place.x), abs(place.z)) < 31.5 ? textureLod(high_map, place.xz / 64.0 + 0.5, 0.0).rg : vec2(0.0, 1.0);
+	float drowned = step(bed.g, 0.0) * step(place.y, bed.r - bed.g + 0.02);
+	// a pen that is lifted now and then, and paler the more air lies between
+	float pen = smoothstep(0.38, 0.60, textureLod(gaps, place.xz * 0.11 + place.y * 0.23, 0.0).g + 0.10 * textureLod(gaps, place.xz * 0.9, 0.0).g - 0.02);
+	float clear = 1.0 - air_to(place, CAMERA_POSITION_WORLD).a;
+	float pressed = mix(0.12, 1.0, pen) * smoothstep(0.35, 0.95, clear);
 	ALBEDO = ink_color;
-	ALPHA = max(fade * depth_edge * strength, crease_fade * normal_edge * normal_strength) * rim.x * rim.y * (1.0 - drowned) * mix(1.0, 0.25, smoothstep(2.6, 4.5, place.y));      // and the roof is no lace of lines
+	ALPHA = max(fade * depth_edge * strength, crease_fade * normal_edge * normal_strength) * rim.x * rim.y * pressed * (1.0 - drowned) * mix(1.0, 0.25, smoothstep(2.6, 4.5, place.y));      // and the roof is no lace of lines
 }

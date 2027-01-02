@@ -39,6 +39,8 @@ func _ready() -> void:
 	var ink := pix.ink.material_override as ShaderMaterial
 	ink.shader = preload("res://great/floor/ink.gdshader")
 	ink.set_shader_parameter("spot", ForestFloor.picture("spot"))
+	ink.set_shader_parameter("gaps", ForestFloor.picture("gaps"))
+	ink.set_shader_parameter("high_map", wood.high_map)
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	text.position = Vector2(20, 16)
@@ -104,6 +106,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if measuring:
+			return
+		result = ""
 		match e.physical_keycode:
 			KEY_ESCAPE:
 				if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
@@ -112,6 +117,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				wood.hour = TIMES[e.physical_keycode - KEY_1]
 				wood.show_hour()
+			KEY_P:
+				measure()
 			KEY_T:
 				runs = not runs
 			KEY_R:
@@ -131,15 +138,81 @@ func _unhandled_input(e: InputEvent) -> void:
 					fall = 3.4
 
 
+const PLACES := [[1.5, -6.0, PI, -0.12, 11.0], [-2.2, -5.6, 2.55, -0.14, 11.0], [7.5, 2.5, 0.45, -0.10, 7.1], [1.0, 3.2, 2.57, -0.35, 17.6]]      # where, which way, hour
+var measuring := false
+
+
+## stands at four places, in the picture as it is and in the one of 720 lines, and writes down how fast they were drawn
+func measure(seconds := 4.0, to := "") -> void:
+	if measuring:
+		return
+	measuring = true
+	var v := pix.view.get_viewport_rid()
+	var sync := DisplayServer.window_get_vsync_mode()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	RenderingServer.viewport_set_measure_render_time(v, true)
+	var was := [at, yaw, pitch, wood.hour, pix.look, pose]
+	var out := PackedStringArray(["First forest floor, speed", "%s, %s" % [RenderingServer.get_video_adapter_name(), OS.get_processor_name()], "window %s, %s" % [get_window().size, OS.get_name()], ""])
+	for look: int in [0, 2]:
+		pix.choose(look, false)
+		out.append("%s, drawn at %s" % [PixelView.LOOKS[look].title, pix.view.size])
+		for k in PLACES.size():
+			var p: Array = PLACES[k]
+			at = Vector2(p[0], p[1]); yaw = p[2]; pitch = p[3]; pose = 0
+			feet_y = _floor(at)
+			wood.hour = p[4]
+			wood.show_hour()
+			for i in 12:                                          # the first pictures of a new place don't count
+				await get_tree().process_frame
+			var all := PackedFloat32Array()
+			var card := 0.0
+			var last := Time.get_ticks_usec()
+			var end := last + int(seconds * 1e6)
+			while last < end or all.size() < 3:
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				all.append((now - last) / 1000.0)
+				card += RenderingServer.viewport_get_measured_render_time_gpu(v)
+				last = now
+			var sum := 0.0
+			for x in all:
+				sum += x
+			all.sort()
+			out.append("  place %d: %5.1f pictures a second, slowest in a hundred %5.1f ms, graphics card %5.1f ms, %d triangles and %d for the shade, %d draws" % [k + 1, 1000.0 * all.size() / sum, all[int(all.size() * 0.99)], card / all.size(),
+					RenderingServer.viewport_get_render_info(v, 0, 1), RenderingServer.viewport_get_render_info(v, 1, 1), RenderingServer.viewport_get_render_info(v, 0, 2)])
+	at = was[0]; yaw = was[1]; pitch = was[2]; wood.hour = was[3]; pose = was[5]
+	wood.show_hour()
+	pix.choose(was[4], false)
+	DisplayServer.window_set_vsync_mode(sync)
+	RenderingServer.viewport_set_measure_render_time(v, false)
+	var file := to if to else OS.get_executable_path().get_base_dir().path_join("speed.txt")
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	if f == null:                                             # a folder one may not write to
+		file = OS.get_user_data_dir().path_join("speed.txt")
+		f = FileAccess.open(file, FileAccess.WRITE)
+	f.store_string("\n".join(out) + "\n")
+	f.close()
+	result = "\n".join(out) + "\n\nwritten to " + file + "     (any key)"
+	measuring = false
+
+
+var result := ""
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
+	if measuring:
+		text.text = "measuring ..."
+		cam.position = Vector3(at.x, feet_y + EYE[0], at.y)
+		cam.rotation = Vector3(pitch, yaw, 0)
+		return
 	var w := by_itself
 	if by_itself == Vector2.ZERO:
 		w = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	if w != Vector2.ZERO and pose == 2:
 		pose = 0
 	var fast := 1.1 if pose == 1 else 4.4 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.3
-	var deep := clampf(-wood.high(at) / 0.6, 0.0, 1.0)
+	var deep := clampf(-wood.over(at) / 0.6, 0.0, 1.0)
 	going = going.lerp(w.limit_length(1.0).rotated(-yaw) * fast * lerpf(1.0, 0.45, deep), 1.0 - exp(-dt * 11.0))
 	var was := at
 	at += going * dt
@@ -178,7 +251,7 @@ func _process(dt: float) -> void:
 	_loud("wind", 0.16 + 0.1 * wood.rain, dt)
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain), dt)
 	_loud("rain", wood.rain * 0.5, dt)
-	text.text = "WASD walk   Shift fast   Space hop   C crouch   X sit\n1 morning   2 midday   3 evening   4 dusk   T time runs   R rain\nF11 full screen   H hide this   Esc mouse, again: quit\n%02d:%02d   %d pictures a second" % [int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), Engine.get_frames_per_second()]
+	text.text = result if result else "WASD walk   Shift fast   Space hop   C crouch   X sit\n1 morning   2 midday   3 evening   4 dusk   T time runs   R rain\nP measures the speed, about 40 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%02d:%02d   %d pictures a second" % [int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), Engine.get_frames_per_second()]
 
 
 ## a foot comes down: the loose leaves give way there, and it is heard
@@ -188,7 +261,7 @@ func _tread(hard: float) -> void:
 	var p := at + aside
 	wood.feet.push_front(Vector4(p.x, wood.high(p), p.y, 0.34))
 	wood.feet.resize(mini(wood.feet.size(), 4))
-	if steps.is_empty() or wood.high(p) < 0.0:
+	if steps.is_empty() or wood.over(p) < 0.0:
 		return
 	var s: AudioStreamPlayer = steps.pick_random()
 	s.volume_db = linear_to_db(0.5 * hard * lerpf(1.0, 0.55, wood.wet))
@@ -223,6 +296,11 @@ func _check(out: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	_shot(out, "walk_2")
+	await measure(0.1, out.path_join("speed.txt"))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_shot(out, "walk_3")
+	print(result)
 	get_tree().quit()
 
 

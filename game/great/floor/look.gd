@@ -18,6 +18,8 @@ func _ready() -> void:
 	pix.use_camera(cam)
 	(pix.ink.material_override as ShaderMaterial).shader = preload("res://great/floor/ink.gdshader")
 	(pix.ink.material_override as ShaderMaterial).set_shader_parameter("spot", ForestFloor.picture("spot"))
+	(pix.ink.material_override as ShaderMaterial).set_shader_parameter("gaps", ForestFloor.picture("gaps"))
+	(pix.ink.material_override as ShaderMaterial).set_shader_parameter("high_map", wood.high_map)
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	var a := OS.get_cmdline_user_args()
@@ -56,5 +58,5 @@ func _do(w: PackedStringArray, out: String) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			var v := pix.view.get_viewport_rid()
-			print(w[1], "  draws ", RenderingServer.viewport_get_render_info(v, 0, 1), "  triangles ", RenderingServer.viewport_get_render_info(v, 0, 0) if false else RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
-					"  for the shade ", RenderingServer.viewport_get_render_info(v, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+			var of := func(kind: int, what: int) -> int: return RenderingServer.viewport_get_render_info(v, kind, what)
+			print(w[1], "  triangles ", of.call(0, 1), " in ", of.call(0, 2), " draws, for the shade ", of.call(1, 1), " in ", of.call(1, 2))
