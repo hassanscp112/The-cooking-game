@@ -4,14 +4,14 @@
 
 Valleys and rivers are found once for the whole land (`land.pkl`, some minutes), because a river must not change its mind between two pieces. After that every piece of about 3 x 3 squares
 gets its small forms, soil and damp by itself, in about half a minute, whenever it is wanted: only=X,Z makes again the one piece that holds square X, Z of the land (0, 0 is in the north-west).
-Every piece lies in a folder X_Z of its own and is read with ground_squares.Made(folder), like a single spot; its far table is cut out of the land's. Pieces that touch are made one after the other, and the later one
+Every piece lies in a folder X_Z of its own and is read with ground_squares.Made(folder), like a single spot; its far table is cut out of the land's (`far.npz`). Pieces that touch are made one after the other, and the later one
 leans on the earlier one, so that they are the same to the last digit where they meet. at=X,Z: the number of the land's first square in the world, instead of the place in its middle.
 land.png is the whole land from above, land.json tells the steps between the pieces and the time."""
 import json, os, pickle, subprocess, sys, time
 import numpy as np
 from scipy import ndimage
 import ground_spot as gs, ground_squares as gq
-from ground import CELL, ROCKS, finish, grow, window
+from ground import CELL, ROCKS, finish, grow, sunk
 from ground_bed import Bed
 from ground_rivers import Rivers
 from ground_top import TOP, dress
@@ -33,7 +33,7 @@ def whole(name, row, col, n, seed, to, at=None, tell=print):
     b = Bed(R, s, g, seed, 1.6); X, Z = g['X'], g['Z']; b.beds(np.array(g['z'], 'f8'), X[0], Z[0], g['dx'], np.zeros(g['z'].shape, bool), seed, only=True)
     r = ROUND_IT; R2 = Rivers(s, seed, 20000., water=s.water); h = grow(s, (box[0] - r, box[1] - r, box[2] + r, box[3] + r), 64., finest=4., seed=seed, rivers=R2, tell=lambda t: None, knobs=dict(mesh=((24, 120, 1.), (12, 60, .8)), table=((4, 12, .2),)))
     i, j = (h['Z'] - Z[0]) / g['dx'], (h['X'] - X[0]) / g['dx']; near = ndimage.map_coordinates(ndimage.gaussian_filter(g['z'], 1.), np.meshgrid(i, j, indexing='ij'), order=1, mode='nearest'); d = np.maximum(np.maximum(box[0] - h['X'], h['X'] - box[2]), 0)[None] + np.maximum(np.maximum(box[1] - h['Z'], h['Z'] - box[3]), 0)[:, None]
-    u = np.clip(1 - d / 150., 0, 1); far = dict(z=(h['z'] * (1 - u) + near * u).astype('f4'), X=h['X'], Z=h['Z']); os.makedirs(to, exist_ok=True)
+    u = np.clip(1 - d / 150., 0, 1); deep, wet = sunk(s, h['z'], h['X'], h['Z'], seed); far = dict(z=(deep * (1 - u) + near * u).astype('f4'), water=wet, X=h['X'], Z=h['Z']); os.makedirs(to, exist_ok=True)
     told = dict(world=name, row=row, col=col, n=n, seed=seed, box=[float(v) for v in box], square=[int(box[0] // 512), int(box[1] // 512)], whole=round(time.time() - t0)); pickle.dump(dict(s=s, R=R, g={k: g[k] for k in KEEP}, b=b, far=far, told=told), open(f'{to}/land.pkl', 'wb')); tell(f'the whole land: {time.time() - t0:.0f} s'); return told
 
 
@@ -41,10 +41,19 @@ def one(to, i, j, sizes, made, tell=print):
     """the piece in row i, column j"""
     t0 = time.time(); L = pickle.load(open(f'{to}/land.pkl', 'rb')); t = L['told']; (z, a), (x, b) = sizes[i], sizes[j]; x0, z0 = t['box'][0] + x * 512, t['box'][1] + z * 512; box = [x0, z0, x0 + b * 512, z0 + a * 512]; s, seed = L['s'], t['seed']
     f = finish(s, L['g'], L['R'], 1., seed, lambda q: None, beds=L['b'], part=(box[0] - MARGIN, box[1] - MARGIN, box[2] + MARGIN, box[3] + MARGIN)); alone = f['z'].copy(); f = gq.beside(f, box, made)
-    row, col = int((box[1] + box[3]) / 2 / CELL), int((box[0] + box[2]) / 2 / CELL); f = gq.beside(dress(World(t['world']), row, col, f, seed), box, made, which=TOP); F = L['far']; c = lambda p, q: (p + q) / 2 + np.linspace(-2048, 2048, 1025)
-    near = lambda k, v: (v - F[k][0]) / 4; far = ndimage.map_coordinates(F['z'], np.meshgrid(near('Z', c(box[1], box[3])), near('X', c(box[0], box[2])), indexing='ij'), order=1, mode='nearest')
-    gq.save(f'{to}/{x}_{z}', f, far, dict(world=t['world'], row=row, col=col, n=max(a, b), high=a, wide=b, seed=seed, dx=1., margin=float(MARGIN), box=box, square=[t['square'][0] + x, t['square'][1] + z], rocks={k: v['name'] for k, v in ROCKS.items()}, leaned=round(float(np.abs(f['z'] - alone).max()), 3), seconds=round(time.time() - t0)))
-    tell(f'piece {x}_{z}: {time.time() - t0:.0f} s, at most {np.abs(f["z"] - alone).max():.2f} m moved to fit its neighbours')
+    row, col = int((box[1] + box[3]) / 2 / CELL), int((box[0] + box[2]) / 2 / CELL); f = gq.beside(dress(World(t['world']), row, col, f, seed), box, made, which=TOP); 
+    q = np.s_[MARGIN:-MARGIN, MARGIN:-MARGIN]; lean = float(np.abs(f['z'] - alone)[q].max())
+    gq.save(f'{to}/{x}_{z}', f, None, dict(world=t['world'], row=row, col=col, n=max(a, b), high=a, wide=b, seed=seed, dx=1., margin=float(MARGIN), box=box, square=[t['square'][0] + x, t['square'][1] + z], rocks={k: v['name'] for k, v in ROCKS.items()}, leaned=round(lean, 3), seconds=round(time.time() - t0)))
+    tell(f'piece {x}_{z}: {time.time() - t0:.0f} s, at most {lean:.2f} m moved to fit its neighbours')
+
+
+def far_land(to, sizes):
+    """the land and what lies round it, a point every 4 m, for the far tables of all pieces (`far.npz`). Where a piece is made it is that piece, seen from afar"""
+    L = pickle.load(open(f'{to}/land.pkl', 'rb')); F, box = dict(L['far']), L['told']['box']; i0, j0 = int(round((box[1] - F['Z'][0]) / 4)), int(round((box[0] - F['X'][0]) / 4))
+    for z, a in sizes:
+        for x, b in sizes:
+            if os.path.exists(f'{to}/{x}_{z}/ground.json'): h = ndimage.gaussian_filter(gq.Made(f'{to}/{x}_{z}').table('z'), 1.2)[MARGIN:MARGIN + a * 512 + 1:4, MARGIN:MARGIN + b * 512 + 1:4]; i, j = i0 + z * 128, j0 + x * 128; F['z'][i:i + h.shape[0], j:j + h.shape[1]] = h
+    np.savez_compressed(f'{to}/far.npz', **F)
 
 
 def joined(to, sizes, every=2):
@@ -74,7 +83,7 @@ def main(a):
             jobs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), *a, f'do={i},{j}', f'to={to}'], env=dict(os.environ, NUMBA_NUM_THREADS=str(max(1, os.cpu_count() // hands)))) for i, j in now[:hands]]; now = now[hands:]
             for p in jobs:
                 if p.wait(): sys.exit('a piece could not be made')
-    k, most = joined(to, sizes); told = pickle.load(open(f'{to}/land.pkl', 'rb'))['told']; json.dump(dict(told, pieces=len(todo), seams=k, biggest_step=most, seconds=round(time.time() - t0)), open(f'{to}/land.json', 'w'), indent=1); print(f'{to}: {time.time() - t0:.0f} s, {k} seams, biggest step {most} m')
+    far_land(to, sizes); k, most = joined(to, sizes); told = pickle.load(open(f'{to}/land.pkl', 'rb'))['told']; json.dump(dict(told, pieces=len(todo), seams=k, biggest_step=most, seconds=round(time.time() - t0)), open(f'{to}/land.json', 'w'), indent=1); print(f'{to}: {time.time() - t0:.0f} s, {k} seams, biggest step {most} m')
 
 
 if __name__ == '__main__': main(sys.argv[1:])

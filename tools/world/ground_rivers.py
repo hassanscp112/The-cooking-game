@@ -182,8 +182,9 @@ class Rivers:
             for i in (1, 2, 3): h = np.nan_to_num(ground(s.p + side * d * i * step), nan=1e9); high = np.where(i == 2, np.minimum(high, h), high); go &= h < top; low = np.where(go, np.minimum(low, h + .6 * s.S * i * step), low)
         if still is not None:
             n = len(s.p); near = np.full(n, 9); shore = s.p.copy(); lake = np.zeros(n)
-            for i in (3, 2, 1, 0):
-                for d in (-1, 1): q = s.p + side * d * i * step; h = still(q); m = np.isfinite(h); near[m] = i; shore[m] = q[m]; lake[m] = h[m]
+            for i in (3, 2, 1, 0):                             # the nearest water, looked for all round; the river's end lies a little way out in it
+                for d in (np.stack([np.cos(w), np.sin(w)]) for w in np.arange(8) * np.pi / 4) if i else (t,):
+                    q = s.p + d * i * step; h = still(q); m = np.isfinite(h); near[m] = i; lake[m] = h[m]; o = np.where(np.isfinite(still(q + d * 9))[:, None], q + d * 9, q); shore[m] = o[m]
             runs = {}; of = np.full(n, -1); up = np.full(n, -1); e = np.flatnonzero(k); up[s.to[e][s.up[s.to[e]] == e]] = e[s.up[s.to[e]] == e]
             for p in s.order[::-1]:                            # a stretch of river that runs along or through standing water
                 if near[p] < 9: q = up[p]; of[p] = of[q] if q >= 0 and near[q] < 9 else p; runs.setdefault(of[p], []).append(p)

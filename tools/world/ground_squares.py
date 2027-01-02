@@ -5,7 +5,7 @@
     g.squares                           [(0, 0), (1, 0), ...] x to the east, z to the south; g.world(x, z): which square of the whole world that is
     near = g.near(x, z)                 1281 x 1281 heights, a point every half metre, with the halo of 128 points that country.py wants: plot.ground(near, tol)
     g.near(x, z, 'water')               the same for the other tables: water (its level, nan where dry), flow (m3/s), soil (m), bare, floor, beach, cliff (0 to 1), rock (code), and if the world has heat and rain: kind (which soil), damp, lack, sun, heat, cold, wind, deep, above (steps/s7_piece.py tells what they are)
-    far = g.far()                       1025 x 1025 heights, a point every 4 m, for Country.ground(far): the middle of the spot is its middle
+    far = g.far()                       1025 x 1025 heights, a point every 4 m, for Country.ground(far): the middle of the spot is its middle. g.far('water'): level of sea and lakes there, nan elsewhere
 Rows are z and go south, columns are x and go east."""
 import json, os
 import numpy as np
@@ -18,13 +18,13 @@ ALL = SOFT | TOP
 
 
 def save(folder, f, far, told):
-    os.makedirs(folder, exist_ok=True); np.savez_compressed(f'{folder}/ground.npz', **{k: (np.round(f[k], 3) if t == 'f4' else np.round(f[k], 1) if t == 'f2' else np.clip(np.round(f[k] * m), 0, 255)).astype(t) for k, (t, m) in ALL.items() if k in f}, **({} if far is None else dict(far=np.round(far, 2).astype('f4'))))
+    os.makedirs(folder, exist_ok=True); np.savez_compressed(f'{folder}/ground.npz', **{k: (np.round(f[k], 3) if t == 'f4' else np.round(f[k], 1) if t == 'f2' else np.clip(np.round(f[k] * m), 0, 255)).astype(t) for k, (t, m) in ALL.items() if k in f}, **({} if far is None else dict(far=np.round(far['z'], 2).astype('f4'), far_water=far['water'].astype('f4'))))
     json.dump(told, open(f'{folder}/ground.json', 'w'), indent=1)
 
 
 class Made:
     def __init__(g, folder):
-        g.told = json.load(open(f'{folder}/ground.json')); g.t = np.load(f'{folder}/ground.npz'); g.n, g.dx, g.margin = g.told['n'], g.told['dx'], g.told['margin']; g.high, g.wide = g.told.get('high', g.n), g.told.get('wide', g.n); g.squares = [(x, z) for z in range(g.high) for x in range(g.wide)]; g.memory = {}
+        g.folder = folder; g.told = json.load(open(f'{folder}/ground.json')); g.t = np.load(f'{folder}/ground.npz'); g.n, g.dx, g.margin = g.told['n'], g.told['dx'], g.told['margin']; g.high, g.wide = g.told.get('high', g.n), g.told.get('wide', g.n); g.squares = [(x, z) for z in range(g.high) for x in range(g.wide)]; g.memory = {}
 
     def table(g, name):
         if name not in g.memory: t, m = ALL[name]; a = g.t[name]; g.memory[name] = a.astype('f4') / m if m != 1 else a.astype('f4') if t == 'f2' else a
@@ -38,7 +38,9 @@ class Made:
         if name in ('water', 'rock', 'flow') + WHICH: return ndimage.map_coordinates(b, yx, order=0, mode='nearest')
         return ndimage.map_coordinates(b, yx, order=1, mode='nearest')
 
-    def far(g): return g.t['far']
+    def far(g, name='z'):
+        if 'far' in g.t: return g.t['far' if name == 'z' else 'far_water']
+        t = np.load(os.path.join(g.folder, '..', 'far.npz')); b = g.told['box']; i, j = (int(round(((b[k] + b[k + 2]) / 2 - 2048 - t[a][0]) / 4)) for k, a in ((1, 'Z'), (0, 'X'))); return t[name][i:i + POINTS, j:j + POINTS]      # a piece of a land: cut out of the land's
 
 
 def beside(f, box, made, soft=128., which=None):

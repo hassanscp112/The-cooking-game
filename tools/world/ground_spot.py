@@ -26,7 +26,12 @@ def _narrow(h, sea, lake):
     """arms of the sea and lakes one cell wide are too narrow to keep their shape when their corners are rounded: they become broad rivers that stand as high as the water they belong to. A small pond all by itself is only the river that runs through it. Gives h, sea, lake, and where the broad ones are"""
     n, k = ndimage.label(sea); size = np.bincount(n.ravel(), minlength=k + 1); edge = np.zeros(k + 1, bool); edge[np.concatenate([n[0], n[-1], n[:, 0], n[:, -1]])] = True; inside = (~edge & (size < 60))[n] & sea      # bits of sea that lie in the land
     sea = sea & ~inside; lake = lake | (inside & (size[n] >= 12)); river = inside & (size[n] < 12); h = np.where(river, .1, h)
-    wet = sea | lake; thin = wet & (ndimage.gaussian_filter(wet * 1., .7) < .6); n, k = ndimage.label(wet, np.ones((3, 3))); alone = ndimage.maximum(~thin & wet, n, np.arange(k + 1)) if k else np.zeros(1)
+    wet = sea | lake; thin = wet & (ndimage.gaussian_filter(wet * 1., .7) < .6)
+    for _ in range(8):                                          # what is left of an arm when its tip is gone, until only water stays that the finished shore will show as water
+        more = wet & ~thin & (ndimage.gaussian_filter((wet & ~thin) * 1., .7) < .52)
+        if not more.any(): break
+        thin |= more
+    n, k = ndimage.label(wet, np.ones((3, 3))); alone = ndimage.maximum(~thin & wet, n, np.arange(k + 1)) if k else np.zeros(1)
     return np.where(thin & sea, .1, h), sea & ~thin, lake & ~thin, thin & (np.asarray(alone)[n] > 0) | river
 
 

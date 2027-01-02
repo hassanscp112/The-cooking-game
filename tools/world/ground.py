@@ -7,8 +7,9 @@ The way, in short:
                    faster, where it is too high slower. First on loose points 24, 12 and 6 m apart, because on a square table valleys run along its lines; then on a table of 2 m.
                    A stream of the world that turns out to lie on a slope or a ridge is given up (small) or digs itself in (big); the ground finds its own way for the small one
  4. finish         the small forms at 1 m: beds, banks, pools and steps, old river beds, ledges of hard rock, cliffs and beaches, the bed of lakes and sea, the unevenness of natural ground
- 5. ground_squares keeps it and hands out the squares of 512 m that tools/art/lands builds from
-The same spot with the same seed is always the same ground. Ground beside finished ground takes over its edge (beside=)."""
+ 5. ground_top     lays soil and damp on it (the laws of step 7), if the world has heat and rain
+ 6. ground_squares keeps it and hands out the squares of 512 m that tools/art/lands builds from
+The same spot with the same seed is always the same ground. Ground beside finished ground takes over its edge (beside=). Whole lands in pieces: ground_land.py."""
 import json, os, sys, time
 import numpy as np
 from scipy import ndimage
@@ -44,6 +45,10 @@ class Spot:
         wet = s.sea | s.lake
         if not wet.any(): return None, 0.
         m = field(ndimage.gaussian_filter(wet * 1., .7), 1) + .16 * noise(70., 61) + .05 * noise(18., 62); i = ndimage.distance_transform_edt(~wet, return_distances=False, return_indices=True); return m > .5, field(s.level[tuple(i)], 0)
+
+    def water_at(s, p, seed):
+        """the level of sea or lake at places, nan on land: the same shore that the finished ground will have"""
+        yx = [(p[:, 1] - s.z0) / s.cell - .5, (p[:, 0] - s.x0) / s.cell - .5]; lie, level = s.still(lambda a, o: ndimage.map_coordinates(np.asarray(a, 'f8'), yx, order=o, mode='nearest'), lambda long, k: gf.noise_at(p[:, 0], p[:, 1], long, seed + k, 3)); return np.where(lie, level, np.nan)
 
     def stand(s, part=STAND):
         """lowers what no rock could hold; keeps the world's own heights as .told"""
@@ -120,7 +125,7 @@ def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=
         feed = lambda: rivers.fed(P[M.river], A[M.river], (x0 + d, z0 + d, x1 - d, z1 - d), 2 * d)
         if trial:
             if len(M.river): feed()
-            wrong = rivers.settle(lambda p: M.at(z, p), still=None if lie is None else lambda p: np.where(M.at(lie * 1., p) > .5, M.at(z, p), np.nan)); tell(f'{wrong} points of rivers did not lie in valleys, {len(rivers.p)} left; off the world by {np.sqrt((miss[yes] ** 2).mean()):.2f} m'); floor = rivers.floor(FX, FZ, c4); continue
+            wrong = rivers.settle(lambda p: M.at(z, p), still=None if lie is None else lambda p: s.water_at(p, seed)); tell(f'{wrong} points of rivers did not lie in valleys, {len(rivers.p)} left; off the world by {np.sqrt((miss[yes] ** 2).mean()):.2f} m'); floor = rivers.floor(FX, FZ, c4); continue
         if rivers is not None and len(M.river) and d > 8: feed(); floor = rivers.floor(FX, FZ, c4)
         tell(f'{d:4.0f} m: {len(z)} points, {steps} steps, {time.time() - t0:5.1f} s, off the world by {np.sqrt((miss[yes] ** 2).mean()):.2f} m, rise {np.percentile(rise[yes], (10, 50, 90)).round(2)}')
     for dx, steps, dt in [t for t in kn['table'] if t[0] >= finest]:
@@ -173,6 +178,13 @@ def window(g, part):
     i, j = ((g[k] >= a - .01) & (g[k] <= b + .01) for k, a, b in (('Z', part[1], part[3]), ('X', part[0], part[2]))); q = np.ix_(i, j); return dict({k: g[k][q] for k in ('z', 'fixed', 'floor')}, X=g['X'][j], Z=g['Z'][i], dx=g['dx'])
 
 
+def sunk(s, z, X, Z, seed):
+    """far land as grow gives it has sea and lakes filled to the brim: this lays their beds below the water, and tells where water stands (its level, nan elsewhere)"""
+    n, m = z.shape; dx = X[1] - X[0]; lie, level = s.still(lambda a, o: s.soft(a, X, Z, o), lambda long, k: gf.noise(X[0], Z[0], n, m, dx, long, seed + k, 3))
+    if lie is None: return z, np.full(z.shape, np.nan, 'f4')
+    bed = np.maximum(ndimage.gaussian_filter(s.soft(np.where(s.sea, -s.h, np.where(s.lake, s.level - s.h, 0)), X, Z, 1), 5), .6); return np.where(lie, level - .5 - bed * (1 - np.exp(-.07 * ndimage.distance_transform_edt(lie, sampling=dx) / bed)), z), np.where(lie, level, np.nan).astype('f4')
+
+
 def up(z, n, m): return ndimage.map_coordinates(z, np.meshgrid(np.linspace(0, z.shape[0] - 1, n), np.linspace(0, z.shape[1] - 1, m), indexing='ij'), order=3, mode='nearest')
 def edge(n, m): e = np.ones((n, m), bool); e[1:-1, 1:-1] = False; return e
 
@@ -188,7 +200,7 @@ def make(s, box, seed=7, dx=1., tell=print, knobs=None, made=(), far=True, on=No
     if not far: return f, None
     cx, cz = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2; R = new(); w = grow(s, (cx - 2048, cz - 2048, cx + 2048, cz + 2048), 64., finest=4., seed=seed, rivers=R, tell=lambda t: None, knobs=kn | dict(mesh=((24, 120, 1.), (12, 60, .8)), table=((4, 12, .2),))); k = 16; h = w['z'][k:-k, k:-k]
     t = np.linspace(-2048, 2048, 1025); i, j = (cz + t - f['Z'][0]) / dx, (cx + t - f['X'][0]) / dx; near = ndimage.map_coordinates(ndimage.gaussian_filter(f['z'], 1.2 / dx), np.meshgrid(i, j, indexing='ij'), order=1, mode='nearest')
-    d = np.maximum(np.maximum(box[0] - cx - t, t - box[2] + cx), 0)[None] + np.maximum(np.maximum(box[1] - cz - t, t - box[3] + cz), 0)[:, None]; u = np.clip(1 - d / 150., 0, 1); return f, h * (1 - u) + near * u
+    d = np.maximum(np.maximum(box[0] - cx - t, t - box[2] + cx), 0)[None] + np.maximum(np.maximum(box[1] - cz - t, t - box[3] + cz), 0)[:, None]; u = np.clip(1 - d / 150., 0, 1); h, wet = sunk(s, h, t + cx, t + cz, seed); return f, dict(z=h * (1 - u) + near * u, water=wet)
 
 
 def main(a):
