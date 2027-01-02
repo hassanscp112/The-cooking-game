@@ -24,7 +24,7 @@ void fragment() {
 	vec3 c = mix(e * 1.3, l * vec3(0.62, 0.66, 0.66), smoothstep(0.34, 0.48, k));
 	c = mix(c, m.rgb, smoothstep(0.76, 0.86, k + m.a * 0.25));
 	ALBEDO = c;
-	EMISSION = c * from_sky(vec3(0.0, 1.0, 0.0), 0.6);
+	EMISSION = c * from_sky(vec3(0.0, 1.0, 0.0), 0.75) * 1.5;      // a stand: shade in a wood is full of light from everywhere
 	FOG = hazy(at, CAMERA_POSITION_WORLD);
 	ROUGHNESS = 1.0;
 }

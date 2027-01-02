@@ -104,7 +104,7 @@ class Skeleton:
     def thickness(self, at, wanted, tip=.006, least=None):
         """a bough is as thick as all it carries: r^n = the sum of theirs. n is found so that node `at` gets its `wanted` radius"""
         order = range(len(self.p) - 1, -1, -1)                 # the young ones always stand behind the old ones
-        lo, hi = 1.5, 4.
+        lo, hi = 1.25, 4.
         for _ in range(26):
             n = (lo + hi) / 2
             s = np.zeros(len(self.p))

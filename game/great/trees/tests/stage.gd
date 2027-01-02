@@ -1,12 +1,13 @@
 extends Node
 ## One tree of the great world on a round of forest floor, in the game's own small picture.
 ##   godot res://great/trees/tests/stage.tscn -- OUT_DIR "hour day; tree new; cam X Y Z TX TY TZ FOV; shot NAME; ..."
-## hour: day (a clear morning in September, 10:30), evening (17:20), dull. tree: new, old (today's beech of the test map), both (the old one 24 m to the east).
+## hour: day (a clear morning in September, 10:30), evening (17:20), dull. tree: new, new1, new2 (the three beeches), old (today's beech of the test map), both (the old one 24 m to the east).
+## wood MANY APART REACH: a wood round the first tree, out of all three beeches in turn
 ## film SECONDS NAME (still camera, wind), wind STRENGTH, autumn MUCH, full MUCH, plain (big and smooth, to look for faults), cost
 const DIR := "res://assets/great/trees/"
 const HOURS := {
-	day = {sun = Vector3(0.42, 0.80, 0.50), light = Color(1.0, 0.91, 0.74), power = 2.7, up = Vector3(0.74, 0.86, 0.84), down = Vector3(0.36, 0.30, 0.20), deep = Vector3(0.20, 0.235, 0.115), air = Vector3(0.62, 0.68, 0.60), glow = Vector3(0.16, 0.13, 0.06), top = Vector3(0.40, 0.52, 0.56), far = 230.0},
-	evening = {sun = Vector3(-0.90, 0.215, 0.30), light = Color(1.0, 0.69, 0.42), power = 3.5, up = Vector3(0.42, 0.45, 0.52), down = Vector3(0.30, 0.20, 0.13), deep = Vector3(0.15, 0.14, 0.085), air = Vector3(0.42, 0.33, 0.27), glow = Vector3(0.60, 0.30, 0.08), top = Vector3(0.25, 0.30, 0.38), far = 190.0},
+	day = {sun = Vector3(0.42, 0.80, 0.50), light = Color(1.0, 0.91, 0.74), power = 2.7, up = Vector3(0.74, 0.86, 0.84), down = Vector3(0.36, 0.30, 0.20), deep = Vector3(0.36, 0.40, 0.21), air = Vector3(0.62, 0.68, 0.60), glow = Vector3(0.16, 0.13, 0.06), top = Vector3(0.40, 0.52, 0.56), far = 230.0},
+	evening = {sun = Vector3(-0.90, 0.215, 0.30), light = Color(1.0, 0.69, 0.42), power = 3.5, up = Vector3(0.42, 0.45, 0.52), down = Vector3(0.30, 0.20, 0.13), deep = Vector3(0.25, 0.23, 0.14), air = Vector3(0.42, 0.33, 0.27), glow = Vector3(0.60, 0.30, 0.08), top = Vector3(0.25, 0.30, 0.38), far = 190.0},
 	dull = {sun = Vector3(0.3, 0.9, 0.3), light = Color(1, 1, 1), power = 0.0, up = Vector3(0.85, 0.94, 0.94), down = Vector3(0.28, 0.24, 0.18), deep = Vector3(0.20, 0.22, 0.12), air = Vector3(0.38, 0.41, 0.40), glow = Vector3.ZERO, top = Vector3(0.34, 0.37, 0.38), far = 120.0}}
 var view := PixelView.new()
 var world := Node3D.new()
@@ -59,9 +60,11 @@ func _ready() -> void:
 	env.environment.sky.sky_material = sky
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	world.add_child(env)
-	_tree("new", DIR + "beech.glb", ["wood_fine"], ["leaves_fine"],
-		_mat("res://great/trees/wood.gdshader", {skin = DIR + "beech_bark.png", skin_way = DIR + "beech_bark_way.png", moss = DIR + "moss.png"}),
-		_mat("res://great/trees/leaves.gdshader", {leaves = DIR + "beech_leaves.png"}))
+	var bark := _mat("res://great/trees/wood.gdshader", {skin = DIR + "beech_bark.png", skin_way = DIR + "beech_bark_way.png", moss = DIR + "moss.png"})
+	var green := _mat("res://great/trees/leaves.gdshader", {leaves = DIR + "beech_leaves.png"})
+	for i in 3:
+		_tree(["new", "new1", "new2"][i], DIR + "beech_%d.glb" % i, ["wood_fine"], ["leaves_fine"], bark, green)
+		trees[["new", "new1", "new2"][i]].visible = i == 0
 	if ResourceLoader.exists("res://assets/lands/meadow/kinds.glb"):
 		_tree("old", "res://assets/lands/meadow/kinds.glb", ["beech_0"], ["beech_l0"], _mat("res://great/trees/tests/old_bark.gdshader", {tiles = "res://great/trees/tests/old_bark.png"}),
 			_mat("res://great/trees/leaves.gdshader", {leaves = "res://assets/lands/meadow/plants.png", tint = Color(0.88, 0.93, 0.98), dots = 512.0}))
@@ -141,14 +144,17 @@ func _act(w: PackedStringArray) -> void:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 5
 			var at: Array[Vector2] = [Vector2.ZERO]
-			for i in 4000:
-				var q := Vector2(rng.randf_range(-95, 95), rng.randf_range(-95, 95))
-				var ok := q.length() > 10.0 and absf(q.x * 0.87 - q.y * 0.49) * 1.0 > (4.0 if q.y > 0.0 and q.x > 0.0 else 0.0)
+			var apart := float(w[2]) if w.size() > 2 else 9.0
+			var wide := float(w[3]) if w.size() > 3 else 95.0
+			for i in 6000:
+				var q := Vector2(rng.randf_range(-wide, wide), rng.randf_range(-wide, wide))
+				var ok := absf(q.x * 0.87 - q.y * 0.49) > (3.0 if q.y > 0.0 and q.x > 0.0 else 0.0)
 				for o in at:
-					ok = ok and o.distance_to(q) > 9.0
+					ok = ok and o.distance_to(q) > apart
 				if ok and at.size() < int(w[1]):
 					at.append(q)
-					var t: Node3D = trees.new.duplicate()
+					var t: Node3D = trees[["new", "new1", "new2"][at.size() % 3]].duplicate()
+					t.visible = true
 					t.basis = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.72, 1.06))
 					t.position = Vector3(q.x, -0.1, q.y)
 					world.add_child(t)

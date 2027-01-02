@@ -45,7 +45,7 @@ def beech(out, marks, wide, seed):
     wrinkle = n(.16, 4, 9.)                                    # fine lines that go round the trunk
     wrinkle2 = n(.34, 5, 14.)
     grain = n(.018, 6)
-    north = .5 + .5 * np.cos((U * 2 * np.pi) + np.pi / 2)      # u 0 looks to +x, a quarter on to +z (south), three quarters to -z
+    north = np.full((H, W), .5, np.float32)                    # where north is only the game knows: it lays algae and moss on (wood.gdshader)
     height = .17 * wrinkle + .17 * wrinkle2 + .25 * mid + .20 * small + .08 * grain
     dark = np.zeros((H, W), np.float32)
     pale = np.zeros((H, W), np.float32)
@@ -86,21 +86,18 @@ def beech(out, marks, wide, seed):
         t = (y1 - Y) / far
         wet = np.maximum(wet, np.exp(-(x / (w * (.5 + .9 * np.clip(t, 0, 1)))) ** 2) * step(0, .35, t) * step(1.15, .6, t) * g.uniform(.4, 1) * (.8 + .3 * small))
     stripe = n(.5, 18, .06)
-    col = np.array([.430, .440, .418])[None, None] * (1 + .15 * stripe + .13 * big + .09 * mid + .07 * small + .06 * wrinkle + .05 * grain)[..., None]
+    col = np.array([.338, .364, .384])[None, None] * (1 + .15 * stripe + .13 * big + .09 * mid + .07 * small + .06 * wrinkle + .05 * grain)[..., None]
     mix = lambda a, b, t: a + (np.asarray(b) - a) * np.clip(t, 0, 1)[..., None]
-    col = mix(col, [.50, .44, .36], .30 * step(0, 1, n(.7, 15, 1.5)))
-    col = mix(col, np.array([.655, .665, .600]) * (1 + .10 * small)[..., None], .62 * lich)
-    col = mix(col, np.array([.70, .69, .60]), .70 * li2)
-    col = mix(col, np.array([.300, .345, .165]) * (1 + .12 * mid + .1 * small)[..., None], .62 * alg)
+    col = mix(col, [.45, .42, .38], .22 * step(0, 1, n(.7, 15, 1.5)))
+    col = mix(col, np.array([.560, .590, .585]) * (1 + .10 * small)[..., None], .62 * lich)
+    col = mix(col, np.array([.62, .64, .60]), .60 * li2)
+    col = mix(col, np.array([.300, .345, .165]) * (1 + .12 * mid + .1 * small)[..., None], .26 * alg)
     col = mix(col, [.205, .195, .170], .50 * wet)
     col = mix(col, [.125, .115, .100], 1.0 * np.clip(1.25 * dark + .8 * crack, 0, 1))
     col *= (1 - .10 * np.clip(-wrinkle - .5, 0, 1) - .08 * np.clip(-wrinkle2 - .6, 0, 1))[..., None]
     col = mix(col, [.215, .175, .125], .55 * step(.55, -.1, Y + .18 * big + .12 * mid))                 # earth the rain throws up
-    # moss: a coat round the foot, highest on the north side, with a torn upper rim
-    top = -.42 + 1.50 * north ** 1.2 + .42 * big + .24 * mid + .10 * small
-    moss = step(-.16, .20, top - Y) * (1 - .75 * step(.1, .8, .7 * mid + .8 * n(.16, 19) - .5 * north * step(.0, .5, Y)) * step(.9, .0, Y))
-    moss = np.maximum(moss, step(.55, .95, mid + .5 * small + .5 * north + .25 * big) * step(3.4, .9, Y) * step(.25, .7, north) * .9)
-    # ready: fourth channel is how much moss grows there, the game paints it with a moss of its own
+    moss = .5 + .175 * big + .10 * mid + .042 * small          # only how ragged; the game adds height and north
+    # ready: the fourth channel makes the rims of moss and algae ragged
     Image.fromarray((np.clip(np.dstack([col, moss]), 0, 1) * 255 + .5).astype('u1')).save(out + '/beech_bark.png')
     height = gaussian_filter(height, .7, mode=('nearest', 'wrap')) * .0062
     dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / (2 * px)
