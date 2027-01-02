@@ -87,11 +87,11 @@ const FULL := 0.085              # so high above the plate nothing more is laid 
 static func place_on(v: Item, o: Item, b: Basis, p: Vector3) -> Transform3D:
 	var inv := v.global_transform.affine_inverse()
 	b = _calm(o, b)
-	var own := Heap._box(o, Transform3D(b, Vector3.ZERO))
+	var own := _room(o, Transform3D(b, Vector3.ZERO))
 	var there: Array[AABB] = []
 	for q in (v.cargo if v.cargo else v.kitchen.riders(v)):
 		if q != o and not q.afloat:
-			there.append(Heap._box(q, inv * q.global_transform).grow(-0.003))
+			there.append(_room(q, inv * q.global_transform).grow(-0.003))
 	var inner := _inner(v)
 	var c := own.get_center()
 	var reach := maxf(own.size.x, own.size.z) * 0.5
@@ -115,6 +115,11 @@ static func place_on(v: Item, o: Item, b: Basis, p: Vector3) -> Transform3D:
 	return Transform3D(b, win + Vector3.UP * 0.0006)
 
 
+## how much of the plate it takes, seen from there. A handful of shaved meat is drawn strip by strip and has no shape that says so
+static func _room(o: Item, t: Transform3D) -> AABB:
+	return t * AABB(Vector3(-0.062, 0, -0.062), Vector3(0.124, 0.034, 0.124)) if o is Shavings else Heap._box(o, t)
+
+
 ## Turned the little bit further until it lies still there, as it would after rolling over by itself: a leg on its flat side. Or it would roll off the plate
 static func _calm(o: Item, b: Basis) -> Basis:
 	if not o is Food or o.wide() < 0.03:
@@ -122,9 +127,8 @@ static func _calm(o: Item, b: Basis) -> Basis:
 	var pts := (o as Food)._pts
 	var heavy := o.center_of_mass
 	if o.center_of_mass_mode != RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM:
-		heavy = Vector3.ZERO
-		for p in pts:
-			heavy += p / pts.size()
+		var body := PhysicsServer3D.body_get_direct_state(o.get_rid())
+		heavy = body.center_of_mass_local if body else Vector3.ZERO
 	var high := func(d: Vector3) -> float:
 		var out := -INF
 		for p in pts:
@@ -133,6 +137,11 @@ static func _calm(o: Item, b: Basis) -> Basis:
 	var down := b.inverse() * Vector3.DOWN
 	var at_ := down
 	var least: float = high.call(at_)
+	for side: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var h: float = high.call(side)
+		if h < least * 0.55:                                     # a long neck held upright: nobody stands it on its end on a plate
+			least = h
+			at_ = side
 	for step: float in [0.30, 0.12, 0.05, 0.02]:
 		for again in 6:
 			var x := at_.cross(Vector3.UP if absf(at_.y) < 0.9 else Vector3.RIGHT).normalized()

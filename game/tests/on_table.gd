@@ -17,7 +17,7 @@ static func before() -> void:
 		walnuts = Vector3(0.750, 0.010, 0), basket = Vector3(-0.92, 0.16, 0), breads = Vector3(-1.115, -0.46, 97),
 		bowl_1 = Vector3(0.84, 0.54, 30), bowl_2 = Vector3(1.05, 0.58, 80), bowl_3 = Vector3(1.26, 0.54, 10), bowl_4 = Vector3(0.03, -0.60, 0),
 		salt = Vector3(0.17, -0.505, 0), spoon = Vector3(-0.105, -0.565, 8), sumac = Vector3(0.178, -0.655, 25), butter = Vector3(0.305, -0.625, 126),
-		eggs = Vector3(0.630, -0.070, 29), falafel = Vector3(0.292, -0.525, 132), plates = Vector3(1.50, -0.50, 0)}
+		eggs = Vector3(0.630, -0.070, 29), falafel = Vector3(0.292, -0.525, 132), plates = Vector3(1.150, 0.170, 0)}
 	Breads.PILE = Places.on_counter("breads")
 	Embers.BEDS = [Places.on_counter("pot").origin]
 	ToolRest.stand = Places.on_counter("rest")
@@ -32,7 +32,7 @@ static func wide() -> void:
 		board = Vector3(-0.40, -0.49, 90), pot = Vector3(0.0, -0.22, 0), lid = Vector3(-0.38, 0.17, 0), jug = Vector3(-1.078, 0.05, 125), jug_2 = Vector3(-1.250, -0.005, 123),
 		salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90), eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
 		basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97), ladle = Vector3(0.08, 0.57, 0),
-		bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140)}, true)
+		bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140), plates = Vector3(-0.58, 0.50, 0)}, true)
 	Breads.PILE = Places.on_counter("breads")
 	Embers.BEDS = [Places.on_counter("pot").origin, Places.on_counter("pot_2").origin]
 
