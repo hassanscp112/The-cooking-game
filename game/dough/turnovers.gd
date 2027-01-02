@@ -62,7 +62,7 @@ func filling(d: Dough) -> Array:
 	for it in lies_on(d):
 		var b := all.bite(it)
 		var q := d.global_transform.affine_inverse() * it.global_position
-		out.append([b, _colour(it, b), Vector2(q.x, q.z)])
+		out.append([b, _colour(it, b), Vector2(q.x, q.z)] + _hues(it))
 	var p := _pizza(d)
 	if p:
 		for kind: String in p.strewn:
@@ -86,7 +86,20 @@ func filling(d: Dough) -> Array:
 	return out
 
 
-func _colour(it: Item, b: Dictionary) -> Color:
+## what is mixed already, or closed in dough, brings all its colours: [[[raw, cooked, share], ...]]. Else []
+static func _hues(it: Item) -> Array:
+	var o := it as Turnover
+	if o == null or o.made.colours.is_empty():
+		return []
+	var out := []
+	@warning_ignore("integer_division")
+	var n: int = o.made.colours.size() / 2
+	for i in n:
+		out.append([o.made.colours[i], o.made.colours[i + n], o.made.colours[i].a])
+	return [out]
+
+
+static func _colour(it: Item, b: Dictionary) -> Color:
 	var c := Color(0.55, 0.40, 0.25)
 	if it and it.get("tone") is Color:
 		c = it.get("tone")
@@ -142,45 +155,54 @@ func closes(d: Dough, all: Array, as_what: int) -> bool:
 	return TurnoverForm.closes(as_what, d.radius, d.grams() / Dough.DENSE * 1e-6, grams_of(all) * 1e-6)
 
 
-## all there is to know about it, see Turnover.made
-func make_up(d: Dough, all: Array, f: TurnoverForm) -> Dictionary:
+## Any things together, as filling() tells of them: {mix, colours (see Turnover.made), coarse, grams, done}
+static func mixed(all: Array) -> Dictionary:
 	var mix := {}
-	var own := {}
-	for what: Dictionary in [d.mix, d.loose]:
-		for k: String in what:
-			own[k] = float(own.get(k, 0.0)) + float(what[k])
-	mix = Dough.known(own)
-	var hues := {}
-	var kinds := {}
+	var hues := {}                                           # a colour -> [grams, what becomes of it in the heat]
 	var size := 0.0
 	var grams := 0.0
+	var done := 0.0
 	for e: Array in all:
 		var b: Dictionary = e[0]
-		for k: String in Dish._scaled(b.mix, b.grams) if b.mix else {b.kind: b.grams}:
-			mix[k] = float(mix.get(k, 0.0)) + float(Dish._scaled(b.mix, b.grams)[k] if b.mix else b.grams)
+		var own: Dictionary = Dish._scaled(b.mix, b.grams) if b.mix else {b.kind: b.grams}
+		var g := float(b.grams) + Brew.amount_of(b.soaked)   # with what it drank
+		for k: String in own:
+			mix[k] = float(mix.get(k, 0.0)) + float(own[k])
 		for had: Dictionary in [b.soaked, b.get("crust", {})]:
 			for k: String in had:
 				if not k.begins_with("~"):
 					mix[k] = float(mix.get(k, 0.0)) + float(had[k])
-		var key: String = (e[1] as Color).to_html(false)
-		hues[key] = float(hues.get(key, 0.0)) + float(b.grams)
-		kinds[key] = b.kind if b.done < 0.9 else ""
-		size += float(b.grams) * clampf(float(b.size) * 0.40, 0.003, 0.010) * (1.0 - 0.6 * float(b.fine))
-		grams += b.grams
+		var seen: Array = e[3] if e.size() > 3 else [[e[1], e[1] if b.done >= 0.9 else cooked_colour(b.kind, e[1]), 1.0]]
+		for h: Array in seen:
+			var key: String = (h[0] as Color).to_html(false)
+			if not hues.has(key):
+				hues[key] = [0.0, h[1]]
+			hues[key][0] += g * float(h[2])
+		size += g * (1.0 - 0.75 * float(b.fine)) * float(b.size)
+		grams += g
+		done += g * clampf(b.done, 0.0, 1.0)
 	for k: String in mix:
 		mix[k] = snappedf(mix[k], 0.01)
 	var keys := hues.keys()
-	keys.sort_custom(func(x: String, y: String) -> bool: return hues[x] > hues[y])
+	keys.sort_custom(func(x: String, y: String) -> bool: return hues[x][0] > hues[y][0])
 	var colours := PackedColorArray()
-	for k: String in keys.slice(0, 4):
-		var c := Color.html(k)
-		c.a = clampf(hues[k] / maxf(grams, 0.01), 0.02, 1.0)
-		colours.append(c)
-	for i in colours.size():                                 # and the same ones cooked
-		var c := colours[i] if kinds[keys[i]] == "" else cooked_colour(kinds[keys[i]], colours[i])
-		colours.append(Color(c, colours[i].a))
-	return {form = f.pack(), mix = mix, puff = snappedf(d.puff, 0.01), kneaded = snappedf(d.kneaded, 0.01), specks = own, colours = colours, coarse = size / maxf(grams, 0.01) if grams > 0.0 else 0.004,
-		grams = d.grams() + grams_of(all)}
+	for i in 2:                                              # raw ones, and the same ones cooked
+		for k: String in keys.slice(0, 4):
+			colours.append(Color(Color.html(k) if i == 0 else hues[k][1], clampf(hues[k][0] / maxf(grams, 0.01), 0.02, 1.0)))
+	return {mix = mix, colours = colours, coarse = clampf(size / maxf(grams, 0.01) * 0.42, 0.0015, 0.010), grams = grams, done = done / maxf(grams, 0.01)}
+
+
+## all there is to know about it, see Turnover.made
+func make_up(d: Dough, all: Array, f: TurnoverForm) -> Dictionary:
+	var own := {}
+	for what: Dictionary in [d.mix, d.loose]:
+		for k: String in what:
+			own[k] = float(own.get(k, 0.0)) + float(what[k])
+	var w := mixed(all)
+	var mix := Dough.known(own)
+	for k: String in w.mix:
+		mix[k] = snappedf(float(mix.get(k, 0.0)) + float(w.mix[k]), 0.01)
+	return {form = f.pack(), mix = mix, puff = snappedf(d.puff, 0.01), kneaded = snappedf(d.kneaded, 0.01), specks = own, colours = w.colours, coarse = maxf(w.coarse, 0.002), grams = d.grams() + grams_of(all)}
 
 
 ## Where the closed one lies, in the world. `way`: where the edge lies that was laid over, in the dough's own space

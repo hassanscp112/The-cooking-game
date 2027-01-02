@@ -21,6 +21,10 @@ static func plain() -> Dictionary:
 		colours = PackedColorArray([Color(0.9, 0.8, 0.6, 1.0), Color(0.8, 0.66, 0.42, 1.0)]), coarse = 0.005, grams = 25.0}
 
 
+func _plain() -> Dictionary:
+	return plain()
+
+
 ## for Foods.whole()
 static func standard() -> Lump:
 	return TurnoverForm.from(plain().form).lump()
@@ -33,7 +37,7 @@ static func good(w: Variant) -> bool:
 
 func _dress() -> void:
 	if made.is_empty():
-		_is(grown.get(id, plain()))
+		_is(grown.get(id, _plain()))
 	_paint = ShaderMaterial.new()
 	_paint.shader = LOOKS
 	_paint.set_meta("plain", true)
@@ -104,8 +108,12 @@ func show_dice(d: Dice, arrays: Array, jump: bool) -> void:
 	_paint.shader = LOOKS
 
 
+func _another() -> Turnover:
+	return Turnover.new()
+
+
 func sprout() -> Food:
-	var f := Turnover.new()
+	var f := _another()
 	f.made = made
 	f.build = build
 	f._grew = _grew

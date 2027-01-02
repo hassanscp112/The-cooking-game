@@ -1,5 +1,5 @@
 // How deep under its dough a place lies, for what is wrapped in dough: the same sums as dough/turnover_form.gd
-uniform int as_ = 0;                    // 0 folded over, 1 gathered up, 2 rolled, 3 flat
+uniform int as_ = 0;                    // 0 folded over, 1 gathered up, 2 rolled, 3 flat, 4 a handful of something without any dough
 uniform vec3 size = vec3(0.04, 0.02, 0.04);
 uniform float wall = 0.002;
 uniform float seam = 0.007;
@@ -14,6 +14,9 @@ float quarter(float x) {
 // metres from the skin. layer: 1 where a rolled sheet of dough comes through the filling
 float deep_in(vec3 p, out float layer) {
 	layer = 0.0;
+	if (as_ == 4) {
+		return 1.0;
+	}
 	if (as_ == 0) {
 		vec2 q = vec2(p.x / size.x, p.z / size.z + 0.45);
 		float e = 1.0 - length(q);

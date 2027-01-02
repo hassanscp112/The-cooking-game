@@ -153,7 +153,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _foods(v: Item) -> Array:
-	return kitchen.riders(v).filter(func(o: Item) -> bool: return o.card.get("food", false) and not o is Dough)
+	return kitchen.riders(v).filter(func(o: Item) -> bool: return o.card.get("food", false) and not o is Dough and o.get_meta("out_of", -1) != v.id)      # what was shaped from just this stuff doesn't get a coat of it
 
 
 ## a bowl of flour, of crumbs, of sesame: what lies in it gets its share, and more of it where it is wet

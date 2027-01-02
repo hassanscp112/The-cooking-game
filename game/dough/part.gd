@@ -26,6 +26,8 @@ var cards := {
 		grips = [{ball = Vector3(0, 0.012, 0), r = 0.018}], eaten = {how = "bite", sound = "grab", loud = 0.3}},
 	turnover = {own = "res://dough/turnover.gd", model = "", mass = 0.03, sound = "soft", food = true, goes_in = true, solid = [{box = Vector3(0, 0.01, 0), half = Vector3(0.03, 0.01, 0.02)}], grips = [{ball = Vector3(0, 0.01, 0), r = 0.02}],
 		eaten = {how = "bite", sound = "grab", loud = 0.4}},
+	clump = {own = "res://dough/clump.gd", model = "", mass = 0.03, sound = "soft", food = true, goes_in = true, solid = [{box = Vector3(0, 0.01, 0), half = Vector3(0.03, 0.01, 0.02)}], grips = [{ball = Vector3(0, 0.01, 0), r = 0.02}],
+		eaten = {how = "bite", sound = "grab", loud = 0.4}},
 	loaf = {own = "res://dough/loaf.gd", model = "", mass = 0.1, sound = "soft", food = true, goes_in = true, solid = [{box = Vector3(0, 0.03, 0), half = Vector3(0.06, 0.03, 0.045)}], grips = [{ball = Vector3(0, 0.03, 0), r = 0.04}],
 		eaten = {how = "bite", sound = "crust", loud = 0.6}},
 	flour_bin = {own = "res://dough/bin.gd", model = "", mass = 30.0, sound = "soft", fixed = true, grains = {flour = 3450.0}, refills = true,
@@ -44,6 +46,7 @@ const JUG_GRIPS := [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 
 
 var foods := {
 	turnover = {axis = 2, hard = 0.003, skins = 1, snap = 1.0, glide = 0.7, saw = false, opens = 0.06, falls = 0.5, out = Color(0.86, 0.78, 0.60), juice = 0.1, density = 1100.0, spray = 0.0, sound = "soft", paint = PAINT, grows = "res://dough/turnover.gd"},
+	clump = {axis = 2, hard = 0.003, skins = 1, snap = 1.0, glide = 0.7, saw = false, opens = 0.06, falls = 0.5, out = Color(0.62, 0.46, 0.32), juice = 0.1, density = 1050.0, spray = 0.0, sound = "soft", paint = PAINT, grows = "res://dough/clump.gd"},
 	loaf = {axis = 2, hard = 0.008, skins = 1, snap = 1.0, glide = 0.26, saw = true, opens = 0.06, falls = 0.6, out = Color(0.80, 0.66, 0.42), juice = 0.0, density = 300.0, spray = 0.0, sound = "soft", paint = PAINT, grows = "res://dough/loaf.gd"},
 	dumpling = {axis = 2, hard = 0.002, skins = 0, snap = 1.0, glide = 1.0, saw = false, opens = 0.06, falls = 0.6, out = Color(0.86, 0.80, 0.66), juice = 0.05, density = 1190.0, spray = 0.0, sound = "soft", paint = PAINT},
 }
@@ -51,8 +54,10 @@ var shapes := {
 	loaf = {spine = [Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04)], from = -0.08, to = 0.08},
 	dumpling = {spine = [Vector3(0, 0.012, 0.0055), Vector3(0, 0.012, 0.010), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.0116), Vector3(0, 0.012, 0.0119), Vector3(0, 0.012, 0.0124), Vector3(0, 0.012, 0.0105), Vector3(0, 0.012, 0.0055)], from = -0.019, to = 0.020},
 	turnover = {spine = [Vector3(0, 0.012, 0.0055), Vector3(0, 0.012, 0.010), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.0116), Vector3(0, 0.012, 0.0119), Vector3(0, 0.012, 0.0124), Vector3(0, 0.012, 0.0105), Vector3(0, 0.012, 0.0055)], from = -0.019, to = 0.020},
+	clump = {spine = [Vector3(0, 0.012, 0.0055), Vector3(0, 0.012, 0.010), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.0116), Vector3(0, 0.012, 0.0119), Vector3(0, 0.012, 0.0124), Vector3(0, 0.012, 0.0105), Vector3(0, 0.012, 0.0055)], from = -0.019, to = 0.020},
 }
 var drinks := {
 	turnover = {colour = Color(0.86, 0.80, 0.66), tint = 0.3, thick = 0.7, fat = 0.0, cloud = 0.5},
+	clump = {colour = Color(0.60, 0.44, 0.28), tint = 0.3, thick = 0.7, fat = 0.0, cloud = 0.5},
 	dumpling = {colour = Color(0.86, 0.80, 0.66), tint = 0.4, thick = 0.9, fat = 0.0, cloud = 0.6},      # its flour makes the soup a little creamy
 }

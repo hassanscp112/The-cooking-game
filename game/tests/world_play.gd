@@ -820,6 +820,12 @@ func _board() -> Vector3:
 ## cut in two, and one half looks at me
 func halved(o: Food, name_: String) -> void:
 	print("      cooked x1 done %.2f brown %.2f black %.2f mass %.0f g" % [on_.all.of(o).done, on_.all.of(o).brown, on_.all.of(o).black, o.mass * 1000.0])
+	var hand := main.kitchen.my_cook().hands[0]
+	if hand.held:
+		main.kitchen.release(hand)
+	main.kitchen.grab(hand, o, Transform3D())
+	await wait(0.35)
+	main.kitchen.release(hand)
 	on_._drop(o, _board() + Vector3.UP * 0.03)
 	await wait(0.5)
 	var across := Vector3.RIGHT
@@ -836,4 +842,263 @@ func halved(o: Food, name_: String) -> void:
 		q.freeze = true
 		q.global_transform = Transform3D(Basis(Vector3.RIGHT, 0.9) * Basis(Vector3.UP, PI * 0.5 * face), _board() + Vector3(-0.05 if one else 0.05, 0.02 + q.box()[0].y * 0.6, 0.0))
 		q.reset_physics_interpolation()
+	print("      halves x1 at %s and %s, board %s, seen %s %s" % [o.global_position, p.global_position, _board(), o.skin.visible, o.inside])
 	await close(o, name_)
+
+
+# ---------------------------------------------------------------- shaped by hand
+
+func clumps() -> Clumps:
+	return Clumps.at(main.kitchen)
+
+
+func mixing() -> Item:
+	return await on_board(clean_one("mixing_bowl"))
+
+
+func on_board(v: Item) -> Item:
+	var b_ := main.kitchen.of("board")[0] as Item
+	for it in main.kitchen.items.duplicate():
+		if it.card.get("food", false) and it.global_position.distance_to(b_.global_position) < 0.30 and it.holders.is_empty():
+			main.kitchen.vanish(it, false)
+	v.global_transform = Transform3D(Basis(), _board() + Vector3.UP * 0.004)
+	v.reset_physics_interpolation()
+	var b := (main.kitchen.get_node("Mortars") as Mortars).bed(v)
+	if b:
+		b.wipe()
+	await wait(0.4)
+	return v
+
+
+func in_bowl(v: Item, what: Dictionary) -> void:
+	var b := (main.kitchen.get_node("Mortars") as Mortars).bed(v)
+	for k: String in what:
+		if b and not k in ["egg_white", "egg_yolk", "water", "oil", "cream"] and Crush.has(k):
+			b._pulp(k, what[k], Vector3(0.01, 0.03, 0.0))
+			b.mill = 0.6
+		elif Brew.KINDS.has(k):
+			soups().fill(v, {k: what[k]}, 18.0)
+			main.kitchen.get_node("Mortars")
+		else:
+			for o in bit(k, what[k]):
+				on_._drop(o, v.global_position + Vector3(0, 0.12, 0))
+				await wait(0.05)
+	await wait(0.8)
+
+
+func told(v: Item) -> void:
+	clumps()._known.clear()
+	var w := clumps().inside(v)
+	if w.is_empty():
+		print("      lies_in x1 ", clumps()._loose(v).map(func(o: Item) -> String: return o.kind), " ", clumps()._inside(v).get("grams"), " ", [(main.kitchen.get_node("Mortars") as Mortars).bed(v).fine, (main.kitchen.get_node("Mortars") as Mortars).bed(v).over, (main.kitchen.get_node("Mortars") as Mortars).bed(v).grains.size()] if (main.kitchen.get_node("Mortars") as Mortars).bed(v) else "", Grains.at(main.kitchen).ml(v), soups().brews.has(v.id), " riders ", main.kitchen.riders(v).size(), " vessel ", v.is_vessel(), " speaks ", main.kitchen.ask("speaks_for", v), " round ", v.round_part(), " ", clumps()._inside(v).keys())
+	print("      inside x1 ", "nothing" if w.is_empty() else "%.0f g stick %.2f free %.2f holds %.2f coarse %.4f done %.2f heat %.0f mix %s" % [w.grams, w.stick, w.free, w.holds, w.coarse, w.done, w.heat, str(w.mix)])
+
+
+## my hands over it for so long, `push`: to the side, towards me
+func shape(v: Item, secs := 1.2, push := Vector2.ZERO, name_ := "") -> Item:
+	var k := main.kitchen
+	var f := k.flat
+	await let()
+	k.my_cook().place = Vector2(v.global_position.x + 0.05, -1.05)
+	await _look(func() -> Vector3: return v.global_position + Vector3.UP * 0.03, 0.5)
+	var job := f.job
+	f.grip = true
+	var t := 0.0
+	var shot := 0
+	while t < secs:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		if push and t > 0.7 and t < 1.1:
+			_push(Vector2(push.x, -push.y) * dt)
+		if name_ and _shots and t > [0.38, 0.75, secs - 0.05, 99.0][shot]:
+			shot += 1
+			await super._do("shot %s_h%d" % [name_, shot])
+	f.grip = false
+	await wait(0.7)
+	var held := k.my_cook().hands[0].held
+	print("   SHAPE %s: %s" % [job, "nothing" if held == null else "%s %.1f g %s" % [held.kind, held.mass * 1000.0, str((held as Clump).made.mix) if held is Clump else ""]])
+	return held
+
+
+## a hand takes `n` of them out, and they are put down here
+func shaped(v: Item, n: int, secs: float, push := Vector2.ZERO, name_ := "") -> Array[Item]:
+	var out: Array[Item] = []
+	for i in n:
+		var o := await shape(v, secs, push, name_ if i == 0 else "")
+		if not o is Clump:
+			break
+		main.kitchen.release(main.kitchen.my_cook().hands[0])
+		on_._drop(o, _board() + Vector3(0.20 + 0.07 * i, 0.04, 0.0))
+		out.append(o)
+		await wait(0.3)
+	return out
+
+
+## Iraq, Turkey, Sweden ... minced lamb with onion, bread and egg
+func d_meatball() -> void:
+	var v := await mixing()
+	await in_bowl(v, {lamb = 90.0, onion = 16.0, bread = 12.0, egg_white = 12.0, egg_yolk = 6.0})
+	told(v)
+	await close(v, "meatball_0")
+	var all := await shaped(v, 3, 1.1, Vector2.ZERO, "meatball")
+	told(v)
+	await fry_them(all, "meatball")
+
+
+func fry_them(all: Array[Item], name_: String, secs := 14.0) -> void:
+	if all.is_empty():
+		return
+	await close(all[0], name_ + "_raw")
+	await oil(30.0)
+	await heat(0.8)
+	await put_in(all)
+	await fry(secs)
+	await turn_over(all)
+	await fry(secs)
+	await say(pan(), name_ + "_pan")
+	main.kitchen.go_home(thing("mixing_bowl"))
+	await wait(0.4)
+	await halved(all[0] as Food, name_ + "_cut")
+
+
+func put_in(all: Array[Item]) -> void:
+	for i in all.size():
+		on_._drop(all[i], pan().global_position + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 0.055 + Vector3.UP * 0.07)
+		await wait(0.25)
+	await wait(0.5)
+
+
+## latkes, rösti, aloo tikki: potato, onion, egg and flour, flat
+func d_potato_cake() -> void:
+	var v := await mixing()
+	await in_bowl(v, {potato = 150.0, onion = 25.0, egg_white = 18.0, egg_yolk = 9.0})
+	_strew_flour(v, 20.0)
+	await wait(0.5)
+	told(v)
+	var all := await shaped(v, 2, 1.7, Vector2(0, 2.0), "potato_cake")
+	await fry_them(all, "potato_cake")
+
+
+## minced fish and green onion
+func d_fish_cake() -> void:
+	var v := await mixing()
+	await in_bowl(v, {shrimp = 60.0, carp = 90.0, scallion = 14.0, egg_white = 16.0})
+	told(v)
+	var all := await shaped(v, 2, 1.5, Vector2(0, 2.0), "fish_cake")
+	await fry_them(all, "fish_cake", 10.0)
+
+
+## a little roll of mash, in flour, egg and crumbs, in deep oil
+func d_croquette() -> void:
+	var v := await mixing()
+	await in_bowl(v, {potato = 120.0, cheese = 30.0})
+	var b := (main.kitchen.get_node("Mortars") as Mortars).bed(v)
+	b.cooked["potato"] = 1.0
+	b.mill = 0.8
+	told(v)
+	var all := await shaped(v, 2, 1.2, Vector2(2.0, 0), "croquette")
+	if all.is_empty():
+		return
+	await close(all[0], "croquette_raw")
+	hot_oil()
+	for o in all:
+		on_._drop(o, on_.pot().global_position + Vector3.UP * 0.25)
+		await wait(0.2)
+	await deep(40)
+	main.kitchen.go_home(thing("mixing_bowl"))
+	await wait(0.4)
+	await halved(all[0] as Food, "croquette_cut")
+
+
+func _strew_flour(v: Item, grams: float) -> void:
+	Grains.at(main.kitchen).give(v, Lot.handful({flour = grams}), Vector2.ZERO, 0.03)
+
+
+## a click with the wooden spoon over this
+func spoon(v: Item, at := Vector3.ZERO) -> String:
+	var k := main.kitchen
+	var f := k.flat
+	var s := thing("mixing_spoon")
+	if f.hand().held != s:
+		await let()
+		k.my_cook().place = Vector2(v.global_position.x + 0.08, -1.05) if absf(v.global_position.z) < 0.8 else Vector2(v.global_position.x, v.global_position.z - 0.7)
+		k.grab(f.hand(), s, s.easy_grip(f.hand().side, Vector3(0, 0.05, 0), Vector3.BACK))
+		await wait(0.3)
+	k.my_cook().place = Vector2(v.global_position.x + 0.08, -1.05) if absf(v.global_position.z) < 0.8 else Vector2(v.global_position.x, v.global_position.z - 0.7)
+	await _look(func() -> Vector3: return v.global_position + at + Vector3.UP * 0.03, 0.45)
+	var job := f.job
+	f.grip = true
+	await wait(0.08)
+	f.grip = false
+	await wait(1.4)
+	print("   HAND spoon over %s: %s, full %s, clumps %d" % [v.kind, job, (k.get_node("Mortars") as Mortars).loads.has(s), k.of("clump").size()])
+	return job
+
+
+## the filling goes onto the dough with a spoon, and into a soup, where it stays one ball
+func d_spooned() -> void:
+	var v := await mixing()
+	await in_bowl(v, {lamb = 120.0, scallion = 20.0, egg_white = 10.0})
+	var d := await disc(0.060, 30.0, 0.36)
+	await spoon(v)
+	await spoon(d)
+	await close(d, "spooned_0")
+	var p := on_.pot()
+	soups().brews[p.id] = Brew.new({"water": 1400.0, "~salt": 10.0}, 99.0)
+	await spoon(v)
+	await spoon(p)
+	var o := await shut(d, Vector2.ZERO, "spooned")
+	if o:
+		await close(o, "spooned_1")
+		on_._drop(o, p.global_position + Vector3.UP * 0.25)
+	await boil(60)
+	await say(p, "spooned_2")
+
+
+## falafel by hand, and a date and walnut ball: nothing to fry there
+func d_by_hand() -> void:
+	var v := await mixing()
+	await in_bowl(v, {chickpea_raw = 110.0, onion = 20.0, parsley = 8.0, garlic = 5.0})
+	told(v)
+	var all := await shaped(v, 2, 0.9)
+	if all:
+		print("      hues x1 ", Array(all[0].made.colours).map(func(c: Color) -> String: return "%s/%.2f" % [c.to_html(false), c.a]))
+		var m_ := (all[0] as Food)._paint
+		print("      paint x1 ", ["fill_0", "fill_1", "fill_2", "fill_3", "coarse", "seed", "cooked", "wet", "breaded", "over", "as_"].map(func(n_: String) -> String: return "%s %s" % [n_, m_.get_shader_parameter(n_)]))
+		await close(all[0], "by_hand_falafel")
+	v = await mixing()
+	await in_bowl(v, {walnut = 70.0, sesame = 12.0})
+	soups().fill(v, {honey = 30.0}, 20.0)
+	await wait(0.5)
+	told(v)
+	all = await shaped(v, 2, 0.9)
+	if all:
+		await close(all[0], "by_hand_sweet")
+	v = await mixing()
+	await in_bowl(v, {cucumber = 90.0, tomato = 90.0, onion = 20.0})
+	told(v)
+	await shaped(v, 1, 0.9)
+
+
+## rice balls (onigiri, arancini, suppli): cooked rice, out of any bowl
+func d_rice_ball() -> void:
+	var b := await on_board(clean_one("bowl"))
+	await rice(b, 90.0)
+	told(b)
+	var all := await shaped(b, 2, 1.0, Vector2.ZERO, "rice_ball")
+	if all:
+		await close(all[0], "rice_ball_1")
+	told(b)
+	main.kitchen.go_home(b)
+	var v := await mixing()
+	Grains.at(main.kitchen).give(v, Lot.handful({rice = 60.0}, {done = 1.0, drunk = 90.0, heat = 30.0}), Vector2.ZERO, 0.05)
+	await wait(0.6)
+	told(v)
+	await close(v, "rice_mix_0")
+	await in_bowl(v, {cheese = 20.0, egg_white = 15.0})
+	told(v)
+	await close(v, "rice_mix")
+	all = await shaped(v, 1, 1.2)
+	if all:
+		await close(all[0], "rice_ball_2")

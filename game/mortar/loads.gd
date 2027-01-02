@@ -209,13 +209,38 @@ func _empty(id: int) -> void:
 func let_go(it: Item, v: Item, at: Vector3) -> void:
 	if not has(it):
 		return
-	if v and not part.beds.has(v.id):
+	var w := sticky(it, v)
+	if w:                                                    # it holds together: it stays one lump, on dough, in a pan, in a soup
+		Clumps.at(kitchen).drop(w, at + Vector3.UP * 0.035)
+		_empty(it.id)
+		if _friends():
+			_hear_gone.rpc(it.id)
+		return
+	if v and v.is_vessel() and not part.beds.has(v.id):
 		into_soup(v, of(it).what, of(it).pieces)
 	_fall(it.id, v, at)
 	if v and part.beds.has(v.id):
 		part.worked(v)
 	if _friends():
 		_hear_fall.rpc(it.id, v.id if v else -1, at)
+
+
+## what is on the spoon as one lump for Clumps, if it stays one over there, or {}. In a liquid only what really sticks does
+func sticky(it: Item, v: Item) -> Dictionary:
+	var l := of(it)
+	var c := Clumps.at(kitchen)
+	if l == null or c == null or l.kind != "mixing_spoon" or v and part.beds.has(v.id) or l.what.is_empty():
+		return {}
+	var w := c.of_load(l)
+	if w.is_empty() or w.holds < Clumps.HOLDS:
+		return {}
+	return w if v == null or not v.is_vessel() or w.holds > 0.7 and w.stick > 0.6 else {}
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_gone(id: int) -> void:
+	if loads.has(id):
+		_empty(id)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)

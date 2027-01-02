@@ -103,6 +103,14 @@ vec4 filling(vec3 p, vec3 up) {
 	return vec4(c * (0.80 + 0.34 * tone) * mix(0.68, 1.06, smoothstep(0.05, 0.40, one.x)), one.x);
 }
 
+// all of it mixed
+vec3 mixed_fill() {
+	vec3 c = fill_0.rgb * min(fill_0.a, 1.0);
+	c += fill_1.rgb * max(min(fill_1.a, 1.0) - min(fill_0.a, 1.0), 0.0);
+	c += fill_2.rgb * max(min(fill_2.a, 1.0) - min(fill_1.a, 1.0), 0.0);
+	return c + fill_3.rgb * max(1.0 - min(fill_2.a, 1.0), 0.0);
+}
+
 void fragment() {
 	bool cut = UV.x < -0.5;
 	vec3 n = normalize(way);
@@ -128,7 +136,34 @@ void fragment() {
 	vec3 c;
 	float layer;
 	float deep = deep_in(place, layer);
-	if (cut) {
+	if (as_ == 4) {                                                // no dough round it: the same mass outside and inside, with its pieces in it
+		vec4 f = filling(place, n);
+		float smooth_ = 1.0 - smoothstep(0.0022, 0.0050, coarse);
+		vec3 mass_ = mixed_fill() * (0.92 + 0.14 * grain) * (0.86 + 0.22 * crust_noise(place * 260.0 + seed));
+		float other = clamp(length(f.rgb - mass_) * 2.6, 0.0, 1.0);      // herbs in a pale mix stand out, more of the same doesn't
+		c = mix(mass_, f.rgb, mix(0.62, mix(0.25, 0.85, other), smooth_) * smoothstep(0.06, 0.30, f.a));
+		c *= 1.0 - (cut ? 0.10 : 0.30) * (1.0 - smooth_) * smoothstep(0.16, 0.02, f.a);      // small gaps between them
+		c *= (cut ? 1.16 : 1.0) * (0.95 + 0.12 * clamp(bump, -1.0, 1.0));
+		c = mix(c, c * vec3(0.62, 0.56, 0.52), over * 0.7);
+		shine = max(wet * 0.8, 0.30 * (1.0 - cooked * 0.5) * (1.0 - over));
+		if (!cut && seared) {
+			vec3 q = n * sides;
+			vec3 much = q * q;
+			float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
+			b *= 1.0 + 0.30 * (f.a - 0.35) * (1.0 - smooth_) + 0.12 * clamp(bump, -1.0, 1.0);
+			c = browned(c, b, grain);
+			shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.6);
+		}
+		if (!cut && breaded.a > 0.0) {
+			vec3 bump_;
+			float gleams_;
+			vec3 q = n * sides;
+			float b = seared ? dot(q * q, mix(brown_from, brown_to, step(vec3(0.0), q))) : 0.0;
+			vec4 crust_ = crust_look(place, b, bump_, gleams_);
+			c = mix(c, crust_.rgb, crust_.a);
+			shine = mix(shine, gleams_, crust_.a);
+		}
+	} else if (cut) {
 		vec3 crumb = mix(vec3(0.60, 0.49, 0.32), vec3(0.79, 0.70, 0.53), cooked) * (0.78 + 0.38 * fine.a);
 		crumb *= 1.0 - 0.35 * step(0.68, fine.a) * cooked * (0.35 + 0.65 * puff);
 		float skin_ = wall * (1.0 + 0.9 * puff * cooked) * (0.9 + 0.3 * p.a);

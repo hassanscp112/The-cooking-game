@@ -27,6 +27,7 @@ var _let := false
 var _idle := 9.0
 var _hand := Transform3D()
 var _here := 1.0
+var _lies := 0.0                 # how high the top of something without a rim is, over its own zero
 
 
 func _part() -> Mortars:
@@ -50,9 +51,16 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var it := hit.collider as Item
 	var v := it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
+	var full := _part().loads.has(held)
+	if v == null and full and _flat(it) and it.holders.is_empty() and _part().loads.sticky(held, it):      # a filling, onto dough or a board
+		_v = it
+		_lies = (hit.position as Vector3).y - it.global_position.y
+		if _state == OVER:
+			var q := it.global_transform.affine_inverse() * (hit.position as Vector3)
+			_want = _inside(Vector2(q.x, q.z))
+		return it
 	if v == null or v == held or v.holders or v.inside or v.global_basis.y.y < 0.9:
 		return null
-	var full := _part().loads.has(held)
 	if not _part().beds.has(v.id):                             # a pot, a soup bowl: only to drop it in
 		if not full or v.round_part() < 0.05:
 			return null
@@ -65,12 +73,21 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
+## what has no rim and a spoon can put something on
+static func _flat(it: Item) -> bool:
+	return it != null and it.global_basis.y.y > 0.9 and (it is Dough and (it as Dough).lies() or it.kind == "board")
+
+
 func _inside(q: Vector2) -> Vector2:
+	if not _v.is_vessel():
+		return q.limit_length(maxf(0.0, (_v as Dough).radius - 0.014) if _v is Dough else 0.16)
 	var m := _part().bed(_v)
 	return q.limit_length((m.reach if m else _v.round_part()) - 0.030)
 
 
 func _brim() -> float:
+	if not _v.is_vessel():
+		return _lies
 	return f.cook.kitchen.rim_of(_v) - _v.global_position.y
 
 

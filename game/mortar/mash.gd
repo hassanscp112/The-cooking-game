@@ -1105,6 +1105,17 @@ func pour_on(x: float, z: float, what: String, ml: float) -> void:
 	_wet_more(x, z, ml, 0.012)
 
 
+## Flour and other powders fall in: it lies there pale and dry, and is part of the soft mass
+func powder(x: float, z: float, kind: String, grams: float) -> void:
+	if grams <= 0.0:
+		return
+	changes += 1
+	var was := _sum(fine)
+	_more(fine, {kind: grams})
+	mill = lerpf(mill, 1.0, clampf(grams / maxf(was + grams, 0.001), 0.0, 1.0))
+	lay(x, z, grams * Crush.room(kind), Crush.KINDS[kind].colour, 0.030)
+
+
 ## what was dissolved in a liquid or lay on a piece of food: {salt = 0.3, sour = 1 ...}. Salt is salt again
 func season(what: Dictionary) -> void:
 	for k: String in what:

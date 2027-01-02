@@ -1,12 +1,12 @@
 class_name TurnoverForm
 extends RefCounted
 ## The body of something wrapped in dough, as a few numbers: a sheet folded over its filling (MOON), its edge gathered up over it (BAG), rolled up with
-## it (ROLL), or only a flat piece of dough with nothing in it (FLAT). It lies on y = 0. MOON: the fold runs along X, the closed edge looks to +Z.
+## it (ROLL), or only a flat piece of dough with nothing in it (FLAT). BALL has no dough round it: a handful of any mix, see Clump. It lies on y = 0. MOON: the fold runs along X, the closed edge looks to +Z.
 ## ROLL: along X. dough/turnover_form.gdshaderinc knows the same sums, so that a cut shows dough where the dough is and the filling inside.
 
-enum { MOON, BAG, ROLL, FLAT }
-const RINGS := [14, 15, 18, 12]
-const SPOKES := [44, 52, 20, 30]
+enum { MOON, BAG, ROLL, FLAT, BALL }
+const RINGS := [14, 15, 18, 12, 11]
+const SPOKES := [44, 52, 20, 30, 22]
 
 var as_ := MOON
 var wide := 0.04                 # half of it along X
@@ -44,6 +44,19 @@ static func out_of(as_what: int, r: float, dough: float, inside: float, spread :
 			f.wide = r
 			f.deep = r
 			f.high = f._solve(dough, func(k: float) -> void: f.high = k, 0.001, r * 2.0)
+	return f
+
+
+## A handful of something, `all` cubic metres of it. `flat`: 0 a ball .. 1 a patty. `long`: 0 .. 1 a little roll along X
+static func ball(all: float, flat: float, long: float) -> TurnoverForm:
+	var f := TurnoverForm.new()
+	f.as_ = BALL
+	f.wall = 0.0
+	f.seam = 0.001
+	var x := lerpf(1.0, 1.42, flat) * lerpf(1.0, 2.5, long)
+	var z := lerpf(1.0, 1.42, flat) * lerpf(1.0, 0.86, long)
+	var y := lerpf(1.90, 0.66, flat) * lerpf(1.0, 0.90, long)
+	f._solve(all, func(k: float) -> void: f.wide = k * x; f.deep = k * z; f.high = k * y, 0.002, 0.2)
 	return f
 
 
@@ -128,6 +141,11 @@ func at(t: float, a: float) -> Vector3:
 				end = sin(q * PI * 0.5)
 				out = (1.0 - q) * 0.22 * deep * signf(t - 0.5)
 			return Vector3(s * (wide - deep * 0.22) + out, maxf(0.0, (0.5 + 0.5 * sin(a) * end - 0.04) / 0.96) * high, cos(a) * end * deep)
+	if as_ == BALL:
+		var up := -cos(PI * t)
+		var q := pow(sin(PI * t), lerpf(0.55, 0.88, clampf(high / maxf(deep, 0.001) - 0.5, 0.0, 1.0)))      # the flatter, the steeper its edge
+		q *= 1.0 + 0.030 * sin(3.0 * a + 1.0 + t * 2.0) + 0.022 * sin(5.0 * a + t * 5.0)
+		return Vector3(cos(a) * q * wide, maxf(0.0, (0.5 + 0.5 * up - 0.03) / 0.97) * high, sin(a) * q * deep)
 	var k := sin(PI * t)
 	var thick := high * 0.5 * pow(maxf(1.0 - pow(k, 5.0), 0.0), 0.5)
 	return Vector3(cos(a) * k * wide, high * 0.5 + (thick if t > 0.5 else -thick), sin(a) * k * deep)
@@ -233,11 +251,11 @@ func pack() -> PackedFloat32Array:
 static func from(a: PackedFloat32Array) -> TurnoverForm:
 	var f := TurnoverForm.new()
 	if a.size() == 8 and Array(a).all(func(x: float) -> bool: return is_finite(x)):
-		f.as_ = clampi(int(a[0]), 0, 3)
+		f.as_ = clampi(int(a[0]), 0, 4)
 		f.wide = clampf(a[1], 0.004, 0.25)
 		f.deep = clampf(a[2], 0.003, 0.25)
 		f.high = clampf(a[3], 0.001, 0.25)
-		f.wall = clampf(a[4], 0.0005, 0.02)
+		f.wall = clampf(a[4], 0.0, 0.02)
 		f.seam = clampf(a[5], 0.001, 0.03)
 		f.folds = clampf(a[6], 1.0, 40.0)
 		f.turns = clampf(a[7], 0.0, 6.0)

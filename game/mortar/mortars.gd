@@ -150,9 +150,41 @@ func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void
 	for k: String in what:
 		if k[0] == "~":                                      # what was dissolved in it: salt stays salt
 			m.season({k.substr(1): float(what[k])})
+		elif k[0] == "%":                                    # what swam in it: flour nobody stirred in, lentils, flakes of egg
+			var kind := Brew.name_of(k)
+			if k == "%" + kind:
+				_falls_in(m, kind, float(what[k]), float(what.get(k + ".d", 0.0)) / maxf(float(what[k]), 0.01), p)
 		elif not k[0] in "@#":
 			m.pour_on(p.x, p.z, k, float(what[k]))
 	_worked[v.id] = [0.0, _since(v)]
+
+
+## Grains says: this heap of rice, flour or lentils fell in there. `h` as Lot.take gives it. Everybody works it out alike
+func grains_in(v: Item, h: Dictionary, place: Vector3) -> void:
+	var m := bed(v)
+	var p := v.global_transform.affine_inverse() * place
+	for k: String in h.parts:
+		if k[0] == "~":
+			m.season({k.substr(1): float(h.parts[k])})
+		else:
+			_falls_in(m, k, float(h.parts[k]), float(h.get("done", 0.0)), p)
+	for k: String in h.get("with", {}):
+		if Brew.KINDS.has(k):
+			m.pour_on(p.x, p.z, k, float(h.with[k]))
+	_worked[v.id] = [0.0, _since(v)]
+
+
+func _falls_in(m: Mash, food: String, grams: float, done: float, p: Vector3) -> void:
+	var kind: String = {chickpeas = "chickpea" if done > 0.5 else "chickpea_raw", beef = "meat", lump = "flour"}.get(food, food)
+	if grams < 0.01:
+		return
+	if Brew.KINDS.has(kind) and (kind in ["egg_white", "egg_yolk", "cream"] or not Crush.has(kind)):
+		m.pour_on(p.x, p.z, kind, grams)
+	elif Crush.has(kind):
+		if Crush.powder(kind):
+			m.powder(p.x, p.z, kind, grams)
+		else:
+			m.scatter(kind, grams, p, done, ceili(grams / float(Crush.line(kind).one)), int(grams * 7.0) + m.changes)
 
 
 # ---------------------------------------------------------------- bowls of whole spices
@@ -943,8 +975,10 @@ func _mixed(w: Dictionary, m: Mash) -> Dictionary:
 	var soft_ := m.soft()
 	var fine: float = lerpf(0.4, 1.0, w.mill) * Mash._sum(w.mix) / maxf(all, 0.01) * (1.0 - whole / maxf(whole + soft_ + all, 0.01))
 	var bind := 0.0                                          # raw soaked chickpeas hold by themselves, cooked ones hardly
-	for k: String in ["chickpea_raw", "flour", "bulgur", "bread", "meat", "egg"]:
-		bind += float(w.mix.get(k, 0.0))
+	for k: String in w.mix:
+		bind += float(w.mix[k]) if k in ["chickpea_raw", "flour", "bulgur", "bread", "meat", "egg"] else float(w.mix[k]) * Clumps.sticks(Crush.larder(k), float(m.cooked.get(k, 0.0)), 0.0, fine) if k != "chickpea" else 0.0
+	for k: String in w.wets:
+		bind += float(w.wets[k]) * (1.5 if k in ["egg_white", "egg_yolk"] else 0.0)
 	var wet: float = w.wet
 	return {mix = mix, grams = Mash._sum(mix), salt = float(mix.get("salt", 0.0)), done = done, tastes = {}, fine = fine, wet = wet, colour = w.colour,
 		holds = smoothstep(0.30, 0.55, fine) * smoothstep(0.10, 0.22, wet) * (1.0 - smoothstep(0.46, 0.62, wet)) * lerpf(0.25, 1.0, smoothstep(0.25, 0.7, bind / maxf(all, 0.01)))}

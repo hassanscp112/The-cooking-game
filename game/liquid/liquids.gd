@@ -385,6 +385,13 @@ func soak(vessel: Item, ml: float) -> Dictionary:
 	return what
 
 
+## This share of all that stands in there is gone, flour and crumbs that swim in it too: a hand took it out. Only the host is asked
+func scoop_out(vessel: Item, share: float) -> void:
+	if kitchen.host() and brews.has(vessel.id):
+		var b: Brew = brews[vessel.id]
+		_send(vessel.id, GONE, b.take(b.amount() * clampf(share, 0.0, 1.0)), b.heat)
+
+
 ## where in the world the last stream hit each vessel, by its number
 func fell_at() -> Dictionary:
 	return _fell_at

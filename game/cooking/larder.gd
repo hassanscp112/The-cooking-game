@@ -112,6 +112,7 @@ const ALL := {
 	flatbread = {tastes = {salt = 1.0, sweet = 0.6}, fat = 1.0, fills = 2.5, soaks = 120.0},
 	dough = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 45.0, lasts = 3.0, wet = 35.0, fills = 2.5, soaks = 20.0, stews = ""},
 	turnover = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 40.0, lasts = 2.6, wet = 40.0, fills = 2.4, soaks = 10.0, gives = 0.15, stews = ""},      # dough round something: what is in it counts, see Turnover.made
+	clump = {tastes = {savoury = 1.0}, secs = 55.0, lasts = 2.6, fat = 6.0, wet = 50.0, fills = 2.2, soaks = 12.0, gives = 0.25, stews = ""},      # a handful of some mix, shaped by hand: what is in it counts, see Clump
 	dumpling = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 30.0, lasts = 2.4, wet = 40.0, fills = 2.6, soaks = 25.0, gives = 0.3, stews = ""},      # what its dough was made of counts, see Dumpling.mix
 	noodles = {tastes = {sweet = 0.4}, raw = {bitter = 0.6}, secs = 35.0, lasts = 1.6, fills = 2.8, soaks = 80.0, stews = ""},
 	# ---- nuts, seeds
