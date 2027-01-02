@@ -277,8 +277,31 @@ func _card(v: RID, seconds: float) -> float:
 var result := ""
 
 
+var alone := 0                                               # since when another window is in front, in real milliseconds
+var rests := false
+
+
+## behind another window or put away it draws nothing and makes no sound: the engine itself would go on and keep the graphics card busy. Measuring goes on
+func _rest() -> bool:
+	var seen := get_window().has_focus() or measuring or by_itself != Vector2.ZERO or not OS.get_cmdline_user_args().is_empty()
+	if seen:
+		alone = 0
+	elif alone == 0:
+		alone = Time.get_ticks_msec()
+	var now := not seen and Time.get_ticks_msec() - alone > 400
+	if now != rests:
+		rests = now
+		pix.view.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests else SubViewport.UPDATE_ALWAYS
+		RenderingServer.render_loop_enabled = not rests
+		Engine.max_fps = 10 if rests else 0
+		AudioServer.set_bus_mute(0, rests)
+	return rests
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
+	if _rest():
+		return
 	if measuring:
 		text.text = "measuring ..."
 		cam.position = Vector3(at.x, feet_y + EYE[0], at.y)
