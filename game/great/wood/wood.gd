@@ -5,7 +5,7 @@ extends ForestFloor
 ## of whoever rides, always the same ones at the same place. What the floor looks like, and how a piece is put up, is all ForestFloor's.
 const LAND := "res://assets/great/wood/first.land"
 const MIDDLE := Vector2i(2494, 4950)                         # the engine's zero, in metres from the land's north-west corner
-const KINDS := {fern = 4, sapling = 7, sedge = 3, sorrel = 4, grass = 4, toad = 3, twig = 3, leaf = 4, pebble = 4, stone = 7, roots = [0, 1, 2, 3, 6, 7, 8, 9, 10, 18, 19, 20], log = [35, 36], ivy = [6, 7, 8], shelf = 2}      # as maker.h numbers them: how many of each, or how the floor's shapes are called that belong to a kind of tree
+const KINDS := {fern = 4, sapling = 7, sedge = 3, sorrel = 4, grass = 4, toad = 3, twig = 3, leaf = 4, pebble = 4, stone = 7, roots = [0, 1, 2, 3, 6, 7, 8, 9, 10, 18, 19, 20], log = [35, 36], ivy = [6, 7, 8], shelf = 2, meadow = 3, turf = 2, hair = 2, reed = 2, flower = 4}      # as maker.h numbers them: how many of each, or how the floor's shapes are called that belong to a kind of tree
 enum { INFO = 1, LAYERS, MORE, HIGH, MOSS, MOSS_AT, CROWDS, SUBS, ROWS, TREES, TREE_ROWS, O_HIGH, O_LAYERS, O_SPOT, O_RUN, O_INFO, STEMS, W_HIGH, W_ROOF }
 var maker: RefCounted
 var size := 0                                                # metres a side
@@ -235,6 +235,19 @@ func _read_near(box: Dictionary) -> void:
 			if not c[i + 1] and _names[c[i]].begins_with("log"):      # of a fallen trunk only the fur lies here, the wood is a tree's
 				continue
 			box.crowds.append([_names[c[i]] + ("_coat" if c[i + 1] else ""), where, rows.slice(c[i + 2] * 20, (c[i + 2] + c[i + 3]) * 20), c[i + 1]])
+	var whole := {}                                            # the plainest shape of the meadow is one for all of a kind in a square of 16 m: fewer calls
+	for c: Array in box.crowds:
+		var kind := (c[0] as String).get_slice("_", 0)
+		if kind in MERGED:
+			var rows: PackedFloat32Array = c[2]
+			var q := [kind, floori(rows[3] / 16.0), floori(rows[11] / 16.0)]
+			if whole.has(q):
+				whole[q][1].append_array(rows)
+				whole[q][0] = (whole[q][0] as AABB).merge(_box(c[1], 3))
+			else:
+				whole[q] = [_box(c[1], 3), rows.duplicate()]
+	for q: Array in whole:
+		box.crowds.append([q[0] + "_0", whole[q][0], whole[q][1], -1])
 	var index := (o[MOSS] as PackedByteArray).to_int32_array() if o[MOSS] else PackedInt32Array()
 	var from := (o[MOSS_AT] as PackedByteArray).to_int32_array()
 	box.moss = []
@@ -368,6 +381,15 @@ func high(p: Vector2) -> float:
 
 func over(p: Vector2) -> float:
 	return _between(p, 1)
+
+
+## how much of a meadow a place is, 0 to 1
+func turf(p: Vector2) -> float:
+	var at := Vector2i((p / 32.0).floor())
+	if not tiles.has(at) or not tiles[at].has("spot") or over(p) < 0.05:      # in water the same number is its rush
+		return 0.0
+	var q := (p - at * 32.0) * 2.0 + Vector2.ONE
+	return clampf((tiles[at].spot as Image).get_pixel(clampi(int(q.x), 0, 65), clampi(int(q.y), 0, 65)).a * 2.0 - 1.0, 0.0, 1.0)
 
 
 func _open_at(p: Vector2) -> float:

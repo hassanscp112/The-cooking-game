@@ -18,6 +18,9 @@ uniform sampler2D lay : filter_linear, repeat_disable;
 uniform sampler2D more_ : filter_linear, repeat_disable;
 uniform sampler2D high_ : filter_linear, repeat_disable;
 uniform vec4 tile;
+uniform vec3 gold : source_color = vec3(0.68, 0.585, 0.335);      // what COLOR.g turns tint into: straw
+uniform float yields = 1.0;                                  // how far down it goes under a foot and stays there for a while
+uniform float meadow = 0.0;                                  // 1: its patches are greener and drier, and waves of wind go over it
 uniform float ribbon = 0.0;                                  // stalks are bands that turn to the eye, UV.y is half their width. 1: never thinner than a dot, but paler instead. 2: for the shade
 varying vec3 at;
 varying vec3 side;
@@ -26,6 +29,7 @@ varying float gate;
 varying float far_;
 varying float low_;
 varying float thin_;
+varying float dry_;
 
 vec2 in_tile(vec2 xz) {
 	return ((xz - tile.xy) / 32.0 * (tile.w - 2.0) + 1.0) / tile.w;
@@ -45,7 +49,7 @@ void vertex() {
 		vec4 l = textureLod(lay, q, 0.0);
 		vec2 h = textureLod(high_, q, 0.0).rg;
 		low_ = textureLod(more_, q, 0.0).b;
-		away = own.w > (l.r + l.g) * 0.85 + 0.16 * l.a + 0.10 + 0.5 * (0.95 - low_) - 2.0 * smoothstep(0.03, 0.0, h.g) || low_ < 0.42;
+		away = own.w > (l.r + l.g) * 0.85 + 0.16 * l.a + 0.10 - 0.085 * smoothstep(0.5, 0.9, spot_at(foot.xz).a) + 0.5 * (0.95 - low_) - 2.0 * smoothstep(0.03, 0.0, h.g) || low_ < 0.42;
 		at.y += textureLod(high_, in_tile(at.xz), 0.0).r + tile.z;
 		foot.y += h.r + tile.z;
 		own.x *= 0.88 - 0.26 * l.g;
@@ -57,6 +61,25 @@ void vertex() {
 	float w = COLOR.b * sways;
 	float gust = 0.22 + 1.1 * gust_at(foot.xz);
 	at += w * gust * vec3(sin(t * 1.3 + foot.x * 1.1 + own.y * 6.0) + 0.5 * sin(t * 3.1 + at.z * 9.0), 0.25 * sin(t * 2.3 + at.x * 11.0), cos(t * 1.1 + foot.z * 1.3) + 0.5 * sin(t * 2.7 + at.x * 8.0)) * 0.016;
+	dry_ = COLOR.g;
+	if (meadow > 0.5) {
+		dry_ = COLOR.a < 0.5 && ribbon > 0.5 ? COLOR.g : clamp(COLOR.g + (gold_at(foot.xz) - 0.42) * 0.75 + (own.y - 0.5) * 0.22, 0.0, 1.0);
+		float wave = waves_at(foot.xz);
+		at.xz += wood_gust.xy * w * wave * max(at.y - foot.y, 0.0) * 0.55;
+		at.y -= w * wave * wave * max(at.y - foot.y, 0.0) * 0.16;
+		own.x *= 0.94 + 0.16 * wave;
+	}
+	if (gives > 0.5 && gives < 1.5 && crowd > 0.5) {               // grass lies where somebody went, and gets up again in some minutes
+		vec4 trod = trodden(foot.xz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+		float lies = trod.r * yields * (0.85 + 0.2 * own.y);
+		if (lies > 0.01) {
+			float high = max(at.y - foot.y, 0.0);
+			at.xz = mix(at.xz, foot.xz, 0.45 * lies) + trod.ba * min(high, 0.6) * lies * 1.05;
+			at.y -= high * min(lies, 1.0) * 0.88;
+			own.x *= 1.0 + 0.40 * lies;                            // its paler side
+			dry_ = mix(dry_, 1.0, 0.25 * lies);
+		}
+	}
 	if (gives > 0.5) {
 		vec4 feet[4] = vec4[](wood_foot_0, wood_foot_1, wood_foot_2, wood_foot_3);
 		for (int i = 0; i < 4; i++) {
@@ -99,10 +122,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = tint;
+	vec3 col = mix(tint, gold, dry_);
 	if (plain < 0.5) {
 		vec4 c = texture(paint, UV);
-		if (COLOR.a > 0.5) {
+		if (COLOR.a < 0.5 && COLOR.g > 0.45) {                       // a flower's head from afar: the middle colour of its picture
+			col = textureLod(paint, vec2((floor((COLOR.g - 0.5) * 16.0 + 0.5) + 0.5) / 4.0, 0.5), 6.0).rgb;
+		} else if (COLOR.a > 0.7) {
 			if (c.a < cut) {
 				discard;
 			}

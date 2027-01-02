@@ -291,8 +291,91 @@ def bark_fine():
     save("bark_fine", np.clip(c, 0, 1))
 
 
+def turf(seed):
+    """short grass seen from above: some ten thousand blades laid one over the other, the lowest dark, many of them straw. Base: a scan of a worn meadow"""
+    from PIL import ImageDraw
+    r = np.random.default_rng(seed)
+    base = scan("scans-lands/grass_ground", size=SIZE)
+    col = base * np.array([.62, .62, .55], np.float32)
+    high = np.zeros((SIZE, SIZE), np.float32)
+    thick = np.clip(.5 + .5 * grained((SIZE, SIZE), seed, 60), .05, 1)          # tufts stand in heaps
+    T = 2
+    for k in range(7):
+        up = k / 6
+        ink, hi = Image.new("RGB", (SIZE * T, SIZE * T)), Image.new("L", (SIZE * T, SIZE * T))
+        d, e = ImageDraw.Draw(ink), ImageDraw.Draw(hi)
+        many = 3900
+        P = r.uniform(0, SIZE, (many * 3, 2)); P = P[r.random(len(P)) < .32 + .75 * thick[P[:, 1].astype(int), P[:, 0].astype(int)] * (.4 + .6 * up)][:many]
+        for x, y in P:
+            a = r.uniform(0, 2 * np.pi); l = r.uniform(.04, .11) * SIZE / WIDE; bow = r.normal() * .7; n = 6
+            t_ = np.linspace(0, 1, n)
+            px = x + np.cumsum(np.cos(a + bow * t_)) * l / n; py = y + np.cumsum(np.sin(a + bow * t_)) * l / n
+            straw = r.random() < .30 - .12 * up
+            c = np.array((.58, .51, .31) if straw else (.315, .40, .145)) * r.uniform(.72, 1.22) * (.45 + .6 * up)
+            c = c * (1 - .0) + np.array([.06, .03, 0]) * r.random()
+            w = r.uniform(1.5, 3.2)
+            for ox in (-SIZE, 0, SIZE):
+                for oy in (-SIZE, 0, SIZE):
+                    if not (-90 < x + ox < SIZE + 90 and -90 < y + oy < SIZE + 90):
+                        continue
+                    for s in range(n - 1):
+                        q = [((px[s] + ox) * T, (py[s] + oy) * T), ((px[s + 1] + ox) * T, (py[s + 1] + oy) * T)]
+                        f = .72 + .4 * t_[s]
+                        b = max(1, int(round(w * T * (1 - .75 * t_[s] ** 2))))
+                        d.line(q, tuple(int(v) for v in np.clip(c * f * 255, 1, 255)), b)
+                        e.line(q, int(40 + 180 * (.35 + .5 * up + .15 * t_[s])), b)
+        ink = np.asarray(ink.resize((SIZE, SIZE), Image.BOX), np.float32) / 255
+        hi = np.asarray(hi.resize((SIZE, SIZE), Image.BOX), np.float32) / 255
+        m = np.clip(hi / max(hi.max(), .01) * 2.2, 0, 1)
+        shade = nd.gaussian_filter(np.roll(m, (2, 2), (0, 1)), 2.2, mode="wrap")
+        col = col * (1 - .30 * shade * (1 - m))[..., None]
+        full = np.clip(hi[..., None] * 4, 0, 1)
+        col = col * (1 - full) + np.clip(ink / np.maximum(full, .05), 0, 1) * full
+        high = np.maximum(high * (1 - .25 * m), hi)
+    return finish(col, high + .1 * thick, .8)
+
+
+def flowers():
+    """heads seen from above, 4 in a row: yarrow, knapweed, hawkbit, devil's-bit. All round or with five rays and more"""
+    S, T = 128, 4
+    from PIL import ImageDraw
+    im = Image.new("RGBA", (4 * S * T, S * T)); d = ImageDraw.Draw(im)
+    r = np.random.default_rng(40)
+    Z = S * T
+    col = lambda c, k=1.: tuple(int(v) for v in np.clip(np.array(c) * k * 255, 0, 255)) + (255,)
+    dot = lambda x, y, s, c: d.ellipse((x - s, y - s, x + s, y + s), fill=c)
+    def ray(x, y, a, l, w, c, tip=.9):
+        e, q = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)]); p = np.array([x, y])
+        d.polygon([tuple(p + e * l * u + q * w * v) for u, v in ((0, -.35), (.6, -1), (1, -tip), (1.04, 0), (1, tip), (.6, 1), (0, .35))], fill=c)
+    for k in range(64):                                      # yarrow: many small heads, each with five white rays
+        rad = Z * .43 * np.sqrt((k + .5) / 64); a = k * 2.39996 + r.normal() * .15; x, y = Z / 2 + rad * np.cos(a), Z / 2 + rad * np.sin(a); f = r.uniform(.82, 1.0); s = Z * .052
+        for j in range(5):
+            b = j * 1.2566 + k
+            dot(x + np.cos(b) * s * .62, y + np.sin(b) * s * .62, s * .52, col((.86, .84, .78), f * (1 if j % 2 else .93)))
+        dot(x, y, s * .42, col((.66, .60, .40), f))
+    for ring, (many, l) in enumerate(((34, .47), (30, .38), (26, .28), (18, .17))):      # knapweed
+        for j in range(many):
+            a = j / many * 6.2832 + r.normal() * .06; L = Z * l * r.uniform(.86, 1.05)
+            ray(Z * 1.5, Z / 2, a, L, Z * .016, col((.50, .20, .45), [.92, 1.12, .9, .72][ring] * r.uniform(.8, 1.2)), .5)
+    for ring, (many, l) in enumerate(((21, .47), (17, .36), (12, .23))):                 # hawkbit
+        for j in range(many):
+            a = (j + ring * .4) / many * 6.2832 + r.normal() * .04
+            ray(Z * 2.5, Z / 2, a, Z * l * r.uniform(.92, 1.03), Z * .034, col((.84, .64, .10), [1.0, .92, .80][ring] * r.uniform(.9, 1.08)), .9)
+    for k in range(70):                                      # devil's-bit: a cushion of small lilac bells
+        rad = Z * .43 * np.sqrt((k + .5) / 70); a = k * 2.39996; f = r.uniform(.75, 1.15)
+        x, y = Z * 3.5 + rad * np.cos(a), Z / 2 + rad * np.sin(a); dot(x, y, Z * .042, col((.40, .33, .62), f)); dot(x - Z * .008, y - Z * .008, Z * .018, col((.58, .50, .76), f))
+    a = np.asarray(im.resize((4 * S, S), Image.LANCZOS), np.float32) / 255
+    a = a.copy(); a[..., :3] /= np.maximum(a[..., 3:], .2); a = a.clip(0, 1)
+    bleed(a)
+    save("flower", a[..., :3], a[..., 3])
+
+
 def job(k):
-    if k == 8:
+    if k == 10:
+        made("ground_7", turf(21))                                                                                    # closed turf under an open sky
+    elif k == 11:
+        flowers()
+    elif k == 8:
         bark_fine()
     elif k == 9:
         made("ground_6", toned("scans/ground_earth-stony", (.285, .240, .185), .40, 1.0))                             # a road: packed dry earth with small stones pressed in
@@ -357,4 +440,4 @@ def bleed(im):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     with ProcessPoolExecutor(4) as p:
-        list(p.map(job, [int(k) for k in sys.argv[1:]] or [1, 2, 4, 3, 6, 7, 0, 5, 8, 9]))
+        list(p.map(job, [int(k) for k in sys.argv[1:]] or [1, 2, 4, 3, 6, 7, 0, 5, 8, 9, 10, 11]))

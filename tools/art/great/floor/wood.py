@@ -743,8 +743,14 @@ beside = np.clip(nd.gaussian_filter(full, .16 / C) * 2.2 - full, 0, 1)
 sky = at1(open1, GX, GZ).astype(np.float32)
 sky = np.clip(np.maximum(sky, .30 + .55 * np.exp(-(np.clip(shore + 3.2, 0, None) / 4.5) ** 2) * (bog < .02)) + .06 * noise(2.5, 50), 0, 1)
 patchy = noise(1.7, 20) * .6 + noise(.6, 21) * .4
+# a meadow: closed turf where the sky is open. TALL_GRASS: how high it stands. Deer keep it short where they graze, people round the camp and along the road; under the rim
+# of the wood and where it is damp it goes up to the knee
+piece_ = smooth(27., 31.5, np.maximum(np.abs(GX), np.abs(GZ)))      # the first 20 m and round them keep their own floor
+turf = smooth(.66, .86, sky + .10 * noise(2.2, 68) + .07 * noise(6, 69)) * smooth(.12, .45, shore) * (1 - .9 * trod) * (1 - np.clip(rut + .35 * carriage, 0, 1)) * (1 - smooth(.8, 1.3, slope)) * (bog < .3) * piece_
+TALL_GRASS = smooth(-.55, .75, noise(11, 70) + .5 * noise(3.5, 71) + 1.2 * (damp - .45) + .7 * smooth(1., .8, sky))
+TALL_GRASS = TALL_GRASS * (.15 + .85 * smooth(8, 16, camp_far)) * (1 - .85 * np.clip(nd.gaussian_filter(np.maximum(carriage, trod), .8 / C) * 1.6, 0, 1))
 litter = .74 + .34 * hollow + .5 * beside + .17 * patchy - .55 * smooth(.75, 1.3, slope) - .62 * trod - .20 * carriage - .34 * rut + .10 * crown + .20 * carriage * noise(.8, 17) - .36 * smooth(.62, .95, sky + .12 * noise(1.6, 23)) * smooth(7, 13, camp_far) + .12 * smooth(.35, .2, sky)
-litter *= smooth(.02, .45, shore + .10 * noise(.4, 22))
+litter *= smooth(.02, .45, shore + .10 * noise(.4, 22)) * (1 - .92 * turf)
 humps = -hollow * .55 + .5 * noise(1.2, 30) + .25 * noise(.35, 31)
 foot_ = np.zeros((N, N), np.float32)
 for x, z, t, _, k in TREES[:, :5]:
@@ -755,8 +761,8 @@ for x, z, t, _, k in TREES[:, :5]:
         s = np.s_[max(0, i - k):i + k + 1, max(0, j - k):j + k + 1]
         foot_[s] = np.maximum(foot_[s], smooth(t * 3.2 + .5, t, np.hypot(GX[s] - x, GZ[s] - z + t * .7)))
 moss = smooth(.55, 1.15, humps * .8 + .95 * foot_ + .55 * np.clip(nd.gaussian_filter(full, .3 / C) * 1.5, 0, 1) + .9 * (damp - .6) + .30 * smooth(1.6, .3, shore) + .25 * noise(9, 32))
-moss *= smooth(.02, .2, shore) * (1 - trod) * (1 - .93 * carriage) * (1 - .8 * smooth(.5, 1.2, hollow)) * (1 - .6 * smooth(.6, .95, sky))
-bare = np.clip(.5 * trod + smooth(.65, 1.2, slope) * smooth(.0, .1, shore) + .25 * smooth(.9, 1.6, noise(1.1, 33)) + .9 * bog * smooth(.10, -.02, H - W), 0, 1)
+moss *= smooth(.02, .2, shore) * (1 - trod) * (1 - .93 * carriage) * (1 - .8 * smooth(.5, 1.2, hollow)) * (1 - .6 * smooth(.6, .95, sky)) * (1 - .9 * turf)
+bare = np.clip(.5 * trod + smooth(.65, 1.2, slope) * smooth(.0, .1, shore) + .25 * smooth(.9, 1.6, noise(1.1, 33)) * (1 - .7 * turf) + .9 * bog * smooth(.10, -.02, H - W), 0, 1)
 bar = smooth(.010, .045, bend) * smooth(1.5, .2, shore + .25 * noise(.8, 34)) * (bog < .02) * (np.abs(shore) < 9)
 gravel = np.clip(smooth(.14, -.05, shore) * (bog < .02) + bar, 0, 1)
 old_ = smooth(.5, .95, damp + .18 * noise(1.4, 35) + .22 * hollow)
@@ -797,16 +803,16 @@ onroad = np.maximum(trod, np.maximum(rut, .8 * carriage))
 bare_ = lambda e: 1 - np.clip(onroad * e, 0, 1)
 at_camp = smooth(9, 15, camp_far)
 wood_edge = smooth(1.3, .3, shore) * smooth(.10, .2, shore)
-fernish = np.clip(smooth(.35, 1.1, noise(3.2, 60) + .6 * noise(17, 64) + 2.2 * (damp - .58) + .5 * (sky - .4)) * bare_(1.5) * smooth(.25, .7, shore) * (1 - bar) * at_camp, 0, 1)
+fernish = np.clip(smooth(.35, 1.1, noise(3.2, 60) + .6 * noise(17, 64) + 2.2 * (damp - .58) + .5 * (sky - .4)) * bare_(1.5) * smooth(.25, .7, shore) * (1 - bar) * at_camp * (1 - .88 * turf), 0, 1)
 sorrelish = np.clip(smooth(.0, .8, 1.1 * LAYERS[..., 2] + .6 * foot_ + .35 * noise(1.5, 61) + .3 * noise(14, 65) + .5 * (damp - .5) - .35 * sky) * bare_(2) * smooth(.15, .5, shore) * (1 - bar), 0, 1)
 grassish = np.clip(smooth(.60, .95, sky + .18 * noise(1.3, 62) + .10 * noise(6, 66)) * smooth(.08, .3, shore) * bare_(1.5) * (1 - .8 * bar) * (.55 + .45 * at_camp), 0, 1)
-young = np.clip(smooth(.3, 1.2, noise(4, 63) + 1.1 * sky) * smooth(.5, 1, shore) * bare_(2) * smooth(11, 17, camp_far), 0, 1)
+young = np.clip(smooth(.3, 1.2, noise(4, 63) + 1.1 * sky) * smooth(.5, 1, shore) * bare_(2) * smooth(11, 17, camp_far) * (1 - .6 * turf), 0, 1)
 sedgish = np.clip(wood_edge * (1 - bar * .6) + 1.2 * bog * smooth(-.04, .05, H - W) * smooth(.30, .10, H - W), 0, 1)
 COUNT = {}
 
 
-def sow(name, much, per, space, kinds=4, big=(.8, 1.2), lie=0., bunch=None, sink=0., tint=(.85, 1.12)):
-    """per: so many bunches on a square metre where it grows best"""
+def sow(name, much, per, space, kinds=4, big=(.8, 1.2), lie=0., bunch=None, sink=0., tint=(.85, 1.12), high=None, first=0):
+    """per: so many bunches on a square metre where it grows best. high: a map, so many times its size it gets there; the paint hears it too"""
     n = 0
     M = rnd.poisson(per * 224 * 224)
     X = np.c_[rnd.uniform(X0, X0 + 224, M), rnd.uniform(Z0, Z0 + 224, M)]
@@ -821,21 +827,36 @@ def sow(name, much, per, space, kinds=4, big=(.8, 1.2), lie=0., bunch=None, sink
             if space >= .1:
                 busy[i - w:i + w + 1, l - w:l + w + 1] = True
             up = F.unit(np.array([0, 1., 0]) * (1 - lie) + way_up(x, z) * lie)
-            add(f"{name}_{rnd.integers(kinds)}", row(turned(rnd.uniform(0, 6.28), rnd.uniform(*big), up), (x, float(ground(x, z)) - sink, z), (rnd.uniform(*tint), rnd.random(), 0, 0)))
+            h = 1. if high is None else float(high[i, l])
+            add(f"{name}_{first + rnd.integers(kinds)}", row(turned(rnd.uniform(0, 6.28), rnd.uniform(*big) * h, up), (x, float(ground(x, z)) - sink, z), (rnd.uniform(*tint), rnd.random(), 0 if high is None else min(h, 2.), 0)))
             n += 1
-    COUNT[name] = n
+    COUNT[name] = COUNT.get(name, 0) + n
 
 
 sow("fern", fernish, .42, .22, bunch=(4, .55), big=(.7, 1.4), lie=.35)
 sow("sapling", young, .11, .12, bunch=(4, .6), big=(.6, 1.5), kinds=7)
 sow("sedge", sedgish, 1.6, .12, big=(.8, 1.25), kinds=3, lie=.3, bunch=(4, .22))
 sow("sorrel", sorrelish, .95, .07, bunch=(11, .26), big=(.8, 1.25), lie=.9, sink=.004)
-sow("grass", grassish * (.35 + .65 * smooth(.72, 1, sky)), 5.5, .05, bunch=(9, .25), big=(.75, 1.5), lie=.5)
+flowery = lambda seed, least: turf * smooth(least, least + .7, noise(4.5, seed) + .5 * noise(1.4, seed + 1))      # each kind in places of its own, not one here and one there
+UP = .42 + .80 * TALL_GRASS
+over_ = np.clip(nd.gaussian_filter(turf, .45 / C) * 1.5 * (shore > .15) * bare_(1.3) * piece_, 0, 1) * (1 - turf)      # and its rim hangs over the leaf litter for a step or two
+sward = np.maximum(turf, over_ * smooth(-.5, .6, noise(.8, 76)))
+sow("meadow", sward * (.60 + .40 * TALL_GRASS), 10., .10, kinds=3, big=(.62, 1.28), lie=.35, high=UP)
+sow("turf", sward * (1 - .6 * TALL_GRASS), 8., .05, kinds=2, big=(.8, 1.25), lie=.8)
+hairy = smooth(-.35, .35, noise(8, 73) + .6 * (damp - .5))
+sow("hair", turf * smooth(.38, .8, TALL_GRASS) * hairy * smooth(-.6, .5, noise(2.5, 74)), 1.5, .1, kinds=2, big=(.75, 1.15), lie=.15)
+sow("reed", turf * smooth(.45, .85, TALL_GRASS) * (1 - hairy) * smooth(-.5, .5, noise(2.5, 75)), 2.2, .1, kinds=2, big=(.75, 1.15), lie=.15)
+for k, (seed, least, per) in enumerate(((80, .25, 1.1), (83, .35, .8), (86, .2, .9), (89, .45, .9))):
+    sow("flower", flowery(seed, least) * ((1 - .5 * TALL_GRASS) if k == 2 else 1), per, .07, kinds=1, first=k, big=(.75, 1.2), lie=.1, tint=(.9, 1.08), bunch=(3, .3))
+sow("grass", grassish * (1 - turf) * (.35 + .65 * smooth(.72, 1, sky)), 5.5, .05, bunch=(9, .25), big=(.75, 1.5), lie=.5)
 sow("grass", ROADSIDE, 9., .04, bunch=(6, .16), big=(.38, .8), lie=.5)      # short grass on the crown and beside the ruts
 sow("toad", np.clip(2.5 * beside + .5 * foot_, 0, 1) * bare_(1) * smooth(.3, .6, shore), .05, .07, bunch=(3, .22), big=(.7, 1.1), kinds=3)
 say("sown", COUNT)
 # how green all that makes the ground from afar, where single blades are no longer drawn: the overview carries it on dry land in the place where the brook keeps its rush
-GREEN = np.clip(grassish * (.35 + .65 * smooth(.72, 1, sky)) + .8 * ROADSIDE + .45 * sorrelish + .7 * sedgish + .35 * fernish, 0, 1) * (1 - LAYERS[..., 2] * .5)
+GREEN = np.clip(grassish * (1 - turf) * (.35 + .65 * smooth(.72, 1, sky)) + .8 * ROADSIDE + .45 * sorrelish + .7 * sedgish + .35 * fernish, 0, 1) * (1 - LAYERS[..., 2] * .5)
+GREEN = np.maximum(.5 * GREEN * (1 - turf), turf)            # up to .5: single plants over brown ground. From there to 1: turf closes
+FREE = MORE[..., 2].copy()
+MORE[..., 2] *= 1 - .28 * turf * TALL_GRASS                  # between high blades it is dim, seen from near
 
 
 def brook_bits():
@@ -982,10 +1003,13 @@ for k, l in enumerate((.25, .5, .95)):                       # a twig seen from 
 for name, m in SHAPES.items():
     if name[0] != "_":
         f.told["shapes"][name] = f.shape(m)
+import meadow
+for name, m in meadow.shapes().items():
+    f.told["shapes"][name] = f.shape(m)
 f.told["handfuls"] = [f.block(SHAPES[f"_handful_{k}"], 4.) for k in range(4)]
 say("shapes", f.save("shapes"))
 
-FINE = {"sorrel": 4., "grass": 4., "leaf": 4., "bough": 16., "spray": 16., "ivy": 16.}      # the small squares for full shapes; 8 m for all others
+FINE = {"sorrel": 4., "grass": 4., "meadow": 4., "turf": 4., "hair": 4., "reed": 4., "flower": 4., "leaf": 4., "bough": 16., "spray": 16., "ivy": 16.}      # the small squares for full shapes; 8 m for all others
 squared = {}
 for name, rows in CROWD.items():
     a = np.array(rows, np.float32)
@@ -1071,11 +1095,11 @@ olay = np.zeros((n2, n2, 4)); olay[:] = [.60, .28, .10, 0]
 wet2 = two(oh - ow, 2) < 0; olay[wet2] = [0, 0, 0, 1]
 spot = np.zeros((n2, n2, 4)); q2 = two(np.stack([OX, OZ], -1), 2)
 spot[..., 0] = np.maximum(at1(open1, q2[..., 0], q2[..., 1]), .85 * wet2); spot[..., 1] = 1; spot[..., 2] = .05
-spot[..., 3] = np.where(two(oh - ow, 2) > .1, .9 * smooth(.60, .95, spot[..., 0] + .22 * noise(6, 66, SX, SZ, n2, .5)), 0)
+spot[..., 3] = np.where(two(oh - ow, 2) > .1, smooth(.60, .90, spot[..., 0] + .12 * noise(6, 69, SX, SZ, n2, .5)), 0)
 s2 = np.s_[RING * TILE * 2:-RING * TILE * 2, RING * TILE * 2:-RING * TILE * 2]
 fade = fade[::2, ::2, None]; c4 = lambda T: two(T, 4)[16:-16, 16:-16]
 olay[s2] = olay[s2] * (1 - fade) + fade * c4(LAYERS)
-spot[s2] = spot[s2] * (1 - fade) + fade * np.stack([c4(sky), c4(MORE[..., 2]), c4(np.maximum(bare, packed)), np.where(nd.minimum_filter(c4(H - W), 5) > .1, c4(GREEN), c4(rush))], -1)
+spot[s2] = spot[s2] * (1 - fade) + fade * np.stack([c4(sky), c4(FREE), c4(np.maximum(bare, packed)), np.where(nd.minimum_filter(c4(H - W), 5) > .1, c4(GREEN), c4(rush))], -1)
 _, bi2 = line_far(BROOK, q2[..., 0], q2[..., 1])
 run = np.where((_ < 11)[..., None], RUN[bi2], 0)             # other water stands
 f.told.update(x=SX, z=SZ, wide=SEEN, tile=TILE, x0=X0, z0=Z0, nt=NT, high_n=n, n=n2, level=LEVEL, kinds=KIND, middle=MIDDLE, camp=CAMP.tolist(), beech=MADE["beech"], tiles=TILES,

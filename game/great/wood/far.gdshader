@@ -119,9 +119,10 @@ void fragment() {
 	float tone = textureLod(gaps, p * 0.021, 2.0).g;
 	float tuft = textureLod(gaps, p * 0.11, max(log2(d * 0.03), 0.0)).g;
 	vec3 col = mix(mean(1), mean(0), 0.45) * 0.78 * (0.80 + 0.45 * tone);
-	float flat_ = clamp((CAMERA_POSITION_WORLD.y - at.y) / max(d, 0.1), 0.05, 1.0);
-	float green = smoothstep(0.60, 0.95, sky + 0.25 * (tone - 0.5)) * (1.0 - smoothstep(0.6, 1.1, length(s)));
-	col = mix(col, vec3(0.190, 0.208, 0.050) * (0.50 + 1.0 * tuft), max(clamp(1.0 - pow(1.0 - 0.26 * green, 0.45 / flat_), 0.0, 1.0) * 0.88, green * 0.75));
+	float turf = smoothstep(0.60, 0.86, sky + 0.20 * (tone - 0.5)) * (1.0 - smoothstep(0.8, 1.3, length(s)));      // a meadow, as the nearer ground paints it from 34 m on
+	float gold = gold_at(p);
+	vec3 blades = mix(vec3(0.150, 0.195, 0.048), vec3(0.285, 0.262, 0.112), clamp(0.18 + 0.72 * gold + 0.25 * (tuft - 0.5), 0.0, 1.0));
+	col = mix(col, blades * (0.58 + 0.72 * tuft), turf);
 	col = mix(col, mean(6) * 0.9, road * 0.8);
 	vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
 	float sees = 0.35 + 0.65 * sky;

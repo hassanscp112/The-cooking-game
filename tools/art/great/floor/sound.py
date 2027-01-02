@@ -43,3 +43,35 @@ give("stream", loop(take(381202)[:RATE * 50]), .08)
 give("wind", loop(take(531016)[:RATE * 45]), .07)
 give("crickets", loop(take(522298)[:RATE * 40]), .05)
 give("rain", loop(take(536843)[RATE * 100:RATE * 155]), .07)
+
+
+def steps(a, name, loud, ends=.30, many=9, under=None):
+    """the most ordinary steps of somebody walking, each cut out by itself; under: a second recording that lies softly below"""
+    e = np.sqrt(np.convolve(a ** 2, np.ones(1764) / 1764, "same"))[::441]
+    found = []
+    for i in np.argsort(-e):
+        if e[i] < np.median(e) * 1.6:
+            break
+        if all(abs(i - j) > 45 for j in found) and 30 < i < len(e) - 45:
+            found.append(i)
+    mid = sorted(sorted(found, key=lambda i: abs(e[i] - np.median(e[found])))[:many])
+    luck = np.random.default_rng(5)
+    for k, i in enumerate(mid):
+        q = a[(i - 14) * 441:(i - 14) * 441 + int((.14 + ends) * RATE)].copy()
+        t = np.arange(len(q)) / RATE
+        q *= np.clip(t / .05, 0, 1) * np.exp(-np.clip(t - .20, 0, None) / (ends * .35)) * np.clip((t[-1] - t) / .05, 0, 1)
+        if under is not None:
+            s = under[(j := int(luck.uniform(0, len(under) - len(q)))):j + len(q)]
+            q += s / np.sqrt((s ** 2).mean() + 1e-12) * np.sqrt((q ** 2).mean()) * .55 * np.sin(np.pi * np.clip(t / .36, 0, 1)) ** 1.5
+        give(f"{name}_{k}", q, loud)
+    print(name, len(found), "steps found,", len(mid), "kept")
+
+
+def above(a, hz):
+    from scipy.signal import butter, sosfiltfilt
+    return sosfiltfilt(butter(4, hz, "high", fs=RATE, output="sos"), a).astype(np.float32)
+
+
+grass = take(853612)
+steps(above(take(231317), 70), "grass", .055, under=above(grass[int(.3 * RATE):int(11 * RATE)], 300))      # boots in short grass, with dry grass brushing along
+give("hoppers", loop(above(take(819776), 3200)[RATE * 60:RATE * 106]), .03)                               # bow-winged grasshoppers on a dry hill in August; the road behind them is filtered out
