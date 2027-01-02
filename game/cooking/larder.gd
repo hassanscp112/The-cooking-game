@@ -54,6 +54,7 @@ const ALL := {
 	basil = {tastes = {fragrant = 16.0, sweet = 1.0}, over = {fragrant = 4.0, bitter = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	vine_leaf = {tastes = {sour = 3.0, fragrant = 1.0, salt = 1.5}, secs = 60.0, lasts = 3.0, wet = 40.0},
 	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, secs = 50.0, lasts = 6.0, wet = 60.0, fresh = true, limp = 0.35},
+	cloudberry = {tastes = {sour = 6.0, sweet = 9.0, fragrant = 7.0}, secs = 12.0, lasts = 99.0, wet = 85.0, gives = 0.9, fresh = true, runs = 0.9, slow = 3.2},      # soft berries: they give way to a thick amber sauce
 	pomegranate_rind = {tastes = {bitter = 14.0}, secs = 40.0, lasts = 9.0, wet = 30.0},      # nobody eats that
 	falafel = {tastes = {savoury = 2.5, fragrant = 1.0}, raw = {bitter = 1.0}, secs = 38.0, lasts = 2.5, fat = 3.0, wet = 45.0, fills = 3.0, soaks = 14.0, stews = ""},      # what it was mixed from counts, see Falafel.mix
 	# ---- out of the forest
@@ -61,6 +62,7 @@ const ALL := {
 	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8, limp = 0.5},
 	oyster_mushroom = {tastes = {savoury = 6.0}, secs = 20.0, lasts = 3.0, wet = 65.0, limp = 0.75},
 	truffle = {tastes = {savoury = 12.0, fragrant = 14.0}, secs = 30.0, lasts = 3.0, wet = 50.0, gives = 0.8, fresh = true, limp = 0.1},
+	desert_truffle = {tastes = {savoury = 11.0, fragrant = 20.0}, secs = 40.0, lasts = 4.0, wet = 55.0, gives = 0.7, fills = 1.4, fresh = true, limp = 0.14},      # from the desert, see rare/README.md
 	scallion = {tastes = {savoury = 2.0, fragrant = 5.0, spicy = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true, limp = 1.0},
 	mint = {tastes = {fragrant = 14.0}, over = {fragrant = 2.0, bitter = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	dill = {tastes = {fragrant = 12.0}, over = {fragrant = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
@@ -91,6 +93,7 @@ const ALL := {
 	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0, limp = 0.0, renders = 4.0},
 	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, falls = 1.05, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4, stews = "soup"},
 	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6, stews = "soup", curls = 0.0},
+	red_prawn = {tastes = {savoury = 10.0, sweet = 5.0, salt = 0.6, fragrant = 2.0}, raw = {savoury = 1.0}, secs = 22.0, lasts = 1.8, fat = 2.0, wet = 60.0, gives = 0.7, risky = true, fills = 1.8, stews = "soup", curls = 0.0},
 	egg_white = {tastes = {savoury = 1.0, salt = 0.2}, secs = 12.0, lasts = 3.0, wet = 80.0, risky = true, fills = 1.5, gives = 0.1, stews = "soup"},
 	soft_egg = {tastes = {savoury = 2.0, salt = 0.13}, secs = 15.0, lasts = 4.0, fat = 9.3, wet = 68.0, risky = true, fills = 1.7, gives = 0.15, stews = "soup"},      # opened into hot soup
 	fried_egg = {tastes = {savoury = 2.0, salt = 0.13}, secs = 15.0, lasts = 4.0, fat = 9.3, wet = 68.0, risky = true, fills = 1.7, gives = 0.15, stews = "soup"},      # opened into the pan; its white and yolk are told as a mix, see pan/egg.gd
@@ -129,6 +132,7 @@ const ALL := {
 	yogurt = {tastes = {sour = 4.0}, fat = 5.0, fills = 1.2, wet = 85.0, gives = 1.0, flows = true},
 	oil = {tastes = {fragrant = 0.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
 	dihn = {tastes = {savoury = 1.0, fragrant = 1.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
+	honeycomb = {tastes = {sweet = 40.0, fragrant = 12.0}, secs = 7.0, lasts = 99.0, wet = 10.0, gives = 1.0, fresh = true, limp = 0.5, melts = 0.94, clean = true},      # the wax gives way, and the honey runs out of it
 	honey = {tastes = {sweet = 45.0, fragrant = 3.0}, fills = 1.0, gives = 1.0, flows = true},
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
 	tomato_sauce = {tastes = {sour = 3.0, sweet = 2.5, savoury = 3.0, salt = 0.6}, wet = 85.0, gives = 1.0, flows = true},
@@ -156,6 +160,7 @@ const ALL := {
 	cumin = {tastes = {fragrant = 130.0, bitter = 15.0}, fills = 0.0, gives = 1.0},
 	coriander_seed = {tastes = {fragrant = 90.0}, fills = 0.0, gives = 1.0},
 	cardamom = {tastes = {fragrant = 220.0}, fills = 0.0, gives = 1.0},
+	vanilla = {tastes = {fragrant = 420.0, sweet = 30.0}, secs = 14.0, lasts = 99.0, wet = 12.0, fills = 0.0, gives = 1.0, fresh = true, limp = 0.6},
 	cinnamon = {tastes = {fragrant = 140.0, sweet = 15.0, bitter = 10.0}, fills = 0.0, gives = 1.0},
 	saffron = {tastes = {fragrant = 700.0, bitter = 40.0}, fills = 0.0, gives = 1.0},
 	dried_lime = {tastes = {sour = 45.0, fragrant = 50.0, bitter = 20.0}, fills = 0.0, gives = 1.0},

@@ -30,6 +30,8 @@ const FOODS := {
 	vine_leaf = ["leaf", Color(0.40, 0.46, 0.18), Color(0.58, 0.62, 0.32)], pomegranate = ["beads", Color(0.70, 0.10, 0.16), Color(0.88, 0.34, 0.34)],
 	chanterelle = ["trumpet", Color(0.90, 0.62, 0.18), Color(0.96, 0.76, 0.38)], penny_bun = ["mushroom", Color(0.50, 0.30, 0.16), Color(0.90, 0.82, 0.64)],
 	oyster_mushroom = ["trumpet", Color(0.70, 0.66, 0.60), Color(0.86, 0.82, 0.74)], truffle = ["lump", Color(0.24, 0.18, 0.15), Color(0.40, 0.32, 0.26)],
+	desert_truffle = ["lump", Color(0.88, 0.76, 0.54), Color(0.97, 0.91, 0.76)], honeycomb = ["comb", Color(0.90, 0.56, 0.12), Color(0.97, 0.84, 0.52)],      # see rare/
+	red_prawn = ["bow", Color(0.78, 0.18, 0.10), Color(0.94, 0.44, 0.28)], cloudberry = ["beads", Color(0.93, 0.56, 0.14), Color(0.99, 0.82, 0.44)], vanilla = ["pod", Color(0.26, 0.15, 0.09), Color(0.44, 0.28, 0.17)],
 	mint = ["leaf", Color(0.34, 0.54, 0.30), Color(0.52, 0.70, 0.42)], dill = ["sprig", Color(0.42, 0.56, 0.24), Color(0.56, 0.68, 0.34)],
 	thyme = ["sprig", Color(0.42, 0.46, 0.30), Color(0.56, 0.58, 0.42)], wild_garlic = ["leaf", Color(0.38, 0.55, 0.22), Color(0.56, 0.70, 0.36)],
 	sorrel = ["leaf", Color(0.44, 0.52, 0.20), Color(0.64, 0.42, 0.24)],
@@ -403,6 +405,14 @@ static func _piece(p: Page, kind: String, at: Vector2, r: float, turn := 0.0, li
 				var q := at + Vector2.from_angle(i * TAU / 3.0 + turn) * r * 0.50
 				var a := p.round_(q, Vector2(r, r) * 0.46, c)
 				p.round_(q - Vector2(r, r) * 0.13, Vector2(r, r) * 0.17, d, 0.0, false, a)
+		"comb":                                              # three cells of wax with honey in them
+			for i in 3:
+				var q := at + Vector2.from_angle(i * TAU / 3.0 - PI / 2.0) * r * 0.55
+				var six := []
+				for n in 6:
+					six.append(q + Vector2.from_angle(n * TAU / 6.0 + PI / 6.0) * r * 0.56)
+				var a := p.shape(six, d)
+				p.round_(q, Vector2(r, r) * 0.32, c, 0.0, false, a)
 		"heap":
 			p.fill(Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), func(q: Vector2) -> bool:
 				var v := (q - at) / r
@@ -512,7 +522,7 @@ static func _pigment(c: Color) -> Color:
 
 
 ## pieces on a round place, none on top of another; the most of what there is the most of
-static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vector2, wide: Vector2, r: float, most := 9) -> void:
+static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vector2, wide: Vector2, r: float, most := 9, least := 1) -> void:
 	var solid := []
 	for k in foods:
 		if look_of(k)[0] not in FLAT:
@@ -523,6 +533,8 @@ static func _scatter(p: Page, foods: PackedStringArray, d: Dictionary, mid: Vect
 		for n in clampi(roundi(share * 9.0), 1, 4 if solid.size() > 1 else 7):
 			list.append([n + i * 0.1, solid[i]])                 # first one of each, then the second ...
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	while list and list.size() < least:
+		list.append(list[list.size() % solid.size()])
 	var spots: Array[Vector2] = []
 	var n_ := mini(list.size(), most)
 	var spread := 1.0 if n_ > 4 else 0.72                    # a few of them stay near the middle
@@ -686,7 +698,7 @@ static func _soup(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) ->
 		p.bow(m + Vector2(3, 2), Vector2(18, 7), 0.4, 2.6)
 		p.bow(m + Vector2(3, 1), Vector2(11, 4), 0.2, 2.2)
 	_streaks(p, foods, top, m, wide - Vector2(5, 4))
-	_scatter(p, _shaped(p, d, foods, m + Vector2(0, 1), wide - Vector2(4, 3), 5.4), d, m + Vector2(0, 1), wide - Vector2(5, 3), 4.6)
+	_scatter(p, _shaped(p, d, foods, m + Vector2(0, 1), wide - Vector2(4, 3), 5.4), d, m + Vector2(0, 1), wide - Vector2(5, 3), 4.6, 9, 5)      # two in a round soup look like a snout from afar, three like a face
 	_hatch(p, [m + Vector2(24, 9), m + Vector2(21, 12), m + Vector2(18, 15), m + Vector2(14.5, 17.5)], Vector2(3.0, 3.0))
 	_shadow(p, m + Vector2(6, 25), Vector2(28, 3.5))
 	if d.get("heat", 60.0) > 35.0:

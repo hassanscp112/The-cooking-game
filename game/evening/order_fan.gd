@@ -101,6 +101,14 @@ func _process(dt: float) -> void:
 		kitchen.flat.done.list = true
 
 
+## how far down the slips reach right now, for what hangs under them
+func bottom() -> float:
+	var low := _none.position.y + 44.0 if _none.visible else 0.0
+	for p: Paper in _cards.values():
+		low = maxf(low, p.position.y + p.size.y)
+	return low
+
+
 func _lay(who: Array) -> void:
 	var come := 1.0 - pow(1.0 - _in, 3.0)
 	_none.position = Vector2(0, lerpf(-60.0, 40.0, come))

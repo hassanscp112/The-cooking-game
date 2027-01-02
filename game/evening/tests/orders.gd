@@ -5,7 +5,7 @@ extends "res://evening/tests/cart.gd"
 const Table := preload("res://evening/tests/table.gd")
 const Rules := preload("res://evening/tests/rules.gd")
 const GRAMS := {meat_rub = 3.0, bbq_sauce = 20.0, beef = 110.0, venison = 110.0, camel = 110.0, dough = 190.0, bread = 100.0, flatbread = 100.0, noodles = 250.0, rice = 250.0, tomato_sauce = 35.0, tahini = 30.0, lemon_juice = 12.0, yogurt = 120.0, cream = 30.0, basil = 0.8, mint = 3.0, parsley = 8.0, scallion = 4.0, garlic = 6.0,
-	black_olives = 8.0, green_olives = 8.0, corn = 10.0, mozzarella = 40.0, melting_cheese = 30.0, pickles = 15.0, vine_leaf = 40.0}
+	black_olives = 8.0, green_olives = 8.0, corn = 10.0, mozzarella = 40.0, melting_cheese = 30.0, pickles = 15.0, vine_leaf = 40.0, honeycomb = 30.0, vanilla = 4.0, cloudberry = 40.0}
 const FOR_IT := {cheese = "mozzarella", flat = "flatbread", shaved = "marinated_chicken", red_shaved = "marinated_beef", white_shaved = "marinated_chicken", egg = "soft_egg", lemon = "lemon_juice"}
 
 

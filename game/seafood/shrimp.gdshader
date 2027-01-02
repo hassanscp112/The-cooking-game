@@ -8,6 +8,7 @@ uniform sampler2D paint : source_color, filter_nearest, repeat_disable;
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole shrimp
 uniform float cooked = 0.0;             // 0 raw .. 1 done
 uniform float over = 0.0;               // .. 1 cooked far too long
+uniform float big = 1.0;                // so many times larger than a shrimp
 uniform float curl = 0.0;               // radians a metre it is bent, belly in
 uniform bool seared = false;
 uniform mat3 sides = mat3(1.0);
@@ -27,7 +28,7 @@ varying vec3 way;
 
 // the spine runs along Z, the belly is below: it closes round a middle that lies under it
 void bend(inout vec3 p, inout vec3 n) {
-	if (curl < 0.5) {
+	if (curl < 0.4) {
 		return;
 	}
 	float a = p.z * curl;
@@ -59,7 +60,7 @@ void fragment() {
 	float shine = 0.9 * (1.0 - cooked) + 0.45 * cooked * (1.0 - over);
 	float t = smoothstep(0.05, 0.85, cooked);
 	if (UV.x < -0.5) {                                          // the meat inside
-		float d = length(place.xy) / 0.011;
+		float d = length(place.xy) / (0.011 * big);
 		raw = mix(vec3(0.30, 0.31, 0.29), vec3(0.42, 0.42, 0.38), smoothstep(0.2, 1.0, d));
 		done = mix(vec3(0.86, 0.78, 0.70), vec3(0.84, 0.50, 0.32), smoothstep(0.72, 1.0, d));
 	} else {

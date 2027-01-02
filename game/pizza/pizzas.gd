@@ -156,7 +156,7 @@ func _set_bowls(spot: Callable) -> void:
 	var clay := SurfaceTool.new()
 	var x := -0.125
 	for kind: String in Strewn.KINDS:
-		if Strewn.KINDS[kind].part == "":
+		if Strewn.KINDS[kind].part == "" or Specials.rare(kind):      # no bowl of what only people from far away bring
 			continue
 		var stands: Transform3D = spot.call(x, 0.0, x * 7.0)
 		var at_ := home * stands

@@ -148,6 +148,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), with hearts and faces for how everybody liked it (`Meal.hearts`, `Meal.ate`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `guide/` shows somebody who has never cooked how it is done, if they want it: the question before a new cart, a sheet of paper and an arrow, why a dish went wrong, and the first pages of the notebook. A new food or a new fault may want a line there, see `guide/README.md`.
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
+- `fame/` how far the word about this cart has gone, and the five who walk very far to it then: each brings a food nobody else has, unties it on the counter and wants its own meal made of it. `fame/README.md`. What they bring: `rare/README.md`.
 - `market/` buying in the village: shelves, balance, purse, prices. It has a README of its own.
 - `stock/` what the camp still has on a journey, and unloading a basket into the crates. It has a README of its own.
 - `world/clearing.gd`: `Clearing.high(place)` is the ground. The village lies on a hill: never take a `y` for a height, ask `Item.near_ground(place, up)`.
@@ -358,6 +359,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
     godot --headless --fixed-fps 60 res://guide/tests/lessons.tscn -- _first_soup    # somebody learns to cook; more parts in guide/README.md
     godot --headless --fixed-fps 60 res://evening/tests/cart.tscn    # one day at the cart; also rules, save and gifts, see evening/README.md
+    godot --headless res://fame/tests/rules.tscn             # fame, who comes from far away and when, all their meals; whole visits: fame/tests/visit.tscn, see fame/README.md
     evening/tests/friends.sh                                 # four cooks at one cart: coins, a bundle, a new page, the lantern
     godot --headless --fixed-fps 60 res://dough/tests/flour.tscn # flour, water, mixing, salt and herbs, leaven, cloth, dividing, pulling a piece off
     godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it, whirling the sheet, baking, turning, burning

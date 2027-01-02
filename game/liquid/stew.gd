@@ -184,7 +184,8 @@ func _dissolve(o: Item, home: int, all: Morsels, dt: float) -> void:
 		return
 	var f: Flow = l.flows.get(home)
 	var more := minf(most - m.melted, dt / DISSOLVES * smoothstep(from - 0.05, from + 0.6, m.done) * (1.0 + 2.0 * (f.wild if f else 0.0)))
-	_tell(home, o.id, "mush", more * o.mass * float(MUSH.get(name_of(o), 50.0)))
+	if not n.clean:
+		_tell(home, o.id, "mush", more * o.mass * float(MUSH.get(name_of(o), 50.0)))
 	all.tell(o, {melted = m.melted + more})
 
 

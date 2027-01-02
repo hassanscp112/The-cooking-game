@@ -79,6 +79,7 @@ Whatever is in the pot between the logs is for everybody; the cooks' own behind 
 ## Somebody comes back for a dish
 A page of the notebook that can be cooked here today may be ordered again: by the kind of traveler who loved it, from the next day on, and more seldom by others who heard of it (`_known` in `wishes.gd`; `COMES_BACK`, `HAS_HEARD`, `NOT_AGAIN`). Only one at a time, all others stay loose words.
 - `slips[n].page_asked` is the page's key on every device, `e.remembers(n)` its dish. The slip draws it (`Paper._remember`), and the book on the cart's column hangs open there.
+- Somebody who has walked very far (`fame/`) writes its slip like an order, with a star and its own hood on it. `slips[n].far` is its meal, `slips[n].yes` what it says if that was right, and then it pays `Worth.FAR` more. `_arrivals` asks `Fame.sends()` first who comes.
 - `Meal.rough(dish)` is all that is ever shown of it: what went in, one to three pictures for a bit, some or a lot. No steps, no grams, nothing to tick off.
 - `Meal.near(dish, that one)` judges it: cooked the same way, with what it was mostly made of. The little things may be others, and something new in it is fine.
 

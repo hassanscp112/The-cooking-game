@@ -132,7 +132,8 @@ const GROUPS := {
 	tomato = ["tomato", "tomato_paste"],
 	tomato_sauce = ["tomato_sauce", "tomato", "tomato_paste"],
 	aubergine = ["aubergine", "aubergine_flesh"],
-	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
+	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "desert_truffle"],
+	shrimp = ["shrimp", "red_prawn"],
 	beef = ["beef", "beef_shank", "brisket", "short_ribs"],
 	lamb = ["lamb", "lamb_ribs", "lamb_shank"],
 	chicken = ["chicken", "marinated_chicken"],
@@ -141,7 +142,7 @@ const GROUPS := {
 }
 ## how a group is drawn and written, when it isn't by its own name
 const SHOWN := {cheese = "melting_cheese", flat = "flatbread", shaved = "beef", red_shaved = "beef", white_shaved = "chicken"}
-const WORDS := {cheese = "cheese", melting_cheese = "cheese", flat = "bread", shaved = "meat", patty = "meat", red_shaved = "meat", white_shaved = "chicken", onion_sumac = "onion", carp = "fish",
+const WORDS := {cheese = "cheese", melting_cheese = "cheese", flat = "bread", shaved = "meat", patty = "meat", red_shaved = "meat", white_shaved = "chicken", onion_sumac = "onion", carp = "fish", cloudberry = "cloudberries",
 	falafel = "falafel", bbq_sauce = "barbecue sauce", meat_rub = "spice rub", lamb_ribs = "ribs"}
 
 ## What no crate holds, because a cook makes it: out of these foods, where one can cook like this
@@ -160,7 +161,7 @@ const WITH := {
 	roast = ["tail_fat", "onion"], bread = ["flatbread", "bread", "pickles", "amba", "onion_sumac"], wrap = ["flatbread", "pickles", "amba", "onion_sumac"], tea = ["tea", "stewed"], fried = ["tail_fat"],
 	grilled = ON_A_BOARD, steak = ON_A_BOARD, ribs = ON_A_BOARD, barbecue = ON_A_BOARD, cold = ["pomegranate"], soup = [],
 }
-const LIGHT := ["basil", "parsley", "mint", "dill", "thyme", "scallion", "turmeric", "cumin", "cardamom", "cinnamon", "sumac", "black_pepper", "saffron_water", "dried_lime", "meat_rub"]
+const LIGHT := ["basil", "parsley", "mint", "dill", "thyme", "scallion", "turmeric", "cumin", "cardamom", "cinnamon", "sumac", "black_pepper", "saffron_water", "dried_lime", "meat_rub", "vanilla"]
 const THERE := 0.004                      # so much of a food, by weight, and it is in there. Of a leaf or a spice much less
 const THERE_LIGHT := 0.0004
 const EXTRA := 0.03                       # and so much of something else, and one notices it
@@ -359,11 +360,16 @@ static func drawn(o: Dictionary) -> Dictionary:
 		base = {}
 	var kinds := base.duplicate()
 	var c := Vector3.ZERO
+	var all := 0.0
 	for k: String in o.of:
 		var f := picture_of(k)
 		kinds[f] = float(kinds.get(f, 0.0)) + 0.15
-		var l: Color = Sketch.look_of(f)[1]
-		c += Vector3(l.r, l.g, l.b) / o.of.size()
+		var in_it: Dictionary = Brew.KINDS.get(f, {}) if what == "soup" else {}      # a soup looks like what comes out of its foods
+		var l: Color = in_it.colour if in_it else Sketch.look_of(f)[1]
+		var much: float = in_it.get("tint", 3.0)
+		c += Vector3(l.r, l.g, l.b) * much
+		all += much
+	c /= maxf(all, 0.001)
 	if what in ["pizza", "tea"]:
 		c = Vector3(0.80, 0.42, 0.20) if what == "pizza" else Vector3(0.56, 0.26, 0.12)
 	return {what = "wrap" if "flat" in o.of and what in ["kebab", "bread"] else "noodles" if what == "noodles" else what, patties = o.of.count("patty"), how = {fried = "pan", kebab = "coals", roast = "spit", grilled = "grill", steak = "grill", ribs = "grill", barbecue = "grill", pizza = "oven", masgouf = "fireside"}.get(what, "pot"), colour = Color(c.x, c.y, c.z), kinds = kinds}

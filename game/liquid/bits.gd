@@ -19,7 +19,7 @@ const COVER := 0.48              # this much of the top may be pieces; the rest 
 const FLOATS := {onion = 0.12, carrot = 0.06, mushroom = 0.28, chanterelle = 0.28, penny_bun = 0.26, oyster_mushroom = 0.26, pumpkin = 0.10, tomato = 0.08,
 	aubergine = 0.26, aubergine_flesh = 0.06, zucchini = 0.12, cucumber = 0.12, pepper = 0.22, chili = 0.16, lemon = 0.10, spinach = 0.62, parsley = 0.72,
 	mint = 0.72, dill = 0.72, basil = 0.72, thyme = 0.72, wild_garlic = 0.66, sorrel = 0.66, scallion = 0.20, vine_leaf = 0.55, tail_fat = 0.10,
-	bread = 0.32, falafel = 0.10, walnut = 0.18, cheese = 0.08, melting_cheese = 0.08, truffle = 0.06, pickles = 0.08, onion_sumac = 0.12}
+	bread = 0.32, falafel = 0.10, walnut = 0.18, cheese = 0.08, melting_cheese = 0.08, truffle = 0.06, desert_truffle = 0.06, honeycomb = 0.10, vanilla = 0.30, pickles = 0.08, onion_sumac = 0.12}
 
 
 class Bit:

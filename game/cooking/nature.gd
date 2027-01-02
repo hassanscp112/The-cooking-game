@@ -8,6 +8,8 @@ class_name Nature
 ##   melts    what part of it turns into sauce all by itself. A tomato does
 ##   mashes   and what part when somebody works it with a spoon or a turner
 ##   runs     cheese: it flows apart, 1 wide and thin, 0.3 only a little
+##   slow     and so many times longer than cheese it takes: berries do
+##   clean    what melts of it is gone with its juice and leaves no mush: the honey of a comb
 ##   renders  millilitres of fat that run out of 100 g until it is well done
 ##   skin     "splits": it tears and rolls up (tomato). "blisters": it lifts off, wrinkles and blackens in spots (pepper). "crisps": a bird's
 ##   curls    a slice of it bends up like a saucer, 0 to 1
@@ -17,7 +19,7 @@ class_name Nature
 ##
 ## Whoever cooks says what it has been through (Morsels), and calls wear(). The rest is looks and belongs to cutting/food.gd and its shader.
 
-const WORDS := {limp = -1.0, melts = 0.0, mashes = -1.0, runs = 0.0, renders = -1.0, skin = "", curls = -1.0, clear = 0.0, rings = false, toasts = 0.0}
+const WORDS := {limp = -1.0, melts = 0.0, mashes = -1.0, runs = 0.0, slow = 1.0, clean = false, renders = -1.0, skin = "", curls = -1.0, clear = 0.0, rings = false, toasts = 0.0}
 
 const TAN := preload("res://cooking/tan.gdshader")
 
@@ -107,8 +109,8 @@ static func damp(kind: String, gone: float) -> float:
 
 
 ## seconds until a cheese this thick (metres) has run apart, in a good hot pan
-static func runs_in(thick: float) -> float:
-	return 9.0 * clampf(thick / 0.008, 0.5, 9.0)
+static func runs_in(thick: float, kind := "") -> float:
+	return 9.0 * clampf(thick / 0.008, 0.5, 9.0) * (float(of(kind).slow) if kind else 1.0)
 
 
 ## How it has changed its shape: x how wide, y how high, 1 as it was cut, z: how ragged its outline is.
