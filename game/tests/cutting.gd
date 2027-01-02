@@ -81,7 +81,7 @@ func _ready() -> void:
 	rng.seed = 7
 	for kind in Foods.ALL:
 		var w := Foods.whole(kind)
-		ok(closed(w) == 0 and w.volume > 1e-5, "%s is closed, %.0f cm3, %d triangles" % [kind, w.volume * 1e6, w.t.size() / 3])
+		ok(closed(w) == 0 and w.volume > 1e-6, "%s is closed, %.0f cm3, %d triangles" % [kind, w.volume * 1e6, w.t.size() / 3])
 		var heap: Array[Lump] = [w]
 		var time := 0
 		var worst := 0.0

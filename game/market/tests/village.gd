@@ -157,12 +157,12 @@ func _buys(shop: String) -> void:
 		check("a press, and it is on the arm", trug() == t, [trug(), f.job, f.hand().held])
 	await wear()
 	# all of it, in rounds of as much as fits
-	var left := s.foods()
+	var left := s.foods().filter(func(id: String) -> bool: return s.shelves.has(id))      # (what the farmer left here by chance lies in a box "free_1", it is bought further down)
 	var secs := []
 	for round in 4:
 		var got := []
 		for id: String in left:
-			if not s.shelves.has(id) or not m.could_have_room(trug(), "ware_" + id, s.shelves[id].lot):      # (what it brings along by chance lies in a place of another name)
+			if not m.could_have_room(trug(), "ware_" + id, s.shelves[id].lot):
 				continue
 			var was := lies_in(id)
 			await grab_here(id)
@@ -185,8 +185,8 @@ func _buys(shop: String) -> void:
 			break
 	check("%s: all of it is yours" % shop, left.is_empty(), left)
 	for place: String in s.wares:                            # the same food somewhere else in the shop
-		if Stall.food(place) != place:
-			while trug().things and not trug().holds("ware_" + Stall.food(place), s.shelves[place].lot):      # a shop may have more places than a basket holds
+		if s.shelves.has(place) and s.shelves[place].id != place:
+			while trug().things and not trug().holds("ware_" + s.shelves[place].id, s.shelves[place].lot):      # a shop may have more places than a basket holds
 				trug().pop()
 			await grab_here(place)
 	trug().things.clear()
