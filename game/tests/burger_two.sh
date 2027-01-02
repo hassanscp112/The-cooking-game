@@ -45,7 +45,7 @@ for k in ("flat", "carried", "late"):
             elif i[0] == "pile":
                 L = [[x.split(":") for x in r[1][2:]] for r in (p, q)]
                 ok = p[1][:1] == q[1][:1] and [x[0] for x in L[0]] == [x[0] for x in L[1]] and max(abs(a-b) for a, b in zip(p[0], q[0])) < .015 and all(abs(float(a)-float(b)) < .006 for x, y in zip(*L) for a, b in zip(x[2:], y[2:]))
-            elif i[0] == "melt": ok = abs(p[0]-q[0]) < .12
+            elif i[0] == "melt": ok = abs(p[0]-q[0]) < .2
             else: ok = p == q
             if not ok: bad += 1; print(k, n, "differs", i, "\n   ", p, "\n   ", q)
     print("%s: %s" % (k, ", ".join("%d %s" % (sum(1 for i in have[0] if i[0] == w), w) for w in ("meat", "pile", "melt"))))

@@ -89,10 +89,10 @@ func _mess() -> void:
 	press()
 	print("     %d in a mess, %d on their way" % [all.size(), flying().size()])
 	await wait(3.5)
-	var off := all.filter(func(it: Item) -> bool: return not is_instance_valid(it) or home(it) > 0.06)
+	var off := all.filter(func(it: Item) -> bool: return not is_instance_valid(it) or home(it) > (0.07 if it.kind == "walnut" else 0.06))      # a nut rolls about in its bowl
 	check("everything that was thrown about is back", off.is_empty(), off.map(func(it: Variant) -> Array: return [it.kind, it.id, home(it), it.global_position, it.home.origin] if is_instance_valid(it) else ["gone"]))
 	await wait(2.0)
-	off = all.filter(func(it: Item) -> bool: return not is_instance_valid(it) or home(it) > 0.06)
+	off = all.filter(func(it: Item) -> bool: return not is_instance_valid(it) or home(it) > (0.07 if it.kind == "walnut" else 0.06))
 	check("and it stays there", off.is_empty(), off.map(func(it: Variant) -> Array: return [it.kind, it.id, home(it)] if is_instance_valid(it) else ["gone"]))
 	check("nothing is gone and nothing is new", before.keys().all(func(i: int) -> bool: return k.thing(i) != null) and before.size() == k.items.size(), [before.size(), k.items.size()])
 

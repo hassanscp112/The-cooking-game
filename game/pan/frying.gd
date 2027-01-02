@@ -1184,7 +1184,8 @@ func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
 
 @rpc("any_peer", "reliable", "call_remote", 6)
 func _hear_open(shell: int, vessel: int, id: int, at: Vector3, yaw: float, broken: bool) -> void:
-	if at.is_finite() and is_finite(yaw) and kitchen.thing(shell) is EggShell and kitchen.thing(vessel) and (id < 0 or pans.has(vessel) and kitchen.thing(id) == null):
+	var s := kitchen.thing(shell)                            # the shell is thrown away in the same breath, and that news goes another way: it can be here first
+	if at.is_finite() and is_finite(yaw) and (s == null or s is EggShell) and kitchen.thing(vessel) and (id < 0 or pans.has(vessel) and kitchen.thing(id) == null):
 		_open_now(shell, vessel, id, at, yaw, broken, multiplayer.get_remote_sender_id())
 
 

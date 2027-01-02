@@ -256,6 +256,11 @@ func _dozes() -> bool:
 	return false
 
 
+## the shapes it lies on, see Food.bedding()
+func bedding() -> Array:
+	return get_children().filter(func(c: Node) -> bool: return c is CollisionShape3D)
+
+
 ## a slice says itself how it is held fast, see cutting/food.gd
 func _own_freeze() -> bool:
 	return false

@@ -3,6 +3,7 @@ extends HandJob
 
 const MOUSE := 0.9               # metres for a movement as wide as the picture is high
 const FINGER := 0.76             # under a finger the hand keeps up with it
+const TURNS := 0.32              # seconds
 
 var _m: Manqal
 var _x := 0.0
@@ -39,6 +40,18 @@ func begin(_on: Item, at: Vector3) -> void:
 	_slot = _m.free_slot(_x)
 	_down = false
 	_t = 0.0
+	if _slot >= 0:
+		f._turns_in_hand(f.hand(), _hold(f.hand(), _m.place_of(_slot, _roll(f.hand().held))), TURNS)
+
+
+## How the hand has the iron when it lies like this: it turns in the fist right away, and not over the fire. From behind, its handle comes to the far side
+## and its blade towards you: then the thumb is at the handle's end, or the wrist would be bent double
+func _hold(h: Hand, t: Transform3D) -> Transform3D:
+	var arm := f._arm(t.origin, h.side)
+	var inv := t.basis.inverse()
+	if t.basis.z.dot(Vector3(arm.x, 0, arm.z).normalized()) > -0.5:
+		return h.held.easy_grip(h.side, h.use.origin, inv * arm, t)
+	return Grips.thumbed(h.held.card, h.use, h.side, inv * arm, inv * Vector3.UP, -1.0)[0]
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:

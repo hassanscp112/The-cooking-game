@@ -71,11 +71,12 @@ func _places() -> Array:
 	var stove := t.call(TROUGH + Vector3(HOT.x, HIGH, HOT.y), 90.0) as Transform3D
 	out.append(["kettle", FIRST + 10, stove])
 	out.append(["quri", FIRST + 11, stove * Transform3D(Basis(), Vector3(0, SEAT, 0))])
-	var x := tins.x - 0.196
+	var gap := 0.0 if Places.other.has("leaves") else 0.045      # room for two fingers between them
+	var x := tins.x - 0.196 - gap * 2.0
 	for w in [["tea_tin", 0.045], ["sugar_bowl", 0.047], ["cardamom", 0.034], ["noomi", 0.040], ["cinnamon", 0.030]]:
 		x += w[1]
 		out.append([w[0], FIRST + 12 + out.size() - 9, t.call(Vector3(x, Kitchen.TOP, tins.z), x * 900.0)])
-		x += w[1]
+		x += w[1] + gap
 	return out
 
 

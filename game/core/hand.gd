@@ -77,6 +77,9 @@ var _mid := Transform3D()        # that place, seen from the cook
 var _mid_now := Transform3D()    # what of it counts just now
 var _mid_of: Item                # and of what
 var _low := 0.0                  # 0..1 how near it is to the board
+var chopping := false            # it works with this knife right now, or waits over the food with it. Only to carry it or lay it down nobody stands behind it
+var _chop := 0.0                 # 0..1
+var _chop_at := Transform3D()    # where that was, seen from the cook
 var _at_work := 0.0              # seconds since that place has stayed about the same
 var _would := Vector3.BACK       # the same before it makes way for anything: or it would come back from there twice as softly, a whole second long
 var _tries: Array[Vector3] = []  # other ways it could go
@@ -325,6 +328,24 @@ func _take_bar(g: Transform3D) -> void:
 	_look = 0.0
 
 
+## It is closed round a handle that isn't there any more, or there is one now that it knows nothing of: what it holds has changed its shape,
+## like a flat bread that closes round its meat
+func holds_old() -> bool:
+	if held == null:
+		return false
+	var now := Grips.handle(held.card, use * Fingers.hollow(0.013))
+	if now.is_empty() or _bar.is_empty():
+		return now.is_empty() != _bar.is_empty()
+	return now.bar.distance_to(_bar.bar) > 0.012 or now.to.distance_to(_bar.to) > 0.012 or absf(float(now.get("r", 0.0)) - float(_bar.get("r", 0.0))) > 0.004
+
+
+## a friend's hand has been told where it holds before the thing looked like that here
+func looks_again() -> void:
+	_take_bar(_hold())
+	if _bar.is_empty():
+		fingers.wrap(held.shapes(), use)
+
+
 ## where its fist is round the handle, in the thing's space
 func fist_on() -> Vector3:
 	return held.handle_turn() * _on_to if held else Vector3.ZERO
@@ -418,9 +439,16 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var w := (all * _w).normalized()
 	w = (w - t * w.dot(t)).normalized()
 	var above := (Vector3.UP - t * t.y).cross(t) * side            # with the wrist here, the back of the hand is up
-	var deep := (at * (turn * _on)).y - _floor()
-	var low := smoothstep(0.075, 0.03, deep) if _mid_of == null else smoothstep(0.30, 0.17, deep)         # close over the table it comes from above, and it will be there in a moment when it chops
-	_low = low
+	var high := (at * (turn * _on)).y
+	var deep := high - _floor(shown.origin)
+	var low := smoothstep(0.075, 0.03, deep)                    # close over the table it comes from above, and it will be there in a moment when it chops
+	if _mid_of:
+		if chopping:
+			_chop_at = _mid_now
+		var on := chopping or not cook.local or _chop > 0.0 and _mid_now.origin.distance_to(_chop_at.origin) < 0.12 and _mid_now.basis.z.angle_to(_chop_at.basis.z) < 0.5      # who only stops for a moment doesn't change the hold
+		_chop = move_toward(_chop, float(on), dt / 0.25)
+		low = smoothstep(0.50, 0.36, deep) * _chop
+		_low = smoothstep(0.50, 0.36, high - maxf(_floor(shown.origin), _floor(shown.origin + t * 0.15))) * _chop      # at the near end of the board the fist is off the table already, and the blade still over it
 	var flat := d - t * d.dot(t)
 	if _bar.has("loop"):                                       # an arm in line with the loop says nothing about how the hand lies round it: from outside
 		var out := (all * Grips.stands_out(_bar)).normalized()
@@ -558,9 +586,9 @@ func _firm() -> float:
 	return INF if _bar.has("loop") else 0.8 if _bar.has("rail") else 0.3
 
 
-## how high the table is that it works over, or the ground
-func _floor() -> float:
-	var p := Vector2(shown.origin.x, shown.origin.z)
+## how high the table is there, or the ground
+func _floor(at: Vector3) -> float:
+	var p := Vector2(at.x, at.z)
 	var table := cook.kitchen.table_at(p)
 	return table.top if table.gap(p) < 0.03 else 0.0
 
@@ -839,7 +867,7 @@ func _find_elbow(dt: float) -> Vector3:
 			var t := (_place_of_it().basis * held.handle_turn().basis * (_bar.to - _bar.bar as Vector3)).normalized() * _thumb
 			var back := Vector3(-t.x, 0.0, -t.z)
 			if back.length() > 0.3:
-				back = (back.normalized().rotated(Vector3.UP, BEHIND * side) + Vector3.UP * 0.18).normalized()
+				back = (back.normalized().rotated(Vector3.UP, BEHIND * side) + Vector3.UP * clampf(0.18 - t.y * 1.8, 0.18, 0.60)).normalized()      # with the tip down and the handle up the elbow goes up too, or the wrist would have to make up for it
 				goal = goal.slerp(back, _low * 0.85)
 	else:
 		_cost.fill(-1.0)

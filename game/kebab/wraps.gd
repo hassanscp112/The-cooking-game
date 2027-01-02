@@ -166,7 +166,7 @@ func _process(dt: float) -> void:
 			f.carry(dt, b.drawn())
 		if f.empty():
 			fills.erase(id)
-			_handle(b, stuffed(b), {})
+			_handle(b, stuffed(b), shuts.get(id, _begun()))
 	for id: int in shuts.keys():
 		if not fills.has(id):
 			var b := kitchen.thing(id)
@@ -293,6 +293,8 @@ func _bend(b: Item, dt: float) -> void:
 	s.now = move_toward(s.now, s.goal, s.speed * dt)
 	s.tube = move_toward(s.tube, s.tube_goal, s.tube_speed * dt)
 	var shown: float = s.now + s.tube * 2.0
+	if has_food(b) and b.card.grips and not b.card.grips[0].has("wrap"):      # the bread has thought of a handle of its own again
+		s.shown = -1.0
 	if absf(shown - s.shown) > 0.008 or s.now == s.goal and s.tube == s.tube_goal and s.shown != shown:
 		s.shown = shown
 		if s.now <= 0.0 and s.tube <= 0.0 and not has_food(b):
@@ -501,6 +503,20 @@ func _look_at_hand() -> void:
 					if has_food(h.held) and not folded(h.held):
 						shut_to(h.held, HELD, 0.25)
 	_mine = now
+	_holds_again(c)
+
+
+## It had the flat bread by its edge. Once that closes round the meat there is no edge any more: the fist goes round its lower end. So it is
+## wherever the food came from, and for the other hand too
+func _holds_again(mine: Cook) -> void:
+	for c: Cook in kitchen.cooks.values():
+		for h in c.hands:
+			if not is_bread(h.held) or not h.holds_old():
+				continue
+			elif c != mine:
+				h.looks_again()
+			elif kitchen.flat and not shuts.get(h.held.id, {}).get("busy", false):
+				kitchen.flat.holds_anew(h)
 
 
 ## a traveler has eaten so much of the bread, or of what is on a plate

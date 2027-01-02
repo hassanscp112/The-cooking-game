@@ -399,7 +399,7 @@ func _in_and_out() -> void:
 	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
 	await pick(ladle, Vector3(0, 0.265, 0.248))
-	await put(-0.1, 0.45)
+	await put(0.5, 0.0)                                      # beside the pot, not behind it: what swims in there looks over its rim, and then you point at that
 	check("and comes out again", not inside(ladle, pot) and held() == null, ladle.global_position)
 	var lid := thing("lid")
 	await pick(lid, Vector3(0, 0.08, 0))
@@ -432,13 +432,13 @@ func _putting_down() -> void:
 				await click()
 			if held() != it:
 				k.tidy()                                          # something stands in front of it: that is not a fault
-				await wait(0.3)
+				await wait(1.5)                                   # until the ladle has fallen over and the carrot lies
 				if held():
 					await put(0.0, -0.6)
 				continue
 			var before := {}
 			for o in k.items:
-				if o != it and o not in it.cargo:
+				if o != it and o not in it.cargo and o.sleeping:      # what still rolls or falls over moves by itself
 					before[o] = o.global_position
 			await put(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.1))
 			if k.flat.state == FlatHands.POUR:                # there was a bowl under it: then all that is in it goes in there
@@ -448,7 +448,7 @@ func _putting_down() -> void:
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine
 			for o: Item in before:
-				if o.holders:                                      # you clicked right on it: the other hand took it
+				if o.holders or o.inside:                          # you clicked right on it: the other hand took it. And what swims in the pot drifts about
 					continue
 				check("putting the %s down moves no %s" % [kind, o.kind], Vector2(o.global_position.x - before[o].x, o.global_position.z - before[o].z).length() < 0.012, o.global_position - before[o])      # a carrot may turn on to its side by itself
 			if held() == null:
@@ -458,7 +458,7 @@ func _putting_down() -> void:
 			await put(0.0, -0.6)
 			await put(-0.9, -0.5)
 		k.tidy()
-		await wait(0.5)
+		await wait(1.5)
 
 
 func _kneading() -> void:
@@ -491,7 +491,7 @@ func _kneading() -> void:
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
 	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.13, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
-	await put(home.x - 0.15, home.y + 0.03)
+	await put(home.x - 0.15, home.y + 0.30)           # the free wood at its other end
 	await wait(0.4)
 	check("a click picks the dough up and puts it down", held() == null and d.global_position.y < 1.05 and d.global_position.distance_to(d.home.origin) > 0.2, [d.global_position, k.flat.job, k.flat.state, k.flat._place_ok, d.radius, k.flat._spot])
 

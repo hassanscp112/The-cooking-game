@@ -8,6 +8,7 @@ const THICK := 0.021             # the pin
 const CUP := 0.04                # so wide water and flour spread where they land
 const AGAIN := 5.0               # seconds until the leaven has come up again in its pot
 const JAR := 6                   # the number of the first bit of it, from PIN
+const JAR_AT := Vector2(-0.76, 0.235)
 
 var kitchen: Kitchen
 var table: Table
@@ -25,23 +26,25 @@ var pot: Pantry.Crate            # the leaven pot: point at it and you mean the 
 func _ready() -> void:
 	table = kitchen.bring_table("end_left")
 	# numbers follow the order here: only add at the end
+	# flour, water, leaven and the trough stand together at your left, before the open flour. In the middle it is free for the dough, and at your right for
+	# whatever you bring. Nothing tall stands before the step with what goes on a pizza. Where a ring is worn into the wood: tools/stations/bakers_bench.py
 	var plan := [
-		["pin", on(0.30, 0.305, 0, 0.0205)],
-		["dough", on(0.30, -0.06)],
-		["trough", on(-0.29, -0.11, 12)],
-		["flour_bin", table.global_transform * Transform3D(Basis(), Vector3(0.875, 0.635, 0))],
-		["flour_scoop", on(-0.585, 0.01, 172, 0.02)],
-		["water_jug", on(-0.61, 0.215, 35)],
-		["dough", on(-0.075, 0.27, 0, 0.058)],               # JAR
-		["flour_dish", on(0.045, 0.19, 70)],
-		["cloth", on(0.60, 0.05, 8)],
+		["pin", on(0.03, 0.265, 0, 0.0205)],
+		["dough", on(0.10, -0.06)],
+		["trough", on(-0.60, -0.075, 12)],
+		["flour_bin", table.global_transform * Transform3D(Basis(), Vector3(1.205, 0.635, 0))],
+		["flour_scoop", on(-0.925, -0.06, 172, 0.02)],
+		["water_jug", on(-0.94, 0.19, 35)],
+		["dough", on(JAR_AT.x, JAR_AT.y, 0, 0.058)],         # JAR
+		["flour_dish", on(-0.36, 0.215, 70)],
+		["cloth", on(0.86, 0.06, 8)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], PIN + i, plan[i][1])
 	kitchen.thing(PIN + 3).shelve(true)                      # nobody carries that away
 	dust = FlourDust.new(table)
 	add_child(dust)
-	_put_up_pot(on(-0.075, 0.27))
+	_put_up_pot(on(JAR_AT.x, JAR_AT.y))
 	breads = Breads.new()
 	add_child(breads)
 	breads.set_up(self, PIN + plan.size())
@@ -50,7 +53,7 @@ func _ready() -> void:
 	slices.set_up(self)
 	sticks = Sticks.new()
 	add_child(sticks)
-	sticks.set_up(self, PIN + plan.size() + 1, on(0.63, 0.275))
+	sticks.set_up(self, PIN + plan.size() + 1, on(0.98, 0.245))
 	loaves = Loaves.new()
 	add_child(loaves)
 	loaves.set_up(self)
@@ -290,7 +293,20 @@ func pack() -> Dictionary:
 	var out := {dust = dust.pack(), breads = breads.pack(), sticks = sticks.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
 	for id: int in batches:
 		out[id] = batches[id].pack()
+	out.loaves = {}
+	for it in kitchen.items:
+		if it is Loaf:
+			out.loaves[it.root] = it.made
 	return out
+
+
+## What each loaf was made of comes before everything else: the cuts are made again on the bread as it is, or a big one lost the last slices of it
+func unpack_first(w: Dictionary) -> void:
+	var l: Variant = w.get("loaves")
+	if l is Dictionary:
+		for id: Variant in l:
+			if id is int and Loaf.good(l[id]):
+				Loaf.grown[id] = l[id]
 
 
 func unpack(w: Dictionary) -> void:
