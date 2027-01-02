@@ -104,6 +104,10 @@ var _since := 0.0                          # its last movement, seconds
 var _shaded := true
 var _bare := false                         # helmet and visor out of the way
 var _elbows := 0.0
+var _hemmed := [0.0, 0.0]                  # somebody is close on its right, its left: 1, and that elbow stays in
+var _tight := [false, false]
+var _looked := 0.0                         # seconds since it looked who is beside it
+var _tucks := 0.0                           # it turns round between others, the bowl close to its chest: 1
 var _off := 0.0
 var _fallen := false                       # a loose visor
 var _visor := 0.0
@@ -130,7 +134,7 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 	pace = float(Figure.of(kind, "pace")) * sqrt(legs) * LIVELY
 	hurry = 1.5
 	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
-	puppet.clothes.room = Vector2(float(Figure.of(kind, "round")) - 0.05, float(Figure.of(kind, "flies")) - 0.06)
+	puppet.clothes.room = Vector2(float(Figure.of(kind, "round")) - 0.07, float(Figure.of(kind, "flies")) - 0.09)
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
 	h.bone_name = "helm" if figure.has_meta("face") and puppet.at.has("helm") else "head"      # behind a slit it goes up with the helmet
@@ -328,9 +332,16 @@ func _at_bowl() -> Variant:
 
 func _move_bowl(dt: float) -> void:
 	_elbows = move_toward(_elbows, 1.0 if _bare or state == "paying" and reaching else 0.85 if how == "scoop" and _holding else 0.0, dt * 3.5)
+	_tucks = move_toward(_tucks, 1.0 if walking() and (spot.z < 2.2 or absf(angle_difference(yaw, want_yaw)) > 0.5) else 0.0, dt * 4.0)
+	_looked += dt
+	if _looked > 0.3:
+		_looked = 0.0
+		for s in 2:
+			_tight[s] = berth != null and not walking() and berth.beside(self, s)
 	for s in 2:                                                      # out to the sides on the way to the hood, or the arms go through the cape
 		var k: float = Puppet.SIGN[s]
-		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows))
+		_hemmed[s] = move_toward(_hemmed[s], 1.0 if _tight[s] else 0.0, dt * 3.0)
+		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows) * (1.0 - 0.5 * float(_hemmed[s])))
 	if is_instance_valid(_sheet):
 		_sheet.global_transform = global_transform * _sheet_way.frame(dt)
 	if load_ and is_instance_valid(load_.node):
@@ -376,7 +387,7 @@ func _carry() -> Transform3D:
 func _before_chest() -> Transform3D:
 	var c := puppet.joint("chest")
 	var b := Basis(Vector3.UP, puppet.turn[puppet.at.chest].get_euler().y * 0.7)
-	var want := Vector3(c.x * 0.5, lerpf(c.y, puppet.rest[puppet.at.chest].y - 0.02, 0.5 if sitting == 0.0 else 0.0) - 0.075 * puppet.small, c.z) + b * Vector3(0, 0, -0.335 * puppet.small - belly)
+	var want := Vector3(c.x * 0.5, lerpf(c.y, puppet.rest[puppet.at.chest].y - 0.02, 0.5 if sitting == 0.0 else 0.0) - 0.075 * puppet.small, c.z) + b * Vector3(0, 0, (-0.335 + 0.05 * _tucks) * puppet.small - belly)
 	if (_steady.now as Vector3) == Vector3.ZERO:
 		_steady.jump(want)
 	return Transform3D(b * Basis(Vector3.RIGHT, _tip.now), _steady.follow(want, get_process_delta_time()))

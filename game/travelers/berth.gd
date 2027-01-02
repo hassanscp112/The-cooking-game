@@ -22,7 +22,7 @@ const MORE := 0.07                                        # round those who stan
 const SIDE := 0.375                                       # elbow to elbow on a log one is only so wide (at the counter: Figure "side"),
 const BY_SEAT := 0.55                                     # from its seat so far on,
 const UP_TO := 0.33                                       # and so far before the counter
-const BACK := 0.42                                        # So far before it somebody has turned to it already, and goes straight on; and backwards, before it turns away
+const BACK := 0.48                                        # So far before it somebody has turned to it already, and goes straight on; and backwards, before it turns away
 const SIDLES := 0.90                                      # along the counter it goes sideways, if it isn't further than that
 const ARM := 0.085                                        # an arm over the counter needs so much on both sides
 const SITS := 0.20                                        # the middle of somebody who sits is so far behind its feet
@@ -588,7 +588,7 @@ func _goes(t: Traveler, points: Array, facing: float, w: Dictionary) -> bool:
 		if row and absf(end.x - t.spot.x) < SIDLES and not _between(t, end.x):
 			list = [t.spot, end]
 			backwards = INF
-		elif clock - float(w.get("tried", clock)) < 3.0:      # (else somebody stands right behind it)
+		elif clock - float(w.get("tried", clock)) < 6.0:      # (else somebody stands right behind it)
 			head = [t.spot]
 			list[0] = Vector3(t.spot.x, 0, Traveler.BEFORE + BACK)
 			backwards = list[0].z - t.spot.z
@@ -624,6 +624,12 @@ func _goes(t: Traveler, points: Array, facing: float, w: Dictionary) -> bool:
 	trips[t] = trip
 	t.take_way(best[1], facing, backwards)
 	return true
+
+
+## does somebody sit or stand so near on that side (0 right, 1 left) that elbows have to stay in?
+func beside(t: Traveler, s: int) -> bool:
+	var right := Vector3(cos(t.yaw), 0, -sin(t.yaw)) * Puppet.SIGN[s]
+	return _others(t).any(func(o: Traveler) -> bool: return o.spot.distance_squared_to(t.spot) < 0.90 * 0.90 and (o.spot - t.spot).dot(right) > 0.4)
 
 
 ## does anybody stand at the counter on its way there?
