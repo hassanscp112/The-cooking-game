@@ -190,7 +190,7 @@ def finish(s, g, rivers, dx=1., seed=7, tell=print, knobs=None, beds=None, part=
     near = ndimage.gaussian_filter(ndimage.maximum_filter((g['fixed'] | (g['floor'] > .02)) * 1., int(14 / g['dx'])), 3.); z = g['z']; z = ndimage.gaussian_filter(z, .6) * (1 - near) + ndimage.gaussian_filter(z, 3.4 / g['dx']) * near      # beside fixed points the square table shows as teeth
     z = up(z, n, m) if k > 1 else z; table = lambda key: s.soft(ndimage.gaussian_filter(np.array([ROCKS[int(r)][key] for r in s.rock.ravel()], 'f8').reshape(s.rock.shape), 1.), X, Z, 1); steep = table('steep')
     lie, level = s.still(lambda a, o: s.soft(a, X, Z, o), lambda long, k: gf.noise(X[0], Z[0], n, m, dx, long, seed + k, 3)); lie = np.zeros((n, m), bool) if lie is None else lie
-    z, ledge = layers(z, X, Z, dx, table('bands') * kn['bands'], table('thick'), 1., seed); fl = rivers.floor(X, Z, dx); z, floor = feet(z, *fl, steep, lie); z, pond, plev = b.old(z, fl[0], floor, X, Z, dx, lie, seed); slope = np.hypot(*np.gradient(ndimage.gaussian_filter(z, 2 / dx), dx))
+    z, ledge = layers(z, X, Z, dx, table('bands') * kn['bands'], table('thick'), 1., seed); fl = rivers.floor(X, Z, dx); z, floor = feet(z, *fl, steep, lie, dx); z, pond, plev = b.old(z, fl[0], floor, X, Z, dx, lie, seed); slope = np.hypot(*np.gradient(ndimage.gaussian_filter(z, 2 / dx), dx))
     beach = cliff = np.zeros((n, m))
     if lie.any():
         lev = np.where(lie, level, 0.); waves = s.soft(ndimage.gaussian_filter(s.sea * 1., .8) + .35 * ndimage.gaussian_filter(s.lake * 1., 1.), X, Z, 1); bed = np.maximum(s.soft(np.where(s.sea, -s.h, np.where(s.lake, s.level - s.h, 0)), X, Z, 1), 0) + .6
