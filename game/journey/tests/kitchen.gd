@@ -28,6 +28,7 @@ func look(eye: Vector3, to: Vector3, name_: String, wide := 60.0) -> void:
 
 func _starts() -> void:
 	await _begin()
+	(k.get_node("Trader") as Rounds).came = 3                     # it was here already: while it stands in the camp nobody brings a kitchen cart
 	(k.get_node("Day") as Day).set_to(10.0, 3)
 	j.unpack({fire = {stones = 2, kindled = true, glow = 1.0, blown = 1.0, burns = true, poles = 1.0}, roof = Journey.DONE})
 	await wait(0.5)
