@@ -5,7 +5,7 @@ extends Control
 const EYE := [1.65, 0.95, 0.72]                              # standing, crouching, sitting
 const TIMES := [6.6, 11.0, 18.0, 19.3]
 const RIDES := 2.35                                         # the eye on horseback
-const STOPS := [["the brook", 1.5, -5.5, PI], ["the camp's place", 32.0, -40.0, 0.55], ["the dark part", 79.0, -148.0, 2.3], ["the light part", 75.0, 4.0, -0.75], ["the wet hollow", 48.0, -88.0, 0.2], ["the ford", -25.0, -36.0, 1.95]]      # keys 5 to 0: where, which way
+const STOPS := [["the brook", 1.5, -5.5, PI], ["the camp's place", 32.0, -40.0, 0.55], ["the dark part", 79.0, -148.0, 2.3], ["the light part", 75.0, 4.0, -0.75], ["the wet hollow", 48.0, -88.0, 0.2], ["the ford", -27.0, -37.0, 1.17]]      # keys 5 to 0: where, which way
 var pix := PixelView.new()
 var wood := ForestFloor.new()
 var cam := Camera3D.new()
