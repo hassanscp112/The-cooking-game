@@ -33,6 +33,26 @@ func _do(w: PackedStringArray, out: String) -> void:
 	match w[0]:
 		"hour":
 			wood.hour = float(w[1])
+			wood.air.settle()
+			wood.show_hour()
+		"day":
+			wood.air.day = int(w[1])
+			wood.air.settle()
+			wood.show_hour()
+		"hold":                                                # the weather by hand: hold rain 1
+			wood.air.hold[w[1]] = float(w[2])
+			wood.show_hour()
+		"let":                                                 # and back to the year
+			wood.air.hold.clear()
+		"air":                                                 # something of the air itself: air wet 1
+			wood.air.set(w[1], float(w[2]))
+			wood.show_hour()
+		"bare":                                                # nothing but the sky
+			wood.see(cam, true)
+			for n: Node in wood.get_children():
+				if n is Node3D and n != wood.air:
+					n.visible = false
+			wood.air.wall = 0.0
 			wood.show_hour()
 		"set":
 			wood.set(w[1], float(w[2]))

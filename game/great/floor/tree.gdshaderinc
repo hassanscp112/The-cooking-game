@@ -4,10 +4,9 @@
 
 vec3 blown(vec3 foot, vec3 v, float bough, float leaf) {
 	float t = wood_wet.w;
-	float strong = wood_wet.z;
-	const vec2 WAY = vec2(0.77, -0.64);
-	float gust = 0.45 + 0.55 * sin(t * 0.31 + dot(foot.xz + v.xz, WAY) * -0.045) * sin(t * 0.17 + foot.x * 0.11);
-	gust = strong * (0.35 + max(gust, 0.0));
+	vec2 WAY = wood_gust.xy;
+	float gust = gust_at(foot.xz) * 1.5;                       // one sees it come over the wood
+	float strong = gust * 0.6;
 	float own = dot(foot.xz, vec2(0.37, 0.71));
 	float h = max(v.y, 0.0) / 30.0;
 	float trunk = h * h * (0.10 * gust + 0.035 * strong * sin(t * 0.9 + own));

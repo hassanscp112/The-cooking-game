@@ -1,6 +1,6 @@
 extends Control
 ## To walk and ride through the first forest, 200 x 200 m round its camp. WASD and mouse, Shift fast, Q on the horse's back and off it, C crouch, X sit, Space hop,
-## 1 to 4 and N the hour, T lets the hour run, R rain, 5 to 0 places, P measures the speed.
+## 1 to 4 and N the hour, T lets the hour run, R lets a shower come, M another morning, B a week on, 5 to 0 places, P measures the speed.
 ##   walk.tscn -- OUT_DIR : walks by itself and takes pictures (the check)
 const EYE := [1.65, 0.95, 0.72]                              # standing, crouching, sitting
 const TIMES := [6.6, 11.0, 18.0, 19.3]
@@ -23,7 +23,6 @@ var left := false
 var rides := false
 var stems := {}                                              # trunks by squares of 8 m, or one would ask thousands
 var runs := false
-var raining := false
 var text := Label.new()
 var sounds := {}
 var steps: Array[AudioStreamPlayer] = []
@@ -75,8 +74,8 @@ func _ready() -> void:
 
 
 func _sounds() -> void:
-	for k: String in ["birds", "stream", "wind", "crickets", "rain"]:
-		var p := "res://assets/great/floor/sound/%s.ogg" % k
+	for k: String in ["birds", "stream", "wind", "crickets", "rain", "crowns"]:
+		var p := "res://assets/great/%s/sound/%s.ogg" % ["air" if k == "crowns" else "floor", k]
 		if not ResourceLoader.exists(p):
 			continue
 		var s: AudioStreamOggVorbis = load(p)
@@ -118,6 +117,14 @@ func _floor(p: Vector2) -> float:
 	return h
 
 
+## another day or hour, and what the hours before it have left behind: wet ground, dripping leaves
+func _to(day: int, hour: float) -> void:
+	wood.air.day = posmod(day, 365)
+	wood.hour = hour
+	wood.air.settle()
+	wood.show_hour()
+
+
 func _eye() -> void:
 	cam.position = Vector3(at.x, feet_y + eye, at.y)
 	cam.rotation = Vector3(pitch, yaw, 0)
@@ -148,14 +155,12 @@ func _input(e: InputEvent) -> void:
 					get_tree().quit()
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_1, KEY_2, KEY_3, KEY_4:
-				wood.hour = TIMES[e.physical_keycode - KEY_1]
-				wood.show_hour()
+				_to(wood.air.day, TIMES[e.physical_keycode - KEY_1])
 			KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
 				var k: Array = STOPS[(e.physical_keycode - KEY_5) if e.physical_keycode != KEY_0 else 5]
 				leap(k[1], k[2], k[3])
 			KEY_N:
-				wood.hour = 22.5
-				wood.show_hour()
+				_to(wood.air.day, 22.5)
 			KEY_Q:
 				rides = not rides
 				pose = 0
@@ -163,8 +168,14 @@ func _input(e: InputEvent) -> void:
 				measure()
 			KEY_T:
 				runs = not runs
+				wood.air.clock = runs
+				wood.air.pace = 0.12                          # a day in a bit over three minutes
 			KEY_R:
-				raining = not raining
+				wood.air.shower()
+			KEY_M:                                              # the next day, same hour: its own weather
+				_to(wood.air.day + 1, wood.hour)
+			KEY_B:
+				_to(wood.air.day + 7, wood.hour)
 			KEY_C:
 				pose = 0 if pose == 1 else 1
 			KEY_X:
@@ -342,14 +353,7 @@ func _process(dt: float) -> void:
 	cam.position = Vector3(at.x, feet_y + up_ + eye + bob, at.y)
 	cam.rotation = Vector3(pitch, yaw, 0)
 	wood.see(cam)
-	if runs:
-		wood.hour += dt * 0.12
-		wood.hour = fmod(wood.hour, 24.0)
-	wood.rain = move_toward(wood.rain, float(raining), dt * 0.25)
-	wood.wet = move_toward(wood.wet, float(raining), dt * (0.14 if raining else 0.008))      # wet fast, dry slowly
-	if runs or (wood.rain > 0.0 and wood.rain < 1.0) or not raining:
-		wood.show_hour()
-	var day := smoothstep(4.4, 6.0, wood.hour) * (1.0 - smoothstep(18.7, 19.9, wood.hour))
+	var day := smoothstep(-4.0, 3.0, wood.air.high)            # birds begin before the sun is up
 	heard -= dt
 	if heard <= 0.0:                                           # how near the water is: looked for now and then
 		heard = 0.4
@@ -360,11 +364,14 @@ func _process(dt: float) -> void:
 				near = far
 	var brook := clampf(1.0 - near / 24.0, 0.06, 1.0)
 	_loud("stream", brook * brook * 0.55, dt)
-	_loud("birds", day * 0.35 * (1.0 - 0.85 * wood.rain), dt)
-	_loud("wind", 0.16 + 0.1 * wood.rain, dt)
-	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain), dt)
-	_loud("rain", wood.rain * 0.5, dt)
-	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R rain\nP measures the speed, about 75 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%02d:%02d   %d pictures a second" % [int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), Engine.get_frames_per_second()]
+	var w_: Dictionary = wood.air.now
+	var blows := wood.air.gust_at(at)                         # the same gust that bends these crowns
+	_loud("birds", day * 0.35 * (1.0 - 0.85 * wood.rain) * (1.0 - 0.5 * float(w_.dark)), dt)
+	_loud("wind", 0.06 + 0.22 * blows, dt)
+	_loud("crowns", 0.75 * maxf(blows - 0.10, 0.0), dt)        # the gust itself: first where it is, then here
+	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain) * smoothstep(7.0, 14.0, float(w_.temp)), dt)
+	_loud("rain", maxf(wood.rain * 0.5, smoothstep(0.1, 1.0, wood.air.leaf) * 0.10), dt)
+	text.text = result if result else "WASD walk   Shift fast   Q on and off the horse (its speed and height, no horse to see yet)   Space hop   C crouch   X sit\n5 brook   6 the camp's place   7 dark part   8 light part   9 wet hollow   0 ford\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about 75 seconds, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
 
 
 ## a foot comes down: the loose leaves give way there, and it is heard
