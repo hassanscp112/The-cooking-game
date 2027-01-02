@@ -181,7 +181,8 @@ vec4 air_to(vec3 at, vec3 eye) {
 	float d = length(to);
 	float s = max(dot(to / max(d, 0.001), wood_sun_to), 0.0);
 	float clear = exp(-pow(d / wood_haze.x, 1.1));
-	vec3 c = wood_air + wood_glow * s * s * s;
+	float s8 = pow(s, 8.0);
+	vec3 c = wood_air + wood_glow * (s * s * s + 0.9 * s8 * s8 + 2.6 * pow(s8, 12.0) * clouded(eye));      // where a low sun stands behind the trees the air blazes, round and soft
 	if (wood_mist.x < 0.0002) {
 		vec4 near = vec4(c, 1.0 - clear);
 		return wood_haze.z > 0.001 ? mix(near, far_to(at, eye), wood_haze.z) : near;

@@ -132,6 +132,9 @@ void fragment() {
 		float down = max(CAMERA_POSITION_WORLD.y - wood_mist.z + wood_mist.y, 0.5) / max(-up, 0.0001);
 		float goes = smoothstep(0.0, -0.004, up);
 		vec3 wood_ = mix(by_dark(vec3(0.046, 0.060, 0.028)) * mean * 0.8 + wood_sun * vec3(0.004, 0.006, 0.002), by_dark(vec3(0.088, 0.060, 0.038)) * wood_up * 0.5, goes);
+		// a low sun glitters through the far trunks and lights the leaves round it
+		float hole = smoothstep(0.42, 0.72, textureLod(gaps, vec2(atan(way.x, way.z) * 5.0, up * 4.0 + 0.2), 0.0).r);
+		wood_ += west * (1.0 - night) * smoothstep(-0.03, 0.03, real_sun.y) * (1.0 - state.y) * (1.0 - goes) * (hole * (1.8 * pow(s, 500.0) + 0.50 * pow(s, 50.0)) + 0.10 * pow(s, 16.0));
 		vec4 air = air_to(CAMERA_POSITION_WORLD + way * mix(250.0, clamp(down, 40.0, 250.0), goes), CAMERA_POSITION_WORLD);
 		col = mix(col, mix(wood_, air.rgb, air.a), behind);
 	}
