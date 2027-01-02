@@ -254,7 +254,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://ease/tests/more.tscn    # waiting alone, taking an order, showing, missing tools, tipping the big pot. `-- _waits _claims _shows _misses _tips _tips_round _tips_some`: only these
     ease/tests/waits_two.sh; ease/tests/show_two.sh; ease/tests/tip_two.sh; evening/tests/claim_two.sh      # the same with a friend, one after the other
     ease/tests/two.sh                                        # a friend sees things fly home, and smells what burns
-    godot --headless --fixed-fps 60 res://tests/sinks.tscn   # nothing sinks into what it lies on: every thing laid down, every food raw, fried, boiled and burnt thrown onto a table and a board, and heaps come to rest. `-- pan boards` for some, SEED=2 for other throws
+    godot --headless --fixed-fps 60 res://tests/sinks.tscn   # nothing sinks into what it lies on: every thing laid down, every food raw, fried, boiled and burnt thrown onto a table and a board, heaps come to rest, and what lay on a thing that is taken away comes down. `-- pan boards` for some, SEED=2 for other throws
     godot --headless --fixed-fps 60 res://tests/hills.tscn   # dropping, putting down and pouring out on the hills of the forest
     godot --headless --fixed-fps 60 res://tests/laying.tscn           # the outline of what you hold and turning it; names after -- run only those. Pictures: tests/laying_shots.tscn, film: tests/film_laying.tscn -- board (jug, tray, fire, stove, oven)
     godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table

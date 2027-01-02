@@ -305,6 +305,8 @@ func remove_item(id: int) -> void:
 		return
 	for h in it.holders.duplicate():
 		_unhold(h.cook.peer, h.number)
+	if not it._led:
+		it.wake_round()
 	it.empty_out()
 	it.unload()
 	it.ride(null)
