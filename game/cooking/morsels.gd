@@ -245,6 +245,7 @@ func _in_pots(dt: float) -> void:
 	if soups == null:
 		return
 	var dry := _dry_pots(soups, dt)
+	Steaming.step(self, soups, dt)
 	for it in kitchen.items:
 		var body := _body(it)
 		if not body.afloat or it is Animal or body.inside == null or not soups.brews.has(body.inside.id) or dry.has(body.inside.id) or body.inside.card.has("pool"):      # a frying pan tells by itself
@@ -376,7 +377,7 @@ func _show(it: Item) -> void:
 			all_round.fill(m.brown)
 			it.call("look", d, all_round)
 		else:
-			Nature.tan(it, m.brown, d if m.how == "pot" else 0.0)
+			Nature.tan(it, m.brown, d if m.how in ["pot", "steam"] else 0.0)
 	if absf(seen - float(_shown.get(it.id, 0.0))) < 0.01:
 		return
 	_shown[it.id] = seen

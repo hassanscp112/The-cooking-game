@@ -15,7 +15,7 @@ var fine := 0.0                  # 0 as it was cut, 1 crushed to a paste or a po
 var gone := 0.0                  # what part of its water it has lost: it sinks down and draws together, see Nature
 var melted := 0.0                # and what part of it has become sauce or soup
 var ran := 0.0                   # what part of its fat has run out. Only the host knows
-var how := ""                    # what cooked it last: pot, coals, pan, fireside, spit, oven, stick
+var how := ""                    # what cooked it last: pot, coals, pan, fireside, spit, oven, stick, steam
 var tastes := {}                 # what was strewn or rubbed on it, amounts for the whole piece, see Flavour
 var rubbed := {}                 # the spices of `tastes` by name, grams: one sees them on it
 var soaked := {}                 # what it drank: {broth = 3, oil = 1, "~salt" = 0.1 ...} as in a Brew

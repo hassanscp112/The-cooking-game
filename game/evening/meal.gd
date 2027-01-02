@@ -129,7 +129,7 @@ static func name_for(d: Dictionary, taken: Array = []) -> String:
 	return "%s %d" % [WISH.get(d.get("what", "soup"), "Dish"), taken.size() + 1]
 
 
-const WISH := {soup = "Soup", tea = "Tea", bread = "Bread", cold = "Cold Plate", noodles = "Noodles", fried = "Pan", kebab = "Kebab", rice = "Rice", dolma = "Dolma", masgouf = "Fish", roast = "Roast", pizza = "Pizza"}
+const WISH := {soup = "Soup", tea = "Tea", bread = "Bread", cold = "Cold Plate", noodles = "Noodles", fried = "Pan", kebab = "Kebab", rice = "Rice", dolma = "Dolma", masgouf = "Fish", roast = "Roast", pizza = "Pizza", steamed = "Steam"}
 const FIRST := {
 	red = ["Red", "Lost Scarf", "Rosehip", "Warm Red", "Autumn"], orange = ["Orange", "Copper", "Last Leaf", "Lantern", "Low Sun"],
 	yellow = ["Golden", "Straw", "Yellow", "Early", "Honey"], green = ["Green", "Moss", "Deep Forest", "Fern", "Wet Meadow"],
@@ -139,5 +139,5 @@ const FIRST := {
 const SECOND := {
 	soup = ["Sunset", "Evening", "Bowl", "Road", "Blanket", "Pond"], tea = ["Glass", "Hour", "Leaf"], bread = ["Loaf", "Crust", "Pillow"], cold = ["Plate", "Morning", "Shade"],
 	noodles = ["Strings", "Tangle", "Rope"], fried = ["Pan", "Morning", "Sizzle"], kebab = ["Skewer", "Smoke", "Fire"], rice = ["Hill", "Heap", "Rain"], dolma = ["Bundle", "Parcel", "Quilt"],
-	masgouf = ["Fish", "Pond", "Fire"], roast = ["Roast", "Turn", "Feast"], pizza = ["Wheel", "Moon", "Round"],
+	masgouf = ["Fish", "Pond", "Fire"], roast = ["Roast", "Turn", "Feast"], pizza = ["Wheel", "Moon", "Round"], steamed = ["Cloud", "Fog", "Breath"],
 }

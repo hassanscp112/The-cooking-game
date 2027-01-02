@@ -4,7 +4,7 @@ class_name Dish
 ##   Dish.of(kitchen, thing) -> {} when there is nothing to eat, or
 ##     what      soup, tea, bread, noodles, rice, dolma, kebab, fried, cold, masgouf, roast, pizza, grilled, and steak, ribs, barbecue: see steaks.gd
 ##     also      other words for it that are true as well: ribs off a spit are a roast, too. Ask is_a()
-##     how       what cooked most of it: pot, coals, grill, pan, fireside, spit, oven, stick or none
+##     how       what cooked most of it: pot, coals, grill, pan, fireside, spit, oven, stick, steam or none
 ##     grams     all of it
 ##     heat      degrees. cool: it is meant to be cold
 ##     thick, cloud    0 to 1, and colour
@@ -37,7 +37,7 @@ const OVER := 1.45               # and up to here, if long cooking harms it at a
 const RISK := 4.0                # grams of raw meat nobody would swallow
 const LITTLE := 0.05             # of something liquid: less solid food than that in it doesn't decide how it is
 const SPOILT := 1.0 / 3.0        # more than this part burnt
-const BY_HOW := {pot = "soup", coals = "kebab", grill = "grilled", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", none = "cold"}
+const BY_HOW := {pot = "soup", coals = "kebab", grill = "grilled", pan = "fried", spit = "roast", oven = "roast", fireside = "masgouf", stick = "bread", steam = "steamed", none = "cold"}
 const COLD_FOOD := ["cold"]
 const STOCK := 0.15              # less broth than this in a soup, and nobody would call it one
 const STAYS := 0.07              # so much of a broth is what it was made of

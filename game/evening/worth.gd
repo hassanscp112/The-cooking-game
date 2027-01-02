@@ -2,7 +2,7 @@ class_name Worth
 ## Every number of the evening in one place: what a meal pays, what things cost, how many come. Change them here and nowhere else.
 
 ## coins for one dish that is what they asked for and delicious. Only how it was made counts, see "what" in cooking/dish.gd
-const PRICE := {tea = 3, soup = 5, bread = 5, cold = 5, noodles = 6, fried = 6, kebab = 8, rice = 8, dolma = 8, masgouf = 9, roast = 9, pizza = 10}
+const PRICE := {tea = 3, soup = 5, bread = 5, cold = 5, noodles = 6, fried = 6, steamed = 7, kebab = 8, rice = 8, dolma = 8, masgouf = 9, roast = 9, pizza = 10}
 const USUAL := 5                          # and for what nobody has written down yet
 const SIDE := 2                           # extra from everybody who takes a cup out of the pot over the campfire, if it is good; a child pays half
 const SIDE_CUP := 220.0                   # millilitres in such a cup

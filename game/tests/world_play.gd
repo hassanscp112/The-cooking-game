@@ -1102,3 +1102,86 @@ func d_rice_ball() -> void:
 	all = await shaped(v, 1, 1.2)
 	if all:
 		await close(all[0], "rice_ball_2")
+
+
+# ---------------------------------------------------------------- over steam
+
+## a wide basket on the rim of the pot, water boiling under it
+func steamer(of := "basket") -> Item:
+	var v := on_.pot()
+	soups().brews[v.id] = Brew.new({"water": 1500.0}, 99.0)
+	var b: Item = null
+	for it in main.kitchen.items:
+		if it.kind == of:
+			b = it                                           # the last one lies on top of its pile
+	for it in main.kitchen.items.duplicate():
+		if it != b and it.card.get("food", false) and main.kitchen._lies_in(b, it):
+			main.kitchen.vanish(it, false)
+	await wait(0.2)
+	on_._drop(b, v.global_position + Vector3(0, 0.20, 0))
+	await wait(1.5)
+	print("   %s over the pot: %s, %.2f upright" % [b.kind, b.global_position - v.global_position, b.global_basis.y.y])
+	return b
+
+
+func d_steamed() -> void:
+	var b := await steamer()
+	var all: Array[Item] = []
+	var lay := func(o: Item) -> void:
+		var i := all.size()
+		all.append(o)
+		on_._drop(o, b.global_position + Vector3(0.085 * cos(i * TAU / 6.0), 0.10, 0.085 * sin(i * TAU / 6.0)))
+		await wait(0.5)
+	for i in 2:
+		var d := await disc()
+		await lay_on(d, bit("shrimp", 9.0) + bit("onion", 3.0))
+		await lay.call(await shut(d, Vector2(0, 1)))
+	var d2 := await disc(0.055, 36.0)
+	await lay_on(d2, bit("meat", 18.0) + bit("onion", 7.0))
+	await lay.call(await shut(d2, Vector2.ZERO))
+	await lay.call(await disc(0.030, 50.0, 0.1))
+	for o in on_.pieces("carrot", "sliced", 2):
+		await lay.call(o)
+	soups().brews[on_.pot().id].heat = 99.0
+	await wait(1.0)
+	await say(b, "steamed_0")
+	for n in 3:
+		await boil(18)
+		await say(b, "steamed_%d" % (n + 1))
+
+
+## plain buns, and one with beets in it
+func d_mantou() -> void:
+	var b := await steamer()
+	for i in 2:
+		var d := await disc(0.030, 50.0, 0.1)
+		on_._drop(d, b.global_position + Vector3(0.07 - 0.14 * i, 0.08, 0))
+		await wait(0.6)
+	for n in 3:
+		await boil(25)
+		await say(b, "mantou_%d" % n)
+	for o in main.kitchen.items.duplicate():
+		if o is Turnover:
+			await halved(o, "mantou_cut")
+			break
+
+
+## fish and shrimp on a plate that stands in the pot, over the water, a lid on top
+func d_steamed_plate() -> void:
+	var b := await steamer("dinner_plate")
+	for o in on_.pieces("carp", "sliced", 3) + on_.pieces("shrimp", "whole", 1) + on_.pieces("onion", "chopped", 4):
+		on_._drop(o, b.global_position + Vector3(0.03 * randf(), 0.08, 0.03 * randf()))
+		await wait(0.3)
+	soups().brews[on_.pot().id].heat = 99.0
+	await wait(1.0)
+	await say(b, "steamed_plate_0")
+	for n in 2:
+		await boil(20)
+		await say(b, "steamed_plate_%d" % (n + 1))
+
+
+func t_vessels() -> void:
+	for it in main.kitchen.items:
+		var s: Dictionary = it.card.solid[0]
+		if s.has("wall") and not it.card.get("food", false):
+			print("   x1 %s %d r %.3f deep %.3f %s at %s cargo %s own %s" % [it.kind, it.id, s.wall[-1][0], s.wall[-1][1], it.card.sound, it.global_position.snappedf(0.01), it.cargo.size(), it.card.get("own", "")])
