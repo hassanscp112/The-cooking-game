@@ -111,7 +111,7 @@ static func _beside_it(a: Dictionary, b: Dictionary) -> bool:
 static func come(t: Traveler, tray: Item, at: Dictionary, what: Callable) -> void:
 	var run := t.new_run()
 	t.state = "gathering"
-	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low, at = at.at}
+	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low, at = at.at, yaw = at.yaw}
 	t.breath = 1.0
 	t.lean = Vector3.ZERO
 	t.tilt = Vector3.ZERO
@@ -143,7 +143,7 @@ static func _down(t: Traveler, run: int) -> bool:
 ## at once, for a friend who comes later
 static func there(t: Traveler, tray: Item, at: Dictionary, what: Callable) -> void:
 	t.new_run()
-	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low, at = at.at}
+	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low, at = at.at, yaw = at.yaw}
 	t.how = "share"
 	t.ware = Ware.of(tray)
 	t.stand_at(at.at, at.yaw)
@@ -161,7 +161,12 @@ static func tastes(t: Traveler, what: String, eats: String, minds: bool) -> void
 	t.how = "share"
 	t.sipped = 0
 	t.ware = Ware.of(t.feast.tray)
-	if not await _down(t, run): return                                    # the news was quicker than its knees
+	if t.spot.distance_to(t.feast.at) > 0.25:                                 # the news was quicker than its feet,
+		if t._slept and not await t._startle(run): return
+		if t.is_down() and not await t._get_up(run): return
+		t.walk(t._to(t.feast.at), t.feast.yaw)
+		if not await t._arrived(run): return
+	if not await _down(t, run): return                                    # or its knees
 	t.state = "sharing"
 	t.see(t._at_bowl)
 	t.lean = Vector3(0.16, 0, 0)                                              # smells it

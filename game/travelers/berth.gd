@@ -1,6 +1,7 @@
 class_name Berth
 extends RefCounted
-## Nobody goes through anybody: every traveler gives the others a wide berth. One of these for all of them (Guests.berth), on every device its own.
+## Nobody goes through anybody: every traveler gives the others a wide berth. One of these for all of them (Guests.berth). The host lays the ways,
+## and friends walk what it tells them, see same_way.gd.
 ##
 ## Everybody is a circle as wide as hat, cloak, elbows and lantern really reach (Figure "round"), and somebody with a bundle or a cart behind it
 ## is several. Whoever wants to walk is asked for nothing but where to; its way is laid round all who stand or sit, and then in time: of everybody
@@ -38,6 +39,8 @@ const EARLIER := 1.5                                      # seconds: who is at t
 const FAIR := 5.0                                         # who has waited so long for a place at the counter gets the next one
 const STUCK := 7.0                                        # seconds
 const QUEUE := 5                                          # so many may stand about near the counter and wait for a place, the next ones wait on their seats
+const HELD := 0.7                                         # so long a friend's one lets somebody go first who is in its way only there,
+const PASSES := 5.0                                       # and then it goes on
 const NONE := 1 << 30
 
 ## what somebody walks, and when
@@ -49,6 +52,8 @@ class Trip:
 	var look := 0.0
 	var wish := {}
 	var short := false                                    # it only comes to a stop
+	var told := false                                     # the host has laid it,
+	var held := INF                                       # and here somebody has been in its way since then
 	var bumped := false
 	var near := {}                                        # who was so near already when it set off: Traveler -> metres
 
@@ -101,6 +106,7 @@ var news := false                                         # somebody stands wher
 var plans := 0                                            # for the checks: how often a way was laid,
 var failed := 0                                           # how often there was none,
 var braked := 0                                           # and how often somebody had to stop short
+var same := SameWay.new(self)
 var _aside: PackedVector2Array
 
 
@@ -117,6 +123,7 @@ static func wide(t: Traveler) -> float:
 
 
 static var _wide := {}
+var _came := -1.0                                         # when the last one set out on the road
 
 
 ## What else there is of it beside that circle: [so far behind its middle, so far to its right, how wide]. A cloak flies only while it `walks`
@@ -226,6 +233,10 @@ static var _side := {}
 func walk(t: Traveler, points: Array, facing: float, x := INF, live := Callable(), reach := REACH) -> void:
 	var w := {start = t.spot, points = points, facing = facing, x = x, live = live, reach = reach, since = clock, tried = clock, next = clock, aside = 0.0}
 	wishes[t] = w
+	if same.follows():
+		same.asks(t, w)
+		return
+	same.tell(t, w)
 	if not _try(t, w) and x != INF and not (t.spot.z < 3.0 and _in_peace(middle(t))):
 		_steps_aside(t, w)                                    # near the counter, and there it waits for its turn
 
@@ -235,7 +246,7 @@ func reaches(t: Traveler, x: float) -> bool:
 	_drop()
 	if absf(t.spot.z - Traveler.BEFORE) > 0.06 or absf(t.spot.x - x) > REACH or t.walking():
 		return false
-	if _before(t, {x = x, since = -INF}, clock) != t.spot:
+	if not same.follows() and _before(t, {x = x, since = -INF}, clock) != t.spot:
 		return false
 	arms[t] = Vector2(x, ARM)
 	return true
@@ -247,10 +258,15 @@ func may_come(t: Traveler) -> bool:
 	var road: Vector3 = Paths.way_in()[0]
 	if p.distance_to(Vector2(road.x, road.z)) > 0.1:          # a friend came into the game while it was on its way
 		return true
+	if same.follows() and same.knows(t):
+		return true
+	if _came == clock:                                        # one after the other, also when several were called at once
+		return false
 	for o: Traveler in _others(t):
 		var more := _more(o, true)
 		if not kin(t, o) and ([Vector3(0, 0, wide(o))] + more).any(func(b: Vector3) -> bool: return p.distance_to(_part(middle(o), o.yaw, b)) < wide(t) + b.z + 0.40):
 			return false
+	_came = clock
 	return true
 
 
@@ -274,6 +290,7 @@ func forget(t: Traveler) -> void:
 	trips.erase(t)
 	wishes.erase(t)
 	arms.erase(t)
+	same.forget(t)
 	news = true
 
 
@@ -282,14 +299,24 @@ func at_most(t: Traveler, fast: float) -> float:
 	var trip: Trip = trips.get(t)
 	if trip == null:
 		return fast
-	var want := clampf((trip.due(clock + 0.25) - t._gone) / 0.25, 0.0, fast * 1.2)
-	if want > 0.0 and _bumps(t):
+	var late := trip.due(clock + 0.25) - t._gone
+	var want := clampf(late / 0.25, 0.0, fast * (1.5 if trip.told and late > 1.0 else 1.2))
+	if want > 0.0 and not (trip.told and _passes(trip)) and _bumps(t):
 		t.speed = 0.0
-		if not trip.bumped:                                   # another way, from where it stands now
+		if trip.held == INF:
+			trip.held = clock
+		if not trip.bumped and not trip.told:                                   # another way, from where it stands now
 			trip.bumped = true
 			trip.look = clock + STEP
 		return 0.0
 	return want
+
+
+## At the host's they didn't meet: somebody is late here, and must not be later still because of that
+func _passes(trip: Trip) -> bool:
+	if clock > trip.held + HELD + PASSES:
+		trip.held = INF
+	return clock > trip.held + HELD and trip.held < INF
 
 
 ## The last look before a step, for whatever nobody thought of. Closer than that it doesn't go to anybody
@@ -314,9 +341,12 @@ func tick(dt: float) -> void:
 	var work := 2                                             # ways in one picture of the game, no more
 	for t: Traveler in trips.keys():
 		var trip: Trip = trips[t]
+		if trip.told:
+			continue
 		if trip.bumped and (trip.short or wishes.has(t)):     # somebody is in its way while it only stops or goes aside: no further, it stands now
 			trips.erase(t)
 			t.take_way(null, INF)
+			same.tell(t, trip.wish)
 			continue
 		if not news and clock < trip.look or trip.short:
 			continue
@@ -330,6 +360,10 @@ func tick(dt: float) -> void:
 		var w: Dictionary = wishes[t]
 		if clock < w.next:
 			continue
+		if w.has("told"):                                       # a friend's one has waited for news from the host, in vain
+			w.erase("told")
+			same.lonely += 1
+			if tells: _say(t, "ALONE")
 		if work <= 0:
 			break
 		work -= 1
@@ -451,6 +485,7 @@ func _otherwise(t: Traveler, trip: Trip, meets: int) -> void:
 		return
 	braked += 1
 	t.stop()
+	same.tell(t, w)
 	news = true
 	if t._way == null or t._way.get_baked_length() < 0.05:
 		t.take_way(null, INF)
@@ -602,6 +637,7 @@ func _faces_it(t: Traveler) -> bool:
 
 func _goes(t: Traveler, points: Array, facing: float, w: Dictionary) -> bool:
 	var list := t.corners(points)
+	same.tell(t, w)                                         # (told is what it does in the end)
 	if list.size() < 2:                                       # it is there already
 		trips.erase(t)
 		t.take_way(null, facing)

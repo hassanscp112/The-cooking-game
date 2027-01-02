@@ -830,7 +830,7 @@ func stand_at(p: Vector3, facing: float) -> void:
 
 ## Whoever sits gets up for the counter when there is room for it
 func _gets_up_for_counter(run: int) -> bool:
-	if berth and not await _until(func() -> bool: return berth.its_turn(), run): return false
+	if berth and not await _until(func() -> bool: return berth.same.gets_up(self), run): return false
 	return not is_down() or await _get_up(run)
 
 

@@ -72,6 +72,26 @@ func _all(what: Callable, args: Array) -> void:
 		what.rpc.callv(args)
 
 
+## which ways the travelers go, see same_way.gd
+@rpc("authority", "reliable")
+func _ways(all: Array) -> void:
+	berth.same.tidy()
+	for p: Array in all:
+		if who.has(p[0]) and is_instance_valid(who[p[0]]):
+			berth.same.hears(who[p[0]], p)
+
+
+## a friend has laid out everything, which takes some seconds: where are they now?
+@rpc("any_peer", "reliable")
+func _asks_ways() -> void:
+	if _boss():
+		_ways.rpc_id(multiplayer.get_remote_sender_id(), _all_ways())
+
+
+func _all_ways() -> Array:
+	return who.values().filter(func(t: Traveler) -> bool: return berth.trips.has(t) or berth.wishes.has(t)).map(berth.same.parcel)
+
+
 # ------------------------------------------------------------ what the host decides
 
 ## The next number nobody has. `had`: this one is taken, in a game that was saved or at a friend's cart
@@ -222,6 +242,12 @@ func _process(dt: float) -> void:
 	berth.tick(dt)
 	if not _boss():
 		return
+	if kitchen.linked() and multiplayer.get_peers():
+		var ways := berth.same.news()
+		if ways:
+			_ways.rpc(ways)
+	else:
+		berth.same.quiet()
 	if coming:
 		_wait -= dt
 		if _wait <= 0.0:
@@ -897,8 +923,14 @@ func _done(n: int, x: float, all_eaten: bool, stays: int) -> void:
 	_what_now(t, stays)
 
 
+const STILL_EATS: Array[String] = ["tasting", "tasted", "settling", "eating"]
+
 func _what_now(t: Traveler, stays: int) -> void:
 	await get_tree().create_timer(0.35).timeout
+	var secs := 0.0
+	while is_instance_valid(t) and t.state in STILL_EATS and secs < 20.0:      # for a friend who has come late it is a little behind
+		await get_tree().process_frame
+		secs += get_process_delta_time()
 	if not is_instance_valid(t) or t.state not in ["gave", "done"]:
 		return
 	var e := _evening()
@@ -924,7 +956,7 @@ func _what_now(t: Traveler, stays: int) -> void:
 ## the last one of its family has eaten. On another device it may still be on its way back to the log
 func _goes_too(t: Traveler) -> void:
 	var secs := 0.0
-	while is_instance_valid(t) and t.state in ["returning", "giving", "gave", "paying", "paid", "staying"] and secs < 12.0:
+	while is_instance_valid(t) and (t.state in STILL_EATS or t.state in ["done", "returning", "giving", "gave", "paying", "paid", "staying"]) and secs < 20.0:
 		await get_tree().process_frame
 		secs += get_process_delta_time()
 	if is_instance_valid(t) and t.state not in ["leaving", "away"]:
@@ -1028,7 +1060,7 @@ func pack() -> Dictionary:
 		var t: Traveler = who[n]
 		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift, t.sipped,
 				[t.parent, t.hand, t.along] if is_instance_valid(t.big) else [], t.fed, t.rests])
-	return {who = out, bitten = bitten}
+	return {who = out, bitten = bitten, ways = _all_ways()}
 
 
 func unpack(w: Dictionary) -> void:
@@ -1044,6 +1076,7 @@ func unpack(w: Dictionary) -> void:
 		t.kids.assign(t.kids.filter(func(k: Traveler) -> bool: return stay.has(k.number)))
 	who.clear()
 	early.clear()
+	berth.same.comes_in()
 	_meals.clear()
 	for id: int in w.bitten:
 		_bitten.call_deferred(id, w.bitten[id])
@@ -1063,6 +1096,11 @@ func unpack(w: Dictionary) -> void:
 		if g[8]:
 			_meals[g[0]] = g[8]
 		_go_on.call_deferred(g[0], g, stay.has(g[0]) and not g[7])                            # the things are laid out after the pieces are unpacked
+	for p: Array in w.get("ways", []):
+		if who.has(p[0]):
+			berth.same.hears(who[p[0]], p, true)
+	if kitchen.linked() and not _boss():
+		_asks_ways.rpc_id.call_deferred(1)
 
 
 ## `stays`: it sits there just so, with empty hands

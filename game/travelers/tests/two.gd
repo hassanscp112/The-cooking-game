@@ -4,7 +4,7 @@ extends Node
 ## orders: the host as well, but they lay down slips and pay, and are of the kinds that do something of their own
 ## Everyone writes down where the travelers are, what they do and which face they show, four times a second.
 
-const QUICK := 3.0
+static var QUICK := float(OS.get_environment("QUICK")) if OS.has_environment("QUICK") else 3.0      # so many times as fast as the game
 
 var main := Main.new()
 var g: Guests
@@ -62,6 +62,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		while Net.online:
 			await get_tree().process_frame
+	print("found their way alone: ", g.berth.same.lonely)
 	book.close()
 	get_tree().quit()
 
@@ -106,6 +107,8 @@ func _process(_dt: float) -> void:
 	next = now
 	for n: int in g.who:
 		var t: Traveler = g.who[n]
+		if not t.visible:
+			continue
 		var b := t.bowl.global_position if t._holding and is_instance_valid(t.bowl) else Vector3.ZERO
 		book.store_line("%d %d %s %.3f %.3f %.3f %.3f %.3f %s" % [now, n, t.state, t.spot.x, t.spot.z, b.x, b.y, b.z, t.face.shown if t.face.shown else "-"])
 	var e: Node = main.kitchen.get_node_or_null("Evening")
