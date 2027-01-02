@@ -1,12 +1,14 @@
 """Rivers that meet crosswise: two side rivers that come in from left and right at the same spot draw a plus or an X on the map, and nothing on our maps may look like that.
     from no_river_cross import part
     part(down, q, shut, z, h)        the smaller side river leaves its bed a few cells before the meeting and runs slantwise to a spot further down, as side rivers do in nature. Changes down and q, gives (mended, left)
+    wide(m, worth, switch)           the same for islands, bays and lakes that look like a plus with arms two or three cells wide; flow.no_plus knows arms of one cell only
 flow.no_crossing moves such a river by one cell only and knows no slanting ones, so the cross stays to be seen; this one looks at arms of `s` cells. Call it on the fine ground after no_crossing and before the water is gathered
 again and the ground is cut down along the rivers (flow.run_down).
     python3 no_river_cross.py NAME   counts them in a finished world, before and after"""
 import sys
 import numpy as np
 from numba import njit
+import no_cross
 
 
 @njit(cache=True, nogil=True)
@@ -147,7 +149,7 @@ def _way(down, q, shut, z, side, at, w, n, least, high, new):
 
 
 @njit(cache=True, nogil=True)
-def part(down, q, shut, z, h, least=30., high=150., near=3, slack=.56, rounds=6):
+def part(down, q, shut, z, h, least=30., high=150., near=4, slack=.62, rounds=7):
     n = len(down); w = n // h; new = np.zeros(200, np.int64); mended = 0; left = 0
     for turn in range(rounds):
         done = 0; left = 0
@@ -157,8 +159,8 @@ def part(down, q, shut, z, h, least=30., high=150., near=3, slack=.56, rounds=6)
             if a < 0: continue
             if q[a] <= q[b]: one, at, two, at2 = a, c, b, d
             else: one, at, two, at2 = b, d, a, c
-            m = _way(down, q, shut, z, one, at, w, n, least, high, new)
-            if m == 0: m = _way(down, q, shut, z, two, at2, w, n, least, high, new)
+            up = high * (1 if turn < 3 else 2); m = _way(down, q, shut, z, one, at, w, n, least, up, new)      # where nothing else helps it may cut deeper
+            if m == 0: m = _way(down, q, shut, z, two, at2, w, n, least, up, new)
             if m == 0: left += 1; continue
             u = new[0]; t = new[m - 1]; much = q[u]; e = down[u]
             while e >= 0 and e != t: q[e] -= much; e = down[e]
@@ -166,16 +168,27 @@ def part(down, q, shut, z, h, least=30., high=150., near=3, slack=.56, rounds=6)
             for i in range(1, m - 1): q[new[i]] += much
             done += 1
         mended += done
-        if done == 0: break
+        if done == 0 and turn > 2: break
     return mended, left
 
 
 @njit(cache=True, nogil=True)
-def count(down, q, shut, h, least=10., near=3, slack=.56):
+def count(down, q, shut, h, least=10., near=4, slack=.62):
     n = len(down); m = 0
     for c in range(n):
         if q[c] >= least and not shut[c] and down[c] >= 0 and _looks(down, q, shut, c, n // h, n, least, near, slack)[0] >= 0: m += 1
     return m
+
+
+def wide(m, worth, switch, rounds=3):
+    """flow.no_plus for arms two and three cells wide. m: function that gives the map of yes and no as it stands now; worth and switch(corner, middle) as there"""
+    done = 0
+    for _ in range(rounds):
+        f = no_cross.find(m())
+        if not f: break
+        h, w = worth.shape
+        for r, c, k in f: switch(max(((r + a, (c + b) % w) for a in (-1, k) for b in (-1, k) if 0 <= r + a < h), key=lambda o: worth[o]), (r, c)); done += 1
+    return done
 
 
 if __name__ == '__main__':
