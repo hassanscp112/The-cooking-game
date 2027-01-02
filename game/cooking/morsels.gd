@@ -86,7 +86,7 @@ func cook(it: Item, strength: float, dt: float, how: String) -> void:
 func _ages(it: Item, m: Morsel, strength: float, dt: float) -> void:
 	m.gone = maxf(m.gone, Nature.drained(it.kind, m.done, m.how))
 	if m.melted < 1.0 and Nature.of(it.kind).runs > 0.0:
-		m.melted = minf(1.0, m.melted + strength * dt / Nature.runs_in(thickness(it)))
+		m.melted = minf(1.0, m.melted + strength * dt / Nature.runs_in(thickness(it), it.kind))
 
 
 ## over coals, in a pan, beside a fire: hot from outside. `heat` 0 to 1 as in Heat.at, `wet` and `sugar` as in Browning

@@ -11,6 +11,7 @@ const SIDE_REST := 7.0                    # seconds a cook must have left it alo
 const NEW_DISH := 3                       # extra, the first time somebody loves a dish
 const ORDER := 2                          # extra for exactly what somebody has ordered, see orders.gd
 const ORDER_LONG := 3                     # and when that were four foods or more
+const FAR := 8                            # and extra from those who have walked very far for one meal, see fame/specials.gd
 const NEARLY := 0.75                      # of the price, when one thing of it is missing and the rest is right
 
 ## how many come, and when: travelers/crowd.gd

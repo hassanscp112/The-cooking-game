@@ -19,6 +19,7 @@ const ALL := {
 	bone = {colour = Color(0.72, 0.57, 0.25), deep = Color(0.50, 0.35, 0.14), cloud = 0.42, fat = 1.5, thick = 0.42, white = 1.0, name = "bone"},
 	carp = {colour = Color(0.93, 0.88, 0.66), deep = Color(0.76, 0.58, 0.28), cloud = 0.50, fat = 0.5, thick = 0.16, white = 0.9, name = "fish"},
 	shrimp = {colour = Color(0.93, 0.72, 0.42), deep = Color(0.74, 0.40, 0.15), cloud = 0.44, fat = 0.9, thick = 0.14, white = 0.3, name = "shrimp", eye = Color(0.95, 0.34, 0.08)},
+	red_prawn = {colour = Color(0.92, 0.58, 0.28), deep = Color(0.72, 0.30, 0.10), cloud = 0.60, fat = 1.3, thick = 0.16, white = 0.3, name = "red prawn", eye = Color(0.95, 0.28, 0.06)},
 	mushroom = {colour = Color(0.62, 0.49, 0.26), deep = Color(0.40, 0.30, 0.15), cloud = 0.40, fat = 0.1, thick = 0.12, white = 0.0, name = "mushroom"},
 	# ---- vegetables
 	onion = {colour = Color(0.88, 0.78, 0.40), deep = Color(0.64, 0.42, 0.14), cloud = 0.28, fat = 0.1, thick = 0.08, white = 0.0},
@@ -28,7 +29,7 @@ const ALL := {
 	garlic = {colour = Color(0.92, 0.82, 0.46), deep = Color(0.72, 0.48, 0.18), cloud = 0.40, fat = 0.1, thick = 0.10, white = 0.2},
 }
 ## whose juice makes the same broth as another one's
-const LIKE := {marinated_chicken = "chicken", marinated_beef = "meat", sujuk = "meat", sausage = "meat", pastirma = "meat", beef_shank = "meat", liver = "meat", tail_fat = "lamb", chanterelle = "mushroom", penny_bun = "mushroom", oyster_mushroom = "mushroom", truffle = "mushroom",
+const LIKE := {marinated_chicken = "chicken", marinated_beef = "meat", sujuk = "meat", sausage = "meat", pastirma = "meat", beef_shank = "meat", liver = "meat", tail_fat = "lamb", chanterelle = "mushroom", penny_bun = "mushroom", oyster_mushroom = "mushroom", truffle = "mushroom", desert_truffle = "mushroom",
 	scallion = "onion", wild_garlic = "garlic"}
 ## what the soup calls the juice of a food that goes by another name in the kitchen
 const JUICE := {beef = "meat", patty = "meat", lamb_ribs = "lamb", lamb_shank = "lamb", brisket = "meat", short_ribs = "meat", venison = "meat", camel = "meat", turkey = "chicken", quail = "chicken", dough = "flour"}

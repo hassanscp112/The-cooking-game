@@ -12,6 +12,7 @@ const KINDS := {
 	green_olives = {part = "Olive_Green", full = 21.0, ml = [0.55, 0.75], rate = [5.0, 24.0], pinch = 2, most = 64, wide = 0.022, melts = 0.0, r = 0.0072, high = 0.0040, soft = Vector3(0.0, 0.0, 0.14), heap = 34, deep = 1, hears = 1.1},
 	corn = {part = "Corn", full = 20.0, ml = [0.18, 0.25], rate = [12.0, 70.0], pinch = 7, most = 200, wide = 0.024, melts = 0.0, r = 0.0042, high = 0.0040, soft = Vector3(0.0, 0.0, 0.10), heap = 70, deep = 2, hears = 1.6},
 	basil = {part = "Basil", full = 2.2, ml = [0.14, 0.20], rate = [2.2, 10.0], pinch = 1, most = 30, wide = 0.026, melts = 0.0, long = 0.026, r = 0.0110, high = 0.0016, soft = Vector3(1.0, 0.0, 0.20), heap = 26, deep = 3, hears = 0.0},
+	cloudberry = {part = "Cloudberry", full = 42.0, ml = [2.9, 4.1], rate = [2.8, 14.0], pinch = 1, most = 40, wide = 0.030, melts = 0.0, r = 0.0115, high = 0.0100, soft = Vector3(0.0, 0.0, 0.22), heap = 20, deep = 5, hears = 0.5},      # from the far north, see rare/
 	mozzarella = {part = "Mozzarella", full = 32.0, ml = [1.2, 2.3], rate = [2.5, 12.0], pinch = 1, most = 48, wide = 0.024, melts = 1.0, r = 0.0165, high = 0.0080, soft = Vector3(0.0, 1.0, 0.0), heap = 17, deep = 4, hears = 0.8},
 }
 const PICTURE := Vector2(256, 128)

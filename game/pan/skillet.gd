@@ -342,7 +342,7 @@ func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, hot: float, l: Vector3
 	var n := Nature.of(kind)
 	if n.runs > 0.0:
 		if s.melted < 1.0 and hot > 0.2:
-			s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(_thick(b)))
+			s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(_thick(b), kind))
 			s.done = maxf(s.done, s.melted)
 	elif n.melts > 0.0 and s.done > 0.55 and s.melted < 1.0 and hot > 0.15:
 		crush(b, o, s, minf(1.0 - s.melted, dt * 0.075 * smoothstep(0.55, 1.3, s.done) * (1.9 if o.dice else 1.0)) * float(n.melts), l)
@@ -364,12 +364,16 @@ func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, hot: float, l: Vector3
 
 ## torn cheese by the handful: it runs together and lies there as one soft sheet, like every thick sauce
 func _run_away(o: Handful, s: Sear, hot: float, l: Vector3, dt: float) -> void:
-	s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(0.008))
+	s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(0.008, o.kind))
 	o.wear(s.done, s.gone, s.melted)
 	var ml := o.ran
 	o.ran = 0.0
 	due[o.kind] = float(due.get(o.kind, 0.0)) + ml
 	thick.feed(Vector2(l.x, l.z), 0.030 + 0.030 * s.melted, ml)
+	var more: float = ml * maxf(Nature.of(o.kind).wet - 60.0, 0.0) / 100.0 * 1.6      # berries: most of them is juice, and as long as that is there nothing burns
+	if more > 0.0:
+		juice_is = juice_is.lerp(_juice_of(o.kind), more / (juice + more + 2.0))
+		juice += more
 	if s.melted >= 1.0:
 		empty.append(o.id)
 

@@ -73,17 +73,17 @@ const GROUPS := {
 	green = ["spinach", "parsley", "mint", "dill", "sorrel", "wild_garlic", "peas", "vine_leaf", "basil", "scallion"],
 	grain = ["rice", "lentils", "chickpeas", "bulgur", "bread", "flatbread", "dough", "noodles", "flour", "corn"],
 	bread = ["bread", "flatbread"],
-	fish = ["carp", "shrimp"],
+	fish = ["carp", "shrimp", "red_prawn"],
 	nut = ["walnut", "sesame"],
 	red = ["beetroot", "tomato", "tomato_paste", "tomato_sauce", "chili", "pomegranate"],
 	egg = ["egg", "egg_white", "egg_yolk", "soft_egg", "fried_egg", "boiled_egg"],
-	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
-	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt", "lemon_juice", "pickles", "onion_sumac", "amba"],
+	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "desert_truffle"],
+	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt", "lemon_juice", "pickles", "onion_sumac", "amba", "cloudberry"],
 	hot = ["chili", "dried_chili", "black_pepper"],
-	sweet = ["honey", "sugar", "pumpkin"],
-	scent = ["parsley", "mint", "dill", "thyme", "cardamom", "cumin", "truffle", "wild_garlic", "saffron", "cinnamon", "basil", "coriander_seed"],
+	sweet = ["honey", "sugar", "pumpkin", "honeycomb", "cloudberry"],
+	scent = ["parsley", "mint", "dill", "thyme", "cardamom", "cumin", "truffle", "desert_truffle", "vanilla", "wild_garlic", "saffron", "cinnamon", "basil", "coriander_seed"],
 	thickens = ["bread", "flour", "lentils", "potato", "pumpkin", "rice"],
-	sunny = ["carrot", "pumpkin", "turmeric"],
+	sunny = ["carrot", "pumpkin", "turmeric", "cloudberry"],
 	dark = ["walnut", "tamarind", "dried_lime"],
 }
 
@@ -136,6 +136,9 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 			out.exact = off == 0
 			out.coins += 0 if off else Worth.ORDER_LONG if order.of.size() >= 4 else Worth.ORDER
 			out.line = _pick(AND_MORE, dish) % Orders.word(is_it.extra[0]) if off else _pick(EXACT, dish)
+		if wish.has("far"):                                  # that is what it has walked for, see fame/specials.gd
+			out.coins += Worth.FAR
+			out.line = _pick(wish.yes, dish)
 		if dish.get("heat", 50.0) > Worth.HOT:
 			out.face = "hot"
 			out.line = _pick(Kids.HOT if kid else HOT, dish)

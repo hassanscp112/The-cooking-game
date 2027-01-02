@@ -122,7 +122,7 @@ func _piece(b: Tumble.Bit, o: Item, s: Sear, hot: float, on: bool, inv: Transfor
 		for i in 6:
 			s.wet[i] = maxf(s.wet[i], damp)
 		if n.runs > 0.0 and on and hot > 0.2:                 # cheese: in the end it goes the way of the fat
-			s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(_thick(b)))
+			s.melted = minf(1.0, s.melted + dt * hot * 1.6 / Nature.runs_in(_thick(b), kind))
 			if s.melted >= 1.0:
 				fell.append(b.id)
 		elif n.melts > 0.0 and s.done > 0.55 and hot > 0.15:

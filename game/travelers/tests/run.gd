@@ -446,7 +446,8 @@ func _together() -> void:
 	put(tray, Vector3(2.06, 0.622, 3.93))
 	# every kind reaches it from every place
 	var reach := {}
-	for kind in Figure.travelers():
+	var kinds: Array = Array(OS.get_environment("KIND").split(",")) if OS.has_environment("KIND") else Figure.travelers()      # KIND=dune,leaf: these, for those from far away
+	for kind: String in kinds:
 		for i in 4:
 			fish.gone = 0
 			g._alone.clear()
@@ -810,7 +811,10 @@ func _a_lantern() -> void:
 ## every real figure at the counter: nothing of it goes through the edge of the cart's roof, whatever the food does to it
 func _under_the_roof() -> void:
 	var fringe := _fringe()
-	for kind: String in Figure.travelers():
+	var only := OS.get_environment("KIND").split(",", false)                # KIND=dune,leaf: only these
+	for kind: String in Figure.travelers() + Figure.far():
+		if only and kind not in only:
+			continue
 		var worst := -9.0
 		var when := ""
 		for food: Array in [[0.5, 0.0, 0.0], [0.95, 0.0, 0.0], [0.5, 0.0, 0.9]]:
@@ -842,11 +846,13 @@ func _under_the_roof() -> void:
 				t.queue_free()
 			g.who.clear()
 			g._asked.clear()
+			g._meals.clear()                                         # or the bowl is still the last one's, and nobody comes for it
+			g._left.clear()
 			k.tidy()
 			soup.dish.clear()
 			await wait(0.2)
 		print("   %-10s %.0f cm %s the fringe (%s)" % [kind, absf(worst) * 100.0, "into" if worst > 0.0 else "below", when])
-		check("%s stays below the fringe" % kind, worst < 0.0, worst)
+		check("%s stays below the fringe" % kind, worst < 0.0 and worst > -9.0, worst)      # -9: it never stood there
 
 
 ## friends who run, jump, slide and get shoved: the figure keeps together, stays above the ground, comes to rest, and leaves busy hands alone
