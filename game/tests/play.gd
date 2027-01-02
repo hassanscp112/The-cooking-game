@@ -395,7 +395,7 @@ func _do(c: String) -> void:
 			var lie := []
 			for it in main.kitchen.items:
 				if Specials.rare(it.kind):
-					lie.append([it.kind, it.id, [] if it.holders else [snappedf(it.global_position.x, 0.05), snappedf(it.global_position.z, 0.05)], it.holders.keys()])
+					lie.append([it.kind, it.id, [] if it.holders else [snappedf(it.global_position.x, 0.05), snappedf(it.global_position.z, 0.05)], it.holders.size()])
 			lie.sort()
 			print("FAR ", w[1], " ", JSON.stringify({fame = fame.points, shown = fame.shown, met = fame.met.keys(), gifts = fame.gifts.all.values().map(func(b: Dictionary) -> Array: return [b.kind, b.meal, b.open, b.node.visible]), lie = lie, star = main.kitchen.get_node("Evening").slips.values().map(func(q: Dictionary) -> Array: return [q.by, q.say]), toast = main.hud._toast.text}))
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate

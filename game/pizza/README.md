@@ -21,7 +21,7 @@ Every motion goes on calmly by itself while the button is down (`HandJob.alone`)
 ## For other parts
 - `Dish.of(kitchen, thing)` works for a whole pizza and for a slice: `what` is "pizza". There is no plate yet, a slice goes from hand to hand.
 - A dough that is a pizza: `kitchen.get_node("Pizzas").all.has(dough.id)`. Its `Dough` lies below, hidden. Leave it alone, see `Dough.taken()`.
-- A new food needs nothing to go on a pizza, if it is a `Food` or lies in `cooking/larder.gd`. One that is strewn by the handful is one line in `Strewn.KINDS`.
+- A new food needs nothing to go on a pizza, if it is a `Food` or lies in `cooking/larder.gd`. One that is strewn by the handful is one line in `Strewn.KINDS`, and a bowl of it stands on the shelf then, unless it is something rare (`fame/`).
 - Numbers: 39810 the crock with the sauce, 39811 its ladle, 39812 the cutter, 39850 the peel.
 - Nothing may be `preload`ed in a `part.gd`: it wakes classes that ask for all parts before all parts are there.
 

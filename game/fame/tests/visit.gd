@@ -13,7 +13,7 @@ func tests() -> Array[Callable]:
 	super()
 	fame = k.get_node("Fame")
 	g.coming = false
-	return [_dune, _cliff, _diver, _frost, _leaf, _it_sends_them, _nobody_unties, _cloth_stays, _late_friend_sees, _stop_in_between, _clean_up]
+	return [_nowhere_else, _dune, _cliff, _diver, _frost, _leaf, _it_sends_them, _nobody_unties, _cloth_stays, _late_friend_sees, _stop_in_between, _clean_up]
 
 
 func fresh() -> void:
@@ -48,6 +48,13 @@ func clear_of(kinds: Array) -> void:
 
 func opens(n: int) -> bool:
 	return fame.gifts.all.has(n) and fame.gifts.all[n].open
+
+
+## on a cart that has everything one can buy
+func _nowhere_else() -> void:
+	var here := k.items.filter(func(it: Item) -> bool: return Specials.rare(it.kind)).map(func(it: Item) -> Array: return [it.kind, it.global_position.snappedf(0.1)])
+	check("nothing of what they bring stands in this kitchen", here.is_empty(), here)
+	check("so nobody else can ask for it", not e.can().foods.any(func(food: String) -> bool: return Specials.rare(food)), e.can().foods)
 
 
 func _dune() -> void:
