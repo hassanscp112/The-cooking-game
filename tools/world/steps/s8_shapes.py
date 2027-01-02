@@ -49,9 +49,11 @@ def plain(m, r, c, R, at):
 
 def crosses(m, radii=(3, 4, 5, 6, 8, 11, 15, 20, 27)):
     """Where m looks like a plus or a cross from above: [(row, column, radius, angles of the four arms)]"""
-    r, c = np.where(m); out = []; n = 48; a = np.arange(n) * 2 * np.pi / n
+    out = []; n = 48; a = np.arange(n) * 2 * np.pi / n
+    if not m.any() or m.all(): return out
+    deep = distance_transform_edt(np.pad(m, ((0, 0), (20, 20)), mode='wrap'))[:, 20:-20]
     for R in radii:
-        if not len(r): break
+        r, c = np.where(m & (deep <= .5 * R + 1.5))                                        # where the arms meet, the ground between them is near
         hit = lambda q: m[np.clip(np.rint(r[:, None] - q * np.sin(a)).astype(int), 0, H - 1), np.rint(c[:, None] + q * np.cos(a)).astype(int) % W]
         far, mid = hit(R), hit(.65 * R); starts = lambda x: (x & ~np.roll(x, 1, 1)).sum(1)
         good = np.where((starts(far) == 4) & (starts(mid) == 4) & (far.mean(1) < .7) & (mid.mean(1) < .88))[0]
