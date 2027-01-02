@@ -12,7 +12,6 @@ import numpy as np
 from scipy import ndimage
 import ground_spot as gs, ground_squares as gq
 from ground import CELL, ROCKS, finish, grow, sunk
-from ground_bed import Bed
 from ground_rivers import Rivers
 from ground_top import TOP, dress
 from world import World, MINE
@@ -30,7 +29,7 @@ def whole(name, row, col, n, seed, to, at=None, tell=print):
     t0 = time.time(); w = World(name)
     if at: row, col = int((at[1] + n / 2) * 512 / CELL), int((at[0] + n / 2) * 512 / CELL)
     s, box = gs.of_world(w, row, col, n, at); R = Rivers(s, seed, 20000., water=s.water); g = grow(s, box, MARGIN, seed=seed, rivers=R, tell=tell); tell(f'valleys and rivers of the land: {time.time() - t0:.0f} s')
-    b = Bed(R, s, g, seed, 1.6); X, Z = g['X'], g['Z']; b.beds(np.array(g['z'], 'f8'), X[0], Z[0], g['dx'], np.zeros(g['z'].shape, bool), seed, only=True)
+    b = finish(s, g, R, g['dx'], seed, only=True); X, Z = g['X'], g['Z']
     r = ROUND_IT; R2 = Rivers(s, seed, 20000., water=s.water); h = grow(s, (box[0] - r, box[1] - r, box[2] + r, box[3] + r), 64., finest=4., seed=seed, rivers=R2, tell=lambda t: None, knobs=dict(mesh=((24, 120, 1.), (12, 60, .8)), table=((4, 12, .2),)))
     i, j = (h['Z'] - Z[0]) / g['dx'], (h['X'] - X[0]) / g['dx']; near = ndimage.map_coordinates(ndimage.gaussian_filter(g['z'], 1.), np.meshgrid(i, j, indexing='ij'), order=1, mode='nearest'); d = np.maximum(np.maximum(box[0] - h['X'], h['X'] - box[2]), 0)[None] + np.maximum(np.maximum(box[1] - h['Z'], h['Z'] - box[3]), 0)[:, None]
     u = np.clip(1 - d / 150., 0, 1); deep, wet = sunk(s, h['z'], h['X'], h['Z'], seed); far = dict(z=(deep * (1 - u) + near * u).astype('f4'), water=wet, X=h['X'], Z=h['Z']); os.makedirs(to, exist_ok=True)

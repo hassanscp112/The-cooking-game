@@ -53,25 +53,57 @@ def _longest(order, to, use, flat):
     return np.where(born, up, 0.)
 
 
+@njit(cache=True)
+def _rows(to):
+    """all points in an order in which every one comes before the one it runs to"""
+    n = len(to); above = np.zeros(n, np.int64); row = np.empty(n, np.int64); k = 0
+    for i in range(n):
+        if to[i] >= 0: above[to[i]] += 1
+    for i in range(n):
+        if above[i] == 0: row[k] = i; k += 1
+    j = 0
+    while j < k:
+        t = to[row[j]]; j += 1
+        if t >= 0:
+            above[t] -= 1
+            if above[t] == 0: row[k] = t; k += 1
+    return row[:k]
+
+
+@njit(cache=True)
+def _fall(level, to, row):
+    for i in row:
+        if to[i] >= 0 and level[to[i]] > level[i]: level[to[i]] = level[i]
+
+
 class Bed:
     """the rivers of a spot with all their brooks, ready to be laid into the ground"""
     def __init__(s, R, spot, g, seed, brook):
         """R: ground_rivers.Rivers, g: what ground.grow gives, brook: m3/s of the Earth from which on a stream has a bed of its own"""
-        s.R, s.settled = R, False; P, Z, Q, A, to = (R.p, R.z, R.q, R.a, R.to) if len(R.p) else (np.zeros((0, 2)), np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0, int)); big = len(P)
+        s.R, s.settled, s.row = R, False, None; P, Z, Q, A, to = (R.p, R.z, R.q, R.a, R.to) if len(R.p) else (np.zeros((0, 2)), np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0, int)); big = len(P)
         q = g['flow'].ravel(); f = g['fixed'].ravel(); m = g['z'].shape[1]; use = (q >= brook) & ~f; use &= ~g['rim'].ravel(); use &= ~s.near_rivers(R, g).ravel(); use = s.long(use, g, 80. / g['dx']); more = np.flatnonzero(use & (g['area'].ravel() > 3 * R.least)) if big else []
         if len(more): use[more[cKDTree(P).query(np.stack([g['X'][more % m], g['Z'][more // m]], 1))[0] < 80]] = False       # so much water only comes out of a river that is there already
         idx = np.flatnonzero(use); new = np.full(len(q), -1); new[idx] = np.arange(len(idx)) + big; t = g['to'][idx]
         pts = np.stack([g['X'][idx % m], g['Z'][idx // m]], 1) + g['jitter'][idx]; T = new[t]; end = T < 0
         if end.any() and big: d, i = cKDTree(P).query(pts[end]); T[end] = np.where(d < np.where(use[t[end]] | (g['area'].ravel()[t[end]] < 3 * R.least), 11 + .8 * R.w[i], 90), i, -1)                # the others end in the sea or a lake
-        s.big = big; s.p = np.concatenate([P, pts]).astype('f8'); s.z = np.concatenate([Z, g['z'].ravel()[idx]]); s.q = np.concatenate([np.maximum(Q, .05), q[idx]]); s.a = np.concatenate([A, g['area'].ravel()[idx]]); s.to = np.concatenate([to, T]).astype(np.int64); n = len(s.p)
+        s.big = big; s.p = np.concatenate([P, pts]).astype('f8'); s.z = np.concatenate([Z, g['z'].ravel()[idx]]); s.q = np.concatenate([np.maximum(Q, .05), q[idx]]); s.a = np.concatenate([A, g['area'].ravel()[idx]]); s.to = np.concatenate([to, T]).astype(np.int64)
+        far = np.flatnonzero(end) + big; far = far[s.to[far] >= 0]; k = np.maximum(np.ceil(np.hypot(*(s.p[s.to[far]] - s.p[far]).T) / 2.).astype(int) - 1, 0); own = np.repeat(far, k); at = np.arange(len(own)) - np.repeat(np.cumsum(k) - k, k) + 1     # the last stretch down to the river has points of its own, so that it runs down the slope and not through the air
+        if len(own): p = s.p[own] + (s.p[s.to[own]] - s.p[own]) * (at / (np.repeat(k, k) + 1))[:, None]; new = np.arange(len(own)) + len(s.p); last = at == np.repeat(k, k); on = np.where(last, s.to[own], new + 1); s.to[far[k > 0]] = new[at == 1]; s.p = np.concatenate([s.p, p]); s.z = np.concatenate([s.z, s.z[own]]); s.q = np.concatenate([s.q, s.q[own]]); s.a = np.concatenate([s.a, s.a[own]]); s.to = np.concatenate([s.to, on])
+        n = len(s.p)
         if not n: return
         s.up = np.full(n, -1, np.int64); o = np.argsort(s.q + np.where(np.arange(n) < big, 1e6, 0), kind='stable'); o = o[s.to[o] >= 0]; s.up[s.to[o]] = o
         k = (s.to >= 0) & (s.up >= 0); small = k & (np.arange(n) >= big)
         for _ in range(8): y = s.p.copy(); y[small] = .5 * s.p[small] + .25 * s.p[s.to[small]] + .25 * s.p[s.up[small]]; s.p = y
+        b = np.flatnonzero(np.arange(n) >= big); s.z[b] = np.minimum(s.z[b], ndimage.map_coordinates(g['z'], [(s.p[b, 1] - g['Z'][0]) / g['dx'], (s.p[b, 0] - g['X'][0]) / g['dx']], order=1, mode='nearest'))
         same = s.up[s.to[small]] == np.flatnonzero(small)      # where a brook meets a bigger one it stays as it is
         for _ in range(20): y = s.q.copy(); y[small] = .5 * s.q[small] + .25 * np.where(same, s.q[s.to[small]], s.q[small]) + .25 * s.q[s.up[small]]; s.q = np.where(s.to >= 0, np.minimum(y, 1.5 * s.q), s.q)
         wander(s, np.arange(n) < big, seed + 70); s.turn[:big] = R.turn
         stair = soft_step((s.S - .03) / .05); l = s.w * np.minimum(2.5, .25 / np.maximum(s.S, .02)); r = s.steps % 1.; s.level = s.z - s.bank; s.stair = stair; s.lift = stair * s.S * l * (soft_step((r - .72) / .28) - r)
+
+    def fall(s, level):
+        """no water runs up: every point is as low as the lowest before it"""
+        if s.row is None: s.row = _rows(s.to)
+        _fall(level, s.to, s.row)
 
     def near_rivers(s, R, g):
         """places so near to one of the world's rivers that no brook has room beside it"""
@@ -96,12 +128,15 @@ class Bed:
         n, m = z.shape; water = np.full((n, m), np.nan, 'f4'); flow = np.zeros((n, m), 'f4')
         if not len(s.p): return z, water, flow, np.full((n, m), 1e9)
         i, j, t, u = pieces(s, 1.5); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); R = np.minimum(2. + 6. * s.bank[i], 14.); we, be = ends(s, s.w), ends(s, s.bank); wa, wb = s.w[i] + (we[i] - s.w[i]) * t, s.w[i] + (we[i] - s.w[i]) * u; at_ = lambda v, p: v[np.clip(((p[:, 1] - y0) / dx + .5).astype(int), 0, n - 1), np.clip(((p[:, 0] - x0) / dx + .5).astype(int), 0, m - 1)]; level = s.level.copy(); here = (s.p[:, 0] > x0) & (s.p[:, 1] > y0) & (s.p[:, 0] < x0 + (m - 1) * dx) & (s.p[:, 1] < y0 + (n - 1) * dx)
+        if not s.settled:                                      # water that stood higher than the ground on one of its sides would leave its bed there
+            a, b = np.where(s.up >= 0, s.up, np.arange(len(s.p))), np.where(s.to >= 0, s.to, np.arange(len(s.p))); c = s.p[b] - s.p[a]; c = np.stack([-c[:, 1], c[:, 0]], 1) / np.maximum(np.hypot(*c.T), 1e-6)[:, None]; dry = np.where(still, 1e9, z)
+            for far in (-4., -2., 0., 2., 4.): level[here] = np.minimum(level, at_(dry, s.p + c * (far + np.sign(far) * s.w / 2)[:, None]) + .1)[here]
+            s.fall(level)
         for _ in range(2):                                     # a brook that comes to a deeper river comes down to it in time
             la, lb = mix(level, t), mix(level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], .9 + s.S[i], np.clip(1.4 * over / (.9 + s.S[i]) + 3, R, 40.), x0, y0, dx, n, m)
             if s.settled: break                             # found once for a whole land: the same for all its pieces
             level[here] = np.minimum(level, at_(low, s.p))[here]
-            for p in np.argsort(-level, kind='stable'):
-                if s.to[p] >= 0: level[s.to[p]] = min(level[s.to[p]], level[p])
+            s.fall(level)
         if only: s.level = level; s.settled = True; return
         who, at, off, far = _bed(mix(s.p, t), mix(s.p, u), wa, wb, R, x0, y0, dx, n, m)
         on = who >= 0; k = who[on]; f = at[on]; f = t[k] + f * (u[k] - t[k]); a, b = i[k], j[k]; v = lambda q: q[a] + (q[b] - q[a]) * f; w, lev, turn, bank = s.w[a] + (we[a] - s.w[a]) * f, v(level), v(s.turn), s.bank[a] + (be[a] - s.bank[a]) * f; d = np.abs(off[on]); side = np.sign(off[on]) * turn

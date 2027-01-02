@@ -155,8 +155,8 @@ def rocks_at(s, X, Z, dx, seed):
     return s.rock[np.clip(i.astype(int), 0, s.ny - 1), np.clip(j.astype(int), 0, s.nx - 1)].astype('u1')
 
 
-def finish(s, g, rivers, dx=1., seed=7, tell=print, knobs=None, beds=None, part=None):
-    """the small forms, on a table with a point every dx metres. Gives a dict of tables: z ground, water its level (nan: dry), flow m3/s of the Earth, soil m, bare rock 0 to 1, floor 0 to 1 (valley floor), rock"""
+def finish(s, g, rivers, dx=1., seed=7, tell=print, knobs=None, beds=None, part=None, only=False):
+    """the small forms, on a table with a point every dx metres. only: nothing but the beds of the brooks, which it gives back, settled for the whole land. Gives a dict of tables: z ground, water its level (nan: dry), flow m3/s of the Earth, soil m, bare rock 0 to 1, floor 0 to 1 (valley floor), rock"""
     from ground_bed import Bed, feet, layers, shore, uneven, soft_step
     kn = dict(brook=1.6, bands=.6, uneven=1.); kn.update(knobs or {}); t0 = time.time(); b = beds or Bed(rivers, s, g, seed, kn['brook'])
     if part is not None: g = window(g, part)                    # only this part of a big piece of ground: x0, z0, x1, z1, margin included
@@ -169,7 +169,9 @@ def finish(s, g, rivers, dx=1., seed=7, tell=print, knobs=None, beds=None, part=
     if lie.any():
         lev = np.where(lie, level, 0.); waves = s.soft(ndimage.gaussian_filter(s.sea * 1., .8) + .35 * ndimage.gaussian_filter(s.lake * 1., 1.), X, Z, 1); bed = np.maximum(s.soft(np.where(s.sea, -s.h, np.where(s.lake, s.level - s.h, 0)), X, Z, 1), 0) + .6
         z, beach, cliff = shore(z, lie, lev, np.clip(waves * 2, 0, 1), bed, s.soft(s.hard, X, Z, 1), s.soft(s.mud, X, Z, 1), X, Z, dx, seed); floor = np.where(lie, 0, floor)
-    z = z + kn['uneven'] * table('rough') * uneven(X, Z, n, m, dx, seed, slope, np.maximum(floor, beach)); z, water, flow, far = b.beds(z, X[0], Z[0], dx, lie, seed); water = np.where(lie, np.where(z < level, level, np.nan), np.where(pond & np.isnan(water) & (z < plev), plev, water)).astype('f4')
+    z = z + kn['uneven'] * table('rough') * uneven(X, Z, n, m, dx, seed, slope, np.maximum(floor, beach))
+    if only: b.beds(z, X[0], Z[0], dx, lie, seed, only=True); return b
+    dug = z; z, water, flow, far = b.beds(z, X[0], Z[0], dx, lie, seed); water = np.where(lie, np.where(z < level, level, np.nan), np.where(pond & np.isnan(water) & (z < plev) & (dug - z < .05), plev, water)).astype('f4')
     bare = np.clip(soft_step((slope / steep - .85) / .35) + .9 * ledge * soft_step((slope - .45) / .3), 0, 1); soil = np.clip(1.1 * (1 - slope / steep), .05, 1) * (1 - bare) + 1.5 * floor
     tell(f'small forms at {dx} m: {time.time() - t0:.1f} s, {len(b.p)} points of rivers and brooks'); return dict(z=z, water=water, flow=flow, bare=bare, soil=soil, floor=floor, rock=rocks_at(s, X, Z, dx, seed), lie=lie, beach=beach, cliff=cliff, X=X, Z=Z, dx=dx, bed=b)
 
