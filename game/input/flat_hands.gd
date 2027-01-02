@@ -1495,7 +1495,10 @@ func _tucked(h: Hand, t: Transform3D, ready: float) -> Transform3D:
 		_tuck[h.number] = true
 	else:
 		_tuck[h.number] = false
-	return Transform3D(t.basis, t.origin + cook.facing() * TUCK) if _tuck[h.number] else t
+	if not _tuck[h.number]:
+		return t
+	var f := cook.facing()                                   # the shoulder stays where it is: the hand turns along with the arm, as when you lean
+	return Transform3D(f * Basis(Vector3.RIGHT, -TUCK.z * Cook.ALONG_ARM) * f.inverse() * t.basis, t.origin + f * TUCK)
 
 
 func _choose_grip(h: Hand, it: Item) -> void:
@@ -2031,8 +2034,20 @@ func _turns_in_hand(h: Hand, use: Transform3D, secs: float) -> void:
 	if use.is_equal_approx(h.use):
 		return
 	h.aim = h.shown
-	_r.moved_to(cook.global_frame().affine_inverse() * h.shown * use.affine_inverse())
+	_ways[h.number].moved_to(cook.global_frame().affine_inverse() * h.shown * use.affine_inverse())
 	cook.kitchen.shift(h, use, secs, true)
+
+
+## What this hand has isn't held as it was any more, see Hand.holds_old: a fist goes round its new handle, and it turns into that. While a job has
+## the thing it sees to this by itself, and on its way down the hand lets go of it anyway
+func holds_anew(h: Hand) -> void:
+	var it := h.held
+	if it == null or it.card.has("two") or it.card.has("left") or it.holders.size() > 1 or h == hand() and (_on_top or state in [WORK, PUTTING]) or not h.holds_old():
+		return
+	var g := h.use
+	if Grips.handle(it.card, g * Fingers.hollow(0.013)).is_empty():      # it is flat again: by its edge
+		g = it.easy_grip(h.side, g.origin, it.global_basis.inverse() * _arm(it.global_position, h.side))
+	_turns_in_hand(h, _held_ready(it, g, h.side), 0.30)
 
 
 func _grip_from_top(at: Transform3D, secs: float) -> void:
