@@ -18,7 +18,7 @@ from tiles import NAMES
 
 MOST, BED = 63, 63                                             # so many pieces a place may have, and the rank of what holds them
 GRAIN = {'lentil_sack': 'lentils', 'pea_sack': 'peas', 'flour_sack': 'flour', 'chickpea_sack': 'chickpeas'}      # a small open sack of it, as large as the one that stands on the cart's tail (pantry/part.gd)
-LOTS = dict(potato=4, tomato=4, beetroot=4, cucumber=4, carrot=4, onion=3, spinach=3, parsley=3, lemon=5, garlic=5, pepper=6, chili=6, mushroom=9)      # so many are a kilo or a bunch in the market (evening/worth.gd): no heap has half of one
+LOTS = dict(potato=4, tomato=4, beetroot=4, cucumber=4, carrot=4, onion=3, spinach=3, parsley=3, lemon=5, garlic=5, pepper=6, chili=6, mushroom=9, egg=6)      # so many are a kilo or a bunch in the market (evening/worth.gd): no heap has half of one
 _told = lambda m: [round(float(x), 4) for x in m[:3].T.reshape(-1)]
 
 
@@ -55,6 +55,8 @@ def sell(b, place, kind, m, near=True):
         foods.into(g, kind, m, near)
     if kind == 'honey_pot':                                    # closed with a cloth
         foods.into(g, 'cloth', m, near)
+    if kind == 'charcoal':
+        foods.into(g, 'coal_lumps', m, near)
     g.from_.append((place, kind, sum(len(p) for p in g.p[n:]), np.array(m, float)))
 
 

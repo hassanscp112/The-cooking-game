@@ -1,7 +1,8 @@
 class_name Mortars
 extends Node3D
-## The mortar and the cold food. Little bowls of whole spices that never run out, a stone mortar to crush them in,
-## a bowl to mix in and flat plates. What lies in a vessel is a Mash: single pieces and a soft mass.
+## The mortar and the cold food. Little bowls of whole spices, a stone mortar to crush them in, a bowl to mix in and flat plates.
+## What lies in a vessel is a Mash: single pieces and a soft mass.
+## The little bowls never run out, except on a journey: then stock/stock.gd counts what is in them, and a box from the grocery fills all of them ("mortar_box").
 ##
 ## Playing together: everybody hears what somebody does (so many grains from here to there, one hit here, rubbed along there) and
 ## works it out alone. The pieces fly a little differently for each, so whoever did it tells all of it once they pause.
@@ -31,12 +32,21 @@ const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffr
 	16: "garlic", 17: "chickpea", 18: "chickpea_raw", 19: "leaf", 20: "walnut", 26: "bulgur"}
 
 
-## a bowl that never runs out
+## so many grams are in a small and in a deep one on a journey: pepper for many days, and chickpeas for three or four plates of hummus
+const GRAMS := {spice_bowl = 60.0, deep_bowl = 320.0}
+const LIGHT := {leaf = 60.0, saffron = 4.0}                  # leaves fill a bowl and weigh nothing
+const FEW := 0.10                                            # with less than that in it there is no heap any more, only some grains on the floor of the bowl
+
+
+## a bowl of whole spices
 class SpiceBowl:
 	var it: Item
 	var kind := ""
 	var lying: Array[Crumbs.Crumb] = []                      # the first one is the heap, the others lie on it
+	var wide := 0.0                                          # so far the heap reaches, and so high it begins
+	var edge := 0.0
 	var full := 1.0
+	var shown := 1.0                                         # and so full it was drawn
 	var due := 0.0                                           # grains that are about to fall
 	var quiet := 0.0
 	var was := Transform3D()
@@ -122,6 +132,8 @@ func _comes(n: Node) -> void:
 		s.it = it
 		s.kind = HOLDS[it.id - FIRST]
 		it.holds_what = Names.spice(s.kind)
+		var food := "chickpeas_cooked" if s.kind == "chickpea" else Crush.larder(s.kind)      # out of a bag come only dry ones
+		it.card = it.card.merged({stocked = {food: LIGHT.get(s.kind, GRAMS[it.kind])}, box = "mortar_box", dust = Crush.KINDS[s.kind].colour})
 		stocks[it.id] = s
 		_heap_up(s)
 
@@ -200,6 +212,8 @@ func _heap_up(s: SpiceBowl) -> void:
 	h.skin = 6
 	h.colour = (c.colour as Color).darkened(0.04 if s.kind == "salt" else 0.12)
 	h.p = Vector3(0, 0.037 if big else 0.020, 0)
+	s.wide = r
+	s.edge = h.p.y
 	h.b = Basis(Vector3.UP, s.it.id * 1.7)
 	crumbs.paint(h)
 	s.lying.append(h)
@@ -223,6 +237,9 @@ func _heap_up(s: SpiceBowl) -> void:
 ## it slides to the low side when it is tipped, and sinks as it runs out
 func _place_heap(s: SpiceBowl, tip: float, low: Vector3) -> void:
 	var at := s.it.drawn()
+	if counted(s):
+		_place_rest(s, at, tip, low)
+		return
 	var by := Transform3D(Basis(), Vector3.DOWN * (1.0 - s.full) * (0.016 if s.it.kind == "deep_bowl" else 0.010))
 	if tip > 0.02 and low != Vector3.ZERO:
 		var r := 0.05 if s.it.kind == "deep_bowl" else 0.026
@@ -232,19 +249,60 @@ func _place_heap(s: SpiceBowl, tip: float, low: Vector3) -> void:
 		crumbs.place(g, at * by)
 
 
+## On a journey: what is left lies as low and as narrow as the bowl is there, with fewer and fewer grains on it, and the last ones lie on its floor
+func _place_rest(s: SpiceBowl, at: Transform3D, tip: float, low: Vector3) -> void:
+	var w: Array = s.it.card.solid[0].wall
+	var ground := float(s.it.card.solid[0].floor)
+	var y := lerpf(ground + 0.0005, s.edge, pow(clampf(s.full, 0.0, 1.0), 0.65))
+	var r := float(w[0][0]) * 0.92
+	for i in w.size() - 1:
+		if y > float(w[i][1]):
+			r = lerpf(w[i][0], w[i + 1][0], minf(1.0, (y - float(w[i][1])) / (float(w[i + 1][1]) - float(w[i][1])))) * 0.985
+	var k := minf(1.0, r / s.wide)
+	var lean := Basis()
+	var slid := Vector3.UP * (y - s.edge)
+	if tip > 0.02 and low != Vector3.ZERO:
+		var a := minf(tip, 0.9) * 0.55
+		lean = Basis(low.cross(Vector3.UP).normalized(), a)
+		slid += low * r * a * 0.35 + Vector3.UP * r * a * 0.25
+	var heap := s.lying[0]
+	var tall := clampf(k * k * (0.55 + 0.45 * s.full), 0.2, 1.0)
+	var gone := Transform3D(Basis.from_scale(Vector3.ZERO), at.origin)
+	crumbs.place(heap, at * Transform3D(lean * Basis.from_scale(Vector3(k, tall, k)), heap.p - lean * (heap.p * Vector3(k, tall, k)) + slid) if s.full > FEW else gone)
+	var many := s.lying.size() - 1
+	var some := ceili(many * k * k) if s.full > FEW else ceili(mini(many, 9) * s.full / FEW)
+	for i in range(1, s.lying.size()):
+		var g := s.lying[i]
+		if i > some:
+			crumbs.place(g, gone)
+			continue
+		var d := g.p - heap.p                                # where it lies on the full heap
+		var out := minf(Vector2(d.x, d.z).length_squared() / (s.wide * s.wide), k * k)
+		var to := Vector3(d.x, d.y + heap.size.y * (tall * (1.0 - out / (k * k)) - 1.0 + out), d.z).limit_length(r) if s.full > FEW else Vector3(d.x * k * 1.6, 0.0, d.z * k * 1.6).limit_length(r * 0.8) + Vector3.UP * g.size.y * 0.5
+		crumbs.place(g, at * Transform3D(lean, heap.p + slid + lean * to - lean * g.p))
+
+
+## does this bowl get emptier, and stay so?
+func counted(s: SpiceBowl) -> bool:
+	return Stock.counts and kitchen.has_node("Stock")
+
+
 func _run(s: SpiceBowl, dt: float) -> void:
 	var it := s.it
 	var up := it.drawn().basis.y.normalized()
 	var tip := up.angle_to(Vector3.UP)
 	var loose := it.holders.is_empty() and it.carrier == null and it.inside == null
 	s.quiet = s.quiet + dt if tip < 0.3 and loose else 0.0
-	var was := s.full
-	if s.quiet > 1.2:
+	if counted(s):
+		s.full = move_toward(s.full, Stock.at(kitchen).left(it) / Stock.full(it), dt * 2.5)      # a new load of it rises while it falls in
+	elif s.quiet > 1.2:
 		s.full = minf(1.0, s.full + dt * 1.5)
 	if tip > 0.45 and it.mine() and s.full > 0.0:
 		var c: Dictionary = Crush.KINDS[s.kind]
 		s.due += dt * smoothstep(0.45, 1.5, tip) * clampf(0.16 / pow(c.size.x * c.size.y * c.size.y, 1.0 / 3.0), 7.0, 46.0)
 		var n := int(s.due)
+		if counted(s):
+			n = mini(n, ceili(Stock.at(kitchen).left(it) / float(c.one)))      # the last one may be a small one
 		if n > 0:
 			s.due -= n
 			var to := _under(it)
@@ -256,7 +314,8 @@ func _run(s: SpiceBowl, dt: float) -> void:
 			_poured[key] = int(_poured.get(key, 0)) + n
 	elif tip < 0.4:
 		s.due = 0.6                                          # the first one comes at once
-	if it.drawn() != s.was or s.full != was:
+	if it.drawn() != s.was or s.full != s.shown:
+		s.shown = s.full
 		s.was = it.drawn()
 		var low := it.drawn().basis.inverse() * Vector3.DOWN
 		low.y = 0.0
@@ -303,7 +362,11 @@ func _pour(s: SpiceBowl, to: Item, n: int, seed_: int) -> void:
 	_rng.seed = seed_
 	var c: Dictionary = Crush.KINDS[s.kind]
 	var l := _lip(s.it)
-	s.full = maxf(0.3, s.full - n * 0.010)
+	if counted(s):
+		Stock.at(kitchen).strewed(s.it, n * float(c.one), true)
+		s.full = Stock.at(kitchen).left(s.it) / Stock.full(s.it)
+	else:
+		s.full = maxf(0.3, s.full - n * 0.010)
 	for k in n:
 		var g := crumbs.make(s.kind, c.shape, c.size * _rng.randf_range(0.88, 1.12), float(c.one) * _rng.randf_range(0.9, 1.1))
 		g.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)

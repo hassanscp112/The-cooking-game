@@ -6,7 +6,12 @@ extends "res://dolma/thing.gd"
 const PICTURE := "res://market/art/full.png"
 const SPOKES := 20
 ## the height of what is in it and how far it reaches there, in metres of the model, and how much higher it stands in the middle
-const LEVEL := {Rice_Sack = [0.222, 0.118, 0.020], Small_Jug = [0.0715, 0.0325, 0.0], Oil_Cruet = [0.108, 0.0205, 0.0]}
+## Coal_Basket: lumps of its own. Flat_Basket: whole buns
+const LEVEL := {Coal_Basket = [], Flat_Basket = [], Bowl = [0.044, 0.0605, 0.0], Sauce_Pot = [0.074, 0.0775, 0.0], Cup = [0.050, 0.0340, 0.0], Crock = [0.086, 0.1195, 0.0], Rub_Bowl = [0.036, 0.0455, 0.010], Rice_Sack = [0.222, 0.118, 0.020], Small_Jug = [0.0715, 0.0325, 0.0], Oil_Cruet = [0.108, 0.0205, 0.0]}
+
+## four of them in the basket: where, and how each leans
+const BUNS := [[Vector3(-0.076, 0.024, -0.050), Quaternion(0.07, 0.3, -0.10, 0.95)], [Vector3(0.080, 0.024, -0.044), Quaternion(0.06, -0.6, 0.09, 0.79)],
+	[Vector3(0.002, 0.026, 0.086), Quaternion(-0.09, 0.8, 0.0, 0.59)], [Vector3(0.002, 0.062, 0.000), Quaternion(0.05, 0.1, 0.05, 0.99)]]
 
 static var _made := {}
 static var _where := {}
@@ -48,9 +53,33 @@ func _shape(full: bool) -> ArrayMesh:
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	var t: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var moved: Array = places().get(card.model, [0.0, 0.0, 1.0, 1.0])      # where its old picture lies in the new one
+	if card.model == "Rub_Bowl":                             # turned wood: its own picture is made of large pictures of wood, see grill.gd
+		for i in uv.size():
+			uv[i] = Vector2(0.5 + atan2(v[i].x, v[i].z) / TAU, clampf(Vector2(v[i].x, v[i].z).length() * 7.0 + v[i].y * 6.0, 0.0, 1.0))
 	for i in uv.size():
 		uv[i] = Vector2(moved[0], moved[1]) + uv[i] * Vector2(moved[2], moved[3])
-	if full:
+	if full and card.model == "Coal_Basket":
+		var at: Array = places()[card.sells]
+		var h: Array = (load("res://kebab/plain.gd")._heap(17) as ArrayMesh).surface_get_arrays(0)
+		var first := v.size()
+		for i in (h[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			v.append(h[Mesh.ARRAY_VERTEX][i])
+			n.append(h[Mesh.ARRAY_NORMAL][i])
+			uv.append(Vector2(at[0], at[1]) + (h[Mesh.ARRAY_TEX_UV][i] * 0.8 + Vector2(0.18, 0.18)).clamp(Vector2.ZERO, Vector2.ONE) * Vector2(at[2], at[3]))
+			t.append(first + i)
+	elif full and card.model == "Flat_Basket":
+		var at: Array = places()[card.sells]
+		var h: Array = Foods.skin("bun_top").surface_get_arrays(0)
+		for b in BUNS:
+			var first := v.size()
+			var on := Transform3D(Basis((b[1] as Quaternion).normalized()) * Basis.from_scale(Vector3.ONE * 0.94 / float(card.get("scale", 1.0))), b[0])
+			for i in (h[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+				v.append(on * (h[Mesh.ARRAY_VERTEX][i] as Vector3))
+				n.append((on.basis * (h[Mesh.ARRAY_NORMAL][i] as Vector3)).normalized())
+				uv.append(Vector2(at[0], at[1]) + h[Mesh.ARRAY_TEX_UV][i] * Vector2(at[2], at[3]))
+			for i: int in h[Mesh.ARRAY_INDEX]:
+				t.append(first + i)
+	elif full:
 		var l: Array = LEVEL[card.model]
 		var at: Array = places()[card.sells]
 		var first := v.size()

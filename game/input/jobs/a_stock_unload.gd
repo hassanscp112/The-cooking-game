@@ -1,9 +1,10 @@
 extends HandJob
 ## Home with a full basket. Look towards the crates and press R, or the small button that puts things away: what is in the basket goes where it belongs, a handful
 ## at a time, and a bag of lentils or a flask of oil is poured into its jar. What has no room stays in the basket, and so does what belongs further away.
-## A bag in the hand goes the same way, also with a click on its jar. Only where food runs out, see stock/README.md
+## A bag in the hand goes the same way, also with a click on its jar. A box with many little bags is held by its bar, tipped, and led along over all the bowls it
+## fills, in one sweep. Only where food runs out, see stock/README.md
 
-enum { NEXT, DIP, SWING, TAKE, BRING, POUR, AWAY, OVER }
+enum { NEXT, DIP, SWING, TAKE, BRING, POUR, SWEEP, AWAY, OVER }
 
 const FAR := 2.6                 # metres: one throws an onion that far, and steps that far to a jar
 const CLOSE := 1.02              # from here the arm is long enough to pour
@@ -11,6 +12,8 @@ const WIDE := 0.15               # what lies behind you isn't meant: the cosine 
 const LOOKS := 0.2               # seconds from one look around to the next
 const OVER_IT := 0.11            # metres between the two mouths
 const TIPPED := 1.95             # radians
+const LEANS := 1.15              # and a box with little bags
+const BOX := Vector3(0.135, 0.112, 0.046)      # half as long as its bags go, how high its bar is, and how far out their mouths are
 
 var _st: Stock
 var _g: Gather
@@ -27,6 +30,11 @@ var _bag: Item
 var _e := {}
 var _turn := Basis()
 var _did := false
+var _rows: Array[Vector3] = []   # the bowls a box fills, and the line along them: its middle, which way it goes, how far to both sides
+var _mid := Vector2.ZERO
+var _along := Vector2.RIGHT
+var _ends := Vector2.ZERO
+var _lean := 1.0                 # towards you: which side of the box that is
 
 
 func title() -> String:
@@ -94,22 +102,30 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v if v in _st.vessels(held.kind.trim_prefix(Stock.BAG)) and _st.belongs_in(held.kind) else null
 
 
-## and an empty crate, for what is in the basket
+## and an empty crate, for what is in the basket. Or the butter's pot, which is one too, for a full one in the hand
 func fits_place(held: Item, hit: Dictionary) -> bool:
-	if held or hit.is_empty() or not hit.collider is Pantry.Crate or hit.collider.left > 0 or not _finds():
+	if hit.is_empty() or held and not held.kind.begins_with(Stock.BAG) or not _finds():
 		return false
+	var c := _st.pantry().crate_of(hit.collider) if _st.pantry() else null
+	if c == null or c.left > 0 and not held:
+		return false
+	var fits_in := func(kind: String) -> bool: return kind.trim_prefix(Stock.BAG) == c.kind and _st.belongs_in(kind) == c
+	if held:
+		return not Stock.is_open(held) and fits_in.call(held.kind)
 	var t := _trug()
-	return t != null and f.other().held == null and t.things.any(func(e: Dictionary) -> bool: return e.kind == hit.collider.kind) and _st.belongs_in(hit.collider.kind) != null
+	return t != null and f.other().held == null and t.things.any(func(e: Dictionary) -> bool: return fits_in.call(e.kind))
 
 
 func begin(_o: Item, _at: Vector3) -> void:
 	_t = 0.0
 	_tries = {}
 	_bag = f.hand().held
+	_rows.clear()
 	if _bag:
 		_kind = _bag.kind
 		_to = _st.belongs_in(_kind)
 		_turns()
+		_lines_up()
 		_next(BRING if _to else OVER)
 	else:
 		f._lead_with(0)
@@ -145,6 +161,8 @@ func _chooses(t: Trug) -> bool:
 
 
 func work_at() -> Vector3:
+	if _what in [BRING, SWEEP] and _rows:
+		return Vector3(_mid.x, _rows[0].y + 0.12, _mid.y)
 	if _what in [BRING, POUR] and is_instance_valid(_to):
 		return _to.global_position + Vector3.UP * 0.15
 	return f.cook.head + f.cook.gaze() * Vector3.FORWARD * 0.6
@@ -158,7 +176,22 @@ func _flat(n: Node3D) -> Vector2:
 	return Vector2(n.global_position.x, n.global_position.z)
 
 
+## what stands under something is filled from this side, not from above
+func _front() -> Vector3:
+	return _to.call("open_side") if is_instance_valid(_to) and _to.has_method("open_side") else Vector3.ZERO
+
+
+func _before_it(out: Vector3) -> Vector2:
+	return Clearing.room_for(_flat(_to) + Vector2(out.x, out.z) * 0.82, Clearing.high(f.cook.place), true)
+
+
 func stands() -> Variant:
+	if _what == BRING and _rows:                             # before the middle of them, on your side of the table
+		var q := _stands_before()
+		return null if f.cook.place.distance_to(q) < 0.10 else q
+	if _what in [TAKE, BRING] and _front():
+		var q := _before_it(_front())
+		return null if f.cook.place.distance_to(q) < 0.25 else q
 	if not _what in [TAKE, BRING] or not is_instance_valid(_to) or f.cook.place.distance_to(_flat(_to)) < CLOSE:
 		return null
 	var q := _flat(_to) + (f.cook.place - _flat(_to)).limit_length(CLOSE - 0.15)
@@ -174,7 +207,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_p += dt
 	var h := f.hand()
 	var t := _trug()
-	if _what in [BRING, POUR, AWAY]:
+	if _what in [BRING, POUR, SWEEP, AWAY]:
 		return _with_bag(h, t)
 	if t == null or h.held:
 		_what = OVER
@@ -242,6 +275,7 @@ func _takes(h: Hand, t: Trug) -> Transform3D:
 	f._choose_grip(h, _bag)
 	k.grab(h, _bag, h.grip)
 	_turns()
+	_lines_up()
 	_next(BRING)
 	return h.aim
 
@@ -251,12 +285,74 @@ func _turns() -> void:
 	_turn = Basis(Vector3.UP, _bag.global_basis.get_euler().y)
 
 
+## A box for many bowls: where they stand in a row, and from which end to begin
+func _lines_up() -> void:
+	_rows.clear()
+	if not is_instance_valid(_to) or not Stock.is_set(_kind.trim_prefix(Stock.BAG)):
+		return
+	for v in _st.vessels(_kind.trim_prefix(Stock.BAG)):
+		if v.holders.is_empty() and v.global_position.distance_to(_to.global_position) < 1.5:
+			_rows.append(v.global_position)
+	var far := [_flat(_to), _flat(_to), 0.0]
+	for a in _rows:
+		for b in _rows:
+			var d := Vector2(b.x - a.x, b.z - a.z).length()
+			if d > far[2]:
+				far = [Vector2(a.x, a.z), Vector2(b.x, b.z), d]
+	_mid = (far[0] + far[1]) * 0.5
+	_along = (far[1] - far[0]).normalized() if far[2] > 0.1 else Vector2(f.cook.facing().x.x, f.cook.facing().x.z).normalized()
+	var mine := Vector2(f.hand().aim.origin.x, f.hand().aim.origin.z) - _mid
+	if mine.dot(_along) > 0.0:                               # it begins where your hand is
+		_along = -_along
+	_ends = Vector2(INF, -INF)
+	for a in _rows:
+		var s := (Vector2(a.x, a.z) - _mid).dot(_along)
+		_ends = Vector2(minf(_ends.x, s), maxf(_ends.y, s))
+	var slack := minf(BOX.x * 0.8, (_ends.y - _ends.x) * 0.5)
+	_ends += Vector2(slack, -slack)
+
+
+func _stands_before() -> Vector2:
+	var out := _along.orthogonal()
+	if out.dot(f.cook.place - _mid) < 0.0:
+		out = -out
+	return Clearing.room_for(_mid + out * 0.80, Clearing.high(f.cook.place), true)
+
+
+## The box so far along them, 0..1, and tipped so much. Its bags look towards you, and their mouths are right over the bowls that stand there
+func _over_rows(much: float, lean: float) -> Transform3D:
+	var s := lerpf(_ends.x, _ends.y, much)
+	var out := _along.orthogonal()
+	var side := 0.0
+	var all := 0.0
+	var top := -INF
+	for a in _rows:
+		var q := Vector2(a.x, a.z) - _mid
+		var w := exp(-pow((q.dot(_along) - s) / 0.13, 2.0)) + 0.0001
+		side += q.dot(out) * w
+		all += w
+		top = maxf(top, a.y)
+	var x := Vector3(_along.x, 0, _along.y)
+	if x.dot(_turn.x) < 0.0:                                 # the way round it is in the hand already
+		x = -x
+	var flat_ := Basis(x, Vector3.UP, x.cross(Vector3.UP))
+	var you := f.cook.place - _mid
+	_lean = 1.0 if flat_.z.dot(Vector3(you.x, 0, you.y)) > 0.0 else -1.0
+	var b := Basis(x, LEANS * lean * _lean) * flat_
+	var q := _mid + _along * s + out * side / all
+	return Transform3D(b, Vector3(q.x, top + 0.145, q.y) - b * Vector3(0, 0.050, BOX.z * _lean))
+
+
 ## Held over the jar, tipped over by so much, its mouth right above the other one. The hand stays on its own side of it
 func _tips(h: Hand, much: float, high := 0.0) -> Transform3D:
 	var v := _to as Item
-	var box := v.skin.get_aabb()
-	var top := v.global_transform * Vector3(box.get_center().x, box.end.y, box.get_center().z)
+	var box := v.skin.get_aabb() if v else AABB(Vector3.ZERO, Vector3.UP * (_to as Pantry.Crate).half.y * 2.0)
+	var top := _to.global_transform * Vector3(box.get_center().x, box.end.y, box.get_center().z)
 	var b := Basis(f.cook.facing().z, TIPPED * much * h.side) * _turn
+	var out := _front()
+	if out:
+		b = Basis(out.cross(Vector3.UP), TIPPED * much) * _turn
+		top += out * lerpf(0.27, 0.055, much) - Vector3.UP * 0.040 * much
 	var mesh: AABB = Gather.model(_kind).mesh.get_aabb()
 	var lip := Vector3(mesh.get_center().x, mesh.end.y, mesh.get_center().z)
 	if is_instance_valid(_bag) and much > 0.5:
@@ -271,12 +367,14 @@ func _with_bag(h: Hand, t: Trug) -> Transform3D:
 	if _what != AWAY and not is_instance_valid(_to):
 		_next(OVER)
 		return h.held.global_transform
+	if _what == SWEEP or _what == BRING and _rows:
+		return _with_box(h, t)
 	if t and _what != AWAY and f.cook.place.distance_to(_flat(_to)) < CLOSE + 0.2:
 		t.aside = 1.0                                        # the basket doesn't hang before the jar
 	match _what:
 		BRING:
 			var goal := _tips(h, 0.25, 0.05)
-			if f.cook.place.distance_to(_flat(_to)) > CLOSE + 0.05:
+			if f.cook.place.distance_to(_flat(_to)) > CLOSE + 0.05 or _front() and f.cook.place.distance_to(_before_it(_front())) > 0.35:
 				if _p > 1.8:                                 # something is in the way: the hand keeps it
 					_next(OVER)
 				return f._in_hand(0.0, h)
@@ -293,13 +391,34 @@ func _with_bag(h: Hand, t: Trug) -> Transform3D:
 			return _tips(h, 0.25 + 0.75 * smoothstep(0.0, 0.20, _p))
 	var k := f.cook.kitchen
 	var side := t.global_position + t.global_basis.y * 0.18 if t else f.cook.head + f.cook.facing() * Vector3(0.24 * h.side, -0.62, -0.20)
-	if _p > 0.26:
+	if _p > (0.42 if _rows else 0.26):
 		_st.act("folds", [_bag.id])
 		f._let_go_left()
 		_bag = null
+		_rows.clear()
 		_next(NEXT if t and _tries else OVER)
 		return h.aim
 	return Transform3D(_turn, side - _turn * h.held.shapes_middle())
+
+
+func _with_box(h: Hand, t: Trug) -> Transform3D:
+	if t:
+		t.aside = 1.0
+	if _what == BRING:
+		var goal := _over_rows(0.0, 0.0)
+		goal.origin.y += 0.05
+		if f.cook.place.distance_to(_stands_before()) > 0.14 and _p < 1.8:
+			return f._in_hand(0.0, h)
+		if h.held.global_position.distance_to(goal.origin) < 0.05 or _p > 2.6:
+			_next(SWEEP)
+		return goal
+	if _p > 0.20 and not _did:
+		_did = true
+		_st.opens(_bag)
+		Sfx.buzz(12)
+	if _p > 0.20 + Stock.SWEEP:
+		_next(AWAY)
+	return _over_rows(smoothstep(0.0, 1.0, clampf((_p - 0.28) / (Stock.SWEEP - 0.20), 0.0, 1.0)), smoothstep(0.0, 0.26, _p) * (1.0 - smoothstep(Stock.SWEEP + 0.04, Stock.SWEEP + 0.20, _p)))
 
 
 func _rest(h: Hand) -> Transform3D:

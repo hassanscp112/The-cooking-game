@@ -19,6 +19,7 @@ const MID := (PLACES - 1) * 0.5
 const RIM := 0.1945              # so high the irons lie
 const GRIP := -0.233             # and there they leave their grips
 const HALF := Vector3(0.77, 0.20, 0.228)
+const BURNS := 0.0009            # on a journey charcoal is used up: after a day of glowing a full bed is down to its embers
 const BED := 0.745               # half of the coals
 const SHELF := -0.48             # the shelf between the legs
 const BOARD := Rect2(-1.21, -0.24, 0.426, 0.48)      # the board: x and z
@@ -207,7 +208,7 @@ func _bring() -> void:
 		kitchen.make("skewer", iron(i), place_of(i))
 		_put_away(i)
 	kitchen.make("fan", FIRST + FAN, transform * Transform3D(Basis(Vector3.RIGHT, 0.05 - PI / 2), HOOK)).shelve(true)      # by the end of its stick, the leaf down
-	kitchen.make("charcoal", FIRST + CHARCOAL, on.call(0.57, SHELF, -0.09, 20))
+	kitchen.make("charcoal", FIRST + CHARCOAL, on.call(0.57, SHELF, -0.125, 20))
 	kitchen.make("brand", FIRST + BRAND, Brand.in_fire()).shelve(true)
 
 
@@ -439,6 +440,7 @@ func _hold_skewers(dt: float) -> void:
 # ------------------------------------------------------------ every frame
 
 func _process(dt: float) -> void:
+	coals.burns = BURNS if Stock.counts else 0.0
 	coals.frame(dt)
 	_hold_skewers(dt)
 	_t = minf(_t + dt, COOK_STEP)

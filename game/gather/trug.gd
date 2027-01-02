@@ -70,8 +70,8 @@ func pace() -> Vector3:                                      # it hangs or stand
 
 ## may this thing go in?
 static func likes(it: Item, k: Kitchen) -> bool:
-	if it.card.get("trug", false):                           # its card says so: a fish
-		return true
+	if it.card.has("trug"):                                  # its card says so: a fish does, a spoonful of butter doesn't
+		return it.card.trug
 	if not it.card.get("food", false) or it.is_vessel() or it is Dough:
 		return false
 	if it is Food and (it.cuts > 0 or it.root != it.id):
@@ -82,6 +82,8 @@ static func likes(it: Item, k: Kitchen) -> bool:
 
 ## is there room for one more of these?
 func room(what: String) -> bool:
+	if _stiff(what):
+		return things.size() < 20 and not things.any(func(e: Dictionary) -> bool: return _stiff(e.kind))
 	return things.size() < MOST and _drop(Gather.model(what).r).y < HIGHEST
 
 
@@ -95,6 +97,8 @@ func holds(what: String, n: int, without := Callable()) -> bool:
 		return fits
 	if things.size() + n > MOST:
 		return false
+	if _stiff(what):
+		return n == 1 and room(what)
 	var was := things.size()
 	var r: float = Gather.model(what).r
 	var yes := true
@@ -108,8 +112,45 @@ func holds(what: String, n: int, without := Callable()) -> bool:
 	return yes
 
 
+## A long box (`stiff` on its card): it lies as the basket is long, on its floor, and the rest lies beside and on it. There is room for one
+static func _stiff(what: String) -> bool:
+	return Cards.all[what].get("stiff", false)
+
+
+## how much room one of them takes: a ball, or a row of them for a long box
+func _balls(e: Dictionary) -> Array:
+	if not _stiff(e.kind):
+		return [e.at]
+	if not e.has("balls") or e.ball_at != e.at:
+		var half: Vector3 = (Gather.model(e.kind).mesh as Mesh).get_aabb().size * 0.5
+		var w := maxf(half.y, half.z)
+		var far := half.x - w * 0.8
+		e.ball_at = e.at
+		e.balls = range(5).map(func(i: int) -> Vector4:
+			var q: Vector3 = Vector3(e.at.x, e.at.y, e.at.z) + (e.turn as Basis).x * far * (i * 0.5 - 1.0)
+			return Vector4(q.x, q.y, q.z, w))
+	return e.balls
+
+
+## The long box goes to the bottom, and what was there already moves over
+func _makes_way(box: Dictionary) -> void:
+	var rest := things
+	things = []
+	box.at = Vector4(0.0, FLOOR + Gather.model(box.kind).mesh.get_aabb().size.y * 0.5, 0.0, box.at.w)
+	box.turn = Basis(Vector3.UP, PI * 0.5)
+	_keep_inside(box, Gather.ends(box.kind), Gather.model(box.kind).mid)
+	things.append(box)
+	for e in rest:
+		e.at = _drop(e.at.w)
+		_keep_inside(e, Gather.ends(e.kind), Gather.model(e.kind).mid)
+		things.append(e)
+
+
 ## where the next one comes to rest: the lowest place there is
 func _drop(r: float) -> Vector4:
+	var all := []
+	for o in things:
+		all.append_array(_balls(o))
 	var best := Vector4(0, INF, 0, r)
 	for k in 30:
 		var q := sqrt((k + 0.5) / 30.0)
@@ -117,8 +158,7 @@ func _drop(r: float) -> Vector4:
 		var z := sin(k * 2.39996) * q * (AZ - 0.012 - r * 0.7)
 		var out := Vector2(x / AX, z / AZ).length() + r * 0.8 / AX
 		var y := FLOOR + r * 0.8 + maxf(0.0, (out - 0.76) / 0.24) * 0.030       # the sides come in towards the bottom
-		for o in things:
-			var p: Vector4 = o.at
+		for p: Vector4 in all:
 			var far := (r + p.w) * 0.92
 			var d := Vector2(p.x - x, p.z - z).length()
 			if d < far:
@@ -136,6 +176,10 @@ func add(what: String, data := PackedByteArray(), in_air := false) -> Dictionary
 	if m.long:                                               # bunches lie along the basket, heads and tails: never across each other
 		spin = 0.42 * sin(n * 2.1) + (PI if n % 2 else 0.0)
 	e.turn = Basis(Vector3.UP, spin) * Basis(Vector3.RIGHT, 0.35 * sin(n * 1.7)) * Basis(Vector3.BACK, 0.30 * sin(n * 2.9))
+	if _stiff(what):
+		_makes_way(e)
+		_dirty = true
+		return e
 	_keep_inside(e, Gather.ends(what), m.mid)
 	things.append(e)
 	if not in_air:

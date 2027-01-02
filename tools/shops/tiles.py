@@ -52,7 +52,7 @@ WAX = ('honey', 'comb', 'wax')
 NAMES += list(WAX)                             # what bees make, drawn by wax_tiles.py
 CLOTH = ('red', 'ochre', 'sage', 'brown')
 NAMES += list(CLOTH)                           # wool dyed with roots, onion skins, nettles and walnuts, by cloth_tiles.py
-NAMES += ['knit', 'chickpeas', 'bags']          # the scarf of the grocery's tree, what lies in a sack there, and the cloth of the small bags one buys, by goods.py
+NAMES += ['knit', 'chickpeas', 'bags', 'more2']          # the scarf of the grocery's tree, what lies in a sack there, and the cloth of the small bags one buys, by goods.py
 
 
 def seamless(c):

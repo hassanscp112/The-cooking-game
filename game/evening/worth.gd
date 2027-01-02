@@ -135,6 +135,10 @@ const WARES := {
 	flour = {shop = "grocery", price = 2, lot = 500.0, says = "A bag of flour"}, salt = {shop = "grocery", price = 1, lot = 300.0, says = "A bowl of salt"},
 	black_pepper = {shop = "grocery", price = 2, lot = 100.0, says = "A bowl of pepper"}, turmeric = {shop = "grocery", price = 2, lot = 100.0, says = "A bowl of turmeric"},
 	oil = {shop = "grocery", price = 3, lot = 380.0, says = "A flask of oil"}, honey = {shop = "grocery", price = 4, lot = 620.0, says = "A pot of honey"},
+	# what has its place at a station, and is no crate of the pantry: pan/store.gd
+	egg = {shop = "grocery", price = 1, lot = 6, station = "Frying", says = "Six eggs"}, dihn = {shop = "grocery", price = 2, lot = 10.0, station = "Frying", thing = "butter_pot", says = "A pot of butter"},
+	mortar_box = {shop = "grocery", price = 4, lot = 1.0, station = "Mortars", thing = "mortar_box", brings = ["lemon_juice"], says = "A box for the mortar"},
+	charcoal = {shop = "grocery", price = 2, lot = 45.0, station = "Manqal", thing = "charcoal", says = "A basket of charcoal"},
 	bone = {shop = "butcher", price = 1, lot = 3, says = "A kilo of soup bones"}, tail_fat = {shop = "butcher", price = 2, lot = 2, says = "Half a kilo of tail fat"},
 	meat = {shop = "butcher", price = 4, lot = 1, says = "A big piece of beef"}, lamb = {shop = "butcher", price = 3, lot = 1, says = "A piece of lamb"},
 	chicken = {shop = "butcher", price = 3, lot = 2, says = "Two pieces of chicken"},
@@ -153,6 +157,14 @@ const WARES := {
 	cardamom = {shop = "trader", price = 2, lot = 120.0, thing = "cardamom", says = "A bowl of cardamom"}, cinnamon = {shop = "trader", price = 2, lot = 150.0, thing = "cinnamon", says = "A bowl of cinnamon"},
 	noomi = {shop = "trader", price = 2, lot = 240.0, thing = "noomi", says = "A bowl of dried limes"}, sumac_bowl = {shop = "trader", price = 2, lot = 150.0, thing = "sumac_bowl", says = "A bowl of sumac"},
 	tahini_jug = {shop = "trader", price = 3, lot = 270.0, thing = "tahini_jug", says = "A jug of tahini"}, yogurt_jug = {shop = "trader", price = 2, lot = 270.0, thing = "yogurt_jug", says = "A jug of yogurt"},
+	rub_bowl = {shop = "trader", price = 2, lot = 200.0, thing = "rub_bowl", says = "A bowl of spice rub"}, bbq_pot = {shop = "trader", price = 3, lot = 620.0, thing = "bbq_pot", says = "A crock of barbecue sauce"},
+	# what belongs to the big stations: the fish grill, dolma, pizza, noodles and shawarma
+	tamarind_bowl = {shop = "trader", price = 2, lot = 190.0, thing = "tamarind_bowl", says = "A bowl of tamarind"}, amba_bowl = {shop = "trader", price = 2, lot = 190.0, thing = "amba_bowl", says = "A bowl of amba"},
+	onion_bowl = {shop = "trader", price = 1, lot = 1300.0, thing = "onion_bowl", says = "A bowl of sumac onions"}, pickle_bowl = {shop = "trader", price = 2, lot = 1300.0, thing = "pickle_bowl", says = "A bowl of pickles"},
+	sauce_pot = {shop = "trader", price = 2, lot = 760.0, thing = "sauce_pot", says = "A pot of masgouf sauce"}, sauce_jug = {shop = "trader", price = 3, lot = 3060.0, thing = "sauce_jug", says = "A jug of dolma sauce"},
+	saffron_cup = {shop = "trader", price = 3, lot = 70.0, thing = "saffron_cup", says = "A cup of saffron water"}, sauce_crock = {shop = "trader", price = 3, lot = 2300.0, thing = "sauce_crock", says = "A crock of tomato sauce"},
+	scallions = {shop = "trader", price = 1, lot = 500.0, thing = "scallions", says = "A bowl of spring onions"}, bun_bottom = {shop = "trader", price = 1, lot = 4, thing = "bun_basket", says = "A basket with four buns"},
+	marinated_beef = {shop = "trader", price = 6, lot = 1, meat = true, says = "Marinated beef for the spit"}, marinated_chicken = {shop = "trader", price = 5, lot = 1, meat = true, says = "Marinated chicken for the spit"},
 	tomahawk = {shop = "trader", price = 4, lot = 1, meat = true, says = "A tomahawk steak"}, short_ribs = {shop = "trader", price = 5, lot = 1, meat = true, says = "A piece of short ribs"},
 	brisket = {shop = "trader", price = 6, lot = 1, meat = true, says = "A piece of brisket"}, lamb_rack = {shop = "trader", price = 5, lot = 1, meat = true, says = "A rack of lamb"},
 	turkey_drum = {shop = "trader", price = 3, lot = 1, meat = true, says = "A turkey leg"}, quail = {shop = "trader", price = 3, lot = 1, meat = true, says = "A quail"},
@@ -178,7 +190,7 @@ static func comes_again(what: String) -> bool:
 		_again = {carp = true}
 		for id: String in WARES:
 			_again[id] = true
-			for k: String in Stock.own_of(Cards.all.get(vessel(id), {})):
+			for k: String in Stock.own_of(Cards.all.get(vessel(id), {})).keys() + WARES[id].get("brings", []):
 				_again[k] = true
 	return _again.has(what)
 

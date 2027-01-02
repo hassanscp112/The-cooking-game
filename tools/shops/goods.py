@@ -128,7 +128,7 @@ if __name__ == '__main__':
     pile = np.zeros((len(NAMES) * SIZE, SIZE, 3), 'uint8')      # every page that isn't from here stays as it is
     pile[:min(len(old), len(pile))] = old[:len(pile)]
     import foods
-    mine = dict(zip(GOODS, pages()), knit=knit(), chickpeas=chickpeas(), bags=bags(), food5=foods.tiles()[0][5])      # the last page of skins had room for one more
+    mine = dict(zip(GOODS, pages()), knit=knit(), chickpeas=chickpeas(), bags=bags(), more2=foods.tiles(2)[0][0], food5=foods.tiles()[0][5])      # the last page of skins had room for one more
     mine = {k: q for k, q in mine.items() if k in sys.argv[1:] or len(sys.argv) < 2}
     m = os.path.join(HERE, 'mean.npy')
     was = np.load(m)

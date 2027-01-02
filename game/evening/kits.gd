@@ -253,18 +253,18 @@ func finds_room(had: Dictionary) -> void:
 		cart.finds_room(piece, own)
 	var new := kitchen.items.filter(func(it: Item) -> bool:
 		return not had.things.has(it.id) and not on.has(it) and not it is Haul and not it is Trug and not it.shelved and it.holders.is_empty() and it.inside == null \
-				and absf(it.home.origin.y - Kitchen.TOP) < 0.3 and it.global_position.distance_to(it.home.origin) < 0.02 and cart.on_wood(Vector2(it.home.origin.x, it.home.origin.z), 0.1))
+				and absf(it.home.origin.y - Kitchen.TOP) < 0.3 and it.global_position.distance_to(it.home.origin) < 0.02 and cart.over_table(Vector2(it.home.origin.x, it.home.origin.z)))
 	new.sort_custom(func(a: Item, b: Item) -> bool: return a.home.origin.y < b.home.origin.y)
 	var some: Array = OnCart.ALL.filter(cart.here)
 	var taken: Array[Vector3] = []
-	while new and some:
+	while new:
 		var it: Item = new.pop_front()
 		var with: Array[Item] = []                           # the loaves in their basket, a bowl in the other
 		with.assign(new.filter(func(o: Item) -> bool: return Vector2(o.home.origin.x - it.home.origin.x, o.home.origin.z - it.home.origin.z).length() < it.wide() * 0.8))
 		new = new.filter(func(o: Item) -> bool: return not o in with)
 		if not _taken(it, with):
 			continue
-		var free := cart.free_place(it, it.home, some[0], cart.line(some[0]).at, taken, with)
+		var free := cart.free_place(it, it.home, some[0] if some else "", cart.line(some[0]).at if some else Transform3D(), taken, with)      # an open cart has no such pieces yet
 		if free == Vector3.INF:                              # no room anywhere: it comes down on top of it all
 			free = it.home.origin + Vector3.UP * 0.25
 		taken.append(Vector3(free.x, free.z, it.wide()))

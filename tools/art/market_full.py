@@ -14,7 +14,8 @@ GRAINS = dict(
     chickpeas=("chickpeas", 0.20, (0.74, 0.60, 0.38), (1.0, 0.93, 0.80), 1), rice=("grains", 0.175, (0.80, 0.735, 0.60), (1, 1, 1), 1),
     flour=("grains", 0.16, (0.86, 0.82, 0.73), (1.08, 1.06, 1.02), 0))
 ACROSS = 0.100                                              # metres of a bag's mouth, as large as one sees it
-WET = dict(tahini_jug=(0.76, 0.62, 0.42), yogurt_jug=(0.90, 0.88, 0.82), oil=(0.62, 0.50, 0.12))
+WET = dict(tahini_jug=(0.76, 0.62, 0.42), yogurt_jug=(0.90, 0.88, 0.82), oil=(0.62, 0.50, 0.12), tamarind_bowl=(0.30, 0.15, 0.07), amba_bowl=(0.80, 0.60, 0.14),
+    sauce_pot=(0.74, 0.48, 0.20), bbq_pot=(0.36, 0.11, 0.05), saffron_cup=(0.90, 0.58, 0.06), sauce_crock=(0.72, 0.20, 0.08))
 
 
 def uvs(glb, name):
@@ -56,8 +57,9 @@ def lin(c):
 def main():
     out = np.zeros((WIDE, WIDE, 3)); used = np.zeros((WIDE, WIDE), bool); said = {}
     kit = np.array(Image.open(GAME + "dolma/kit.png").convert("RGB")) / 255.0
-    sack = island(WIDE, uvs("dolma/kit.glb", "Rice_Sack"))
-    out[sack] = kit[sack]; used |= sack
+    for part in ("Rice_Sack", "Cup", "Flat_Basket"):                                        # these lie where they always lay
+        own = island(WIDE, uvs("dolma/kit.glb", part))
+        out[own] = kit[own]; used |= own
     def room(h, w):
         full = np.pad(np.cumsum(np.cumsum(used, 0), 1), ((1, 0), (1, 0)))
         for y in range(0, WIDE - h, 4):
@@ -72,13 +74,22 @@ def main():
         said[name] = [(x + GAP) / WIDE, (y + GAP) / WIDE, w / WIDE, h / WIDE]
     for n, g in GRAINS.items(): put(n, grains(*g))
     for n, c in WET.items(): put(n, np.ones((24, 24, 3)) * np.array(c))
-    for n, glb, png, part in (("Small_Jug", "mortar/art/mortar.glb", "mortar/art/mortar.png", "Small_Jug"), ("Oil_Cruet", "pantry/art/spices.glb", "pantry/art/spices.png", "Oil_Cruet")):
-        pic = np.array(Image.open(GAME + png).convert("RGB")) / 255.0; size = pic.shape[0]
+    for n, glb, png, part in (("Small_Jug", "mortar/art/mortar.glb", "mortar/art/mortar.png", "Small_Jug"), ("Oil_Cruet", "pantry/art/spices.glb", "pantry/art/spices.png", "Oil_Cruet"),
+            ("Coal_Basket", "kebab/kebab.glb", "kebab/kebab.png", "Coal_Basket"), ("Bowl", "seafood/art/gear.glb", "seafood/art/gear.png", "Bowl"),
+            ("Sauce_Pot", "seafood/art/gear.glb", "seafood/art/gear.png", "Sauce_Pot"), ("Crock", "pizza/pizza.glb", "pizza/pots.png", "Crock")):
+        pic = np.array(Image.open(GAME + png).convert("RGB")) / 255.0; size = np.array(pic.shape[1::-1])
         t = uvs(glb, part); a = np.floor(t.reshape(-1, 2).min(0) * size).astype(int); b = np.ceil(t.reshape(-1, 2).max(0) * size).astype(int) + 1
         a = np.maximum(a, 0); b = np.minimum(b, size)
         put(n, pic[a[1]:b[1], a[0]:b[0]])
         x, y = said[n][:2]
-        said[n] = [float(x - a[0] / WIDE), float(y - a[1] / WIDE), size / WIDE, size / WIDE]      # where its whole old picture would begin, and how large it is
+        said[n] = [float(x - a[0] / WIDE), float(y - a[1] / WIDE), float(size[0] / WIDE), float(size[1] / WIDE)]      # where its whole old picture would begin, and how large it is
+    coal = lin(np.array(Image.open(GAME + "liquid/art/coals.png").convert("RGB").resize((96, 96), Image.LANCZOS)) / 255.0) * lin([0.42, 0.40, 0.41])
+    put("charcoal", np.where(coal <= 0.0031308, coal * 12.92, 1.055 * np.maximum(coal, 1e-6) ** (1 / 2.4) - 0.055))
+    bun = np.array(Image.open(GAME + "burger/art/buntop.png").convert("RGB").resize((160, 160), Image.LANCZOS)) / 255.0
+    put("bun_bottom", bun)
+    wood = np.array(Image.open(GAME + "assets/scans/wood.png").convert("RGB").resize((128, 128), Image.LANCZOS)) / 255.0
+    put("Rub_Bowl", wood * np.array([0.50, 0.44, 0.38]))
+    put("rub_bowl", grains("grains", 0.30, (0.45, 0.17, 0.07), (1, 1, 1), 0))
     Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(GAME + "market/art/full.png", optimize=True)
     json.dump(said, open(GAME + "market/art/full.json", "w"), indent=1)
     print(said, os.path.getsize(GAME + "market/art/full.png"), "%.0f %% used" % (used.mean() * 100))

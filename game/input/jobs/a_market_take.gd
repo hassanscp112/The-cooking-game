@@ -66,6 +66,8 @@ static func left_at_home(m: Market, id: String) -> String:
 	if not Stock.counts or Worth.ware(id).has("gift") or Worth.ware(id).has("cut"):
 		return ""
 	var st := Stock.at(m.kitchen)
+	if Stock.is_set(id) and m.has(id):                       # many bowls: the emptiest of them counts
+		return "All are full at the cart" if st.has(id) > 0.88 else "Some are half full at the cart" if st.has(id) > 0.35 else "Some are nearly empty at the cart"
 	if not m.has(id) or st.has(id) < 1.0:
 		return "None at the cart"
 	return "%d at the cart" % int(st.has(id)) if st.place(id) is Pantry.Crate else "The cart's is full" if st.room(id) < st.most(id) * 0.12 else "The cart's is half full" if st.has(id) > st.most(id) * 0.35 else "The cart's is nearly empty"

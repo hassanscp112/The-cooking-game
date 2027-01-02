@@ -21,7 +21,7 @@ One iron pan on its own bowl of coals, and everything that happens in it. Four p
 | `falafel.gd`, `falafels.gd`, `crumb.gd`, `mould.gd` | falafel, and what is left of one that didn't hold |
 | `chips.gd`, `soft_chips.gd` | what is chopped small lies in the pan as many loose pieces, drawn in one go. At most 110 a heap, for the phone. In the heat they lose their corners; what melts is rounder still |
 | `butter.gd` | clarified butter: a lump glides, foams, melts |
-| `store.gd` | eggs and butter never run out |
+| `store.gd` | the basket of eggs and the pot of butter; on a journey both get used up (`stock/README.md`) |
 | `coals.gd`, `pan_sounds.gd` | the fire under it, and what one hears (sources: `sound/SOURCES.md`) |
 
 ## For other parts

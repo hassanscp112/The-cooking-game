@@ -8,7 +8,7 @@ const HANDFUL_LIGHT := {own = "res://pizza/handful.gd", mass = 0.01, sound = "so
 var title := "Pizzas"
 var node := "res://pizza/pizzas.gd"
 var cards := {
-	sauce_crock = {model = "Crock", file = "res://pizza/pizza.glb", paint = "res://pizza/pots.png", mass = 2.2, sound = "clay", two = true, filled = [{tomato_sauce = 2300.0}, 22.0],
+	sauce_crock = {model = "Crock", file = "res://pizza/pizza.glb", paint = "res://pizza/pots.png", mass = 2.2, sound = "clay", two = true, filled = [{tomato_sauce = 2300.0}, 22.0], refills = true,
 		solid = [{wall = [[0.086, 0.014], [0.112, 0.034], [0.121, 0.070], [0.119, 0.104]], thick = 0.012, floor = 0.013}], grips = [{rim = 0.127, y = 0.092}]},
 	pizza_wheel = {model = "Wheel", file = "res://pizza/wheel.glb", paint = "res://pizza/wheel.png", own = "res://pizza/pizza_wheel.gd", called = "Pizza cutter", mass = 0.25, sound = "iron", lay = Vector3(0, 0, 90),
 		solid = [{box = Vector3(0, 0, 0), half = Vector3(0.005, 0.046, 0.046)}, {bar = Vector3(0, 0, 0.040), to = Vector3(0, 0, 0.176), r = 0.0145}],

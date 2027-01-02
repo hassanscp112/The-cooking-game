@@ -72,6 +72,11 @@ func on_wood(p: Vector2, more := 0.0) -> bool:
 	return woods().any(func(w: Array) -> bool: return (w[1] as Rect2).grow(more).has_point((w[0] as Table).mine(p)))
 
 
+## is it over one of them at all, also where the travelers take their bowls? On an open cart things lie there, too
+func over_table(p: Vector2) -> bool:
+	return woods().any(func(w: Array) -> bool: return Rect2(-w[0].half, w[0].half * 2.0).grow(0.05).has_point((w[0] as Table).mine(p)))
+
+
 ## the nearest place to this one where a piece with this outline round its middle is all on one of them
 func keep_on(want: Vector2, round_it: PackedVector2Array) -> Vector2:
 	var best := want
@@ -688,9 +693,11 @@ func _touches(piece: String, to: Transform3D, layer: int, less: float, without :
 
 ## The nearest place on the table where this thing has room, lying as it lies `now`, also when `piece` stands `to`. INF: none
 func free_place(it: Item, now: Transform3D, piece: String, to: Transform3D, taken: Array[Vector3], with: Array[Item]) -> Vector3:
-	var l := line(piece)
-	var its: Array[RID] = [(l.body as StaticBody3D).get_rid(), it.get_rid()]
-	for o: Item in haul(piece).cargo + with:
+	var l := line(piece) if piece else {}                    # "": for nothing that stands here, only a free place
+	var its: Array[RID] = [it.get_rid()]
+	if l:
+		its.append((l.body as StaticBody3D).get_rid())
+	for o: Item in (haul(piece).cargo if l else []) + with:
 		its.append(o.get_rid())
 	var some := []
 	for n in it.get_children():
@@ -712,12 +719,12 @@ func free_place(it: Item, now: Transform3D, piece: String, to: Transform3D, take
 		for i in ring * 6:
 			var v := from + Vector2.from_angle(TAU * i / (ring * 6.0) + ring) * ring * EVERY
 			var p := Vector3(v.x, now.origin.y, v.y)
-			if not wood.any(func(w: Array) -> bool: return (w[1] as Rect2).has_point((w[0] as Table).mine(v))) or gap(l, to, p) < minf(wide, 0.10) or taken.any(func(t: Vector3) -> bool: return v.distance_to(Vector2(t.x, t.y)) < wide + t.z + 0.01):
+			if not wood.any(func(w: Array) -> bool: return (w[1] as Rect2).has_point((w[0] as Table).mine(v))) or l and gap(l, to, p) < minf(wide, 0.10) or taken.any(func(t: Vector3) -> bool: return v.distance_to(Vector2(t.x, t.y)) < wide + t.z + 0.01):
 				continue
 			var by := Transform3D(Basis(), p - now.origin + Vector3.UP * 0.010)
 			if some.all(func(s: Array) -> bool:
 					s[0].transform = by * s[1]
-					return space.intersect_shape(s[0], 1).is_empty()) and not _over(l, to, it, by * now):
+					return space.intersect_shape(s[0], 1).is_empty()) and not (l and _over(l, to, it, by * now)):
 				return p
 	return Vector3.INF
 

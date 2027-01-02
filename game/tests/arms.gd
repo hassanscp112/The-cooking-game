@@ -189,6 +189,7 @@ func _soup() -> void:
 	var pot := thing("pot")
 	var ladle := thing("ladle")
 	var b := thing("bowl", 1)
+	OnTable.ladle(k, 0.12)                                   # beside that bowl, not across it
 	await stand(0.25)
 	fill(pot, {water = 2600.0})
 	await pick(b, Vector3(0.0, 0.03, 0.0))

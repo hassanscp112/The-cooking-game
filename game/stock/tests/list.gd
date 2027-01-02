@@ -7,7 +7,7 @@ var li: ShoppingList
 
 func tests() -> Array[Callable]:
 	super()
-	return [_endless, _none_there, _sets_off, _list, _goods, _clean_up]
+	return [_endless, _none_there, _sets_off, _list, _goods, _stations, _clean_up]
 
 
 func _in_village() -> void:
@@ -70,6 +70,23 @@ func _goods() -> void:
 	await wait(0.5)
 	check("at the cart only the orders come", main.hud.orders.visible and not li.visible)
 	main.hud.orders.shut()
+
+
+## what stands at the stations is on it, too, as soon as they stand in the camp
+func _stations() -> void:
+	const AT := {egg = "Egg", dihn = "Butter", mortar_box = "Mortar spices", charcoal = "Charcoal"}
+	await _in_village()
+	check("without the stations nobody needs it", not AT.values().any(func(w: String) -> bool: return w in _words()), _words())
+	for id: String in ["pan", "mortar", "manqal"]:
+		e.gifts.give(Worth.gift(id), PackedInt32Array())
+	await wait(1.0)
+	check("full at first", not AT.values().any(func(w: String) -> bool: return w in _words()), _words())
+	for id: String in ["egg", "dihn"]:
+		p.gets(id, 1 - int(st.has(id)))
+	st._sets(k.of("charcoal")[0], 8.0)
+	st._sets(k.of("spice_bowl")[2], 5.0)
+	await wait(0.6)
+	check("then all four are on it", AT.values().all(func(w: String) -> bool: return w in _words()), _words())
 
 
 func _words() -> Array:
