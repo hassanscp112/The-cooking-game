@@ -125,6 +125,8 @@ func _ready() -> void:
 
 
 func _process(_dt: float) -> void:
+	if _early and kitchen.knows():
+		_catch_up()
 	for id in _marks.keys():                                # a line stays only as long as somebody asks for it
 		if Engine.get_process_frames() - int(_marks[id]) > 0:
 			_marks.erase(id)
@@ -1099,20 +1101,54 @@ func _apart(food: Food, ids: PackedInt32Array, who: int, l: Array[Lump] = []) ->
 
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _hear_apart(id: int, count: int, ids: PackedInt32Array) -> void:
-	var who := multiplayer.get_remote_sender_id()
+	_when_here(_heard_apart.bind(multiplayer.get_remote_sender_id(), id, count, ids))
+
+
+func _heard_apart(who: int, id: int, count: int, ids: PackedInt32Array) -> void:
 	var food := kitchen.thing(id) as Food
 	if not kitchen.cooks.has(who) or ids.is_empty() or ids.size() > 12:
+		return
+	if _catching and Array(ids).any(func(i: int) -> bool: return kitchen.thing(i) != null):
 		return
 	if food == null or food.cuts != count or Array(ids).any(func(i: int) -> bool: return kitchen.thing(i) != null) or not _apart(food, ids, who):
 		_differ()
 
 
+## Who is only just coming in hears already what the others cut, and the kitchen, one long message, can arrive after that. So it waits here, and
+## what isn't in the kitchen yet is cut as soon as it stands: else two slices stayed one piece for a friend who came while somebody sliced a loaf
+func _when_here(what: Callable) -> void:
+	if kitchen.knows():
+		_catch_up()
+		what.call()
+	elif _early.size() < 400:
+		_early.append(what)
+
+
+func _catch_up() -> void:
+	if _early.is_empty() or _catching:
+		return
+	_catching = not kitchen.host()
+	for what: Callable in _early if _catching else [] as Array[Callable]:
+		what.call()
+	_catching = false
+	_early.clear()
+
+
+var _early: Array[Callable] = []
+var _catching := false
+
+
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _hear_cut(id: int, count: int, dir: Vector3, d: float, new_id: int, over: bool) -> void:
-	var who := multiplayer.get_remote_sender_id()
+	_when_here(_heard_cut.bind(multiplayer.get_remote_sender_id(), id, count, dir, d, new_id, over))
+
+
+func _heard_cut(who: int, id: int, count: int, dir: Vector3, d: float, new_id: int, over: bool) -> void:
 	var food := kitchen.thing(id) as Food
 	if not dir.is_finite() or not is_finite(d) or absf(dir.length_squared() - 1.0) > 0.01 or not kitchen.cooks.has(who):
 		return
+	if _catching and (kitchen.thing(new_id) or food and food.cuts >= count):
+		return                                               # it was in the kitchen already
 	if food == null or food.cuts != count - 1 or kitchen.thing(new_id):
 		_differ()
 		return

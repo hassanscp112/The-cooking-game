@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { mkdir -p "$T/$1"; timeout 90 godot --headless --max-fps 60 res://evening/tests/friends_play.tscn -- "$T/$1" "$2" > "$T/$1.log" 2>&1; }
-play a "cart save; fast 3; start; calm; until 2; order wanderer double; order lantern margherita; need sits 2; flag laid; wait 1; orders; answer 2; flag said; need cooks 3; wait 4; orders; wait 8" &
+play a "cart save; fast 3; start; calm; until 2; order wanderer double; order lantern margherita; need sits 2; flag laid; wait 1; orders; wait 3; answer 2; flag said; need cooks 3; wait 4; orders; wait 8" &
 play b "cart save; fast 3; wait 2; join 127.0.0.1; until 2; after laid; wait 1; orders; after said; need cooks 3; wait 4; orders; wait 2" &
 play c "cart save; fast 3; after said; wait 1; join 127.0.0.1; until 3; wait 4; orders; wait 2" &
 wait
