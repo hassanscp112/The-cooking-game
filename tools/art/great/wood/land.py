@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 import trimesh
 import kinds
 from kinds import ALL, NAMES, K
+import rims
 from maker import NAMES as THINGS
 t0 = time.time()
 say = lambda *a: print("%5.1f s" % (time.time() - t0), *a, flush=True)
@@ -153,6 +154,7 @@ sizes["run"] = give(7, 0, np.round(run * 127).clip(-127, 127).astype("i1").tobyt
 sizes["watery"] = give(8, 0, watery.tobytes())
 sizes["trees"] = give(9, 0, trees)
 sizes["short"] = give(20, 0, np.where(short_[o])[0].astype("<u4").tobytes())
+sizes["rims"] = give(23, 0, b"".join(np.r_[rims.rim(k).T.ravel(), .9 if k.split("_")[0] in ("bramble", "blackthorn") or k == "hawthorn_1" else .5 if k == "willow_0" else 0].astype("<f4").tobytes() for k in NAMES))
 sizes["ways"] = give(10, 0, ways.tobytes())
 sizes["places"] = give(11, 0, np.array([camp], "<f4").tobytes())
 sizes["feet"] = give(12, 0, struct.pack("<%di" % len(feet), *map(len, feet)) + np.concatenate([np.round(v * 100) for v in feet]).astype("<i2").tobytes())

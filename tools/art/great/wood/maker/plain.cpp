@@ -57,6 +57,7 @@ bool land_take(Land *l, int which, const u8 *b, size_t n) {
 			break; }
 		case 13: into(l->stone_low); break;
 		case 20: { for (size_t k = 0; k + 4 <= n; k += 4) { u32 i; memcpy(&i, b + k, 4); if (i < l->trees.size()) l->trees[i].short_ = 1; } break; }      // trees without long roots
+		case 23: l->rims.resize(n / sizeof(Foot)); memcpy(l->rims.data(), b, l->rims.size() * sizeof(Foot)); break;      // as many as there are kinds
 		case 99: l->finish(); break;                                   // that was all
 		default: return false;
 	}

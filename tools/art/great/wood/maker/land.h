@@ -8,6 +8,7 @@ struct Tree { float x, z, big; u8 kind, turn, seen = 1, short_ = 0; u32 luck; fl
 struct Kin { float tall, thick, wide, close, roots, ivy, cushion, lift, lies, picture; };
 struct Alive { int kind; float m[9], o[3], own[4]; };                 // something that lives on a fallen trunk, in the trunk's own measures
 struct Lie { float half; std::vector<float> s, low, mid; std::vector<Alive> life; };      // how deep its underside hangs along its length
+struct Foot { float out[16], high[16], along; };                      // where its foot is widest, in 16 directions (0: its own x, 4: its own z), and how much it leans with the slope (bushes do, 0 to 1)
 struct Way { float x0, z0, x1, z1; u8 kind; };                       // kind 0: a path of feet, 1: a road with two ruts
 struct Place { float x, z; };
 
@@ -22,7 +23,7 @@ struct Land {
 	std::vector<u16> h, w;                                           // ground every metre, centimetres; level of the water every 4 m
 	std::vector<u8> damp, bog;                                       // every 4 m
 	std::vector<i8> bend; std::vector<u8> rush; std::vector<i8> run; // every 2 m: inside (+) or outside of a bend, how much it rushes, which way it runs
-	std::vector<Kin> kin; std::vector<Lie> lies;
+	std::vector<Kin> kin; std::vector<Lie> lies; std::vector<Foot> rims;
 	std::vector<Tree> trees; std::vector<u32> tree_at;               // by tiles of 32 m
 	std::vector<Way> ways; std::vector<std::vector<u32>> way_at;
 	std::vector<Place> places;                                       // kept free: camps

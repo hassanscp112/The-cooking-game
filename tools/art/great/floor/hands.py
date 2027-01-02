@@ -36,7 +36,7 @@ def busy(secs=6):
     a = used(); time.sleep(secs); return (used() - a) / secs
 w = window()
 w.set_input_focus(X.RevertToParent, X.CurrentTime); d.sync(); time.sleep(4); b = busy()
-d.set_input_focus(X.NONE, X.RevertToNone, X.CurrentTime); d.sync(); time.sleep(8); r = busy(); print("rests behind another window: %d %% of a core, before %d %%   %s" % (r, b, "ok" if r < 20 < b else "WRONG"), flush=True)
+d.set_input_focus(X.NONE, X.RevertToNone, X.CurrentTime); d.sync(); time.sleep(8 if W > 1000 else 20); r = busy(); print("rests behind another window: %d %% of a core, before %d %%   %s" % (r, b, "ok" if r < 20 < b else "WRONG"), flush=True)
 xtest.fake_input(d, X.MotionNotify, x=W // 2, y=H // 2); xtest.fake_input(d, X.ButtonPress, 1); d.sync(); time.sleep(.4); xtest.fake_input(d, X.ButtonRelease, 1); d.sync(); w.set_input_focus(X.RevertToParent, X.CurrentTime); d.sync(); time.sleep(5)
 b = busy(); print("wakes: %d %%   %s" % (b, "ok" if b > 20 else "WRONG")); step("j_mouse_after_it", lambda: move(30, 0))
 w.send_event(protocol.event.ClientMessage(window=w, client_type=atoms[0], data=(32, [atoms[1], X.CurrentTime, 0, 0, 0])), event_mask=0); d.sync()

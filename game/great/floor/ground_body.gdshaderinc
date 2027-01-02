@@ -39,6 +39,7 @@ vec2 stray(float k) {
 }
 
 varying float gate;
+varying float sunny;                                          // right at a trunk the sky's light is shut out, but the sun reaches the earth as it reaches the bark: or a sunlit foot seems to hover over a black hole
 
 void fragment() {
 	float away = length(at.xz - CAMERA_POSITION_WORLD.xz);
@@ -165,6 +166,7 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
 	float open = free_.y * (0.35 + 0.65 * free_.x);
 	gate = under_crowns(at, CAMERA_POSITION_WORLD);
+	sunny = pow(max(free_.x, 0.3), -0.7 * (1.0 - turf));
 	col = by_dark(col);
 	ALBEDO = col;
 	vec3 shine = vec3(0.0);
@@ -177,5 +179,5 @@ void fragment() {
 }
 
 void light() {
-	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * leaked(ATTENUATION, gate) * wood_sun;
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * leaked(ATTENUATION, gate) * wood_sun * sunny;
 }

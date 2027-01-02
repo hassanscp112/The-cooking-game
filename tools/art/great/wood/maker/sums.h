@@ -12,6 +12,7 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t
 static const double PI = 3.14159265358979323846;
 
 static inline float clampf(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
+static inline double clampd(double x, double a, double b) { return x < a ? a : x > b ? b : x; }
 static inline float clip01(float x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 static inline float smooth(float a, float b, float x) { float t = clip01((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 static inline double lerp(double a, double b, double t) { return a + (b - a) * t; }

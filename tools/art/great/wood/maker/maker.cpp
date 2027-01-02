@@ -110,11 +110,16 @@ Maker::Pose Maker::pose(const Tree &t) const {
 	Pose p; p.x = unit({c, b, d}); p.y = unit(V3{0, 1, 0} - p.x * p.x.y); p.z = cross(p.x, p.y); p.at = {t.x, a, t.z}; p.big = s; return p;
 }
 
-/// how a standing tree stands: a little out of plumb, its foot sunk in where the ground falls away under it
+/// how a standing tree stands: a little out of plumb, and sunk in until the widest of its foot is in the ground all round. So on a slope the earth has come down against its upper side, and nothing hangs in the air below
 Maker::Stands Maker::stands(const Tree &t) const {
-	Stands o; o.yaw = yaw_of(t); Luck r(t.luck, 3); const double lean = t.thick > .3f ? .012 : r.u() < .8 ? .03 : .10, a = r.bell() * lean, b = r.bell() * lean; o.up = unit({a, 1, b});
-	const double x = (land_at(t.x + 1.5, t.z) - land_at(t.x - 1.5, t.z)) / 3, z = (land_at(t.x, t.z + 1.5) - land_at(t.x, t.z - 1.5)) / 3, steep = std::sqrt(x * x + z * z);
-	o.y = ground_at(t.x, t.z) - .04 + L.kin[t.kind].lift * smooth(.65f, .40f, sample(H, t.x, t.z) - sample(W, t.x, t.z)) - std::min(std::max(steep - .15, 0.) * std::min((double)t.thick, 1.6) * .9, .7);
+	Stands o; o.yaw = yaw_of(t); Luck r(t.luck, 3); const double lean = t.thick > .3f ? .012 : r.u() < .8 ? .03 : .10, a = r.bell() * lean, b = r.bell() * lean; const Foot &f = L.rims[t.kind];
+	const double x = clampd((land_at(t.x + 1.5, t.z) - land_at(t.x - 1.5, t.z)) / 3, -.7, .7) * f.along, z = clampd((land_at(t.x, t.z + 1.5) - land_at(t.x, t.z - 1.5)) / 3, -.7, .7) * f.along, c = dcos(o.yaw), d = dsin(o.yaw), here = land_at(t.x, t.z); o.up = unit({a - x, 1, b - z});
+	static const double C[4] = {1, 0.92387953251128674, 0.70710678118654752, 0.38268343236508977}; double deep = 0;
+	for (int k = 0; k < 16; k++) {
+		const int q = k & 3; double u = C[q], v = q ? C[4 - q] : 0; for (int n = k >> 2; n; n--) { const double w = u; u = -v; v = w; }
+		const double R = f.out[k] * t.big, px = (c * u + d * v) * R, pz = (c * v - d * u) * R; deep = std::max(deep, here - land_at(t.x + px, t.z + pz) + f.high[k] * t.big - (o.up.x * px + o.up.z * pz) / o.up.y);
+	}
+	o.y = ground_at(t.x, t.z) - .04 + L.kin[t.kind].lift * smooth(.65f, .40f, sample(H, t.x, t.z) - sample(W, t.x, t.z)) - std::min(std::max(deep - .12 * std::min((double)t.thick, 1.), 0.), .5 + .8 * std::min((double)t.thick, 1.25));
 	return o;
 }
 
