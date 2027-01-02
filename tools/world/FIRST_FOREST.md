@@ -35,7 +35,7 @@ Written 2027-01-02 by the director of the world system, for whoever builds it. *
 - Frame rate on a real graphics card: unknown.
 - The test's trees are pulled thin out of the farm meadow's. Own trees are the biggest single piece of work.
 - The land tools let the sun stand in the north. World 8's forest lies in the northern half, so it has to stand in the south.
-- Falling water, caves and overhangs are not in the ground.
+- Falling water and bare rock were not in the ground; brief 6 (first-forest/6-rocks-and-falling-water.md) adds them. Caves and overhangs are still missing.
 - The village was built for its own small land: road, ravine and bridges have to find their place on the new ground, or the ground is shaped to them by hand.
 - The map's top and bottom edge need pack ice put there by the game.
 
