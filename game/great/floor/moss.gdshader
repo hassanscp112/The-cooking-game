@@ -82,7 +82,7 @@ void fragment() {
 	}
 	float bright = wood_wet.x;
 	vec3 col = mix(m.rgb * 0.52, m.rgb * vec3(1.16, 1.14, 1.05) + vec3(0.012, 0.014, 0.004), up);
-	col *= mix(vec3(1.0), vec3(0.98, 1.20, 0.80), bright);
+	col *= mix(vec3(1.0), vec3(0.78, 0.95, 0.60), bright);      // wet moss is a deeper green, not a lighter one
 	float free = mix(0.35, 1.0, free_);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(face + vec3(0.0, 0.3, 0.0)));
 	gate = under_crowns(at, CAMERA_POSITION_WORLD) * mix(0.35, 1.0, up);
