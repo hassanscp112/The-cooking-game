@@ -153,7 +153,8 @@ func _two_slips() -> void:
 	soup(y)
 	check("the bowl beside a slip is for whoever wrote it", e.meant_for(b, y) and not e.meant_for(a, y))
 	check("the right one comes", await until(func() -> bool: return g._meals.has(b), 5.0) and not g._meals.has(a), g._meals)
-	var far := bowl_at(3, 1.2, Places.front("bowls"))
+	var gap: Array = [1.2, -1.2, 0.0].filter(func(x: float) -> bool: return [a, b].all(func(n: int) -> bool: return absf(Evening.SPOTS[e.slips[n].spot] - x) > Evening.BESIDE))
+	var far := bowl_at(3, gap[0], Places.front("bowls"))         # who is wide lays its slip further on
 	check("a bowl beside nobody's slip is for anybody", e.meant_for(a, far) and e.meant_for(b, far))
 	soup(far, {water = 100.0, _heat = 15.0})
 	check("so the other one takes it", await until(func() -> bool: return g._meals.has(a), 5.0), g._meals)
@@ -219,6 +220,10 @@ func _into_the_rail() -> void:
 	var x: float = Evening.SPOTS[e.slips[d].spot]
 	for i in 3:                                              # nothing in the way
 		bowl_at(i + 2, 1.0 + 0.15 * i, -0.1)
+	for it: Item in k.items:                                 # also not the pile of plates
+		if it.kind == "dinner_plate" and it.holders.is_empty():
+			it.set_boss(k.me())
+			it.global_position = Vector3(8.5, 0.05, 4.0 + 0.35 * (it.id % 12))
 	var b := bowl_at(2, 0.0, -0.26)
 	soup(b)
 	await stand(0.0, -1.05, b.global_position)
