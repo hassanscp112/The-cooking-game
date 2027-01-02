@@ -107,6 +107,22 @@ def ice_age(bed, temp, fall, ground, lat, side, sea=-110., stages=6, years=10000
     return lie, sunk, fast, d, left, stay, more
 
 
+def snow_line(temp, fall, ground, on, gather=2.5, drier=.05):
+    """The height (m) from which on more snow falls in a year than melts, for the cells `on`; 9999 where there is none. gather: wind and avalanches bring so many times more snow into the
+    hollows of high mountains than falls on the whole."""
+    i = np.nonzero(on.ravel())[0]; g = np.empty((len(LEVELS), len(i)), 'f4'); out = np.full(on.size, 9999, 'f4'); tables(temp.reshape(12, -1)[:, i].astype('f4'), gather * fall.reshape(12, -1)[:, i].astype('f4'), ground.ravel()[i].astype('f4'), g, drier, SPREAD, np.full(len(i), MELT, 'f4'), DRYAIR)
+    out[i] = np.where((g > 0).any(0), LEVELS[(g > 0).argmax(0)], 9999); return out.reshape(on.shape)
+
+
+def glaciers(sheet, line, low, high, rough=0., tongues=2.5, thick=150., near=3.):
+    """Ice of today on grid f. Wide sheets are what the flowing ice of the coarse map says. Single mountains are smaller than its cells: there ice lies on what stands above the snow line,
+    and its tongues reach so far down that it covers `tongues` times as much ground.
+    Tuned on Alaska and the southern Andes (59 and 24 of their 87 and 29 thousand km2, the rest comes from the coarse map); High Asia then gets 120 where 98 are real. rough: about -1 to 1, what makes the edge of a sheet uneven. Mean m of ice."""
+    from scipy.ndimage import gaussian_filter as gf
+    wide = np.clip((gf((sheet > 50).astype('f4'), near, mode=('nearest', 'wrap')) - .36 - .16 * np.clip(rough, -1, 1)) / .1, 0, 1); share = np.clip(tongues * (high - line) / np.maximum(high - low, 50), 0, 1)
+    return np.where(wide * sheet > 50, wide * sheet, np.maximum(wide * sheet, share * thick)).astype('f4')
+
+
 def polar(a, north, side=20., n=920):
     """A layer of the round Earth (grid f) as a map around the pole, equal areas, `side` km cells."""
     from scipy.ndimage import map_coordinates
