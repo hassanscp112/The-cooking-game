@@ -31,7 +31,7 @@ func _ready() -> void:
 		if it.kind == "board" and (board == null or it.id < board.id):
 			board = it
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_four, _four_back, _to_dust, _quick, _full, _at_the_edge, _loose_ends, _by_finger, _each]:
+	for t: Callable in [_four, _four_back, _to_dust, _quick, _full, _at_the_edge, _loose_ends, _by_finger, _eaten, _each]:
 		if only and String(t.get_method()) not in only:
 			continue
 		clear()
@@ -375,6 +375,55 @@ func _loose_ends() -> void:
 				rough += o.volume() if o.ops.size() < 2 else 0.0
 		check("the %s is chopped, one heap after the other" % kind, rough < 0.35 * sum, "%.2f of it is rough, %s" % [rough / sum, p])
 	check("nothing is off the board", beyond() < 0.0, "%.3f" % beyond())
+
+
+## Somebody eats it while you cut it, chop it, sweep it up or lay it ready. Look for SCRIPT ERROR in what this prints: on a phone that is a crash
+func _eaten() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var went := 0
+	var laid := 0
+	for i in 16:                                                 # you let go while the left hand is laying the next one ready, and that is eaten
+		clear()
+		put("carrot", 0.11, -0.04, 88)
+		put("carrot", 0.00, 0.02, 5)
+		put("carrot", -0.10, -0.02, 20)
+		await wait(0.8)
+		await look(there(0.18, -0.04))
+		f.grip = true
+		await swipe(-0.10, 0.15 + i * 0.06)
+		f.grip = false
+		await wait(0.1)
+		for o: Variant in [f._job.get("_lay").get("food") if f._job and "_lay" in f._job else null]:
+			if is_instance_valid(o) and o != f.hand().held:
+				k.vanish(o)
+				went += 1
+				laid += 1
+				await wait(0.1)
+	check("some of them in the left hand", laid >= 3, laid)
+	for i in 12:
+		clear()
+		await lay_four()
+		await look(there(0.20, -0.04))
+		f.grip = true
+		await wait(0.1)
+		for n in 26:
+			await swipe(-0.06 if n < 18 or i % 3 == 0 else 0.10 if n < 22 else -0.10, rng.randf_range(0.03, 0.20))
+			if n % 2 == 0:
+				continue
+			var mine := all().filter(func(o: Variant) -> bool: return is_instance_valid(o) and o is Food)
+			var near: Variant = f._job.help() if f._job and n % 4 == 1 else null
+			var o: Variant = near if near in mine else mine[rng.randi() % mine.size()] if mine else null
+			if o:
+				k.vanish(o)
+				went += 1
+			if n == 15:                                           # let go and press again
+				f.grip = false
+				await wait(0.1)
+				f.grip = true
+		f.grip = false
+		await wait(0.4)
+	check("foods may vanish at any moment", went > 50, went)
 
 
 func _finger(p: Vector2, down: bool) -> void:
