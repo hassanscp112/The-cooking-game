@@ -428,10 +428,11 @@ func show_hour() -> void:
 			m.set_shader_parameter("turn", (day + hour / 24.0) * TAU)
 			m.set_shader_parameter("wall", wall * (1.0 - clear_eye))
 			m.set_shader_parameter("flash", flash)
-	var strong := maxf(clampf(mist, 0.0, 1.0), w.dawn) * smoothstep(0.01, 0.08, c.sun.x * 0.25)
+	var beamy: float = w.dawn * (1.0 - clear_eye)              # where no roof is, nothing cuts the light into beams
+	var strong := maxf(clampf(mist, 0.0, 1.0) * (1.0 - clear_eye), beamy) * smoothstep(0.01, 0.08, c.sun.x * 0.25)
 	if sheets.has("beams"):
 		sheets.beams.set_shader_parameter("strong", strong)
-		sheets.beams.set_shader_parameter("thin", 0.011 * float(w.dawn) * (1.0 - 0.7 * mist))
+		sheets.beams.set_shader_parameter("thin", 0.011 * beamy * (1.0 - 0.7 * mist))
 		sheets.beams.get_meta("node").visible = strong > 0.01      # no mist, no beams, and nothing to pay for
 	sun.visible = to.y > 0.02 and c.sun.x > 0.01
 	if to.y > 0.02:
