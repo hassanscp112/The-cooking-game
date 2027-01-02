@@ -3,7 +3,7 @@ Heat and wind, and water and rivers, need each other, so they take turns. 's5_we
 import importlib, importlib.util, sys, time
 from world import *
 
-ORDER = [('s1_continents', 1), ('s2_mountains', 2), ('s3_heat.first', 3), ('s4_wind.first', 4), ('s3_heat', 3), ('s4_wind', 4), ('s5_water', 5), ('s6_rivers', 6), ('s5_water', 5), ('s5_weather', 5), ('s6_rivers', 6), ('s7_soil', 7), ('s8_life', 8), ('s5_weather.tell', 8), ('s9_details', 9)]
+ORDER = [('s1_continents', 1), ('s2_mountains', 2), ('s3_heat.first', 3), ('s4_wind.first', 4), ('s3_heat', 3), ('s4_wind.first', 4), ('s3_heat', 3), ('s4_wind.first', 4), ('s3_heat', 3), ('s4_wind', 4), ('s5_water', 5), ('s6_rivers', 6), ('s5_water', 5), ('s5_weather', 5), ('s6_rivers', 6), ('s7_soil', 7), ('s8_life', 8), ('s5_weather.tell', 8), ('s9_details', 9)]
 
 def go(name, start=1):
     w = World(name); real_ground = name in ('earth', 'mirror')
