@@ -63,6 +63,41 @@ environment/defaults/default_clear_color=Color(0.09, 0.06, 0.05, 1)
 
 driver/output_latency.android=30
 
+[shader_globals]
+
+wood_sun_to={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+wood_sun={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+wood_up={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+wood_down={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+wood_air={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+wood_glow={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+wood_haze={
+"type": "vec4",
+"value": Vector4(50, 0, 2, 0.5)
+}
+wood_wet={
+"type": "vec4",
+"value": Vector4(50, 0, 2, 0.5)
+}
+
 [xr]
 
 openxr/enabled=false

@@ -1,0 +1,63 @@
+// The light in the first forest: a real sun with real shadows, and over it a roof of leaves that is nothing but a picture of its gaps,
+// looked through along the sun's way. So spots of sun lie on the ground, climb over a log and a fern, and wander with the hours and the wind.
+// Everything here counts from the piece's middle. floor.gd hands the numbers over, hour by hour.
+#define ROOF 15.0
+global uniform vec3 wood_sun_to;                               // towards the sun
+global uniform vec3 wood_sun;                                  // its light
+global uniform vec3 wood_up;                                   // what the sky gives a face that looks up, under an open roof
+global uniform vec3 wood_down;                                 // and what comes back from the ground
+global uniform vec3 wood_air;                                  // what far things turn into
+global uniform vec3 wood_glow;                                 // the air towards the sun
+global uniform vec4 wood_haze;                                 // after how many metres most is haze, mist near the ground, how high that is, how open the roof
+global uniform vec4 wood_wet;                                  // how wet everything is, rain that falls, wind, the hour's own time for the wind
+uniform sampler2D gaps : filter_linear_mipmap, repeat_enable, hint_default_black;       // holes in the roof: r sharp, g blurred (12 m)
+uniform sampler2D spot : filter_linear, repeat_disable, hint_default_white;              // r sky, g how free the ground is, b how deep the water, a rush; 64 m
+const float SPOT = 64.0;
+
+vec2 in_spot(vec2 xz) {
+	return xz / SPOT + 0.5;
+}
+
+/// how much sun comes through the roof to this place, 0 to 1
+float sun_through(vec3 at) {
+	vec2 q = at.xz + wood_sun_to.xz / max(wood_sun_to.y, 0.16) * (ROOF - at.y);
+	float t = wood_wet.w;
+	vec2 sway = vec2(sin(t * 0.83 + q.y * 0.35), cos(t * 0.67 + q.x * 0.31)) * 0.05 * (0.4 + wood_wet.z);
+	vec2 brook = (at.xz + wood_sun_to.xz / max(wood_sun_to.y, 0.16) * 7.0);      // the roof is open over the brook
+	float open = textureLod(spot, clamp(in_spot(brook), 0.002, 0.998), 0.0).r;
+	float a = textureLod(gaps, (q + sway) / 12.0, 0.0).r;
+	float b = textureLod(gaps, (q.yx - sway * 1.7) / 17.0 + 0.37, 0.0).r;
+	float more = (wood_haze.w - 0.5) * 0.5 + 0.34 * smoothstep(0.45, 0.95, open);
+	return clamp(smoothstep(0.52, 0.72, a + more) * 0.8 + smoothstep(0.60, 0.78, b + more) * 0.5, 0.0, 1.0);
+}
+
+float sky_at(vec3 at) {
+	float s = max(abs(at.x), abs(at.z)) < 31.9 ? textureLod(spot, in_spot(at.xz), 0.0).r : 0.36;
+	return mix(s, 1.0, smoothstep(6.0, 22.0, at.y));
+}
+
+/// the sky's light through green leaves
+vec3 from_sky(vec3 face, float open) {
+	vec3 leafy = vec3(0.90, 1.0, 0.78);
+	return mix(wood_down, wood_up, face.y * 0.5 + 0.5) * mix(leafy * 0.50, vec3(1.0), open);
+}
+
+float noise_dot(vec2 p) {
+	return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715))));
+}
+
+vec4 air_to(vec3 at, vec3 eye) {
+	vec3 to = at - eye;
+	float d = length(to);
+	vec3 way = to / max(d, 0.001);
+	vec3 c = wood_air + wood_glow * pow(max(dot(way, wood_sun_to), 0.0), 3.0);
+	float f = 1.0 - exp(-pow(d / wood_haze.x, 1.35));
+	float top = wood_haze.z;
+	float low = wood_haze.y * (1.0 - exp(-d * 0.055)) * (1.0 - smoothstep(top * 0.3, top, at.y * 0.6 + eye.y * 0.4));
+	return vec4(c, 1.0 - (1.0 - f) * (1.0 - low));
+}
+
+/// rain makes things darker and a little shiny, moss only greener
+vec3 wetted(vec3 col, float drinks) {
+	return col * mix(vec3(1.0), vec3(0.58, 0.56, 0.55), wood_wet.x * drinks);
+}

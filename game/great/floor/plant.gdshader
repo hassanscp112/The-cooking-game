@@ -1,0 +1,110 @@
+// Everything green and every loose leaf. Light comes through leaves from behind, wind moves them by COLOR.b, and they give way to feet.
+// INSTANCE_CUSTOM.x how bright, .y its own number (loose leaves: which of the sixteen), .z another one.
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled, cull_disabled;
+#include "light.gdshaderinc"
+uniform sampler2D paint : source_color, filter_nearest_mipmap, repeat_enable;
+uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 wood : source_color = vec3(0.20, 0.155, 0.115);
+uniform float through = 0.55;                                  // how much light comes through from behind
+uniform float cells = 1.0;                                     // the picture has so many by so many leaves, which one says .y
+uniform float cut = 0.5;
+uniform float sways = 1.0;
+uniform float gives = 1.0;                                     // 1: bends away from feet. 2: a loose leaf, pressed flat and pushed aside
+uniform vec2 ends = vec2(20.0, 28.0);                          // goes dot by dot between these distances
+uniform float crowd = 1.0;
+uniform float plain = 0.0;                                     // 1: no picture, only tint
+uniform float roof = 0.0;                                      // 1: leaves overhead, they stand in the sun themselves
+uniform vec4 feet[4];                                          // where somebody treads: place and how wide
+varying vec3 at;
+varying vec3 side;
+varying vec4 own;
+varying float gate;
+varying float far_;
+
+void vertex() {
+	own = crowd > 0.5 ? INSTANCE_CUSTOM : vec4(1.0, 0.0, 0.0, 0.0);
+	mat3 m = mat3(MODEL_MATRIX);
+	vec3 foot = crowd > 0.5 ? MODEL_MATRIX[3].xyz : vec3(0.0);
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	side = normalize(m * NORMAL);
+	float t = wood_wet.w;
+	float w = COLOR.b * sways;
+	float gust = 0.35 + 0.65 * wood_wet.z;
+	at += w * gust * vec3(sin(t * 1.3 + foot.x * 1.1 + own.y * 6.0) + 0.5 * sin(t * 3.1 + at.z * 9.0), 0.25 * sin(t * 2.3 + at.x * 11.0), cos(t * 1.1 + foot.z * 1.3) + 0.5 * sin(t * 2.7 + at.x * 8.0)) * 0.016;
+	if (gives > 0.5) {
+		for (int i = 0; i < 4; i++) {
+			if (feet[i].w <= 0.0) {
+				continue;
+			}
+			vec2 to = (gives > 1.5 ? foot.xz : at.xz) - feet[i].xz;
+			float d = length(to);
+			float near = smoothstep(feet[i].w, feet[i].w * 0.25, d) * smoothstep(0.9, 0.3, abs(foot.y - feet[i].y) * step(0.5, crowd));
+			if (gives > 1.5) {
+				float up = at.y - foot.y;
+				at.y = foot.y + up * mix(1.0, 0.25, near);
+				at.xz += to / max(d, 0.02) * near * 0.035;
+			} else {
+				float high = max(at.y - foot.y, 0.0);
+				at.xz += to / max(d, 0.05) * near * min(high, 0.5) * 0.75;
+				at.y -= near * high * 0.45;
+			}
+		}
+	}
+	far_ = length(foot * step(0.5, crowd) + at * (1.0 - step(0.5, crowd)) - CAMERA_POSITION_WORLD);
+	if (far_ > ends.y) {
+		VERTEX = vec3(0.0, -500.0, 0.0);
+	} else {
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	}
+	if (cells > 1.5) {
+		UV = (UV * 0.97 + 0.015 + vec2(mod(own.y, cells), floor(own.y / cells))) / cells;
+	}
+}
+
+void fragment() {
+	vec3 col = tint;
+	if (plain < 0.5) {
+		vec4 c = texture(paint, UV);
+		if (COLOR.a > 0.5) {
+			if (c.a < cut) {
+				discard;
+			}
+			col = c.rgb * tint;
+		} else {
+			col = wood;
+		}
+	}
+	if (noise_dot(FRAGCOORD.xy) < smoothstep(ends.x, ends.y, far_)) {
+		discard;
+	}
+	vec3 face = normalize(side);
+	vec3 see = normalize(CAMERA_POSITION_WORLD - at);
+	if (dot(face, see) < 0.0) {
+		face = -face;
+		col *= 0.92;
+	}
+	col *= own.x;
+	col = wetted(col, gives > 1.5 ? 0.9 : 0.25);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * face);
+	float free = COLOR.r;
+	float open = sky_at(at);
+	float low = max(abs(at.x), abs(at.z)) < 31.9 && roof < 0.5 ? textureLod(spot, in_spot(at.xz), 0.0).g : 1.0;
+	if (gives > 1.5) {
+		free *= low;
+	}
+	gate = (roof > 0.5 ? 0.55 * smoothstep(0.35, 0.62, textureLod(gaps, at.xz / 5.0 + at.y * 0.07, 0.0).g) : sun_through(at)) * mix(0.55, 1.0, min(free, 1.0));
+	ALBEDO = col;
+	EMISSION = col * free * from_sky(face, open);
+	if (roof > 0.5) {
+		EMISSION += col * vec3(0.95, 1.05, 0.45) * wood_up * 0.55 * max(-face.y * 0.5 + 0.5, 0.0);      // the sky behind shines through
+	}
+	FOG = air_to(at, CAMERA_POSITION_WORLD);
+}
+
+void light() {
+	float l = dot(NORMAL, LIGHT);
+	vec3 front = vec3(clamp(l, 0.0, 1.0));
+	vec3 back = clamp(-l, 0.0, 1.0) * through * vec3(1.25, 1.35, 0.55);
+	DIFFUSE_LIGHT += (front + back) * ATTENUATION * gate * wood_sun;
+}
