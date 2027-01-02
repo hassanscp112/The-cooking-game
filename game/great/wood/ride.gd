@@ -3,6 +3,7 @@ extends "res://great/floor/walk.gd"
 ## 1 to 4 and N the hour, T lets it run, R a shower, M and B other days, G the horse goes along the road by itself, P measures the speed (two minutes).
 ##   ride.tscn -- OUT_DIR road [FROM TO] : gallops along the road by itself, without drawing, and says how long it all took
 ##   ride.tscn -- OUT_DIR speed [SECONDS] : what P does
+##   ride.tscn -- OUT_DIR look WHERE ... : pictures as one sees them who rides there: so many metres along the road, or GOAL:HOUR, or STEPS@ROAD:HOUR : a picture after so many steps of a gallop
 const SEAT := 2.24                                           # the eye over the ground when one sits in the saddle
 const TO_GO := 10.5
 const GOALS := [["the camp", 0, 1.0], ["the village's place", 1, 1.0], ["the river", 2, 1.0], ["the wide hill", Vector2(666, 1030), -2.3], ["the sea bay", 3, 1.0], ["the deep wood", Vector2(866, -2670), 0.6]]
@@ -47,6 +48,7 @@ var mounting := 1.0
 var _whoa := false
 var _from := Vector3.ZERO
 var _bob := 0.0
+var _trod := [Vector2.INF, Vector2.INF]
 var _hoofs: Array[AudioStreamPlayer] = []
 
 
@@ -235,9 +237,13 @@ func _process(dt: float) -> void:
 	go(dt)
 	wood.see(cam)
 	_hear(dt)
-	text.text = result if result else "W rides   A D turn   Shift gallops   the mouse looks round   E off the horse and on again   G the horse follows the road by itself\n5 camp   6 village's place   7 river   8 wide hill   9 sea bay   0 deep wood\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about two minutes, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
+	_says()
 	if measuring:
 		text.text = "measuring ..."
+
+
+func _says() -> void:
+	text.text = result if result else "W rides   A D turn   Shift gallops   the mouse looks round   E off the horse and on again   G the horse follows the road by itself\n5 camp   6 village's place   7 river   8 wide hill   9 sea bay   0 deep wood\n1 morning   2 midday   3 evening   4 dusk   N night   T time runs   R a shower   M the next day   B a week on\nP measures the speed, about two minutes, and writes speed.txt beside this program\nF11 full screen   H hide this   Esc mouse, again: quit\n%s, %02d:%02d, %s   %d pictures a second" % [wood.air.date(), int(wood.hour), int(fmod(wood.hour, 1.0) * 60.0), wood.air.words(), Engine.get_frames_per_second()]
 
 
 func go(dt: float) -> void:
@@ -266,6 +272,11 @@ func go(dt: float) -> void:
 	else:
 		mount.step(Vector2.ZERO, false, true, dt)
 		_walks(w, fast, dt)
+	for who: Array in ([[mount.at, mount.ahead() * signf(mount.v), 0.55, absf(mount.v) > 0.2]] + ([] if rides else [[at, going.normalized(), 0.36, up_ == 0.0 and going.length() > 0.2]])):      # high grass lies down where the horse goes, and where one walks
+		var k := int(who[2] == 0.36)
+		if who[3] and _trod[k].distance_to(who[0]) > 0.2:
+			_trod[k] = who[0]
+			wood.tread(who[0], who[1], who[2], 1.0)
 	if horse:
 		horse.reined = rides
 		horse.frame(dt)
@@ -328,6 +339,10 @@ func _hear(dt: float) -> void:
 			var far := 1.5 * pow(1.38, k / 8)
 			if far < near and wood.over(at + Vector2.from_angle(k % 8 * TAU / 8.0) * far) < 0.0:
 				near = far
+		meadow = wood.turf(at)
+		for k in 24:
+			meadow += wood.turf(at + Vector2.from_angle(k % 8 * TAU / 8.0) * [5.0, 11.0, 20.0][k / 8]) * [0.9, 0.5, 0.2][k / 8]
+		meadow = minf(meadow / 6.0, 1.0)
 	var brook := clampf(1.0 - near / 24.0, 0.06, 1.0)
 	var w_: Dictionary = wood.air.now
 	var blows := wood.air.gust_at(at)
@@ -336,6 +351,7 @@ func _hear(dt: float) -> void:
 	_loud("wind", 0.06 + 0.22 * blows + 0.10 * clampf(absf(mount.v) / TO_GO, 0.0, 1.0) * float(rides), dt)
 	_loud("crowns", 0.75 * maxf(blows - 0.10, 0.0), dt)
 	_loud("crickets", (1.0 - day) * 0.25 * (1.0 - wood.rain) * smoothstep(7.0, 14.0, float(w_.temp)), dt)
+	_loud("hoppers", meadow * smoothstep(8.0, 28.0, wood.air.high) * 0.30 * (1.0 - wood.rain) * (1.0 - 0.7 * wood.wet) * (1.0 - 0.6 * float(w_.dark)) * smoothstep(15.0, 21.0, float(w_.temp)), dt)
 	_loud("rain", maxf(wood.rain * 0.5, smoothstep(0.1, 1.0, wood.air.leaf) * 0.10), dt)
 
 
@@ -434,6 +450,36 @@ func _tests(a: PackedStringArray) -> void:
 		get_tree().quit()
 		return
 	set_process(false)
+	if a.size() > 1 and a[1] == "look":
+		for w in a.slice(2):
+			var h := w.get_slice(":", 1).to_float() if ":" in w else 11.0
+			var i := int(w.get_slice(":", 0).get_slice("@", 1) if "@" in w else w.get_slice(":", 0))
+			_to(232, h)
+			if i < 10 and not "@" in w:
+				leap_to(i)
+			else:
+				leap(road[i].x, road[i].y, _way(i, false))
+			_on = _nearest(mount.at)
+			wood.see(cam, true)
+			along = "@" in w
+			gallops = along
+			pix.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			for k in (int(w.get_slice("@", 0)) if along else 30):
+				go(1.0 / 60.0)
+				wood.see(cam)
+				if k % 4 == 0:
+					RenderingServer.force_draw(false)
+			wood.see(cam, true)
+			_hear(0.1)
+			pix.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			_says()
+			text.visible = not "@" in w
+			for k in 3:
+				await get_tree().process_frame
+			_shot(out, "ride_" + w.replace("@", "_").replace(":", "_"))
+			print(w, " at ", mount.at, ", ", "%.1f" % mount.v, " m/s, meadow ", "%.2f" % meadow, ", sky ", wood.air.words())
+		get_tree().quit()
+		return
 	pix.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var from := int(a[2]) if a.size() > 2 else 0
 	var to := int(a[3]) if a.size() > 3 else road.size() - 1
