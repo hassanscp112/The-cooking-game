@@ -85,7 +85,7 @@ def smooth_means(s, rounds=12):
 def grow(s, box, margin=192., finest=2., seed=7, rivers=None, tell=print, knobs=None):
     """The ground between x0, z0 and x1, z1 (metres). Gives a dict of tables with a point every `finest` metres, margin included.
     First on loose points, coarse to fine, so that valleys find their places; then on a square table for the small forms."""
-    kn = dict(th=TH, curve=CURVE, lc=.6, steep=1., rough=.5, jit=.8, loose=2., least_rise=-.25, start=1., patchy=1.5, mesh=((24, 120, 1.), (12, 120, .8), (6, 80, .4)), table=((2, 30, .15), (1, 10, .05))); kn.update(knobs or {})
+    kn = dict(th=TH, curve=CURVE, lc=.6, steep=1., rough=.5, jit=.8, loose=2., least_rise=-.25, start=1., patchy=.7, mesh=((24, 120, 1.), (12, 120, .8), (6, 80, .4)), table=((2, 30, .15), (1, 10, .05))); kn.update(knobs or {})
     x0, z0, x1, z1 = box[0] - margin, box[1] - margin, box[2] + margin, box[3] + margin; th, D1 = kn['th'], 1. / kn['curve']; N = s.h.size
     table = lambda k: np.array([(ROCKS[int(r)][k]) for r in s.rock.ravel()], 'f8').reshape(s.rock.shape)
     lc, steep, hard = table('lc') * kn['lc'], table('steep') * kn['steep'], table('hard'); c = smooth_means(s) if not kn['loose'] else ndimage.gaussian_filter(np.where(s.sea | s.lake, s.level, s.h), kn['loose'] * .7); rise = np.ones(s.h.shape); M = z = None

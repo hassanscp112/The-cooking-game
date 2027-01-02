@@ -65,8 +65,9 @@ def of_world(w, row, col, n=3, at=None):
         for c in np.argsort(a.ravel()):
             if d[c] >= 0 and thin.ravel()[d[c]]: q[d[c]] = max(q[d[c]], q[c])
         q = q.reshape(h.shape)
-    from ground_flow import flood
-    f, _ = flood(np.where(sea, -1., h), sea.copy()); s = Spot(h, F, j0 * F, i0 * F, down=down, area=a, water=q, sea=sea, lake=lake, level=np.where(sea, 0., np.where(lake, f, -1e9)), rock=np.maximum(coarse(w.get('rock')), 1) if w.has('rock') else np.full(h.shape, 2), hard=soft('hard', .5), rain=coarse(np.asarray(w.get('rain')).sum(0)) if w.has('rain') else np.full(h.shape, 900.), relief=np.maximum(soft('peaks', 0) - soft('valley', 0), 0) * UP if w.has('peaks') else 1. * _spread(h, 4)).stand()
+    from ground_flow import flood, noise_at
+    X, Z = (a.ravel() for a in np.meshgrid((np.arange(j0, j0 + k) + .5) * F, (np.arange(i0, i0 + k) + .5) * F)); x, z = (a + 120 * noise_at(X, Z, 800., 501 + o, 2) + 50 * noise_at(X, Z, 220., 511 + o, 3) for o, a in enumerate((X, Z))); there = lambda name: np.asarray(w.get(name))[np.clip((z / CELL).astype(int), 0, H - 1), np.floor(x / CELL).astype(int) % W].reshape(h.shape)      # no border between two rocks is a straight line
+    f, _ = flood(np.where(sea, -1., h), sea.copy()); s = Spot(h, F, j0 * F, i0 * F, down=down, area=a, water=q, sea=sea, lake=lake, level=np.where(sea, 0., np.where(lake, f, -1e9)), rock=np.maximum(there('rock'), 1) if w.has('rock') else np.full(h.shape, 2), hard=there('hard').astype('f8') if w.has('hard') else np.full(h.shape, .5), rain=coarse(np.asarray(w.get('rain')).sum(0)) if w.has('rain') else np.full(h.shape, 900.), relief=np.maximum(soft('peaks', 0) - soft('valley', 0), 0) * UP if w.has('peaks') else 1. * _spread(h, 4)).stand()
     return s, (sx * 512., sz * 512., (sx + n) * 512., (sz + n) * 512.)
 
 

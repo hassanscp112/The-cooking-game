@@ -56,17 +56,31 @@ def far_land(to, sizes):
     np.savez_compressed(f'{to}/far.npz', **F)
 
 
+def over(f, many, cell=32., up=40.):
+    """hills from which much water and much land are seen: (eye, look at)"""
+    k = int(cell / f['dx']); z = f['z'][::k, ::k].astype('f8'); wet = ndimage.maximum_filter((f['flow'] > 20) | (np.isfinite(f['water']) & (f['water'] > f['z'])), k)[::k, ::k] * 1.; n, m = z.shape; high = z - ndimage.gaussian_filter(z, 500 / cell); high[:6], high[-6:], high[:, :6], high[:, -6:] = -9e9, -9e9, -9e9, -9e9
+    I, J = np.unravel_index(np.argsort(-high.ravel(), kind='stable')[:len(z) * 4], z.shape); ways = np.arange(48) * np.pi / 24; see = np.zeros((len(I), 48)); block = np.full((len(I), 48), -9.)
+    for d in range(4, 90):
+        i, j = (np.round(a[:, None] + d * t(ways)[None]).astype(int) for a, t in ((I, np.sin), (J, np.cos))); ok = (i >= 0) & (j >= 0) & (i < n) & (j < m); i, j = np.clip(i, 0, n - 1), np.clip(j, 0, m - 1); e = (z[i, j] - z[I, J][:, None] - up) / (d * cell); seen = ok & (e >= block - .002); see += seen * (.35 + 2.5 * wet[i, j]) * min(1., 30 / d); block = np.where(ok, np.maximum(block, e), block)
+    score = sum(np.roll(see, a, 1) for a in range(-3, 4)); out = []
+    for _ in range(many): a, b = np.unravel_index(score.argmax(), score.shape); x, y = J[a] * cell, I[a] * cell; out.append(((x, y), (x + 900 * np.cos(ways[b]), y + 900 * np.sin(ways[b])))); score[np.hypot(I - I[a], J - J[a]) * cell < 1500] = -9
+    return out
+
+
 def joined(to, sizes, every=2):
-    """the whole land from above, and the steps where pieces meet (m: at most, and mean)"""
-    from ground_look import colours, picture
+    """the whole land from above and as birds see it, and the steps where pieces meet (how many seams, and the biggest step in m)"""
+    from ground_look import colours, picture, view
     M = {(i, j): gq.Made(f'{to}/{x}_{z}') for i, (z, _) in enumerate(sizes) for j, (x, _) in enumerate(sizes) if os.path.exists(f'{to}/{x}_{z}/ground.json')}; n = sum(k for _, k in sizes) * 512; rows, step = {}, [0.]; m = MARGIN
-    big = {k: np.zeros((n // every, n // every), 'f4') for k in ('z', 'water', 'bare')}
+    big = {k: np.zeros((n // every, n // every), 'f4') for k in ('z', 'water', 'bare', 'flow')}
     for (i, j), g in M.items():
         (z, a), (x, b) = sizes[i], sizes[j]
         for k in big: big[k][z * 512 // every:(z + a) * 512 // every, x * 512 // every:(x + b) * 512 // every] = g.table(k)[m:m + a * 512:every, m:m + b * 512:every]
         for other, mine, its in (((i, j + 1), np.s_[m:m + a * 512 + 1, m + b * 512], np.s_[m:m + a * 512 + 1, m]), ((i + 1, j), np.s_[m + a * 512, m:m + b * 512 + 1], np.s_[m, m:m + b * 512 + 1])):
             if other in M: step.append(float(np.abs(g.table('z')[mine] - M[other].table('z')[its]).max()))
-    f = dict(big, dx=float(every)); picture(np.moveaxis(colours(f)[0], 0, -1)).save(f'{to}/land.png'); return len(step) - 1, max(step)
+    f = dict(big, dx=float(every), X=np.arange(n // every) * float(every), Z=np.arange(n // every) * float(every)); ready = colours(f); picture(np.moveaxis(ready[0], 0, -1)).save(f'{to}/land.png'); q = n // every // 4
+    corner = min(((i, j) for i in (.1, .9) for j in (.1, .9)), key=lambda c: f['z'][int(c[0] * 3.9) * q:int(c[0] * 3.9) * q + q, int(c[1] * 3.9) * q:int(c[1] * 3.9) * q + q].mean()); places = [((corner[1] * n, corner[0] * n), ((1.1 - corner[1]) * .8 * n + .05 * n, (1.1 - corner[0]) * .8 * n + .05 * n), 420.)] + [(eye, look, 40.) for eye, look in over(f, 3)]
+    for i, (eye, look, high) in enumerate(places): view(f, eye, look[:2], up_=high, ready=ready, line=0, far=9000., fog=12000.).save(f'{to}/land_{i + 1}.png')
+    return len(step) - 1, max(step)
 
 
 def main(a):
