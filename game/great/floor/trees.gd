@@ -37,7 +37,7 @@ func make(paint: Callable, coat: Texture2D) -> void:
 					continue
 				var m: ShaderMaterial
 				if part == "wood":
-					m = paint.call("tree_wood", {skin = load(DIR + tree + "_bark.png"), skin_way = load(DIR + tree + "_bark_way.png"), coat = coat, slim = SLIM[k] if way > 2 else 0.0})
+					m = paint.call("tree_wood", {skin = load(DIR + tree + "_bark.png"), skin_way = load(DIR + tree + "_bark_way.png"), coat = coat, fine = ForestFloor.picture("bark_fine"), oak = float(tree == "oak"), slim = SLIM[k] if way > 2 else 0.0})
 				else:
 					m = paint.call("tree_leaves_near" if way < 2 else "tree_leaves", {leaves = load(DIR + tree + "_leaves.png"), thick = 0.8 if tree == "oak" else 1.0})
 					if way < 2:

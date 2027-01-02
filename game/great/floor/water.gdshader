@@ -76,7 +76,8 @@ void fragment() {
 	vec3 face = normalize(vec3(-tilt.x, 1.0, -tilt.y));
 	float mine = -VERTEX.z;
 	// through it
-	vec2 off = (VIEW_MATRIX * vec4(face.x, 0.0, face.z, 0.0)).xy * 0.10 / max(mine, 0.6);
+	vec2 off = (VIEW_MATRIX * vec4(face.x, 0.0, face.z, 0.0)).xy * 0.25 * min(deep, 0.9) / max(mine, 0.6);      // as much as water of this depth bends it, no more
+	off *= vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * 0.5;
 	vec2 uv = SCREEN_UV + off;
 	float under = far_at(uv, INV_PROJECTION_MATRIX);
 	if (under < mine) {
@@ -123,7 +124,10 @@ void fragment() {
 	// sun on the folds, and white water
 	float glint = pow(max(dot(reflect(-see, face), wood_sun_to), 0.0), 180.0);
 	col += wood_sun * gate * glint * 0.6;
-	float white = smoothstep(0.12, 0.26, c.z + b.z * 0.8 + 0.10 * smoothstep(0.16, 0.05, deep)) * rush * smoothstep(0.0, 0.05, thick);
+	float white = smoothstep(0.16, 0.34, c.z + b.z * 0.8 + 0.10 * smoothstep(0.16, 0.05, deep)) * rush * smoothstep(0.0, 0.05, thick);
+	vec2 drawn = vec2(dot(p, vec2(sin(one), -cos(one))), dot(p, vec2(cos(one), sin(one))));
+	float lace = fold(vec2(drawn.x * 4.1, drawn.y * 1.5 - t_ * 0.9), seen + 1.6).r + fold(vec2(drawn.x * 7.3 + 0.4, drawn.y * 2.9 - t_ * 1.3), seen + 2.4).g;
+	white *= smoothstep(0.02, 0.24, lace + 0.12);              // bubbles in strings, not a white sheet
 	white += smoothstep(0.03, 0.0, thick) * 0.55 * rush * step(0.0, c.z + 0.05);      // and round every stone it meets
 	vec3 foam = shown(vec3(0.40, 0.42, 0.37) * (wood_up * 0.55 * (0.5 + 0.5 * open) + wood_sun * 0.35 * gate));
 	col = mix(col, foam, clamp(white, 0.0, 1.0) * 0.62);

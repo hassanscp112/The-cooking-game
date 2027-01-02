@@ -19,7 +19,7 @@ func _ready() -> void:
 	(pix.ink.material_override as ShaderMaterial).shader = preload("res://great/floor/ink.gdshader")
 	wood.tell(pix.ink.material_override)
 	RenderingServer.render_loop_enabled = false                # until the first place is loaded
-	RenderingServer.directional_shadow_atlas_set_size(4096, true)
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	var a := OS.get_cmdline_user_args()
 	for w: String in a[1].split(";"):
@@ -49,6 +49,8 @@ func _do(w: PackedStringArray, out: String) -> void:
 			p.y = wood.high(Vector2(p.x, p.z))
 			cam.fov = 60.0
 			cam.look_at_from_position(p + Vector3(0, float(w[3]), 0), p, Vector3.FORWARD)
+		"atlas":                                                 # how fine the shade is drawn, in dots along a side
+			RenderingServer.directional_shadow_atlas_set_size(int(w[1]), true)
 		"foot":
 			wood.feet = [Vector4(float(w[1]), wood.high(Vector2(float(w[1]), float(w[2]))), float(w[2]), 0.38)]
 		"only":                                                  # of everything just what has this paint
@@ -84,6 +86,42 @@ func _do(w: PackedStringArray, out: String) -> void:
 				all += sum[k]
 				print("   ", k, "  ", sum[k].x, " in ", sum[k].y)
 			print("    together ", all)
+		"weigh":                                                 # what each paint costs here: how much sooner a picture is there without it. Drawn without a graphics card, so only a hint
+			wood.see(cam, true)
+			RenderingServer.render_loop_enabled = true
+			for i in 3:
+				await get_tree().process_frame
+			RenderingServer.render_loop_enabled = false
+			var kinds := {}
+			for n: GeometryInstance3D in wood.find_children("*", "GeometryInstance3D", true, false):
+				if n.layers != 2 and n.visible:
+					var k := "shade" if n.cast_shadow == 3 else paint_of(n)
+					kinds.get_or_add(k, []).append(n)
+			var took := func() -> float:
+				var best := INF
+				for i in int(w[1]):
+					var t := Time.get_ticks_usec()
+					RenderingServer.force_draw(false)
+					pix.view.get_texture().get_image()
+					best = minf(best, (Time.get_ticks_usec() - t) / 1000.0)
+				return best
+			var full: float = took.call()
+			print("  weigh: all of it ", int(full), " ms at ", pix.view.size)
+			var got := []
+			for k: String in kinds:
+				if w.size() > 2 and not k.begins_with(w[2]):
+					continue
+				for n: GeometryInstance3D in kinds[k]:
+					n.visible = false
+				got.append([full - took.call(), k])
+				for n: GeometryInstance3D in kinds[k]:
+					n.visible = true
+			wood.sun.shadow_enabled = false
+			got.append([full - took.call(), "sun's shade"])
+			wood.sun.shadow_enabled = true
+			got.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+			for g: Array in got.slice(0, 16):
+				print("  weigh: %6.0f ms  %4.1f %%  %s" % [g[0], g[0] / full * 100.0, g[1]])
 		"shot":
 			var from := Time.get_ticks_msec()
 			wood.see(cam, true)
@@ -98,3 +136,10 @@ func _do(w: PackedStringArray, out: String) -> void:
 			var of := func(kind: int, what: int) -> int: return RenderingServer.viewport_get_render_info(v, kind, what)
 			print("drawn in ", Time.get_ticks_msec() - from)
 			print(w[1], "  triangles ", of.call(0, 1), " in ", of.call(0, 2), " draws, for the shade ", of.call(1, 1), " in ", of.call(1, 2), "  trees ", wood.trees.counted)
+
+
+func paint_of(n: GeometryInstance3D) -> String:
+	var m := n.material_override as ShaderMaterial
+	if not m:
+		return str(n.name)
+	return m.shader.resource_path.get_file().get_basename() + (" %d layers" % int(m.get_shader_parameter("layers")) if m.shader.resource_path.ends_with("moss.gdshader") else "")

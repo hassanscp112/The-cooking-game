@@ -50,7 +50,8 @@ func _ready() -> void:
 	for t: Array in wood.told.stems:
 		var k := Vector2i(floori(t[0] / 8.0), floori(t[1] / 8.0))
 		stems[k] = stems.get(k, []) + [t]
-	RenderingServer.directional_shadow_atlas_set_size(4096, true)
+	# 2048: the shade of crowns is most of what a picture costs the graphics card, and it goes with this number squared. Finer than 2048 a picture of 360 lines cannot show
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	text.position = Vector2(20, 16)
 	text.add_theme_font_size_override("font_size", 17)

@@ -44,12 +44,40 @@ def dry(leaf, k, r):
     mean = (g * m).sum() / m.sum()
     g = np.clip(g / mean, .3, 1.8)
     tone = np.array([(.45, .27, .15), (.52, .34, .20), (.36, .23, .15), (.56, .41, .27), (.30, .20, .14)][k % 5], np.float32)
-    return np.clip(tone * (g[..., None] ** 1.5), 0, 1) * m[..., None], m
+    return np.clip(tone * (g[..., None] ** 2.3), 0, 1) * m[..., None], m
+
+
+def worn(leaf, r, slim=.86):
+    """a flat scan as it lies on the ground after a winter: narrower, drawn out to a point, bent along its rib, one half folded up against the other"""
+    c, m = leaf
+    h, w = m.shape
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    t = yy / h
+    rib = np.polyval(np.polyfit(yy[:, 0], nd.gaussian_filter1d((m * xx).sum(1) / np.maximum(m.sum(1), 1), 12), 2, w=m.sum(1) + 1), yy[:, 0])[:, None]
+    bend = r.normal() * .22
+    mid = w / 2 + bend * h * ((t - .5) ** 2 - .08)
+    side = (xx > mid).astype(np.float32)
+    fold = np.array([1., r.uniform(.42, 1.)])[:: 1 if r.random() < .5 else -1]
+    half = fold[0] * (1 - side) + fold[1] * side
+    point = np.clip(t / .30, .04, 1) ** .42 * np.clip((1.02 - t) / .22, .05, 1) ** .22      # drawn out at the tip, a little at the stalk
+    wave = 1 + .055 * np.sin(t * r.uniform(24, 34) + side * 2.1 + r.uniform(0, 6))
+    k = slim * half * point * wave
+    at = [yy, rib + (xx - mid) / k]
+    c = np.stack([nd.map_coordinates(c[..., i], at, order=1) for i in range(3)], -1)
+    m = (nd.map_coordinates(m, at, order=1) > .5).astype(np.float32)
+    far = np.abs(xx - mid) / (w * .5 * np.maximum(slim * half, .2))
+    light = 1 + (.34 * (side * 2 - 1) * (1 if r.random() < .5 else -1)) * (1.15 - min(fold)) + .16 * (far - .4) * r.choice([-1, 1])      # one half looks to the light, the other away
+    return np.clip(c * np.clip(light, .55, 1.5)[..., None], 0, 1) * m[..., None], m
+
+
+WORN = 4                                                     # so many ways each of the nine beech leaves lies there
 
 
 def leaves():
     """(colour, opacity, length in metres), all with the stalk down"""
-    beech = [dry(l, i, None) for i, l in enumerate(cut("scans/leaves_beech"))]
+    r = np.random.default_rng(77)
+    green = cut("scans/leaves_beech")
+    beech = [worn(dry(l, i + j * 2, None), r) for j in range(WORN) for i, l in enumerate(green)]
     oak = cut("scans/leaves_oak-dry")
     long_ = [l for l in cut("scans-autumn/LeafSet011")]
     out = [(c, m, .078) for c, m in beech]
@@ -95,7 +123,8 @@ def litter(seed, layers, tone, oak):
     soil = scan("scans/ground_forest-floor-dark", size=SIZE)
     col = soil * np.array([.9, .88, .9], np.float32)
     high = .10 + .05 * grained((SIZE, SIZE), seed, 9)
-    share = np.array([(1 - oak) / 9] * 9 + [oak / 8] * (len(L) - 9 - 6) + [.02] * 6)
+    n = 9 * WORN
+    share = np.array([(1 - oak) / n] * n + [oak / 8] * (len(L) - n - 6) + [.02] * 6)
     share = share[:len(L)] / share[:len(L)].sum()
     for k, many in enumerate(layers):
         old = 1 - k / max(1, len(layers) - 1)
@@ -245,8 +274,27 @@ def made(name, t):
     save(name + "_n", n * .5 + .5)
 
 
+def bark_fine():
+    """what bark shows from an arm's length, 0.7 m wide: red for beech (wrinkles round the trunk and crusts of lichen), green for oak, blue where
+    lichen sits. Grey in the middle: it only makes what is under it lighter or darker"""
+    def part(name, cut_, turn=False):
+        im = Image.open(f"{SCANS}/scans/{name}/colour.jpg").convert("RGB")
+        im = im.crop((0, 0, im.size[0], im.size[0])).resize((SIZE, SIZE), Image.LANCZOS)
+        g = (np.asarray(im, np.float32) / 255) @ GREY
+        g = g.T if turn else g
+        g = np.log(g + .02)
+        g = g - nd.gaussian_filter(g, cut_, mode="wrap")
+        return g / g.std()
+    crust, folds, rough = part("moss_rock-lichen", 40), part("bark_cedar", 14, True), part("bark_dark-rough", 22)
+    sits = np.clip((nd.gaussian_filter(crust, 1.2, mode="wrap") - .55) * 1.6, 0, 1)
+    c = np.stack([.5 + .10 * np.clip(crust, -1.3, 1.6) + .08 * np.clip(folds, -2, 2), .5 + .17 * rough, sits], -1)
+    save("bark_fine", np.clip(c, 0, 1))
+
+
 def job(k):
-    if k == 0:
+    if k == 8:
+        bark_fine()
+    elif k == 0:
         made("ground_0", toned("scans/ground_forest-floor-dark", (.150, .112, .080), .45, .8))                       # earth under the leaves
     elif k == 1:
         made("ground_1", litter(5, [900, 620, 300], (.62, .98), .16))                                                 # dry leaves, mostly beech
@@ -270,7 +318,7 @@ def job(k):
 def sheet():
     """the single leaves that lie on top, 4 x 4 on one picture: eight beech, six oak, two others. Green ivy has its own"""
     L = leaves()
-    pick = L[:8] + L[9:15] + L[-6:-4]
+    pick = [L[i + 9 * (i % WORN)] for i in range(8)] + L[9 * WORN:9 * WORN + 6] + L[-6:-4]
     S = 256
     im = np.zeros((4 * S, 4 * S, 4), np.float32)
     for i, (c, m, _) in enumerate(pick):
@@ -307,4 +355,4 @@ def bleed(im):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     with ProcessPoolExecutor(4) as p:
-        list(p.map(job, [1, 2, 4, 3, 6, 7, 0, 5]))
+        list(p.map(job, [1, 2, 4, 3, 6, 7, 0, 5, 8]))
