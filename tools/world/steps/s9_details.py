@@ -5,31 +5,32 @@
     D = year(P, seed=1)                             # a year of days (the weather step's if it is there, else a stand-in)
     for r, strength, numbers in true_here(P, D, day=258, at=6.5, ground=dict(hollow=4., water=30.)): ...     # strongest first
     python3 run.py NAME 9                           # details.json: every rule, every law and the calendar of every land, for the game and for other programs
+    steps/s9_small_details.gd                       # reads details.json inside the game (Godot 4.8): the same numbers, 9,900 of 9,900 values alike; a day takes .2 ms, all rules at one spot 1 ms
 
 How it works. s9_laws: what nature counts from day to day and hour to hour, as sentences of arithmetic. s9_book: the rules; each has the conditions, how one sees it, why, and its source. A rule is as strong (0 to 1) as all its conditions multiplied; each condition is a line through a few points. s9_ground: puts the lasting ones on a piece of fine ground. s9_days: stand-in weather. s9_proof: tunes on sightings in the Americas, proves on the rest of the Earth.
 Nothing here knows a name or a number of a single place, and no rule knows how many lands there are: a new land gets its details from its climate, rock and life.
 What details.json holds: about, functions, quantities (with units), each_day, each_hour, rules, cast, lands (each land of this world: a typical spot, its numbers, its calendar: which rule comes true in which month and at which hour), coasts (what the shore of a land has on top)."""
-import importlib, math, os
+import importlib.util, math, os
 import numpy as np
 from world import *
 from steps.s9_laws import *
 from steps.s9_laws import _F
 from steps.s9_book import RULES, CAST
-from steps.s9_days import made_up, smooth
+from steps.s9_days import made_up, from_step, smooth
 from steps.s8_climate import feel
 
 # ---- knobs ----
-YEARS = 3             # so many made-up years stand behind the calendar of a land
+YEARS = 5             # so many made-up years stand behind the calendar of a land
 SEEN = .5             # from this strength on a rule counts as true
 FIRE = {1: 2000, 2: 12, 3: 15, 4: 400, 5: 90, 6: 130, 7: 4, 8: 12, 9: 12, 10: 250, 11: 800, 12: 45, 13: 600, 14: 2000, 15: 9999}       # years between two fires on one spot, order of size (JRC fire atlas, USDA fire regimes)
 BARE = (4, 3, 6)      # biomes whose leafy trees are bare in winter (if the winter is below 6 C)
 
 PLACE = {'lat': ('degrees', 'latitude, south below 0'), 'polar': ('degrees', 'the same without its sign'), 'up': ('m', 'height above the sea'), 'mean': ('C', 'mean of the year'), 'cold': ('C', 'coldest month'), 'hot': ('C', 'warmest month'), 'swing': ('K', 'between the two'), 'rain_year': ('mm', 'rain and snow in a year'),
          'moist': ('share', 'rain against the thirst of the air'), 'dry_months': ('months', 'with less rain (mm) than twice the heat (C)'), 'snow_year': ('mm', 'falls as snow in a year, as water'), 'snow_most': ('cm', 'deepest snow of a usual year'), 'sea_km': ('km', 'to the sea'), 'wind_year': ('m/s', 'mean wind at 10 m'), 'wind_main': ('degrees', 'where the strongest wind of the year comes from'),
-         'tide': ('m', 'between low and high water'), 'fires': ('years', 'between two fires'), 'rough': ('m', 'height differences within 50 km'), 'icy': ('m', 'ice in the last ice age'), 'cold_day': ('day', 'coldest day of the year'), 'bare': ('0 or 1', 'leafy trees are bare in winter'), 'mast': ('0 to 1', 'how rich this year is in acorns and nuts; given by the year'),
-         'basalt': ('0 or 1', 'rock of old lava'), 'rock_soft': ('0 or 1', 'sandstone, limestone, ash'), 'sea_or_dry': ('0 to 1', 'salt gets into the rock'), 'hot_water': ('0 or 1', 'hot springs'), 'soil_floods': ('0 to 1', 'share of the year under water'), 'fertile_spot': ('0 to 1', 'richer ground than around; .6 where animals or people rest'), 'reach': ('m', 'height or depth that belongs to the animal of the rule, out of cast')}
+         'tide': ('m', 'between low and high water'), 'fires': ('years', 'between two fires'), 'rough': ('m', 'height differences within 50 km'), 'icy': ('m', 'ice in the last ice age'), 'cold_day': ('day', 'coldest day of the year'), 'bare': ('0 or 1', 'leafy trees are bare in winter'), 'mast': ('0 to 1', 'how rich this year is in acorns and nuts; worked out with a year of days'),
+         'basalt': ('0 or 1', 'rock of old lava'), 'limestone': ('0 or 1', 'rock that water makes holes in'), 'young_lava': ('0 or 1', 'black rock, younger than its plants'), 'rock_soft': ('0 or 1', 'sandstone, limestone, ash'), 'sea_or_dry': ('0 to 1', 'salt gets into the rock'), 'hot_water': ('0 or 1', 'hot springs'), 'soil_floods': ('0 to 1', 'share of the year under water'), 'fertile_spot': ('0 to 1', 'richer ground than around; .6 where animals or people rest'), 'reach': ('m', 'height or depth that belongs to the animal of the rule, out of cast')}
 MORE_DAY = [('rain60', 'mm', 'rain fading with 60 days', 'rain60*exp(-dt/60)+rain0')]
-AFTER = [('rain_tomorrow', '0 or 1', 'it rains tomorrow'), ('dry_tomorrow', '0 or 1', 'it stays dry tomorrow'), ('dry_before', 'days', 'dry days up to yesterday')]
+AFTER = [('rain_tomorrow', '0 or 1', 'it rains tomorrow'), ('dry_tomorrow', '0 or 1', 'it stays dry tomorrow')]
 MORE_HOUR = [('skin_gap', 'K', 'ground hotter than the air', 'skin-temp'), ('hole_gap', 'K', 'air against the mean of the year', 'abs(temp-mean)'), ('breath_shows', 'share', 'above 0: breath turns white', '(5.05+3*wet_air/100*vapour(temp))/4/vapour((34+3*temp)/4)-1'), ('before_rain', 'h', 'until the rain of today begins', 'pick(over(rain0,.2)*over(rain_from,hour),rain_from-hour,99)'), ('leaves_any', '0 to 1', 'leaves on the trees', 'pick(bare,leaves,1)')]
 EACH_DAY += MORE_DAY; EACH_HOUR += MORE_HOUR
 KNOWN = {**{k: v for k, v in PLACE.items()}, **{k: v[:2] for k, v in WEATHER.items()}, **{k: v[:2] for k, v in GROUND.items()}, **{a: (b, c) for a, b, c, _ in EACH_DAY + EACH_HOUR}, **{a: (b, c) for a, b, c in AFTER}, 'hour': ('hour', "sun's clock, 12 is noon"), 'day': ('day', '0 is the first of January'), 'dt': ('days', 'of nature in one day of the game')}
@@ -48,8 +49,8 @@ def places(w, rows, cols, sea=None):
     for i in range(len(rows)):
         t = T[:, i]; s = smooth(t); cold_day = float(np.argmin(s)); snow = float((R[:, i] * np.clip((2.5 - t) / 3, 0, 1)).sum()); sun = np.maximum(t + 17.8, 0) * _top(la[i]); pet = sun / max(sun.sum(), 1e-9) * X['pet'][i]; k = int(np.argmax(blow[:, i] * gust[:, i])); b = int(bio[i])
         out.append(dict(lat=float(la[i]), lon=float(lo[i]), polar=abs(float(la[i])), up=float(z[i]), mean=float(t.mean()), cold=float(t.min()), hot=float(t.max()), swing=float(t.max() - t.min()), rain_year=float(R[:, i].sum()), moist=float(X['moist'][i]), dry_months=float((R[:, i] < 2 * t).sum()), snow_year=snow, snow_most=0., sea_km=float(far[i]), wind_year=float(gust[:, i].mean()), wind_main=float(come[k, i]),
-            tide=float(tide[i]), fires=float(FIRE.get(b, 500)), rough=float(rough[i]), icy=float(icy[i]), cold_day=cold_day, bare=float(b in BARE and t.min() < 6), mast=.3, basalt=float(rock[i] in (6, 7)), rock_soft=float(rock[i] in (3, 4, 7)) if w.has('rock') else .5, sea_or_dry=max(float(far[i] < 3), float(X['moist'][i] < .4)), hot_water=float(hot_w[i] >= 2), soil_floods=float(b == 9), fertile_spot=.6, reach=0.,
-            biome=b, kind=int(kind[i]), realm=int(realm[i]), family=like.get(int(realm[i]), 'europe'), rock=int(rock[i]), by_month=dict(temp=t.tolist(), rain=R[:, i].tolist(), pet=pet.tolist(), blow=blow[:, i].tolist(), gust=gust[:, i].tolist(), storm=st[:, i].tolist(), from_=come[:, i].tolist(), **({'fog': fog[:, i].astype('f8').tolist()} if fog is not None else {}))))
+            tide=float(tide[i]), fires=float(FIRE.get(b, 500)), rough=float(rough[i]), icy=float(icy[i]), cold_day=cold_day, bare=float(b in BARE and t.min() < 6), mast=.3, basalt=float(rock[i] in (6, 7) or kind[i] == 16), limestone=float(rock[i] == 4 or kind[i] in (19, 21)), young_lava=float(rock[i] == 7 or kind[i] == 16), rock_soft=float(rock[i] in (3, 4, 7)) if w.has('rock') else .5, sea_or_dry=max(float(far[i] < 3), float(X['moist'][i] < .4)), hot_water=float(hot_w[i] >= 2), soil_floods=float(b == 9), fertile_spot=.6, reach=0.,
+            _world=w, biome=b, kind=int(kind[i]), realm=int(realm[i]), family=like.get(int(realm[i]), 'europe'), rock=int(rock[i]), by_month=dict(temp=t.tolist(), rain=R[:, i].tolist(), pet=pet.tolist(), blow=blow[:, i].tolist(), gust=gust[:, i].tolist(), storm=st[:, i].tolist(), from_=come[:, i].tolist(), **({'fog': fog[:, i].astype('f8').tolist()} if fog is not None else {}))))
     return out
 
 
@@ -97,14 +98,19 @@ def _family(w):
 # ---- a year of days ----
 def year(P, seed=0, years=1):
     """Every day of a year at this place, with all that grows from day to day. {name: (365,)}, with years > 1 {name: (365, years)}"""
-    try: W_ = importlib.import_module('steps.s5_weather').days_for(P, seed, years)               # the weather step's own days, if it has them
-    except Exception: W_ = made_up(P, seed, years)
+    W_ = P.get('_days', {}).get((seed, years)) or (from_step([P], seed, years)[0] if _has_days(P.get('_world')) else made_up(P, seed, years))       # the weather step's own days, if this world has them
     return from_weather(P, W_ if years > 1 else {k: np.asarray(v).reshape(365) for k, v in W_.items()})
+
+
+def _has_days(w): return w is not None and importlib.util.find_spec('steps.s5_days') is not None and all(w.has(n) for n in ('fog', 'thunder', 'dust', 'blizzard', 'wind_up'))
 
 
 def from_weather(P, weather):
     """The same out of any year of weather (names in WEATHER), such as the game's own."""
-    D = days(P, weather); wet = np.asarray(D['rain0']) > 1; D['rain_tomorrow'] = np.roll(wet, -1, 0) * 1.; D['dry_tomorrow'] = 1. - D['rain_tomorrow']; D['dry_before'] = np.roll(D['dry_days'], 1, 0); P['snow_most'] = float(np.max(D['snow_cm'], 0).mean()); return D
+    D = days(P, weather); wet = np.asarray(D['rain0']) > 1; D['rain_tomorrow'] = np.roll(wet, -1, 0) * 1.; D['dry_tomorrow'] = 1. - D['rain_tomorrow']; P['snow_most'] = float(np.max(D['snow_cm'], 0).mean())
+    if np.ndim(wet) == 2 and wet.shape[1] > 2:                                 # all trees of a land bear together, when the last summer was much warmer than the one before (Kelly 2013); of four years or more one is always rich
+        k = (np.arange(365) - int(P['cold_day'])) % 365; s = np.asarray(D['middle'])[(k > 135) & (k < 230)].mean(0); jump = np.roll(s, 1) - np.roll(s, 2); D['mast'] = np.broadcast_to(np.maximum(np.interp(jump, [.3, 1.5], [0., 1.]), 1. * (jump == jump.max()) * (len(jump) > 3)), wet.shape)
+    return D
 
 
 # ---- the rules ----
@@ -179,19 +185,37 @@ def hash_(name): return FAMILIES.index(name) if name in FAMILIES else 0
 
 # ---- the step ----
 def run(w):
-    lands, coasts, inland = [], [], {}; names = {}
+    lands, coasts, inland = [], [], {}; names = {}; rocks = _rocks(w)
     try: names = {k: v[0] for k, v in importlib.import_module('steps.s8_kinds').KINDS.items()}
     except Exception: pass
     for coast in (False, True):
       spots = typical(w, coast); sea = .2 if coast else None
-      for (r, c, km2), P in zip(spots, places(w, *zip(*[(a, b) for a, b, _ in spots]), sea) if spots else []):
+      here = places(w, *zip(*[(a, b) for a, b, _ in spots]), sea) if spots else []
+      if here and _has_days(w):
+        for P, W_ in zip(here, from_step(here, 0, YEARS)): P['_days'] = {(0, YEARS): W_}
+      for (r, c, km2), P in zip(spots, here):
         cal, dates = calendar(P); keep = [x['id'] for x in RULES if x['lasts'] and fits(x, P) and _possible(x, P)]; key = (P['kind'] or P['biome'], P['family'])
         if coast: old = inland.get(key, ()); cal = {k: v for k, v in cal.items() if k not in old}; keep = [k for k in keep if k not in old]          # of a shore only what the land behind it hasn't
         else: inland[key] = {*cal, *keep}
-        (coasts if coast else lands).append(dict(land=names.get(P['kind'], BIOMES.get(P['biome'], '')), kind=P['kind'], biome=P['biome'], family=P['family'], km2=int(km2), spot={k: round(v, 2) if isinstance(v, float) else v for k, v in P.items() if k not in ('by_month', 'reach')}, dates=dates, lasting=keep, calendar=cal))
-    w.tell('details', dict(about='What is true at one spot at one hour. Work out each_day once a day in its order (a name not worked out yet has the value of yesterday), each_hour when you need it, then for every rule multiply the points of `when` (straight between two points, flat outside). kinds or biomes: where it can be, none is everywhere. who: a role of cast; no animal of this family in the role, no rule. lasts: placed once with the ground. numbers: sentences to work out with the same names. calendar: per cent of the days of each month on which it comes true, and the hours. coasts: the shore of a land, only what the land behind it does not have.',
+        on_rock = {}
+        for q, share in (rocks.get(key, {}) if not coast else {}).items():                              # what only the rock of some parts of this land brings
+            Q = dict(P, **{q: 1000. if q == 'icy' else 1.}); more = [x['id'] for x in RULES if q in x['when'] and x['id'] not in keep and x['id'] not in cal and fits(x, Q) and _possible(x, Q)]
+            if more: on_rock[q] = dict(share=share, rules=more)
+        (coasts if coast else lands).append(dict(land=names.get(P['kind'], BIOMES.get(P['biome'], '')), kind=P['kind'], biome=P['biome'], family=P['family'], km2=int(km2), spot={k: round(v, 2) if isinstance(v, float) else v for k, v in P.items() if k not in ('by_month', 'reach', '_world', '_days')}, dates=dates, lasting=keep, **(dict(on_rock=on_rock) if on_rock else {}), calendar=cal))
+    w.tell('details', dict(about='What is true at one spot at one hour. Work out each_day once a day in its order (a name not worked out yet has the value of yesterday), each_hour when you need it, then for every rule multiply the points of `when` (straight between two points, flat outside). kinds or biomes: where it can be, none is everywhere. who: a role of cast; no animal of this family in the role, no rule. lasts: placed once with the ground. numbers: sentences to work out with the same names. calendar: per cent of the days of each month on which it comes true, and the hours. on_rock: what comes on top where this rock lies, with its share of the land. coasts: the shore of a land, only what the land behind it does not have.',
         functions=FUNCTIONS, quantities={k: dict(unit=v[0], what=v[1]) for k, v in KNOWN.items()}, place=list(PLACE), weather={k: v[2] for k, v in WEATHER.items()}, ground={k: v[2] for k, v in GROUND.items()}, each_day=[[a, d] for a, _, _, d in EACH_DAY], each_hour=[[a, d] for a, _, _, d in EACH_HOUR], cast={k: {f: dict(who=a, reach=b) for f, (a, b) in v.items()} for k, v in CAST.items()}, rules=RULES, lands=lands, coasts=coasts))
     return lands
+
+
+def _rocks(w):
+    """{(land, family): {'limestone': share of the land, ...}} for what is under more than 2 % of it"""
+    if not w.has('rock') and not w.has('icy') and not w.has('volcano'): return {}
+    land = w.get('land') == 1; kind = w.get('kind') if w.has('kind') else w.get('biome'); like = _family(w); fam = np.array([hash_(like.get(int(x), '')) for x in range(256)])[_realm(w)]; key = (kind.astype(int) * 1000 + fam)[land]; a = np.broadcast_to(w.area()[:, None], (H, W))[land]; out = {}; rock = w.get('rock')[land] if w.has('rock') else np.zeros(len(key), 'u1')
+    have = dict(limestone=rock == 4, basalt=np.isin(rock, (6, 7)), young_lava=rock == 7, hot_water=w.get('volcano')[land] >= 2 if w.has('volcano') else rock < 0, icy=w.get('icy')[land] > 400 if w.has('icy') else rock < 0); ks, i = np.unique(key, return_inverse=True); al = np.bincount(i, a)
+    for q, m in have.items():
+        for k, sh in zip(ks, np.bincount(i, a * m) / al):
+            if sh > .02: out.setdefault((int(k) // 1000, (FAMILIES[int(k) % 1000] or 'europe')), {})[q] = round(float(sh), 2)
+    return out
 
 
 def _possible(rule, P):

@@ -10,6 +10,7 @@
     d.map('mist_lies_in_the_hollows', day, hour)  how true a rule is on every cell, 0 to 1; lasting rules need no day
     d.things('a_pit_and_a_mound')                 [(x, y, strength, {numbers})]: single things, thrown by seed, as many per hectare as the rule says and only where it holds
     d.now(day, hour, least=.5)                    {rule: share of this ground where it is true}, what one meets here at this hour
+    d = on_made('.../ground/749_1465')            the same on ground that ground.py made out of a map spot; d.at(x, y) brings a place into the metres of that spot
 
 Where the laws come from:
 - Paths: a walker takes the way that costs the least strength; climbing 100 m costs as much as 800 to 1000 m on the flat and gets dearer above 15 degrees, so steep slopes are taken slantwise (Minetti 2002). A trodden way is easier, so everyone takes it (Helbing 1997, active walkers): many small lines join into few, like brooks, towards the water.
@@ -20,6 +21,7 @@ import numpy as np, numba as nb
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 from steps.s9_details import *
 from steps.s9_details import _F
+from steps.s7_slopes import Ground, climate_at
 
 # ---- knobs ----
 COVER = {1: .97, 2: .75, 3: .7, 4: .86, 5: .9, 6: .85, 7: .22, 8: .05, 9: .15, 10: .06, 11: .03, 12: .35, 13: .012, 14: .9, 15: 0.}      # share of the land under trees, if nobody gives it (order of size: MODIS tree cover of untouched land)
@@ -28,6 +30,8 @@ BURN_HA = 15.         # ha: middle size of one fire on a small piece of ground
 EASY = .35            # a well trodden way costs so much of an untrodden one
 ROUNDS = 6            # so often the animals walk and find the ways of the round before
 SEE_PATH = .25        # traffic from which one sees a path
+
+ON_LAND = ('trees', 'ground', 'flowers and fruit', 'fire and food')      # groups of rules that never lie in a river or lake
 
 MOVES = np.array([(0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1), (1, 2), (2, 1), (1, -2), (2, -1), (-1, 2), (-2, 1), (-1, -2), (-2, -1)])
 
@@ -134,7 +138,7 @@ class Details:
     def _wood(s):
         g = s.g; share = COVER.get(s.P['biome'], .3); dry = np.clip((1.1 - s.P['moist']) / .6, 0, 1); bog = np.clip((s.wetness - .85) / .12, 0, 1) * (1 - dry)
         like = (.5 + 1.5 * dry) * (s.damp_spot - .5) * 2 + .6 * np.clip(g.deep / .6, 0, 1) - 1.2 * bog - 2 * np.clip((g.angle - 38) / 12, 0, 1) + .55 * s._noise(GLADE, 0) + .2 * s._noise(GLADE / 4, 1); like = np.where(g.is_water, -9, like)
-        cut = np.quantile(like, 1 - share); t = np.clip(.5 + (like - cut) / .5, 0, 1) * (1 if share > .3 else .7); dies = float(np.interp(s.P['fires'], [10, 60], [.15, .97])); return (t * (1 - dies * np.interp(s.burnt, [2, 15], [1, 0]))).astype('f4')        # a fire every few years only runs through the grass
+        land = ~g.is_water; cut = np.quantile(like[land] if land.any() else like, 1 - share); t = np.clip(.5 + (like - cut) / .5, 0, 1) * (1 if share > .3 else .7); dies = float(np.interp(s.P['fires'], [10, 60], [.15, .97])); return (t * (1 - dies * np.interp(s.burnt, [2, 15], [1, 0]))).astype('f4')        # a fire every few years only runs through the grass
 
     # ---- who walks where ----
     def _paths(s):
@@ -182,7 +186,7 @@ class Details:
         """0 to 1 for every cell."""
         r = rule if isinstance(rule, dict) else next(r for r in RULES if r['id'] == rule)
         if not fits(r, s.P): return np.zeros(s.shape, 'f4')
-        E = s._all(day, hour); E['reach'] = CAST[r['who']][s.P['family']][1] if r['who'] else 0.; return np.broadcast_to(strength(r, E), s.shape).astype('f4')
+        E = s._all(day, hour); E['reach'] = CAST[r['who']][s.P['family']][1] if r['who'] else 0.; a = np.broadcast_to(strength(r, E), s.shape).astype('f4'); return np.where(s.g.is_water, 0, a).astype('f4') if r['group'] in ON_LAND else a
 
     def now(s, day, hour, least=SEEN):
         out = {r['id']: float((s.map(r, day, hour) >= least).mean()) for r in RULES if not r['lasts']}; return dict(sorted(((k, round(v, 3)) for k, v in out.items() if v > 0), key=lambda a: -a[1]))
@@ -191,8 +195,18 @@ class Details:
         """Single things. One chance per square of the land, so they neither stand in a row nor lie in heaps."""
         r = next(r for r in RULES if r['id'] == rule); E = s._all(day, hour); m = s.map(r, day, hour); n = {k: work(t, E) for k, t in r['numbers'].items()}; w, h = s.shape[1] * s.cell, s.shape[0] * s.cell
         if per_ha is None: per_ha = next((float(np.max(v)) * f for k, v in n.items() for q, f in (('logs_per_ha', 1), ('per_ha', 1), ('per_km2', .01), ('per_1000_m2', 10), ('dams_per_km', .1)) if k == q), 1e4 / float(np.mean(n['apart_m'])) ** 2 if 'apart_m' in n else 1.)
-        side = 100 / math.sqrt(max(per_ha, 1e-4)); ny, nx = max(int(h / side), 1), max(int(w / side), 1); q = s.rng(5, sum(map(ord, rule))); x, y, u = (np.arange(nx)[None] + q.random((ny, nx))) * w / nx, (np.arange(ny)[:, None] + q.random((ny, nx))) * h / ny, q.random((ny, nx)); i, j = np.minimum((y / s.cell).astype(int), s.shape[0] - 1), np.minimum((x / s.cell).astype(int), s.shape[1] - 1); on = u < m[i, j]
+        side = 100 / math.sqrt(max(per_ha, 1e-4)); ny, nx = max(int(h / side), 1), max(int(w / side), 1); q = s.rng(5, sum(map(ord, rule))); x, y, u = (np.arange(nx)[None] + q.random((ny, nx))) * w / nx, (np.arange(ny)[:, None] + q.random((ny, nx))) * h / ny, q.random((ny, nx)); i, j = np.minimum((y / s.cell).astype(int), s.shape[0] - 1), np.minimum((x / s.cell).astype(int), s.shape[1] - 1); on = u < m[i, j] * (~s.g.is_water[i, j] if r['group'] in (*ON_LAND, 'animals') else 1)
         at = lambda v, a, b: round(float(v if np.ndim(v) == 0 else np.broadcast_to(v, s.shape)[a, b]), 2); return [(round(float(a), 1), round(float(b), 1), round(float(m[c, d]), 2), {k: at(v, c, d) for k, v in n.items()}) for a, b, c, d in zip(x[on], y[on], i[on], j[on])]
+
+
+def on_made(folder, w=None, P=None, D=None, sky=None, seed=1, cell=4., **kw):
+    """Details on ground that ground.py made. Without P, D and sky the world of that spot is asked: what land it is, its weather, its sun. Their own rivers, lakes, sea and depth of soil are used."""
+    from ground_squares import Made
+    m = Made(folder); t = m.told; k = max(int(round(cell / m.dx)), 1); mean = lambda a: np.asarray(a, 'f4')[:len(a) // k * k, :len(a) // k * k].reshape(len(a) // k, k, len(a) // k, k).mean((1, 3)); w = w or (World(t['world']) if P is None or sky is None else None)
+    if P is None: P = place(w, 90 - (t['row'] + .5) * 180 / H, (t['col'] + .5) * 360 / W - 180)
+    z = mean(m.table('z')); sky = {**(sky or climate_at(w, t['row'], t['col'])), 'up': float(np.median(z))}            # heights in the game are an eighth of the world's, so the weather of the map belongs to the middle of this ground
+    g = Ground(z, k * m.dx, sky, water=mean(np.isfinite(m.table('water'))) > .5); g._kept['deep'] = mean(m.table('soil')); d = Details(g, P, D if D is not None else year(P, seed), seed, **kw)
+    d.at = lambda x, y: (round(x - m.margin, 1), round(y - m.margin, 1)); d.made = m; return d
 
 
 def len_(nxt, on, k):

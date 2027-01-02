@@ -5,9 +5,9 @@ How it works, in short:
  2. The air (s3_air.py): two layers, carried by the wind, warmed by sea and land, losing heat to space. Clouds, damp and storms decide how much heat the sea takes in or gives away.
  3. The sea (s3_sea.py): 17 layers of moving water with heat and salt. Warm currents, cold coasts, gyres and the slow overturning are not drawn in, they follow from wind, sun and the shape of the land.
  4. Sea ice: freezes when the water is at -1.8 C, grows thicker from below, melts, drifts with wind and water; salt goes into the water when it freezes.
- 5. The three run together for some tens of years until they agree, then the mean of the last years is written.
+ 5. The three run together until they agree, then the mean of the last year is written. That takes few years, because the deep sea, which needs centuries, starts cold as it is on a planet with ice at its poles.
  6. Tides (s3_tide.py): the pull of moon and sun on the real shape of the sea.
-Without wind (first round) a plain wind by latitude is used, later the one of step 4. If step 4 has rain (rain_rough) and storms, they are used too; else both are a guess out of damp, meeting winds and differences of heat.
+`first` runs before there is any wind, with a plain one by latitude; `run` goes on from its sea with the wind of step 4. If step 4 has rain (rain_rough) and storms, they are used too; else both are a guess out of damp, meeting winds and differences of heat.
 Sizes of all knobs stand at the head of the three files, each with its meaning; they were set on the Americas only."""
 import heapq, os, sys, time
 import numpy as np
@@ -17,25 +17,30 @@ from world import *
 import s3_sea, s3_air
 from s3_sky import orbit, sunlight, sun, sky, MONTHS, MID, LEAN
 
-YEARS = 30                     # years    how long sea and air run until they agree
-KEEP = 3                       # years    the last ones, of which the mean is taken
+YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. Measured on the real Earth with its real wind: from nothing the error is 1.9, 1.7, 1.56, 1.53, 1.53, 1.52 C after 1 to 6 years
+KEEP = 1                       # years    the last ones, of which the mean is taken
 ROWS = 128                     # cells    from pole to pole in the sea (1.4 degrees)
 FREEZE = -1.8                  # C        sea water freezes
 NEW_ICE = .5                   # m        thickness of new ice
 TOUCH = 250.                   # W/m2K    heat that water gives to the ice above it
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
 CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
-UNDER = 7.                     # C        how much warmer than the deep the water under the top starts, outside the cold belts (it fades within 1100 m)
+ABYSS, UNDER = 1., 8.          # C        the deep water at the start; the water right under the top outside the cold belts (it fades into the other within 1100 m)
+CALM = 5.5                     # m/s      the plain wind on the equator, from the east
+ALONG_COAST = (4., 1200.)       # m/s, km  the plain wind in the dry belts blows toward the equator along the west sides of continents, so strongly, so far out (the great highs over the seas lie with their east side there)
+WARM_TOP = 80.                 # m        at the start the water is as warm as its top down to here: the warm belt must not begin with a cold sea close below, it would take many years to get rid of it
 THICK = 4.                     # m        ice as thick as this does not let itself be pushed together any more
 ICE_HEAT = 917 * 3.34e5        # J/m3
 
 def plain_wind(land, n):
-    """A wind by latitude only, for the first round: trade winds, westerlies, weak east winds at the poles; the warm belts follow the sun a little, winter blows harder. (12, 2, n, 2n), rows from the south."""
+    """A wind by latitude only, for the first round: trade winds, westerlies, weak east winds at the poles; the warm belts follow the sun a little, winter blows harder. Only a weak wind on the equator: a stronger one would draw cold water up in all oceans, and the first real winds would then grow round a cold equator and never find the way back. (12, 2, n, 2n), rows from the south."""
     la = (np.arange(n) + .5) * 180 / n - 90; out = np.zeros((12, 2, n, 2 * n)); a, s = np.abs(la), np.sign(la); hill = lambda x, top, wide: np.exp(-((x - top) / wide) ** 2)
+    d = None; far = np.zeros((n, 2 * n)); km = 40075 / (2 * n) * np.cos(np.radians(la))
+    for i in range(4 * n - 1, -1, -1): d = np.where(land[:, i % (2 * n)] > .5, 0, (d if i < 4 * n - 1 else np.full(n, 1e9)) + km); far[:, i % (2 * n)] = d            # km to the next land in the east
     for m in range(12):
         lean = np.degrees(orbit(MID[m])[0]); b = la - .22 * lean; c = np.abs(b); winter = 1 - .35 * np.sin(np.radians(la)) * lean / LEAN
-        out[m, 0] = ((-5.8 * hill(c, 14, 10) - 3.5 * hill(b, 0, 9) + 5.5 * hill(a, 50, 11) - 1.2 * hill(a, 75, 8)) * winter)[:, None]
-        out[m, 1] = ((-np.sign(b) * 2.6 * hill(c, 13, 8) * np.minimum(c / 6, 1) + s * hill(a, 45, 9) - 1.2 * s * hill(a, 72, 9)) * winter)[:, None]
+        out[m, 0] = ((-5.8 * hill(c, 16, 8) - CALM * hill(b, 0, 10) + 5.5 * hill(a, 50, 11) - 1.2 * hill(a, 75, 8)) * winter)[:, None]
+        out[m, 1] = ((-np.sign(b) * 2.6 * hill(c, 13, 8) * np.minimum(c / 6, 1) + s * hill(a, 45, 9) - 1.2 * s * hill(a, 72, 9)) * winter)[:, None] - ALONG_COAST[0] * (s * hill(a, 25, 11))[:, None] * np.exp(-far / ALONG_COAST[1])
     return out * np.where(land > .5, .5, 1)
 
 
@@ -89,18 +94,18 @@ def between(x, day):
 
 class Both:
     """Sea, air and ice together."""
-    def __init__(self, w, n=ROWS, tell=print):
-        self.w, self.n, self.tell = w, n, tell; height, land = w.get('height'), w.get('land'); self.sea = S = s3_sea.Sea(height, land, n)
+    def __init__(self, w, n=ROWS, tell=print, windy=True):
+        self.w, self.n, self.tell = w, n, tell; has = lambda a: windy and w.has('wind') and w.has(a); height, land = w.get('height'), w.get('land'); self.sea = S = s3_sea.Sea(height, land, n)
         self.wet = S.wet; dry = ~S.wet; up = south(to_c(np.maximum(height, 0) * (land > 0)), n); self.air = s3_air.Air(dry, up * dry, n)
-        self.wind = south(w.get('wind'), n) if w.has('wind') else plain_wind(dry, n)
-        if w.has('wind'): q = to_c(land == 0) ** 2 + 1e-9; self.wind = np.where(S.wet, south(w.get('wind') * q, n) / south(q, n), self.wind)              # the sea feels the wind over water, not the one among hills
-        self.rain = south(w.get('rain_rough'), n) / (MONTHS[:, None, None]) if w.has('rain_rough') and w.has('wind') else None
-        self.storms = np.maximum(south(w.get('storms'), n), 0) if w.has('storms') and w.has('wind') else None
+        self.wind = south(w.get('wind'), n) if has('wind') else plain_wind(dry, n)
+        if has('wind'): q = to_c(land == 0) ** 2 + 1e-9; self.wind = np.where(S.wet, south(w.get('wind') * q, n) / south(q, n), self.wind)              # the sea feels the wind over water, not the one among hills
+        self.rain = south(w.get('rain_rough'), n) / (MONTHS[:, None, None]) if has('rain_rough') else None
+        self.storms = np.maximum(south(w.get('storms'), n), 0) if has('storms') else None
         self.A, self.V = np.zeros((n, 2 * n)), np.zeros((n, 2 * n)); self.area = S.area[:, None] * np.ones((1, 2 * n)); self.day = 0.
-        phi = np.degrees(S.phi); self.lat = phi[:, None]; top = np.interp(np.abs(phi), [0, 10, 20, 30, 40, 50, 60, 70, 90], [27.5, 27.5, 25.5, 21.5, 15.5, 8.5, 3, -1, -1.7])        # a first guess
-        mid = UNDER / (1 + np.exp((np.abs(phi) - 50) / 4.)) + np.minimum(top - 1, 0) / (1 + np.exp(-(np.abs(phi) - 50) / 4.))                          # the slow warmth under the top: as far as the winds press it down, not in the polar seas
-        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], 1. + mid[:, None, None] * np.exp(-S.z[None, :, None] / 1100.) + (top - 1. - mid)[:, None, None] * np.exp(-S.z[None, :, None] / (150 + 300 * np.exp(-((np.abs(phi) - 28) / 13) ** 2))[:, None, None]), 0)
-        a = np.abs(phi); cap = .7 * np.exp(-((a - 25) / 12) ** 2) - CAP / (1 + np.exp(-(a - 52) / 5))                            # salt at the start: much sun and little rain at 25 degrees, a fresh cover on the cold seas
+        phi = np.degrees(S.phi); a = np.abs(phi); self.lat = phi[:, None]; top = np.interp(np.abs(phi), [0, 10, 20, 30, 40, 50, 60, 70, 90], [27.5, 27.5, 25.5, 21.5, 15.5, 8.5, 3, -1, -1.7])        # a first guess
+        mid = (UNDER - ABYSS) / (1 + np.exp((a - 50) / 4.)) + np.minimum(top - ABYSS, 0) / (1 + np.exp(-(a - 50) / 4.))                          # the slow warmth under the top: as far as the winds press it down, not in the polar seas
+        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], ABYSS + mid[:, None, None] * np.exp(-S.z[None, :, None] / 1100.) + (top - ABYSS - mid)[:, None, None] * np.exp(-np.maximum(S.z - WARM_TOP, 0)[None, :, None] / (150 + 300 * np.exp(-((a - 28) / 13) ** 2))[:, None, None]), 0)
+        cap = .7 * np.exp(-((a - 25) / 12) ** 2) - CAP / (1 + np.exp(-(a - 52) / 5))                            # salt at the start: much sun and little rain at 25 degrees, a fresh cover on the cold seas
         S.S[:] = np.where(S.T != 0, cap[:, None, None] * np.exp(-S.z / 250.)[None, :, None] - .1, 0); self.A[:] = self.wet * (a > 74)[:, None] * .9; self.V[:] = self.A * 1.5
         # where the rivers of every land cell end
         from scipy.ndimage import distance_transform_edt, gaussian_filter
@@ -149,18 +154,53 @@ class Both:
 
 
 def spread(a, wet):
-    """From the sea's cells to grid c (rows from the north), smooth, land filled from the nearest sea."""
-    from scipy.ndimage import distance_transform_edt, map_coordinates
+    """From the sea's cells to grid c (rows from the north), smooth, land filled from the nearest sea. Near the poles, where narrow cells were taken together, each row is smoothed over the width of such a group."""
+    from scipy.ndimage import distance_transform_edt, map_coordinates, uniform_filter1d, gaussian_filter1d
+    a = np.array(a, 'f8'); k = a.shape[-2]; g = np.clip(2 ** np.ceil(np.log2(np.maximum(7e4 * 2 * k / (4.0075e7 * np.cos(np.radians((np.arange(k) + .5) * 180 / k - 90))), 1))), 1, k // 2).astype(int)
+    for j in np.flatnonzero(g > 1):
+        q = lambda x: uniform_filter1d(uniform_filter1d(x, g[j] + 1, mode='wrap'), g[j] + 1, mode='wrap'); a[..., j, :] = np.where(wet[j], q(a[..., j, :] * wet[j]) / np.maximum(q(wet[j] * 1.), 1e-9), a[..., j, :])
+    polar = np.clip((np.abs((np.arange(k) + .5) * 180 / k - 90) - 55) / 15, 0, 1)[:, None]; q = lambda x: gaussian_filter1d(x, 1., axis=-2, mode='nearest'); a = np.where(wet, a + polar * (q(a * wet) / np.maximum(q(wet * 1.), 1e-9) - a), a)
     n = a.shape[-2]; p = n // 2; i = distance_transform_edt(~np.pad(wet, ((0, 0), (p, p)), mode='wrap'), return_distances=False, return_indices=True)
     Y, X = np.meshgrid(np.clip((np.arange(CH) + .5) * n / CH - .5, 0, n - 1), (np.arange(CW) + .5) * n / CH - .5 + p, indexing='ij')
     return np.stack([map_coordinates(np.pad(b, ((0, 0), (p, p)), mode='wrap')[tuple(i)], [Y, X], order=1)[::-1] for b in a.reshape(-1, n, 2 * n)]).reshape(a.shape[:-2] + (CH, CW))
 
 
-def run(w):
-    import s3_tide
-    t = time.time(); tide, _ = s3_tide.tides(w.get('height'), w.get('land')); w.put('tide', tide); print(f'tides {time.time() - t:.0f} s, up to {tide.max():.1f} m', flush=True)
-    b = Both(w); o = b.run(YEARS, KEEP, every=5)
+STATE = dict(sea=('T', 'S', 'U', 'V'), air=('Tb', 'Tf', 'Ts', 'Ti', 'snow', 'soil'))
+
+def keep(b, path):
+    """Writes down how sea, air and ice stand, so that a later round can begin there."""
+    np.savez(path, K=b.sea.K, A=b.A, V=b.V, gas=b.hold, **{o + k: getattr(getattr(b, o), k) for o, q in STATE.items() for k in q})
+
+
+def go_on(b, path):
+    """Begins where an earlier round ended. Where the coast has changed since then, the first guess stays. -> False if there is none for this land."""
+    z = np.load(path) if os.path.exists(path) else None
+    if z is None or z['K'].shape != b.sea.K.shape or ((z['K'] > 0) == b.wet).mean() < .97: return False
+    K = z['K'] == b.sea.K; same = dict(sea=K[:, None], air=K)
+    for o, q in STATE.items():
+        for k in q: a = getattr(getattr(b, o), k); a[:] = np.where(same[o] if len(a) == b.n else True, z[o + k], a)
+    b.A, b.V = np.where(K, z['A'], b.A), np.where(K, z['V'], b.V); b.hold = b.air.gas = float(z['gas']); return True
+
+
+def write(w, b, o):
     w.put('sst', spread(o['sst'], b.wet)); w.put('ice', np.clip(spread(o['ice'], b.wet), 0, 1)); w.put('current', spread(np.stack([o['u'], o['v']], 1), b.wet)); w.tell('sky', sky()); return b, o
+
+
+def tide(w):
+    import s3_tide
+    t = time.time(); a, _ = s3_tide.tides(w.get('height'), w.get('land')); w.put('tide', a); print(f'tides {time.time() - t:.0f} s, up to {a.max():.1f} m', flush=True)
+
+
+def first(w, years=YEARS[0]):
+    """First round, without wind: short, enough for the first winds. How the sea stands is kept for `run`. The tides are made here, they need no wind."""
+    tide(w); b = Both(w, windy=False); o = b.run(years, 1, every=1); keep(b, f'{MINE}/{w.name}/s3_state.npz'); return write(w, b, o)
+
+
+def run(w, years=None, start=None):
+    """Later round, with the winds of step 4: goes on from the sea that `first` or the last `run` left, if there is one for this land, and leaves its own for the next turn; else, or with start=False, from nothing. years: how long instead of YEARS."""
+    b = Both(w); on = start is not False and go_on(b, f'{MINE}/{w.name}/s3_state.npz')
+    if not (on and w.has('tide')): tide(w)
+    o = b.run(years or YEARS[1 if on else 2], KEEP, every=1); keep(b, f'{MINE}/{w.name}/s3_state.npz'); return write(w, b, o)
 
 
 if __name__ == '__main__': run(World(sys.argv[1] if len(sys.argv) > 1 else 'earth', use=sys.argv[2] if len(sys.argv) > 2 else 'real'))

@@ -22,6 +22,7 @@ def steps_of(ns, ew):
 
 SPOT = np.zeros(64, np.int64)                                            # which bit of 64 is set: a table for the lowest one (de Bruijn)
 for _i in range(64): SPOT[((0x03f79d71b4cb0a89 << _i) & 0xffffffffffffffff) >> 58] = _i
+LEAST = 2e4                                                              # km2: closed basins smaller than this don't count
 BINS = 64 ** 3; FINE = 25.                                               # the queue of ways() sorts heights in bins of 4 cm, from -1000 m to 9485 m
 
 
@@ -133,9 +134,10 @@ def roots(down, order):
 
 
 @njit(cache=True, nogil=True)
-def hollows(z, level, down, order, far, area, dry, q, cut, deep=1.):
+def hollows(z, level, down, order, far, area, dry, q, cut, wide, least, deep=1.):
     """Looks at every hollow (ground that would stand under water before it can run out) and decides whether water gets out of it.
     dry: m3/s a cell loses when it is open water instead of land. q: water passing. cut: km of dam a river has cut through, for the root of 1 m3/s.
+    wide: km2 that drain through a cell, least: smaller hollows than this (km2) don't count, sand and floods level them or run through them.
     Gives the deepest cell of every hollow that has no way out, and how much water it can take (m3/s) before it runs over."""
     h, n = len(far), len(z); w = n // h; mark = np.full(n, -1, np.int32); pits = [np.int64(0)]; room = [0.]; pits.pop(); room.pop(); stack = np.empty(n, np.int32)
     for i in range(len(order)):
@@ -153,14 +155,14 @@ def hollows(z, level, down, order, far, area, dry, q, cut, deep=1.):
                 p = rr * w + (x + DX[k]) % w
                 if mark[p] < 0 and level[p] == top and level[p] > z[p]: mark[p] = c0; stack[m] = p; m += 1
         # its way out: along `down` from the deepest point to the first ground lower than that
-        c = low; far_out = 0.; run = q[low]
+        c = low; far_out = 0.; run = q[low]; size = wide[low]
         while down[c] >= 0 and (z[c] >= z[low] or c == low):
             p = down[c]; r = c // w; dr, dx = p // w - r, (p % w - c % w + 1) % w - 1
             for k in range(8):
                 if DY[k] == dr and DX[k] == dx: far_out += far[r, k]; break
-            if mark[c] == c0: run = max(run, q[c])
+            if mark[c] == c0: run = max(run, q[c]); size = max(size, wide[c])
             c = p
-        if run - loss <= 0 and far_out / 1000 > cut * np.sqrt(max(run, 0)): pits.append(np.int64(low)); room.append(loss)
+        if size >= least and run - loss <= 0 and far_out / 1000 > cut * np.sqrt(max(run, 0)): pits.append(np.int64(low)); room.append(loss)
     return pits, room
 
 
@@ -185,7 +187,7 @@ def runs_over(pits, q, room, free, root):
     return over
 
 
-def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., quick=False):
+def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., quick=False, least=LEAST):
     """ways() again and again, with an end for water in every hollow that the sun can empty faster than rivers fill it.
     A hollow that gets more than it can take after all runs over and is opened again, for good.
     quick: looks once, and only tells in `room` which hollows to close and open the next time."""
@@ -193,52 +195,142 @@ def settle(z, sea, own, dry, area, far, cut, rounds=14, known=None, uneven=0., q
     if known is not None: sink[known > 0] = 1; room[:] = known
     i = 0
     while True:
-        down, level, order = ways(z, sink, far, uneven); q = gather(own, down, order); ends = np.nonzero(sink > sea)[0]
+        down, level, order = ways(z, sink, far, uneven); q = gather(own, down, order); ends = np.nonzero(sink > sea)[0]; wide = gather(area, down, order)
         if quick: over = ends[q[ends] > room[ends]]
         elif len(ends): over = ends[runs_over(ends, q, room, free, roots(down, order))]
         else: over = ends
         if i >= rounds + 3: break                                    # those that still run over stay closed this time
         open_[over] = True; room[over] = 0
         if quick:
-            pits, most = hollows(z, level, down, order, far, area, dry, q, cut)
+            pits, most = hollows(z, level, down, order, far, area, dry, q, cut, wide, least)
             if len(pits): room[np.array(pits, np.int64)] = np.maximum(most, 1e-9)
             break
         sink[over] = 0
         if i >= rounds:                                              # from now on hollows are only opened, so that it ends
             if len(over): i += 1; continue
             break
-        pits, most = hollows(z, level, down, order, far, area, dry, q, cut); pits = np.array(pits, np.int64); most = np.array(most); k = ~open_[pits] if len(pits) else np.zeros(0, bool); new = pits[k]; i += 1
+        pits, most = hollows(z, level, down, order, far, area, dry, q, cut, wide, least); pits = np.array(pits, np.int64); most = np.array(most); k = ~open_[pits] if len(pits) else np.zeros(0, bool); new = pits[k]; i += 1
         if not len(over) and not len(new): break
         sink[new] = 1; room[new] = most[k]
     return down, level, order, q, sink, room
 
 
 @njit(cache=True, nogil=True)
-def closed_lakes(z, pits, q, loss, flat, hh):
-    """Fills every closed basin from its bottom until the sun takes as much as the rivers bring. q: m3/s that arrive at the pit, loss: m3/s a cell of open water loses.
-    Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground that is under water in wetter times, `flat` times as much water."""
+def dry_up(z, level, sink, q, loss, hh, fill=30., deep=3., few=40):
+    """Small hollows in dry lands that count as open (see `least` in settle) but get less water than the sun takes: no lake stands in them. Floods and sand fill them: small ones (fewer than `few` cells) to the brim, others by `fill` m at most.
+    loss: m3/s a cell of open water loses. Writes into z and level."""
+    n = len(z); w = n // hh; seen = np.zeros(n, np.uint8); cells = np.empty(n, np.int32)
+    for s in range(n):
+        if seen[s] or sink[s] or level[s] <= z[s] + deep: continue
+        m = 1; i = 0; cells[0] = s; seen[s] = 1; top = level[s]; gone = 0.; gets = 0.
+        while i < m:
+            c = cells[i]; i += 1; gone += loss[c]; gets = max(gets, q[c]); r, x = c // w, c % w
+            for k in range(8):
+                rr = r + DY[k]
+                if rr < 0 or rr >= hh: continue
+                o = rr * w + (x + DX[k]) % w
+                if not seen[o] and not sink[o] and level[o] == top and level[o] > z[o]: seen[o] = 1; cells[m] = o; m += 1
+        if gets >= gone: continue
+        for i in range(m): c = cells[i]; z[c] = top if m < few else min(top, z[c] + fill); level[c] = z[c]
+
+
+@njit(cache=True, nogil=True)
+def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=.012, high=15.):
+    """Fills every closed basin from its bottom until the sun takes as much as the rivers bring. q: m3/s that arrive at the pit, loss: m3/s a cell of open water loses, area: km2 of a cell,
+    catch: km2 that drain to it; hollows with less than `least` are nothing special. Gives the height of the water (-1e9 where there is none) and marks the dry flats around it: ground no more than
+    `high` m above the bottom that is under water in wetter times, with `flat` times as much water, or that old lakes have left (`wide`: share of the catchment)."""
     n = len(z); w = n // hh; stand = np.full(n, -1e9, np.float32); pan = np.zeros(n, np.uint8); seen = np.zeros(n, np.int32); cells = np.empty(n, np.int32)
     for t in range(len(pits)):
-        p = pits[t]; heap = [(z[p], np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; lev = z[p]; lake = -1
+        p = pits[t]
+        if catch[p] < least: continue
+        pr, px = p // w, p % w; ew = max(np.cos(np.pi / 2 - (pr + .5) / hh * np.pi), .1) if w == 2 * hh else 1.; s1, s2, s3 = p * .7 % 6.283, p * 1.3 % 6.283, p * 2.1 % 6.283      # on a dead flat floor the lake grows round its deepest spot with a wavy shore, not row by row
+        heap = [(z[p], 0., np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; lake = -1
         while heap:
-            h, c = heapq.heappop(heap)
+            h, _, c = heapq.heappop(heap)
             if h < lev - .01: break                                  # over the pass
             lev = max(lev, h)
             if lake < 0 and a + loss[c] > q[p]: lake = m             # the lake of today holds the cells before this one
-            a += loss[c]
-            if a > q[p] * flat + loss[p]: break
+            a += loss[c]; size += area[c]
+            if lake >= 0 and m > 0 and ((a > q[p] * flat and size > wide * catch[p]) or h > z[p] + high): break
             cells[m] = c; m += 1; r, x = c // w, c % w
             for k in range(8):
                 rr = r + DY[k]
                 if rr < 0 or rr >= hh: continue
                 o = np.int32(rr * w + (x + DX[k]) % w)
-                if seen[o] != t + 1: seen[o] = t + 1; heapq.heappush(heap, (z[o], o))
+                if seen[o] != t + 1:
+                    seen[o] = t + 1; dy = float(rr - pr); dx = (((x + DX[k]) % w - px + w // 2) % w - w // 2) * ew; turn = np.arctan2(dy, dx)
+                    heapq.heappush(heap, (z[o], np.sqrt(dy * dy + dx * dx) * (1 + .28 * np.sin(2 * turn + s1) + .18 * np.sin(3 * turn + s2) + .1 * np.sin(5 * turn + s3)), o))
         if lake < 0: lake = m
         top = z[cells[lake - 1]] + .5 if lake > 0 else -1e9
         for i in range(m):
             c = cells[i]; pan[c] = 1
             if i < lake: stand[c] = top
     return stand, pan
+
+
+def no_plus(m, worth, switch, rounds=6):
+    """Nothing on our maps may look like a plus: wherever a cell and its four sides are on in `m` and all four corners are off, the corner with the greatest `worth` is switched on too.
+    switch(corner, middle) writes that into whatever else belongs to it. Changes m."""
+    h, w = m.shape; side = lambda a, x: np.roll(a, x, 1); n = 0
+    for _ in range(rounds):
+        p = np.zeros((h + 2, w), bool); p[1:-1] = m; on = p[1:-1] & p[:-2] & p[2:] & side(m, 1) & side(m, -1); off = ~(side(p, 1)[:-2] | side(p, -1)[:-2] | side(p, 1)[2:] | side(p, -1)[2:]); y, x = np.nonzero(on & off)
+        if not len(y): break
+        for r, c in zip(y, x):
+            if r in (0, h - 1): continue
+            k = max(((r + a, (c + b) % w) for a in (-1, 1) for b in (-1, 1)), key=lambda q: worth[q]); m[k] = True; switch(k, (r, c)); n += 1
+    return n
+
+
+@njit(cache=True, nogil=True)
+def no_crossing(down, q, h, least):
+    """Three rivers that meet in one cell, straight from three sides, and leave by the fourth, would draw a plus. The smallest of the side ones joins one cell further down instead.
+    Changes down and takes its water out of q of the cell it no longer touches. least: m3/s from which a river is drawn at all."""
+    n = len(down); w = n // h; much = np.zeros((n, 4), np.float32); who = np.full((n, 4), -1, np.int32); mended = 0
+    def side(a, b):                                                       # 0 north, 1 east, 2 south, 3 west of a lies b, -1 on a slant
+        dr = b // w - a // w; dc = (b % w - a % w + w // 2) % w - w // 2
+        if dr == 0 and abs(dc) == 1: return 1 if dc == 1 else 3
+        return (0 if dr == -1 else 2) if dc == 0 and abs(dr) == 1 else -1
+    for c in range(n):
+        if down[c] >= 0 and q[c] >= least:
+            k = side(down[c], c)
+            if k >= 0: much[down[c], k] = q[c]; who[down[c], k] = c
+    for c in range(n):
+        d = down[c]
+        if d < 0: continue
+        o = side(c, d)
+        if o < 0 or who[c, (o + 1) % 4] < 0 or who[c, (o + 2) % 4] < 0 or who[c, (o + 3) % 4] < 0: continue
+        k = (o + 1) % 4 if much[c, (o + 1) % 4] < much[c, (o + 3) % 4] else (o + 3) % 4; down[who[c, k]] = d; q[c] -= much[c, k]; mended += 1
+    return mended
+
+
+@njit(cache=True, nogil=True)
+def run_down(z, level, lake, wet, down, order):
+    """The last word about the ground: no river climbs. Where ice, mud or the edge of a lake left a bar across a river, it has cut a gorge through it. level: the water's height in lakes (lake 1 or 2).
+    order from from_ends(). Changes z, gives how many cells were lowered."""
+    n = 0
+    for i in range(len(order) - 1, -1, -1):
+        c = order[i]; d = down[c]
+        if d < 0 or wet[c] or wet[d] or lake[d] == 1 or lake[d] == 2: continue
+        top = max(z[c], level[c]) if lake[c] == 1 or lake[c] == 2 else z[c]
+        if z[d] > top: z[d] = max(top, min(z[d], .1)); n += 1
+    return n
+
+
+@njit(cache=True, nogil=True)
+def open_rings(down, z):
+    """Where two boxes of land were pasted together, a few cells at the seam can drain into each other. Every such ring ends in its lowest cell instead. Writes into down."""
+    n = len(down); state = np.zeros(n, np.int32); rings = 0
+    for s in range(n):
+        if state[s]: continue
+        c = s; t = s + 1
+        while c >= 0 and state[c] == 0: state[c] = t; c = down[c]
+        if c >= 0 and state[c] == t:
+            low = c; x = down[c]
+            while x != c:
+                if z[x] < z[low]: low = x
+                x = down[x]
+            down[low] = -1; rings += 1
+    return rings
 
 
 @njit(cache=True, nogil=True)
