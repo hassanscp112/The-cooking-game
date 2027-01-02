@@ -8,6 +8,7 @@ Sun, moon, sky, clouds, mist, rain, wind and the light that all of it lets throu
 - **A clear calm morning has a thin light** (`dawn`): a little haze and faint beams everywhere until about eight, no white.
 - **The evening glows, it isn't foggy.** The air lights up round the low sun (`wood_glow` in `air_to`), elsewhere one sees far.
 - **Never darker than this**, mean of a picture from 0 to 255 at the twenty random spots: day 75 to 120, 18:30 85, 19:00 72, 20:00 53, 22:00 51, rain and grey days 80. The night must not be brighter than the dusk.
+- **Spots of sun belong under leaves.** Where the overview says open sky, here and on the sun's way down (12 and 20 m towards it, longer in low sun), `sun_through` gives full sun, and only real trees throw shade.
 - No cross: sun, moon and stars have no rays of their own, and beams fade before they meet in the sun. The moon is plain. Rings of rain are arcs: a whole ring with a dark middle is an eye. Steam lies low and wide: upright it is a ghost.
 
 ## How it works
@@ -34,6 +35,7 @@ Sun, moon, sky, clouds, mist, rain, wind and the light that all of it lets throu
 As the floor does (`tools/art/great/floor/README.md`), with `day N` before the hour. Good days: 232 (21 August) clear with morning mist, 230 sun and heaps, 218 grey, 233 fog, 264 rain and wind, 275 thunderstorm, 290 wet October, 293 sunny October.
 
 ## Traps
+- `weigh` can't weigh the beams on a machine without a graphics card, it swings by more than they cost. Count their steps instead: 6, and up to 16 within 20 degrees of the sun, a quarter more at worst.
 - Lit shaders give their air as `FOG`, and the engine turns light into picture values before it. Unshaded ones and those with `fog_disabled` write picture values: `shown()`.
 - The land is a small planet: from a hill of 100 m it ends after 4 to 5 km. Haze for 30 km would not be seen at all.
 - The weather table has nights of rain below zero in August. `reckon` keeps them at 2.5 C.

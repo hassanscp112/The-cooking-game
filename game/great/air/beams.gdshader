@@ -21,9 +21,11 @@ void fragment() {
 	vec3 way = mat3(INV_VIEW_MATRIX) * normalize(v.xyz);
 	ivec2 dot_ = ivec2(FRAGCOORD.xy);
 	float shuffle = (noise_dot(floor(FRAGCOORD.xy * 0.5)) + float((dot_.x & 1) + 2 * (dot_.y & 1))) * 0.25;
+	float s = max(dot(way, wood_sun_to), 0.0);
+	int n = steps + int(float(steps) * 1.7 * smoothstep(0.93, 0.985, s));      // round the sun they are bright, and few steps would show as a pattern of dots
 	float sum = 0.0;
-	for (int i = 0; i < steps; i++) {
-		float t = (float(i) + shuffle) / float(steps);
+	for (int i = 0; i < n; i++) {
+		float t = (float(i) + shuffle) / float(n);
 		t = t * t * far;                                          // closer steps near the eye
 		vec3 p = CAMERA_POSITION_WORLD + way * t;
 		float over = p.y - mist_top(p.xz);
@@ -32,8 +34,7 @@ void fragment() {
 			sum += sun_through(p) * clouded(p) * thick * exp(-t * (0.012 + wood_mist.x * 0.5)) * 2.0 * sqrt(t / max(far, 0.01));      // and as wide as the step is
 		}
 	}
-	sum *= far / float(steps);
-	float s = max(dot(way, wood_sun_to), 0.0);
+	sum *= far / float(n);
 	float towards = (0.16 + 1.5 * s * s * s) * (1.0 - 0.8 * smoothstep(0.984, 0.998, s));      // the beams fade before they meet in the sun: never a star there, never a cross
 	ALBEDO = wood_sun * strong * towards * sum * 0.52;
 }

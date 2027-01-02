@@ -87,7 +87,13 @@ float sun_through(vec3 at) {
 			- 0.10 * smoothstep(0.55, 0.05, wood_sun_to.y);      // low light has a longer way through the crowns
 	float torn = textureLod(gaps, q / 2.3, 0.0).g - 0.5;            // leaves that stand in the gap
 	float l = smoothstep(0.30, 1.02, a + more + torn * 0.55) + 0.75 * smoothstep(0.34, 1.05, b + more + torn * 0.5);
-	return min(l, 1.0);
+	l = min(l, 1.0);
+	if (open > 0.84) {                                          // a meadow: no roof here, and none on the sun's way down to it. Real trees still throw their own shade
+		vec2 way = wood_sun_to.xz / max(wood_sun_to.y, 0.25);
+		float free = min(min(open, spot_at(at.xz).r), min(spot_at(at.xz + way * 12.0).r, spot_at(at.xz + way * 20.0).r));
+		l = mix(l, 1.0, smoothstep(0.84, 0.96, free));
+	}
+	return l;
 }
 
 /// near the eye the crowns throw their own shade. The roof's picture is then only the small leaves between them, and takes over where that shade ends
