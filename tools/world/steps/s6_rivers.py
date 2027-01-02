@@ -38,7 +38,7 @@ LOW_TIME = 6e4      # a: how long rivers ran out over the dry shelf, in all ice 
 WAVES = 5e6          # m3 a year that waves and tides take from every river mouth: the Elbe, the Loire or the Hudson bring less and keep open bays, the Po and the Rhone more and build deltas
 FLOOD = 60.         # root of the m3/s that put all of a flat cell of 20 km under water
 WETTER = 4.         # so many times more water reached closed basins in the wettest times: the salt flats of today
-DRAWN = 20.          # m3/s: from here on a river is a river on the map; three of them never meet in one point from three sides (no plus)
+DRAWN = 10.          # m3/s: from here on a river is a river on the map; three of them never meet in one point from three sides (no plus)
 
 wrap = ('nearest', 'wrap')
 gf = lambda a, s: gaussian_filter(np.asarray(a, 'f4'), s, mode=wrap)
