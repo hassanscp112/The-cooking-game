@@ -30,7 +30,8 @@ def _sides(a, b, wa, wb, la, lb, bank, steep, R, x0, y0, dx, n, m):
         for i in range(max(i0, 0), min(i1, n)):
             for j in range(max(j0, 0), min(j1, m)):
                 x, y = x0 + j * dx - a[k, 0], y0 + i * dx - a[k, 1]; t = min(max((x * dxs + y * dys) / l2, 0.), 1.); d = np.hypot(x - t * dxs, y - t * dys) - .5 * (wa[k] + t * (wb[k] - wa[k]))
-                h = la[k] + t * (lb[k] - la[k]) + bank[k] * min(max(d, 0.) / r, 1.) + steep[k] * max(d - r, 0.) + .05
+                if d >= R[k]: continue
+                f = 1 / (1 - (max(d, 0.) / R[k]) ** 4); h = la[k] + t * (lb[k] - la[k]) + bank[k] * min(max(d, 0.) / r, 1.) + steep[k] * max(d - r, 0.) * f + 2 * (f - 1) + .05       # steeper and steeper, so that it always meets the slope it is cut into
                 if h < low[i, j]: low[i, j] = h
     return low
 
@@ -96,14 +97,14 @@ class Bed:
         if not len(s.p): return z, water, flow, np.full((n, m), 1e9)
         i, j, t, u = pieces(s, 1.5); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None]); R = np.minimum(2. + 6. * s.bank[i], 14.); we, be = ends(s, s.w), ends(s, s.bank); wa, wb = s.w[i] + (we[i] - s.w[i]) * t, s.w[i] + (we[i] - s.w[i]) * u; at_ = lambda v, p: v[np.clip(((p[:, 1] - y0) / dx + .5).astype(int), 0, n - 1), np.clip(((p[:, 0] - x0) / dx + .5).astype(int), 0, m - 1)]; level = s.level.copy(); here = (s.p[:, 0] > x0) & (s.p[:, 1] > y0) & (s.p[:, 0] < x0 + (m - 1) * dx) & (s.p[:, 1] < y0 + (n - 1) * dx)
         for _ in range(2):                                     # a brook that comes to a deeper river comes down to it in time
-            la, lb = mix(level, t), mix(level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], .9 + s.S[i], np.clip(over / (.9 + s.S[i]) + 2, R, 32.), x0, y0, dx, n, m); level[here] = np.minimum(level, at_(low, s.p))[here]
+            la, lb = mix(level, t), mix(level, u); over = at_(ndimage.maximum_filter(z, int(9 / dx)), mix(s.p, .5 * (t + u))) - np.minimum(la, lb); low = _sides(mix(s.p, t), mix(s.p, u), wa, wb, la, lb, s.bank[i], .9 + s.S[i], np.clip(1.4 * over / (.9 + s.S[i]) + 3, R, 40.), x0, y0, dx, n, m); level[here] = np.minimum(level, at_(low, s.p))[here]
             for p in np.argsort(-level, kind='stable'):
                 if s.to[p] >= 0: level[s.to[p]] = min(level[s.to[p]], level[p])
         if only: s.level = level; return
         who, at, off, far = _bed(mix(s.p, t), mix(s.p, u), wa, wb, R, x0, y0, dx, n, m)
         on = who >= 0; k = who[on]; f = at[on]; f = t[k] + f * (u[k] - t[k]); a, b = i[k], j[k]; v = lambda q: q[a] + (q[b] - q[a]) * f; w, lev, turn, bank = s.w[a] + (we[a] - s.w[a]) * f, v(level), v(s.turn), s.bank[a] + (be[a] - s.bank[a]) * f; d = np.abs(off[on]); side = np.sign(off[on]) * turn
         x = np.minimum(2 * d / w, 1.); pool = np.sin(6.2832 * v(np.stack([s.pools, s.pools]).T[:, 0])); r = v(s.steps) % 1.; stair = v(s.stair); deep = depth(w) * (1 + .45 * pool * (1 - stair)) * (1 - x ** np.clip(1.5 + w / 6, 2, 5)) * np.clip(1 + .8 * side * x, .15, 2.) * (1 + stair * (1.2 * np.exp(-((r - .55) / .2) ** 2) - .45)) + .04 * (1 - x)
-        edge = np.maximum(d - w / 2, 0); wide = np.maximum(bank * np.clip(1.6 - 1.1 * side, .5, 4.) + .3, 1.5); up = np.minimum(edge / wide, 1); q = lev + bank * (up * .35 + .65 * up * up * (3 - 2 * up)) + .9 * np.maximum(edge - wide, 0) + .05; lev = lev + v(s.lift); bed = np.where(d < w / 2, lev - deep, q)
+        edge = np.maximum(d - w / 2, 0); wide = np.maximum(bank * np.clip(1.6 - 1.1 * side, .5, 4.) + .3, 1.5); up = np.minimum(edge / wide, 1); q = lev + bank * (up * .35 + .65 * up * up * (3 - 2 * up)) + .9 * np.maximum(edge - wide, 0) * (g := 1 / (1 - np.minimum(edge / R[k], .999) ** 4)) + g - .95; lev = lev + v(s.lift); bed = np.where(d < w / 2, lev - deep, q)
         y = z.copy(); y[on] = np.where(d < w / 2, np.minimum(bed, z[on]), np.minimum(soft_min(z[on], q, .12), z[on])); wet = np.zeros((n, m), bool); y[on] = np.where(d < w / 2, y[on], np.minimum(y[on], low[on])); y[~on] = np.minimum(y[~on], low[~on]); wet[on] = (edge < wide * .6) & (y[on] < lev - .01); wet &= ~still
         y = np.where(still, z, y); L = np.zeros((n, m), 'f4'); L[on] = lev; water[wet] = L[wet]; Q = np.zeros((n, m), 'f4'); Q[on] = v(s.q); flow[wet] = Q[wet]; return y, water, flow, np.where(on, far, 1e9)
 
