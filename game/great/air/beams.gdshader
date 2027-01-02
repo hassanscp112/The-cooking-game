@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, fog_disabled, cull_disabled, depth_draw_never, 
 #include "light.gdshaderinc"
 uniform sampler2D depths : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float strong = 0.0;
+uniform float thin = 0.0;                                     // what hangs in the air everywhere on a clear morning, not only in the hollows
 uniform int steps = 6;
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -26,12 +27,13 @@ void fragment() {
 		t = t * t * far;                                          // closer steps near the eye
 		vec3 p = CAMERA_POSITION_WORLD + way * t;
 		float over = p.y - mist_top(p.xz);
-		float thick = wood_mist.x / (1.0 + exp(clamp(over / wood_mist.w, -30.0, 30.0)));
+		float thick = wood_mist.x / (1.0 + exp(clamp(over / wood_mist.w, -30.0, 30.0))) + thin;
 		if (thick > 0.0005) {
 			sum += sun_through(p) * clouded(p) * thick * exp(-t * (0.012 + wood_mist.x * 0.5)) * 2.0 * sqrt(t / max(far, 0.01));      // and as wide as the step is
 		}
 	}
 	sum *= far / float(steps);
-	float towards = 0.16 + 1.5 * pow(max(dot(way, wood_sun_to), 0.0), 3.0);
+	float s = max(dot(way, wood_sun_to), 0.0);
+	float towards = (0.16 + 1.5 * s * s * s) * (1.0 - 0.8 * smoothstep(0.984, 0.998, s));      // the beams fade before they meet in the sun: never a star there, never a cross
 	ALBEDO = wood_sun * strong * towards * sum * 0.52;
 }
