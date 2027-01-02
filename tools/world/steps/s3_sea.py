@@ -6,6 +6,8 @@ Way: a frictional geostrophic ocean with a little inertia, the kind of model use
  - Mass is kept exactly: the height of the sea is solved so that what flows into a column flows out of it (one sparse matrix, factorised once; islands need nothing special).
  - Heat and salt are carried by a flux-limited scheme, mixed along layers of equal weight (Gent-McWilliams and Redi, both with the same number), a little across them.
  - The wind and cooling stir the top of the sea (Kraus-Turner), sunlight warms the upper tens of metres, heavy water sinks.
+ - Eddies too small for the grid push the water along the steep edges of the continents (Neptune effect, Holloway 1992): friction pulls the currents to that flow instead of to rest. It brings the warm water to Norway.
+ - Close to the equator the turning of the Earth no longer holds the flow: more friction there, and great waves that mix its top with the water north and south.
  - Coasts: each face between two cells knows from the fine map how wide and how deep the passage is, so Panama stays shut and Gibraltar open.
 Arrays are [row from the SOUTH, layer from the top, column]. Times in seconds, lengths in metres, salt as the difference to 35."""
 import numpy as np
@@ -20,14 +22,15 @@ DAY = 86400.
 
 FRICTION = 1 / (20. * DAY)     # 1/s    how fast a current dies when nothing drives it (more in the narrow cells near the poles)
 SIDE = (3.e4, 2., 1.)         # m2/s, -, -   friction between currents side by side (eddies): makes the strong currents along the east sides of continents as narrow as the cells can hold; less near the poles, by this power of cos(latitude); how freely water slides along a coast (0 it sticks, 1 freely)
-EDGE = 1.e4                      # m      eddies push the water along the steep edges of the continents, shallow water on its right (left in the south): how strongly, as a length (Holloway 1992; Eby and Holloway 1994 took 3 to 12 km)
+EDGE = 1.3e4                      # m      eddies push the water along the steep edges of the continents, shallow water on its right (left in the south): how strongly, as a length (Holloway 1992; Eby and Holloway 1994 took 3 to 12 km)
 GLIDE = (.9, 6.)                # -, degrees   close to the equator eddies lie along it and hardly rub the currents from north and south: so much less of this friction there, how far (Large and others 2001). Without it there is no undercurrent, which feeds the upwelling with warm water from the west
 FLOOR = (1e-3, 2.5e-3)          # m/s, -   friction at the sea floor: drag of .003 times the .3 m/s of tides and eddies; divided by the depth it is small in the deep and holds shallow seas fast; and the drag of the current itself, which grows with its speed and keeps narrow straits from running wild
-WAIST = (8., 5.)              # -, degrees   so much more of it close to the equator, where the turning of the Earth doesn't hold the flow (Edwards and others 1998); how far from it
+WAIST = (11., 5.)             # -, degrees   so much more of it close to the equator, where the turning of the Earth doesn't hold the flow (Edwards and others 1998); how far from it
 INERTIA = 5.                   # -      water is made this much more sluggish, so that longer steps are possible; the mean does not change
 PUSH = (1.5, 20., 150.)        # -, m, m   the wind pushes the water down to this many times the depth it has stirred, at least, at most
 ALONG = 600.                   # m2/s   mixing along layers of equal weight (eddies)
-WAVES = (4., 6.)                # -, degrees   the currents at the equator break up into great waves, which bring warm water to the cold tongue from both sides: so much more mixing along there, how far from the equator
+RIPPLE = (.5, 70., 3.)         # -, degrees, degrees   near the poles the grid cannot see currents that turn round from row to row: so much of such ripples is taken out in a step (none of anything wider), from which latitude on, over how many degrees. Without it they stir the cold fresh top of a polar sea away and its ice melts
+WAVES = (4., 6., 120.)         # -, degrees, m   the currents at the equator break up into great waves, which bring warm water to the cold tongue from both sides: so much more mixing along there, how far from the equator, how deep
 SHELF = (4., 60.)              # -, m   tides and storms stir shallow seas: so much more mixing along, fading with the depth
 ACROSS = (1.5e-5, 1.2e-4)      # m2/s   mixing across them, near the top and in the deep
 TEAR = 5.e-3                   # m2/s   mixing where currents slide over each other fast enough to tear the layers (Pacanowski and Philander 1981)
@@ -97,6 +100,22 @@ def push(P, U, V, tx, ty, ax, ay, K, dx, dy, fcu, fcv, ru, rv, mu, mv, hmix, top
                 a = i + 1 if i + 1 < m else 0; b = i - 1 if i else m - 1; u = U[j, k, i]; v = V[j, k, i]; iu = mu[j] - min(drag[j, i] * abs(u), .5 * mu[j]); iv = mv[j] - min(drag[j, i] * abs(v), .5 * mv[j]); IX[j, k, i] = iu * u; IY[j, k, i] = iv * v
                 GX[j, k, i] = (-(P[j, k, a] - P[j, k, i]) / dx[j] + .5 * (tx[j, i] * wk[j, k, i] + tx[j, a] * wk[j, k, a]) + iu * u + xx * (U[j, k, a] + U[j, k, b] - 2. * u) + xy * ((U[j + 1, k, i] if j + 1 < n and ax[j + 1, k, i] > 0 else slip * u) + (U[j - 1, k, i] if j and ax[j - 1, k, i] > 0 else slip * u) - 2. * u)) if ax[j, k, i] > 0 else 0.
                 GY[j, k, i] = (-(P[j + 1, k, i] - P[j, k, i]) / dy + .5 * (ty[j, i] * wk[j, k, i] + ty[j + 1, i] * wk[j + 1, k, i]) + iv * v + xx * ((V[j, k, a] if ay[j, k, a] > 0 else slip * v) + (V[j, k, b] if ay[j, k, b] > 0 else slip * v) - 2. * v) + xy * (V[j + 1, k, i] + (V[j - 1, k, i] if j else 0.) - 2. * v)) if ay[j, k, i] > 0 else 0.
+
+
+@njit(parallel=True, fastmath=True, error_model='numpy', cache=True)
+def smooth(C, o, share):
+    """Takes out what changes its sign from row to row (fourth difference across the rows). o: open faces."""
+    n, l, m = C.shape
+    for k in prange(l):
+        d = np.zeros((n, m))
+        for j in range(n):
+            if share[j] == 0 and (j == 0 or share[j - 1] == 0) and (j == n - 1 or share[j + 1] == 0): continue
+            for i in range(m):
+                if o[j, k, i] > 0: d[j, i] = (C[j + 1, k, i] - C[j, k, i] if j + 1 < n and o[j + 1, k, i] > 0 else 0.) + (C[j - 1, k, i] - C[j, k, i] if j and o[j - 1, k, i] > 0 else 0.)
+        for j in range(n):
+            if share[j] == 0: continue
+            for i in range(m):
+                if o[j, k, i] > 0: C[j, k, i] -= share[j] / 16. * ((d[j + 1, i] - d[j, i] if j + 1 < n and o[j + 1, k, i] > 0 else 0.) + (d[j - 1, i] - d[j, i] if j and o[j - 1, k, i] > 0 else 0.))
 
 
 @njit(parallel=True, fastmath=True, error_model='numpy', cache=True)
@@ -203,7 +222,7 @@ def calm(w, a, b, dt): q = .5 * min(a, b) / dt; return min(max(w, -q), q)
 
 
 @njit(parallel=True, fastmath=True, error_model='numpy', cache=True)
-def carry(C, U, V, Wz, ax, ay, K, dx, dxv, dy, dz, area, dt, khs, FX, FY, new):
+def carry(C, U, V, Wz, ax, ay, K, dx, dxv, dy, dz, area, dt, khs, waves, FX, FY, new):
     """Carries heat or salt with the flow. Water that rises or sinks through more than half a layer in one step is left to `column`, which does that part implicitly."""
     n, l, m = C.shape
     for j in prange(n):
@@ -217,13 +236,13 @@ def carry(C, U, V, Wz, ax, ay, K, dx, dxv, dy, dz, area, dt, khs, FX, FY, new):
                         b = i - 1 if i else m - 1; x = face(C[j, k, b] if ax[j, k, b] > 0 else C[j, k, i], C[j, k, i], C[j, k, a], u * dt / dx[j])
                     else:
                         b = a + 1 if a + 1 < m else 0; x = face(C[j, k, b] if ax[j, k, a] > 0 else C[j, k, a], C[j, k, a], C[j, k, i], -u * dt / dx[j])
-                    FX[j, k, i] = ax[j, k, i] * dy * (u * x - min(.5 * (khs[j, i] + khs[j, a]), most) * (C[j, k, a] - C[j, k, i]) / dx[j])
+                    FX[j, k, i] = ax[j, k, i] * dy * (u * x - min(.5 * (khs[j, i] + khs[j, a]) + waves[j, k], most) * (C[j, k, a] - C[j, k, i]) / dx[j])
                 else: FX[j, k, i] = 0.
                 if ay[j, k, i] > 0:
                     v = V[j, k, i]
                     if v >= 0: x = face(C[j - 1, k, i] if j and ay[j - 1, k, i] > 0 else C[j, k, i], C[j, k, i], C[j + 1, k, i], v * dt / dy)
                     else: x = face(C[j + 2, k, i] if j + 2 < n and ay[j + 1, k, i] > 0 else C[j + 1, k, i], C[j + 1, k, i], C[j, k, i], -v * dt / dy)
-                    FY[j, k, i] = ay[j, k, i] * dxv[j] * (v * x - .5 * (khs[j, i] + khs[j + 1, i]) * (C[j + 1, k, i] - C[j, k, i]) / dy)
+                    FY[j, k, i] = ay[j, k, i] * dxv[j] * (v * x - (.5 * (khs[j, i] + khs[j + 1, i]) + waves[j, k]) * (C[j + 1, k, i] - C[j, k, i]) / dy)
                 else: FY[j, k, i] = 0.
     for j in prange(n):
         for k in range(l):
@@ -348,8 +367,8 @@ class Sea:
         self.absorb = np.where(top < 1e-9, 1., (SUN_DEEP[0] * np.exp(-top / SUN_DEEP[1]) + (1 - SUN_DEEP[0]) * np.exp(-top / SUN_DEEP[2])))[:-1]
         self.group = np.clip(2 ** np.ceil(np.log2(np.maximum(5.5e4 / self.dx, 1))), 1, 64).astype('i8')
         for a in ('ax', 'ay'): setattr(self, a, getattr(self, a).astype('f8'))
-        self.kh = ALONG * (1 + SHELF[0] * np.exp(-self.depth / SHELF[1]) + WAVES[0] * np.exp(-(np.degrees(phi) / WAVES[1]) ** 2)[:, None])
-        self.rub = SIDE[0] * np.cos(phi) ** SIDE[1] * (1 - GLIDE[0] * np.exp(-(np.degrees(phi) / GLIDE[1]) ** 2)); self.NX, self.NY = self.edge(); self.drag = FLOOR[1] / np.maximum(self.depth, 27.)
+        self.waves = ALONG * WAVES[0] * np.exp(-(np.degrees(phi) / WAVES[1]) ** 2)[:, None] * np.exp(-(self.z / WAVES[2]) ** 2); self.kh = ALONG * (1 + SHELF[0] * np.exp(-self.depth / SHELF[1]))
+        self.rub = SIDE[0] * np.cos(phi) ** SIDE[1] * (1 - GLIDE[0] * np.exp(-(np.degrees(phi) / GLIDE[1]) ** 2)); self.ripple = RIPPLE[0] / (1 + np.exp(-(np.abs(np.degrees(phi)) - RIPPLE[1]) / RIPPLE[2])); self.ripple[self.ripple < .01] = 0; self.NX, self.NY = self.edge(); self.drag = FLOOR[1] / np.maximum(self.depth, 27.)
         shp = (n, l, self.m); self.T, self.S, self.U, self.V, self.W, self.P, self.GX, self.GY, self.T2, self.S2, self.FX, self.FY, self.wk, self.IX, self.IY = (np.zeros(shp) for _ in range(15))
         self.eta = np.zeros((n, self.m)); self.hmix = np.zeros((n, self.m)); self.div = np.zeros((n, self.m))
         # the sea's height: matrix, one cell of every basin held fast
@@ -385,19 +404,19 @@ class Sea:
 
     def flow(self, tx, ty):
         """One step of the currents. tx, ty: push of the wind in N/m2."""
-        press(self.T, self.S, self.K, self.P, DZ)
+        smooth(self.U, self.ax, self.ripple); smooth(self.V, self.ay, self.ripple); press(self.T, self.S, self.K, self.P, DZ)
         push(self.P, self.U, self.V, tx, ty, self.ax, self.ay, self.K, self.dx, self.dy, self.fu, self.fv, self.ru, self.rv, self.mu, self.mv, self.hmix, self.top, PUSH[1], PUSH[2], PUSH[0], self.rub, SIDE[2], self.drag, self.wk, self.GX, self.GY, self.IX, self.IY); self.GX += self.NX; self.GY += self.NY
         turn(self.GX, self.GY, self.IX, self.IY, self.U, self.V, self.ax, self.ay, self.fu, self.fv, self.ru, self.rv)
         gather(self.U, self.V, self.ax, self.ay, self.dxv, self.dy, DZ, self.div)
         e = np.zeros(self.n * self.m); e[self.cells] = self.lu.solve(-self.div.ravel()[self.cells]); self.eta = e.reshape(self.n, self.m)
         addslope(self.eta, self.GX, self.GY, self.ax, self.ay, self.dx, self.dy)
         turn(self.GX, self.GY, self.IX, self.IY, self.U, self.V, self.ax, self.ay, self.fu, self.fv, self.ru, self.rv)
-        upward(self.U, self.V, self.ax, self.ay, self.K, self.dxv, self.dy, DZ, self.area, self.W)
+        upward(self.U, self.V, self.ax, self.ay, self.K, self.dxv, self.dy, DZ, self.area, self.W); join(self.W, self.K, self.group)           # cells that share their water rise and sink together
 
     def step(self, tx, ty, sun, heat, salt, brine, us3, move=True):
         """sun: light that enters the water, heat: everything else, W/m2 into the water. salt: salt * m/s into the top, brine: the same for the salt of freezing ice, which sinks. us3: wind's friction speed cubed, m3/s3."""
         if move: self.flow(tx, ty)
         a = (self.ax, self.ay, self.K)
-        for C, D in ((self.T, self.T2), (self.S, self.S2)): carry(C, self.U, self.V, self.W, *a, self.dx, self.dxv, self.dy, DZ, self.area, self.dt, self.kh, self.FX, self.FY, D)
+        for C, D in ((self.T, self.T2), (self.S, self.S2)): carry(C, self.U, self.V, self.W, *a, self.dx, self.dxv, self.dy, DZ, self.area, self.dt, self.kh, self.waves, self.FX, self.FY, D); join(D, self.K, self.group)
         column(self.T, self.S, self.T2, self.S2, self.W, *a, self.dx, self.dy, DZ, self.dt, ALONG, SLOPE, self.kv, TEAR, self.U, self.V, sun, heat, salt, brine, *BRINE, us3, STIR, np.clip(STIR_FADE[0] * np.cbrt(us3) / np.abs(self.fu)[:, None], *STIR_FADE[1:]), self.absorb, self.hmix)
         join(self.T, self.K, self.group); join(self.S, self.K, self.group)

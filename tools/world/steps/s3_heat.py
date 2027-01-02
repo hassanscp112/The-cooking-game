@@ -17,15 +17,18 @@ from world import *
 import s3_sea, s3_air
 from s3_sky import orbit, sunlight, sun, sky, MONTHS, MID, LEAN
 
-YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. Measured on the real Earth with its real wind: from nothing the error is 1.9, 1.7, 1.56, 1.53, 1.53, 1.52 C after 1 to 6 years
+YEARS = (2, 4, 6)              # years    how long sea and air run until they agree: first round without real wind, later round that goes on from it, all at once from nothing. On the real Earth with its real wind the error is 2.1 C after the first round, then 1.6, 1.55, 1.50 after 1, 2, 3 years more
 KEEP = 1                       # years    the last ones, of which the mean is taken
 ROWS = 128                     # cells    from pole to pole in the sea (1.4 degrees)
 FREEZE = -1.8                  # C        sea water freezes
-NEW_ICE = .5                   # m        thickness of new ice
+NEW_ICE = .7                   # m        thickness of new ice
+OPENS = .15                    # -        melting ice gets thinner, but also smaller: so much of its area goes for each share of its thickness that goes (Hibler 1979: .5 for ice of every thickness; thick ice melts mostly from above and below, a tenth to a quarter from the sides)
+QUIET = .95                    # -        gusts and waves stir the sea so much less where it is covered by ice (the sea model NEMO offers the same: the stirring fades with the open share). With .7 warm water from below ate the ice of a polar sea without land
 TOUCH = 250.                   # W/m2K    heat that water gives to the ice above it
 DRIFT = (.018, 20.)            # -, degrees   ice goes with this share of the wind, turned aside by the Earth's turning
-CAP = 1.1                      # -        the sea's top starts this much fresher in the cold belts
+CAP = .7                       # -        the sea's top starts this much fresher in the cold belts. With 1.1 the ice reaches too far, with .4 half of the southern ice is lost: the sea turns over there
 ABYSS, UNDER = 1., 8.          # C        the deep water at the start; the water right under the top outside the cold belts (it fades into the other within 1100 m)
+POLAR = (-2.7, 74., 3.)        # C, degrees, degrees   the deep sea at the poles is that much colder than ABYSS, from which latitude on, over how many degrees: it is filled by the water that sinks there. With a warm deep sea a pole without land thaws for decades
 CALM = 5.5                     # m/s      the plain wind on the equator, from the east
 ALONG_COAST = (4., 1200.)       # m/s, km  the plain wind in the dry belts blows toward the equator along the west sides of continents, so strongly, so far out (the great highs over the seas lie with their east side there)
 WARM_TOP = 80.                 # m        at the start the water is as warm as its top down to here: the warm belt must not begin with a cold sea close below, it would take many years to get rid of it
@@ -103,8 +106,8 @@ class Both:
         self.storms = np.maximum(south(w.get('storms'), n), 0) if has('storms') else None
         self.A, self.V = np.zeros((n, 2 * n)), np.zeros((n, 2 * n)); self.area = S.area[:, None] * np.ones((1, 2 * n)); self.day = 0.
         phi = np.degrees(S.phi); a = np.abs(phi); self.lat = phi[:, None]; top = np.interp(np.abs(phi), [0, 10, 20, 30, 40, 50, 60, 70, 90], [27.5, 27.5, 25.5, 21.5, 15.5, 8.5, 3, -1, -1.7])        # a first guess
-        mid = (UNDER - ABYSS) / (1 + np.exp((a - 50) / 4.)) + np.minimum(top - ABYSS, 0) / (1 + np.exp(-(a - 50) / 4.))                          # the slow warmth under the top: as far as the winds press it down, not in the polar seas
-        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], ABYSS + mid[:, None, None] * np.exp(-S.z[None, :, None] / 1100.) + (top - ABYSS - mid)[:, None, None] * np.exp(-np.maximum(S.z - WARM_TOP, 0)[None, :, None] / (150 + 300 * np.exp(-((a - 28) / 13) ** 2))[:, None, None]), 0)
+        deep = ABYSS + POLAR[0] / (1 + np.exp(-(a - POLAR[1]) / POLAR[2])); mid = (UNDER - deep) / (1 + np.exp((a - 50) / 4.)) + np.minimum(top - deep, 0) / (1 + np.exp(-(a - 50) / 4.))                          # the slow warmth under the top: as far as the winds press it down, not in the polar seas
+        S.T[:] = np.where(np.arange(S.T.shape[1])[None, :, None] < S.K[:, None, :], deep[:, None, None] + mid[:, None, None] * np.exp(-S.z[None, :, None] / 1100.) + (top - deep - mid)[:, None, None] * np.exp(-np.maximum(S.z - WARM_TOP, 0)[None, :, None] / (150 + 300 * np.exp(-((a - 28) / 13) ** 2))[:, None, None]), 0)
         cap = .7 * np.exp(-((a - 25) / 12) ** 2) - CAP / (1 + np.exp(-(a - 52) / 5))                            # salt at the start: much sun and little rain at 25 degrees, a fresh cover on the cold seas
         S.S[:] = np.where(S.T != 0, cap[:, None, None] * np.exp(-S.z / 250.)[None, :, None] - .1, 0); self.A[:] = self.wet * (a > 74)[:, None] * .9; self.V[:] = self.A * 1.5
         # where the rivers of every land cell end
@@ -133,8 +136,8 @@ class Both:
         new = np.maximum(FREEZE - S.T[:, 0], 0) * wet * s3_sea.DZ[0] * s3_sea.RHO * s3_sea.CP / ICE_HEAT; S.T[:, 0] = np.where(wet, np.maximum(S.T[:, 0], FREEZE), 0)       # open water that got colder than that freezes
         salt = .92 * 30. * np.minimum(grow, 0) / dt; brine = .92 * 30. * (np.maximum(grow, 0) + new) / dt; off = brine * (1 - self.keeps); brine = brine - off
         salt = self.fresh + salt + (np.bincount(self.pools.ravel(), (off * self.area).ravel()) / self.poolarea)[self.pools] * wet     # brine of shallow seas runs off along the floor
-        S.step(a.tx * (1 - .3 * A), a.ty * (1 - .3 * A), a.sun * (1 - A) * wet, np.where(wet, (1 - A) * a.net - melt, 0), salt, brine, a.us3 * (1 - .7 * A))
-        V = V + grow; A = np.where(grow < 0, A * (1 + .5 * grow / np.maximum(V - grow, 1e-3)), A)
+        S.step(a.tx * (1 - .3 * A), a.ty * (1 - .3 * A), a.sun * (1 - A) * wet, np.where(wet, (1 - A) * a.net - melt, 0), salt, brine, a.us3 * (1 - QUIET * A))
+        V = V + grow; A = np.where(grow < 0, A * (1 + OPENS * grow / np.maximum(V - grow, 1e-3)), A)
         V = V + new; A = A + (1 - A) * np.minimum(new / NEW_ICE, 1); A = np.where(A * .1 > V, V / .1, A)
         q = np.radians(DRIFT[1]) * np.sign(self.lat); c, d = np.cos(q) * DRIFT[0], np.sin(q) * DRIFT[0]; ui, vi = S.U[:, 0] + c * a.u + d * a.v, S.V[:, 0] + c * a.v - d * a.u
         H = V / np.maximum(A, .15); g = (S.K, S.dx, S.dxv, S.dy, dt); N1, N2 = np.empty_like(V), np.empty_like(V); drift(V, H, ui, vi, *g, N1, THICK); drift(A, H, ui, vi, *g, N2, THICK)
