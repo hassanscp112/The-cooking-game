@@ -49,10 +49,10 @@ Middle: land metres (2494, 4950) of world 8, 48 m south of the camp. x east, z s
 ## Light
 - The day is 21 August (LEANS 12): sun up at 5.1, down at 18.9, as weather-at-the-camp.json says. Then a warm west until 20.3, then a moon three days before full, highest at 22.5. Nights are never black: Hassan wants them "a little less dark / its not horror after all".
 - To 30 m crowns throw their own shade (the far shape's leaves), from 42 m on the roof's picture does; `leaked()` lets a little through, as real crowns do. Trunks near by take nothing of the picture, in low sun it lay on them as stripes.
-- trees.gd lets sprays down that float over a crown (`_settled`), and draws the shade's trunk in by 17 cm (SLIM).
+- trees.gd draws the shade's trunk in by 17 cm (SLIM).
 
 ## Measured (no graphics card here)
-- Triangles plus those for the shade of crowns and all, draws, at 12 random spots: 1.14 to 1.63 M + .38 to .55 M (none at dusk), 380 to 680. Light part about 1.8 M before its shade. The goal (1.5 M together, under 500 draws) is not met by day.
+- Triangles plus those for the shade of crowns and all, draws: see `speed.txt` of the walk (key P). Keep the tree files' own meshes: a mesh made anew in code loses the lighter steps the import gave it, and the shade cost four times as much.
 - A gallop of 12.5 m/s, three rides of 12 s, drawing left out: middle picture 2 to 4 ms, slowest in a hundred 7.5 ms, slowest 12 ms; the fine floor was always there in time. A leap takes about a second.
 
 ## Not good yet
