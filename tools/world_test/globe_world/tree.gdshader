@@ -70,7 +70,7 @@ void vertex() {
 
 void fragment() {
 	vec2 at = FRAGCOORD.xy + floor(luck_.x * 16.0) * vec2(1.0, 3.0);
-	if (!dots(at, much, true) || (model ? !dots(at, luck_.y, true) : !dots(at, luck_.y, false))) {
+	if (!dotted(at, much, true) || (model ? !dotted(at, luck_.y, true) : !dotted(at, luck_.y, false))) {
 		discard;
 	}
 	vec3 col = stuff;

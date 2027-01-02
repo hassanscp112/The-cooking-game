@@ -16,7 +16,7 @@ A test for the great world, made in the night of 2027-01-01. **Nothing in here i
 - Distances and sides over the edge: `Globe.short_way`.
 - Bend with `MAIN_CAM_INV_VIEW_MATRIX[3]`, never `CAMERA_POSITION_WORLD`: in a shadow pass that one is the sun's.
 - A ground whose height comes from the vertex shader needs its NORMAL there too, or the sun's shadow covers it with stripes.
-- Whatever gives way and what takes its place ask the same question with the same distance (`dots`), so every dot shows exactly one of them.
+- Whatever gives way and what takes its place ask the same question with the same distance (`dotted`), so every dot shows exactly one of them.
 - Each land needs a far shape of its walls and rocks that looks like them (colour and streaks of the real wall, painted onto the far land). Today plain grey slopes stand there until the whole land is loaded, and that is the last big change one still sees.
 - The sky blends two lands. Where three meet, the second one's share has to be nothing before the third takes its place, or all clouds change in one frame (`leans_much` in `soft_lands.py`).
 - Whoever widens the culling margin of things for the bend must never make the sky's smaller: it has 16,384 m, and with less it is left out from some places on.

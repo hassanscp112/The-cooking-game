@@ -49,6 +49,7 @@ var told := Label.new()
 
 func _ready() -> void:
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	Globe.noise()
 	add_child(view)
 	view.view.add_child(world)
 	base = FileAccess.get_file_as_bytes(DATA + "base.bin").to_float32_array()

@@ -45,7 +45,7 @@ if 'world_dips' not in t:
     open(f, 'w').write(t)
 p = G + '/project.godot'; t = open(p).read()
 if 'shader_globals' not in t:
-    t += '\n[shader_globals]\n\n' + ''.join(f'{n}={{\n"type": "float",\n"value": 0.0\n}}\n' for n in ('world_bent', 'world_dips', 'world_patchy'))
+    t += '\n[shader_globals]\n\n' + ''.join(f'{n}={{\n"type": "float",\n"value": 0.0\n}}\n' for n in ('world_bent', 'world_dips')) + 'world_noise={\n"type": "sampler2D",\n"value": ""\n}\n'
     open(p, 'w').write(t)
 # whoever leaves things out because they lie beside the picture has to look for them where they are drawn
 f = G + '/lands/throng.gd'; t = open(f).read()
