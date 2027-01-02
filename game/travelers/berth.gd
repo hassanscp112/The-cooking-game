@@ -67,7 +67,9 @@ class Trip:
 			var v := u
 			while v < at.size() - 1 and gone[v] < g:
 				v += 1
-			return at[v] if gone[v] >= g or v == 0 else at[v] + (at[v] - at[maxi(v - 3, 0)]).normalized() * (g - gone[v])
+			if gone[v] >= g or v == 0 or b.z < 0.30:           # its legs stop where it stops, only a bundle goes further
+				return at[v]
+			return at[v] + (at[v] - at[maxi(v - 3, 0)]).normalized() * (g - gone[v])
 		if b.x > 0.0:
 			var g := gone[u] - b.x
 			var v := u
@@ -183,6 +185,7 @@ func _others(t: Traveler) -> Array:
 var arms := {}                                            # Traveler -> where at the counter it has something to do: x, so far to both sides
 var _why := ""
 var _dbg := []
+var _dbg3 := []
 var _dbg2 := []
 var _everybody := []
 var _seen := -1.0
@@ -948,6 +951,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 					continue
 				if stands:
 					since[u] = mini(since[u], k)
+					_dbg3 = [o.kind, o.state, q, u, d]
 				if k > 0:
 					bad[(k - 1) * w + u] = 1
 				bad[k * w + u] = 1
@@ -991,7 +995,7 @@ func _when(t: Traveler, trip: Trip, all: Array) -> bool:
 			if since[u] < NONE:
 				first = u
 				break
-		_why = "%s somebody stands on it" % t.state if first < NONE else "%s always somebody walking" % t.state
+		_why = "%s somebody stands on it %s" % [t.state, _dbg3] if first < NONE else "%s always somebody walking" % t.state
 		return false
 	var back := PackedInt32Array()
 	while end > 0:

@@ -14,6 +14,7 @@ const HANDFULS := 6                        # after the first one
 const FROM_EDGE := 0.33                    # the middle of whoever kneels there, from the edge of the table
 const APART := 0.76                         # elbow to elbow: nobody reaches through anybody
 const JUTS := 0.50                         # so far from everybody's middle is a light on a long tip
+const STRAIGHT := 0.28                     # and the food lies nearly straight before it
 const CLOSER := 0.12                       # a child stands so much nearer, on its own two feet
 const SHORT := 0.44                        # arms, metres
 const LOW := 0.80                          # a table lower than that is knelt at
@@ -71,14 +72,18 @@ static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0, juts :
 		var out := t.half.dot(n.abs()) + FROM_EDGE
 		var wide := t.half.dot(across) - 0.08
 		var two := wide >= APART * 0.5 and wide < APART                                    # two fit there, if the first one isn't in the middle
+		var shifts := wide - APART * 0.5                                                   # both as near to the food as the table allows
+		var mid := clampf(q.dot(across), -shifts, shifts) if two else 0.0
 		for i in range(-4, 7 if two else 5):
-			var along := clampf(q.dot(across) + i * 0.17, -wide, wide) if i < 5 else (i - 5.5) * (APART + 0.01)
+			var along := clampf(q.dot(across) + i * 0.17, -wide, wide) if i < 5 else mid + (i - 5.5) * (APART + 0.01)
 			var p := t.out(n * out + across * along)
 			var far := p.distance_to(c)
-			if two and absf(along) < APART * 0.5 and arm > SHORT:
+			if two and i < 5 and arm > SHORT:
 				far += 0.35
 			if p.distance_to(fire) < t.at.distance_to(fire) and arm > SHORT:             # there the cook looks after the next fish. But it
 				far += 0.30                                                               # is near the food, and some have short arms
+			if juts > 0.0 and absf(along - q.dot(across)) > STRAIGHT:      # it would lean over sideways, its light in its neighbour's face
+				continue
 			if far >= least or p.distance_to(c) > 1.0 or not Paths.open(p, FROM_EDGE - 0.06):
 				continue
 			var ahead := (t.out(t.mine(p) - n) - p).normalized() + (c - p).normalized()        # half to the table, half to the food
@@ -94,7 +99,8 @@ static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0, juts :
 
 ## both have room, also for a light that hangs out over the table on a long tip
 static func _beside_it(a: Dictionary, b: Dictionary) -> bool:
-	if a.at.distance_to(b.at) < APART:
+	var far: float = a.at.distance_to(b.at)
+	if far < APART or far < 1.10 and maxf(a.get("juts", 0.0), b.get("juts", 0.0)) > 0.0:      # on the same side all lean over to the food
 		return false
 	var tips := [a, b].map(func(o: Dictionary) -> Vector3: return o.at + Body.dir(o.yaw) * float(o.get("juts", 0.0)))
 	return Geometry3D.get_closest_point_to_segment(b.at, a.at, tips[0]).distance_to(b.at) > JUTS and Geometry3D.get_closest_point_to_segment(a.at, b.at, tips[1]).distance_to(a.at) > JUTS

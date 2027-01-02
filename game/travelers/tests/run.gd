@@ -374,7 +374,10 @@ func _together() -> void:
 	fishery.raw = 1.0
 	var fish := fishery.lay(tray)
 	var five: Array[Traveler] = []
+	var all := Figure.travelers().filter(func(n: String) -> bool: return Figure.of(n, "juts") == 0.0)      # beside the one with the light there is less room, see below
+	all.shuffle()
 	for i in 5:
+		g.next_kind = all[i]
 		five.append(guest())
 	await wait(5.0)
 	check("nobody wants it raw", five.all(func(t: Traveler) -> bool: return t.state == "waiting"), five.map(func(t: Traveler) -> String: return t.state))
@@ -452,6 +455,26 @@ func _together() -> void:
 	# a friend who comes in the middle of it
 	e.says = {face = "pleased", eats = "all", coins = 3, line = ""}
 	put(tray, Vector3(2.06, 0.622, 3.93))
+	# the one with the light on a long tip is the first, and others come beside it
+	g.next_kind = "lantern"
+	var few: Array[Traveler] = [guest()]
+	await until(func() -> bool: return few[0].kneeling >= 1.0, 20.0)
+	for i in 3:
+		g.next_kind = all[i]
+		few.append(guest())
+	deep.assign([0.0, ""])
+	var more := [0]
+	var at_once := func() -> void:
+		var now := touching(few, Vector2(0.48, 0.84))
+		if now[0] > deep[0]:
+			deep.assign(now)
+		more[0] = maxi(more[0], few.filter(func(t: Variant) -> bool: return is_instance_valid(t) and t.kneeling >= 1.0).size())
+	get_tree().process_frame.connect(at_once)
+	await until(func() -> bool: return few[0].state == "paying", 60.0)
+	get_tree().process_frame.disconnect(at_once)
+	check("somebody else kneels at the table of the one with the light", more[0] >= 2, more[0])
+	check("and its light is in nobody", deep[0] < 0.02, deep)
+	await empty()
 	# every kind reaches it from every place
 	var reach := {}
 	for kind in Figure.travelers():
@@ -465,6 +488,9 @@ func _together() -> void:
 			var t := guest()
 			await wait(0.1)
 			var here := Feast.place(k, tray, others, t.puppet.arm_length(), Figure.of(kind, "juts"))
+			if here.is_empty() and Figure.of(kind, "juts") > 0.0 and i > 0:      # it waits for its turn
+				await empty()
+				continue
 			t.stand_at(here.at, 0.0)
 			g._gather(t.number, tray.id, here)
 			var far := [0.0]
