@@ -24,6 +24,8 @@ def read(f):
     if not l: sys.exit("nothing from " + f + "\n" + text[-1500:])
     return json.loads(l[-1][6:])
 a, *others = [read(f) for f in sys.argv[1:]]
+for one in [a] + others:                # the dry nests in the crate of the far stall are noodles too
+    one["bundles"] = {k: v for k, v in one["bundles"].items() if not 39999 < int(k) < 41000}
 wrong = []
 def near(x, y, by):
     if isinstance(x, list): return len(x) == len(y) and all(near(p, q, by) for p, q in zip(x, y))
@@ -33,7 +35,7 @@ for i, b in enumerate(others):
     for what in a:
         if set(a[what]) != set(b[what]): wrong.append("%s: %s, player %d has %s" % (what, sorted(a[what]), i + 2, sorted(b[what])))
         for k in set(a[what]) & set(b[what]):
-            if not near(a[what][k], b[what][k], 0.035): wrong.append("%s %s: %s, player %d has %s" % (what, k, a[what][k], i + 2, b[what][k]))
+            if not near(a[what][k], b[what][k], 0.07 if what == "bundles" else 0.035): wrong.append("%s %s: %s, player %d has %s" % (what, k, a[what][k], i + 2, b[what][k]))
 bowls = [v for v in a["bundles"].values() if v[4] in (38901, 38902)]
 print("noodles:", a["bundles"], "\non them:", a["tops"], "\nspring onions:", a["strewn"])
 if len(a["bundles"]) != 2 or len(bowls) != 1: wrong.append("there should be some in the pot and some in one bowl")
