@@ -10,7 +10,7 @@ from world import *
 FALL = 6.0e-3        # C colder for every metre up, the same as in the whole system
 SPREAD = 4.5         # C, how much days of one month differ
 MELT = 7.            # mm of water that one degree melts in a day, snow and ice together
-DRYAIR = 200.        # mm of water a year that wind and sun take straight from snow at 0 C, less in the cold (the air of an ice age is dry: where hardly any snow falls no ice grows)
+DRYAIR = 200.        # mm of water a year that wind and sun take straight from snow at 0 C, less in the cold (the air of an ice age is dry: where hardly any snow falls no ice grows); more the higher it lies, and under the high sun of low latitudes, see sunny()
 FLOW = 1.1e-5        # 1/(m3 a), 2 A (rho g)^3 / 5 for ice of about -8 C
 FASTEST = 4e7        # m2 a year: no ice spreads faster than this (200 m a year, 1 km thick, on a fall of 5 in 1000); keeps the steps of time long enough
 LEVELS = np.arange(-500, 9001, 250.)
@@ -25,7 +25,7 @@ def tables(temp, fall, ground, out, drier, spread, melt, dryair):
             for m in range(12):
                 t = temp[m, i] - up; p = fall[m, i] * (exp(-drier * max(up, 0.)) if up > 0 else 1.)
                 white = min(max((2.5 - t) / 5., 0.), 1.); warm = spread * exp(-t * t / (2 * spread * spread)) / sqrt(2 * pi) + t * .5 * erfc(-t / (spread * sqrt(2.)))
-                b += p * white - warm * 30.44 * melt[i] - dryair / 12 * exp(.06 * min(t, 0.))
+                b += p * white - warm * 30.44 * melt[i] - dryair[i] * (1 + .21e-3 * max(z, 0.)) / 12 * exp(.06 * min(t, 0.))
             out[l, i] = b / 917.
 
 
@@ -77,6 +77,11 @@ def spread_out(H, bed, grow, live, area_side, years, flow, sea, calve, wrap, sin
     return H, sunk, speed, n
 
 
+def sunny(lat):
+    """What sun and dry air take from snow, by latitude: glaciers of the tropics and of Tibet lose most of their ice that way. 1 from 55 degrees on."""
+    return (DRYAIR * np.maximum(np.cos(np.radians(lat)) ** 2 / .33, 1)).astype('f4')
+
+
 def colder(lat, sea_km, open_km, land=4., high=17., near_sea=3., within=900., dry=1500., least=.3, start=20.):
     """Summers of an ice age, where no ice lies: `land` C colder at the equator, `land + high` from 60 degrees on, `near_sea` more near the sea, because cold seas freeze over
     or lose their warm currents (Tierney and others 2020). sea_km: way to the sea, open_km: to the deep sea that is free of ice all year today; far from it little snow is left.
@@ -86,7 +91,7 @@ def colder(lat, sea_km, open_km, land=4., high=17., near_sea=3., within=900., dr
 
 def ice(bed, temp, fall, ground, side, years, deep=1500., sea=0., start=None, wrap=True, sinks=True, drier=.05, flow=FLOW, calve=2., melt=MELT, ok=None, dark=1., dryair=DRYAIR):
     """Ice after `years`. All maps h x w with square cells of `side` m; temp C and fall mm by month, as they are at the height `ground`."""
-    h, w = bed.shape; g = np.empty((len(LEVELS), h * w), 'f4'); tables(temp.reshape(12, -1).astype('f4'), fall.reshape(12, -1).astype('f4'), ground.ravel().astype('f4'), g, drier, SPREAD, (melt * np.broadcast_to(np.asarray(dark, 'f4'), bed.shape)).ravel().astype('f4'), dryair); g = g.reshape(-1, h, w)
+    h, w = bed.shape; g = np.empty((len(LEVELS), h * w), 'f4'); tables(temp.reshape(12, -1).astype('f4'), fall.reshape(12, -1).astype('f4'), ground.ravel().astype('f4'), g, drier, SPREAD, (melt * np.broadcast_to(np.asarray(dark, 'f4'), bed.shape)).ravel().astype('f4'), np.broadcast_to(np.asarray(dryair, 'f4'), bed.shape).ravel().copy()); g = g.reshape(-1, h, w)
     live = (bed > sea - deep) & (True if ok is None else ok); H = np.zeros((h, w), 'f4') if start is None else start.astype('f4').copy()
     return spread_out(H, bed.astype('f4'), g, live, float(side), float(years), flow, float(sea), calve, wrap, 3000. if sinks else 0., 50) + (g,)
 
@@ -107,20 +112,30 @@ def ice_age(bed, temp, fall, ground, lat, side, sea=-110., stages=6, years=10000
     return lie, sunk, fast, d, left, stay, more
 
 
-def snow_line(temp, fall, ground, on, gather=2.5, drier=.05):
+def snow_line(temp, fall, ground, on, gather=2.5, drier=.05, dryair=DRYAIR):
     """The height (m) from which on more snow falls in a year than melts, for the cells `on`; 9999 where there is none. gather: wind and avalanches bring so many times more snow into the
     hollows of high mountains than falls on the whole."""
-    i = np.nonzero(on.ravel())[0]; g = np.empty((len(LEVELS), len(i)), 'f4'); out = np.full(on.size, 9999, 'f4'); tables(temp.reshape(12, -1)[:, i].astype('f4'), gather * fall.reshape(12, -1)[:, i].astype('f4'), ground.ravel()[i].astype('f4'), g, drier, SPREAD, np.full(len(i), MELT, 'f4'), DRYAIR)
+    i = np.nonzero(on.ravel())[0]; g = np.empty((len(LEVELS), len(i)), 'f4'); out = np.full(on.size, 9999, 'f4'); tables(temp.reshape(12, -1)[:, i].astype('f4'), gather * fall.reshape(12, -1)[:, i].astype('f4'), ground.ravel()[i].astype('f4'), g, drier, SPREAD, np.full(len(i), MELT, 'f4'), np.broadcast_to(np.asarray(dryair, 'f4'), on.shape).ravel()[i])
     out[i] = np.where((g > 0).any(0), LEVELS[(g > 0).argmax(0)], 9999); return out.reshape(on.shape)
 
 
-def glaciers(sheet, line, low, high, rough=0., tongues=2.5, thick=150., near=3.):
-    """Ice of today on grid f. Wide sheets are what the flowing ice of the coarse map says. Single mountains are smaller than its cells: there ice lies on what stands above the snow line,
-    and its tongues reach so far down that it covers `tongues` times as much ground.
-    Tuned on Alaska and the southern Andes (59 and 24 of their 87 and 29 thousand km2, the rest comes from the coarse map); High Asia then gets 120 where 98 are real. rough: about -1 to 1, what makes the edge of a sheet uneven. Mean m of ice."""
+def glaciers(sheet, line, ground, low, high, rough=0., tongues=2.5, thick=150., near=4., reach=800., uneven=.35):
+    """Ice of today on grid f. line: two snow lines, for open land and for the hollows of high mountains.
+    Wide sheets are what the flowing ice of the coarse map says, made smooth, and with an edge that follows the ground: it lies further out where the land stands high over the snow line, further in
+    where that is not so (`reach` m make the whole difference), it pours out through valleys, and it is uneven (`rough`, about -1 to 1, times `uneven`). Single mountains are smaller than the coarse map's cells: there ice lies on what stands above the
+    snow line, and its tongues reach so far down that it covers `tongues` times as much ground. Tuned on Alaska and the southern Andes (59 and 24 of their 87 and 29 thousand km2, the rest comes
+    from the coarse map); High Asia then gets 120 where 98 are real. Mean m of ice."""
     from scipy.ndimage import gaussian_filter as gf
-    wide = np.clip((gf((sheet > 50).astype('f4'), near, mode=('nearest', 'wrap')) - .36 - .16 * np.clip(rough, -1, 1)) / .1, 0, 1); share = np.clip(tongues * (high - line) / np.maximum(high - low, 50), 0, 1)
-    return np.where(wide * sheet > 50, wide * sheet, np.maximum(wide * sheet, share * thick)).astype('f4')
+    mode = ('nearest', 'wrap'); soft = gf(sheet.astype('f4'), near * .8, mode=mode); over = np.clip((ground + soft - line[0]) / reach, -1, 1)
+    lie = np.clip((ground - gf(ground.astype('f4'), 6, mode=mode)) / 300, -1, 1)          # ice pours out through low ground and is held up by high ground
+    wide = gf((sheet > 50).astype('f4'), near, mode=mode); wide = wide + np.sqrt(np.clip(4.5 * wide * (1 - wide), 0, 1)) * (.15 * over - .2 * lie + uneven * np.clip(rough, -1.5, 1.5)); wide = np.clip((wide - .5) / .08, 0, 1) * np.maximum(soft, 80) * (soft > 15)
+    share = np.clip(tongues * (high - line[1]) / np.maximum(high - low, 50), 0, 1); return np.where(wide > 50, wide, np.maximum(wide, share * thick)).astype('f4'), line[1] - (tongues - 1) * np.maximum(high - line[1], 0)
+
+
+def close_up(ice, ends, ground, k, bigger):
+    """The same ice on cells k times finer, m: sheets with a soft edge, and in the mountains everything that stands higher than the ends of the tongues there. ice, ends: the two things glaciers() gives."""
+    sheet = bigger(np.where(ice > 155, 1, np.clip(ice / 150, 0, 1) * (ice >= 79.9)), k); tongue = np.clip((ground - bigger(np.minimum(ends, 9000), k)) / 4, 0, 150) * (bigger(ice, k) > 1)
+    return np.where(sheet > .5, np.maximum(bigger(ice, k), 75), np.where(tongue > 15, tongue + 30, 0)).astype('u2')
 
 
 def polar(a, north, side=20., n=920):

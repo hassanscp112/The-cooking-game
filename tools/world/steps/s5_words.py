@@ -55,7 +55,7 @@ def season(lat, m, rain, temp):
     return 'rainy season' if rain[m] > rain.mean() else ('hot dry season' if temp[m] > temp.mean() + .8 else 'dry season')
 
 
-def words(x, year):
+def words(x, year, above=0):
     """A month in three to five short sentences, out of its numbers"""
     hi, lo, d = x['day'], x['night'], x['days']; share = lambda *n: sum(d.get(k, 0) for k in n); a = 'Burning hot' if hi >= 40 else 'Hot' if hi >= 31 else 'Very warm' if hi >= 26 else 'Warm' if hi >= 20 else 'Mild' if hi >= 13 else 'Cool' if hi >= 6 else 'Cold' if hi >= -1 else 'Frost all day' if hi >= -12 else 'Bitter frost'
     b = 'hot nights' if lo >= 24 else 'warm nights' if lo >= 18 else 'mild nights' if lo >= 11 else 'cool nights' if lo >= 5 else 'cold nights, some with frost' if lo >= 0 else 'frost at night' if lo >= -10 else 'hard frost at night'; out = [f'{a} ({num(hi)} C by day), {b} ({num(lo)} C).' if hi >= -1 else f'{a} ({num(hi)} C by day, {num(lo)} C at night).']
@@ -67,6 +67,8 @@ def words(x, year):
     w = x['wind']; out.append(('Still air' if w < 2 else 'Light wind' if w < 3.5 else 'Fresh wind' if w < 5.5 else 'Strong wind' if w < 8 else 'Storm-strong wind') + (f', mostly from the {x["wind_from"]}.' if x['steady'] > .3 else ' from every side.'))
     for k, least, text in (('fog_days', 3, 'Fog on {} mornings.'), ('thunder_days', 3, 'Thunder on {} days.'), ('dust_days', 1, 'Dust storms on {} days.'), ('snowstorm_days', 1, 'Snowstorms on {} days.')):
         if x[k] >= least: out.append(text.format(num(x[k])).replace('on 1 days', 'on one day'))
+    if x['slopes_in_cloud'] >= 10: out.append(f'Clouds drift over the open slopes on {num(x["slopes_in_cloud"])} days.')
+    elif x['tops_in_cloud'] >= 5 and above > 250: out.append(f'The highest tops stand in the clouds on {num(x["tops_in_cloud"])} days.')
     if x['great_storm'] >= 3: out.append(f'In {num(x["great_storm"])} of 100 years a great tropical storm comes this month.')
     if x['monsoon']: out.append('The monsoon blows from the sea and brings the rain.')
     return ' '.join(out)
@@ -84,25 +86,40 @@ def clouds(w, x, r, c, m):
     return kind, way(*U)
 
 
+def stand(w, lat, lon):
+    """For every place: the low ground around (m, 100 km to every side) and the highest top near it (30 km)"""
+    h = np.maximum(w.get('height'), 0); top = np.maximum(w.get('peaks'), h) if w.has('peaks') else h; land = w.get('land') > 0; out = []
+    for a, b in zip(lat, lon):
+        i, j = min(int((90 - a) / 180 * H), H - 1), int((b + 180) / 360 * W) % W; y = lambda n: np.clip(np.arange(i - n, i + n + 1), 0, H - 1)[:, None]; x = lambda n: np.arange(j - n, j + n + 1) % W; q = h[y(5), x(5)][land[y(5), x(5)]]
+        out.append((min(float(np.percentile(q, 15)), float(h[i, j])) if len(q) else 0., float(top[y(1), x(1)].max()), float(h[i, j])))
+    return np.array(out).T
+
+
+def in_cloud(o, here, low, level):
+    """Days on which the clouds touch ground that stands `level` m high, at least in the night or the morning. Clouds begin 125 m above the LOW ground for every C between its heat and its dew point, and lie deeper by night.
+    Nothing here is fitted: it gives 315 days for Mount Washington (counted: 321 and 326) and 313 for the Fichtelberg (287), and a dry desert mountain gets 32"""
+    up = (here - low)[:, None]; gap = .7 * o['low'] + .3 * o['mean'] + .006 * up - o['dew'] - .0018 * up; return (low[:, None] + 125 * np.maximum(gap, .4) < level[:, None]) & (o['cloud'] > .3) & (level - low > 150)[:, None]
+
+
 def sheet(w, D, lat, lon, name, years=5, seed=1, keep=0, cells=None):
     """Twelve months of one land, counted in the places lat, lon (arrays); rain, fog, thunder, dust, snowstorms and great storms are the mean of all its cells (rows, columns)"""
-    o = D.at(lat, lon, years); q = sort_days(o); P = len(q); m = np.tile(MONTH, years); r = np.clip(((90 - lat) / 180 * H).astype(int), 0, H - 1); c = ((lon + 180) / 360 * W).astype(int) % W; R_, C_ = (r, c) if cells is None else cells; at = lambda n: np.asarray(w.get(n)[:, R_, C_], 'f4').mean(1); z = float(np.median(np.maximum(w.get('height')[r, c], 0))); wet = o['rain'] >= 1; V = w.get('wind')[:, :, r // 4, c // 4].mean(2); rain, temp = at('rain'), at('temp'); mons = float(w.get('monsoon')[r, c].mean()) > .5 if w.has('monsoon') else False; out = []; cyc = at('cyclone'); mid = float(np.median(lat)); fogs, thu, du, bl = (at(n) for n in ('fog', 'thunder', 'dust', 'blizzard'))
+    o = D.at(lat, lon, years); q = sort_days(o); P = len(q); m = np.tile(MONTH, years); r = np.clip(((90 - lat) / 180 * H).astype(int), 0, H - 1); c = ((lon + 180) / 360 * W).astype(int) % W; R_, C_ = (r, c) if cells is None else cells; at = lambda n: np.asarray(w.get(n)[:, R_, C_], 'f4').mean(1); z = float(np.median(np.maximum(w.get('height')[r, c], 0))); wet = o['rain'] >= 1; V = w.get('wind')[:, :, r // 4, c // 4].mean(2); rain, temp = at('rain'), at('temp'); mons = float(w.get('monsoon')[r, c].mean()) > .5 if w.has('monsoon') else False; out = []; cyc = at('cyclone'); mid = float(np.median(lat)); fogs, thu, du, bl = (at(n) for n in ('fog', 'thunder', 'dust', 'blizzard')); low, top, here = stand(w, lat, lon); slope, tops = in_cloud(o, here, low, here), in_cloud(o, here, low, top); high = num(np.median(top), -1)
     for k in range(12):
         i = m == k; g = lambda n: o[n][:, i]; snow = (g('snow') > .5 * g('rain')) & wet[:, i]; L = LONG[k]; u, v = V[k]; ang = np.radians(g('wind_from')); best = np.bincount((np.round(np.degrees(np.arctan2(np.sin(ang), np.cos(ang))) / 45).astype(int) % 8).ravel(), minlength=8)
         x = dict(month=MONTHS[k], season=season(mid, k, rain, temp), day=num(g('high').mean(), 1), night=num(g('low').mean(), 1), hottest=num(np.percentile(g('high'), 98)), coldest=num(np.percentile(g('low'), 2)), day_to_day=num(np.std(g('mean') - g('mean').mean(1, keepdims=True)), 1), rain=num(rain[k]), rainy_days=num((wet[:, i] & ~snow).mean() * L, 1), snowy_days=num(snow.mean() * L, 1), short=num((g('shower') * wet[:, i]).sum() / max(wet[:, i].sum(), 1), 2), wet_spell=num(runs(wet[:, i]), 1), dry_spell=num(min(runs(~wet[:, i]), 30), 1),
                  cloud=num(100 * g('cloud').mean()), damp=num(100 * D.sky.damp[k, r, c].mean()), dew=num(g('dew').mean()), cloud_base=num(125 * np.median(np.maximum(.95 * g('high') + .05 * g('low') - g('dew'), .4)), -1), wind=num(g('wind').mean(), 1), wind_from=WAYS[int(best.argmax())], steady=num(float(np.hypot(u, v)) / max(float(g('wind').mean()), .5), 2), sunrise=num(12 - g('light').mean() / 2, 1), sunset=num(12 + g('light').mean() / 2, 1),
-                 fog_days=num(fogs[k] * L / 100, 1), thunder_days=num(thu[k] * L / 100, 1), dust_days=num(du[k] * L / 100, 1), snowstorm_days=num(bl[k] * L / 100, 1), great_storm=num(cyc[k], 1), frost_nights=num((g('low') < 0).mean() * L), dew_mornings=num(((g('low') - g('dew') < 1.2) & (g('low') > 0) & (g('wind') < 4) & ~wet[:, i]).mean() * L), monsoon=bool(mons and season(mid, k, rain, temp) in ('rainy season', 'summer') and rain[k] > rain.mean()))
-        n = np.bincount(q[:, i].ravel(), minlength=len(NAMES)) / i.sum() / P * L; x['days'] = {NAMES[j]: num(n[j], 1) for j in np.argsort(-n) if n[j] >= .05}; x['sky'], x['far_view_km'] = air(x, z); x['clouds'], x['clouds_from'] = clouds(w, x, int(np.median(r)), int(np.median(c)) if np.ptp(c) < W / 2 else int(c[0]), k); x['words'] = words(x, rain.sum()); out.append(x)
+                 fog_days=num(fogs[k] * L / 100, 1), slopes_in_cloud=num(slope[:, i].mean() * L), tops_in_cloud=num(tops[:, i].mean() * L), thunder_days=num(thu[k] * L / 100, 1), dust_days=num(du[k] * L / 100, 1), snowstorm_days=num(bl[k] * L / 100, 1), great_storm=num(cyc[k], 1), frost_nights=num((g('low') < 0).mean() * L), dew_mornings=num(((g('low') - g('dew') < 1.2) & (g('low') > 0) & (g('wind') < 4) & ~wet[:, i]).mean() * L), monsoon=bool(mons and season(mid, k, rain, temp) in ('rainy season', 'summer') and rain[k] > rain.mean()))
+        n = np.bincount(q[:, i].ravel(), minlength=len(NAMES)) / i.sum() / P * L; x['days'] = {NAMES[j]: num(n[j], 1) for j in np.argsort(-n) if n[j] >= .05}; x['sky'], x['far_view_km'] = air(x, z); x['clouds'], x['clouds_from'] = clouds(w, x, int(np.median(r)), int(np.median(c)) if np.ptp(c) < W / 2 else int(c[0]), k); x['words'] = words(x, rain.sum(), high - z); out.append(x)
     # the year that is most like the mean of all, to be played day by day
     y = usual_year(o, years, keep); s = slice(y * 365, y * 365 + 365); f = lambda n, d=0: [num(v_, d) for v_ in o[n][keep, s]]
-    return dict(name=name, at=[num(lat[keep], 2), num(lon[keep], 2)], height=num(z), months=out, one_year={k_: ' '.join(map(str, v_)) for k_, v_ in dict(sort=q[keep, s].tolist(), high=f('high'), low=f('low'), rain=f('rain', 1), cloud=[num(100 * v_) for v_ in o['cloud'][keep, s]], wind=f('wind', 1), wind_from=f('wind_from')).items()})
+    return dict(name=name, at=[num(lat[keep], 2), num(lon[keep], 2)], height=num(z), tops=high, months=out, one_year={k_: ' '.join(map(str, v_)) for k_, v_ in dict(sort=q[keep, s].tolist(), high=f('high'), low=f('low'), rain=f('rain', 1), cloud=[num(100 * v_) for v_ in o['cloud'][keep, s]], wind=f('wind', 1), wind_from=f('wind_from')).items()})
 
 
 HOW = ('Made by steps/s5_words.py from single days (steps/s5_days.py), which keep the means of every month. Lengths and heights are the Earth\'s, hours are by the sun (12 = highest). '
        'To play a land: take one_year of its piece, day after day (365 numbers in a row, split them at the spaces). sort[d] is a number in sort_names, its look and course stand in sorts. Or throw your own: months[m].days says how many days of each sort a month has; let a sort last wet_spell or dry_spell days. '
        'Heat of an hour: lowest at sunrise (night), highest at 14:30 (day), a half wave of the sine between them, after sunset falling fast first, then slowly. '
        'course: eight numbers for 0-3, 3-6, ... 21-24 hours; 1 is the mean of the day, 2 twice as often or as strong. Fog inland is gone two to four hours after sunrise, thunder comes between 13 and 20, dust between 10 and 18. '
-       'day, night, hottest, coldest, dew in C; rain in mm a month (snow as water); wind in m/s at 10 m; cloud and damp in %; cloud_base: m above the ground where the clouds begin in the afternoon, mountains that stand higher are in fog; great_storm in % of years; short: 0 long quiet rain, 1 short showers; steady: 1 the wind always comes from wind_from, 0 from every side. sky and far_view_km are a rule of thumb, all else is counted.')
+       'day, night, hottest, coldest, dew in C; rain in mm a month (snow as water); wind in m/s at 10 m; cloud and damp in %; cloud_base: m above the ground where the clouds begin in the afternoon, mountains that stand higher are in fog; fog_days: in valleys and plains, where people live; slopes_in_cloud: days on which the clouds touch the open slopes at the height of this land, if only by night or in the morning; tops_in_cloud: the same for the highest tops near it (tops, m above the sea); great_storm in % of years; short: 0 long quiet rain, 1 short showers; steady: 1 the wind always comes from wind_from, 0 from every side. sky and far_view_km are a rule of thumb, all else is counted.')
 
 
 def lands(w, most=3, least=.10):

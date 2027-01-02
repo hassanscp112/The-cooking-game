@@ -11,6 +11,7 @@ BEND = 11.                      # a bend is so many widths of its river long (Le
 POOL = 6.                       # from pool to pool, in widths (5 to 7)
 STEEP = .012                    # fall at which a river in flat land stops winding
 WIND = 1.8                      # a river in flat land swings out so many of its widths to each side (real ones: 1.5 to 3)
+ROUNDED = .5                       # how round the corners of the slopes beside it are, in half widths of the valley floor
 FLOOR = 1.3                     # and has made flat ground so many widths beyond its bends
 D8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
@@ -133,7 +134,7 @@ class Rivers:
         at = np.stack([spot.x0 + (j.ravel() + .5 + .55 * o[0]) * cell, spot.z0 + (i.ravel() + .5 + .55 * o[1]) * cell], 1)
         sd = ndimage.generic_filter(H, np.std, 3, mode='nearest').ravel(); flat = H.ravel(); fall = np.where(d >= 0, flat - flat[d], 0)
         z = flat - np.maximum(sd * np.clip(.2 + .03 * sd, .2, .5), .25) * drop * np.clip(np.log2(np.maximum(a, 1) / least), 0, 1)        # measured on the real ground of Oregon, Virginia, Pennsylvania and Vermont, where the river lies below its cell's mean
-        is_ = (a >= least) & ~spot.sea.ravel(); s.cells = is_; still = (spot.sea | spot.lake).ravel(); level = spot.level.ravel()
+        s.least = least; is_ = (a >= least) & ~spot.sea.ravel(); s.cells = is_; still = (spot.sea | spot.lake).ravel(); level = spot.level.ravel()
         if hasattr(spot, 'relief'):                             # a world knows how deep its valleys are; in so little room they can't all be
             r = np.asarray(spot.relief, 'f8').ravel(); z = ndimage.gaussian_filter(H, 1.2).ravel() - drop * LOW * r / (1 + r / MOST) * np.clip(np.log2(np.maximum(a, 1) / least) / 4, .1, 1) - .25
         z = np.where(still, level, z); is_[d[is_ & (d >= 0)]] = True; q = np.maximum(q, .05); e = np.flatnonzero(is_ & (d >= 0)); np.maximum.at(q, d[e], q[e] * still[d[e]]); order = np.argsort(-a)      # from the mouth up; where a river ends in the sea that cell is its end
@@ -181,16 +182,29 @@ class Rivers:
             for i in (1, 2, 3): h = np.nan_to_num(ground(s.p + side * d * i * step), nan=1e9); high = np.where(i == 2, np.minimum(high, h), high); go &= h < top; low = np.where(go, np.minimum(low, h + .6 * s.S * i * step), low)
         if still is not None:
             n = len(s.p); near = np.full(n, 9); shore = s.p.copy(); lake = np.zeros(n)
-            for i in (3, 2, 1, 0):
-                for d in (-1, 1): q = s.p + side * d * i * step; h = still(q); m = np.isfinite(h); near[m] = i; shore[m] = q[m]; lake[m] = h[m]
+            for i in (3, 2, 1, 0):                             # the nearest water, looked for all round; the river's end lies a little way out in it
+                for d in (np.stack([np.cos(w), np.sin(w)]) for w in np.arange(8) * np.pi / 4) if i else (t,):
+                    q = s.p + d * i * step; h = still(q); m = np.isfinite(h); near[m] = i; lake[m] = h[m]; o = np.where(np.isfinite(still(q + d * 9))[:, None], q + d * 9, q); shore[m] = o[m]
             runs = {}; of = np.full(n, -1); up = np.full(n, -1); e = np.flatnonzero(k); up[s.to[e][s.up[s.to[e]] == e]] = e[s.up[s.to[e]] == e]
             for p in s.order[::-1]:                            # a stretch of river that runs along or through standing water
                 if near[p] < 9: q = up[p]; of[p] = of[q] if q >= 0 and near[q] < 9 else p; runs.setdefault(of[p], []).append(p)
-            for L in runs.values():
-                c = near[L]; first = int(np.argmin(c)); last = len(L) - 1 - int(np.argmin(c[::-1])); e = s.to[L[-1]]; goes = e >= 0 and near[e] == 9 and up[e] == L[-1] and lake[L[last]] > .05      # out of a lake it goes on, out of the sea it doesn't
-                end = L[first:last] if goes else L[first:]; s.p[end] = shore[end]; s.z[end] = lake[end]; s.to[end] = -1; k[end] = False
-                if goes: q = L[last]; s.p[q] = shore[q]; s.z[q] = lake[q]; s.born[q] = True; k[q] = False; rest = L[last + 1:]; s.z[rest] = np.minimum(s.z[rest], lake[q] - .002 * np.arange(1, len(rest) + 1))
+            for L in map(np.array, runs.values()):
+                c = np.flatnonzero(near[L] * step <= np.maximum(near[L].min() * step, .5 * s.w[L] + 4)); parts = np.split(c, np.flatnonzero(np.abs(np.diff(lake[L[c]])) > .05) + 1); e = s.to[L[-1]]; on = e >= 0 and near[e] == 9 and up[e] == L[-1]      # parts: one for every lake, from where the river first touches it to where it last does
+                for c, more in zip(parts, [True] * (len(parts) - 1) + [on]):
+                    goes = more and lake[L[c[-1]]] > .05       # out of a lake it goes on, out of the sea it doesn't
+                    end = L[c[0]:c[-1]] if goes else L[c[0]:]; s.p[end] = shore[end]; s.z[end] = lake[end]; s.to[end] = -1; k[end] = False
+                    if not goes: break
+                    q = L[c[-1]]; s.p[q] = shore[q]; s.z[q] = lake[q]; s.born[q] = True; k[q] = False; rest = L[c[-1] + 1:]; s.z[rest] = np.minimum(s.z[rest], lake[q] - .002 * np.arange(1, len(rest) + 1))
+            for p in np.flatnonzero(s.born & (near < 2)):      # a river that comes out of a lake only to run back into it a few steps on has never left it
+                way, q = [], p; long = 0.
+                while s.to[q] >= 0 and long < 160: e = s.to[q]; long += np.hypot(*(s.p[e] - s.p[q])); way.append(e); q = e
+                if way and s.to[q] < 0 and near[q] < 2 and abs(s.z[q] - s.z[p]) < .05: s.p[way] = s.p[p]; s.z[way] = s.z[p]; s.to[[p] + way] = -1; s.born[[p] + way] = False; k[[p] + way] = False
             s.up[(s.up >= 0) & (s.to[s.up] < 0)] = -1; s.order = _order(s.to, np.bincount(s.to[s.to >= 0], minlength=len(s.p)))
+            way = np.where((s.to < 0) & np.isfinite(still(s.p)), 0., np.inf); calm = s.z.copy()          # standing water reaches a little way up the rivers that run into it; they don't fall into it over a step
+            for p in s.order:
+                e = s.to[p]
+                if e >= 0 and way[e] < 400: way[p] = way[e] + np.hypot(*(s.p[p] - s.p[e])); calm[p] = calm[e]
+            s.z = np.where(way < 400, np.minimum(s.z, calm + .03 + .35 * steepest(s.a) * np.maximum(way - 30, 0)), s.z)
         part = np.clip(np.log2(np.maximum(s.a, 1) / 20000.) / np.log2(big / 20000.), 0, 1); rise = np.where((high < 1e8) & (s.a < 4 * big) & ~s.born, high - 2 * step * np.minimum(.1 + .45 * part, s.lean), -np.inf)        # the source of a stream lies in open ground, not in a ditch
         for p in s.order:
             if rise[p] > s.z[p]: s.z[p] = s.z[p] + .8 * (rise[p] - s.z[p])
@@ -244,7 +258,14 @@ class Rivers:
         n, m = len(Z), len(X)
         if not len(s.p): return np.zeros((n, m)), np.ones((n, m)), np.full((n, m), 1e9)
         i, j, t, u = pieces(s, 6.); W = ends(s, s.wide); mix = lambda v, t: v[i] + (v[j] - v[i]) * (t if v.ndim == 1 else t[:, None])
-        a, b, c, e, o = _floor(mix(s.axis, t), mix(s.axis, u), mix(s.z, t), mix(s.z, u), s.wide[i] + (W[i] - s.wide[i]) * t, s.wide[i] + (W[i] - s.wide[i]) * u, X[0], Z[0], dx, n, m, 2.6); k = np.maximum(a, 1e-30); w = c / k; return b / k, w, np.where(a == 0, 1e9, np.where(e < 1, e, 1 + o / k / np.maximum(w, .1)))
+        a, b, c, e, o = _floor(mix(s.axis, t), mix(s.axis, u), mix(s.z, t), mix(s.z, u), s.wide[i] + (W[i] - s.wide[i]) * t, s.wide[i] + (W[i] - s.wide[i]) * u, X[0], Z[0], dx, n, m, 2.6); k = np.maximum(a, 1e-30); flat = e < 1
+        if not flat.any(): return b / k, np.maximum(c / k, .1), np.where(a == 0, 1e9, e)
+        y = tuple(ndimage.distance_transform_edt(~flat, return_distances=False, return_indices=True)); h, w = (b / k)[y], np.maximum((c / k)[y], .1)      # the slope beside a floor belongs to the nearest one
+        d = ndimage.distance_transform_edt(~flat, sampling=dx) - ndimage.distance_transform_edt(flat, sampling=dx); far = np.maximum(3 * w, 40.) < d; d = np.minimum(d, 150.)      # the line between floor and slopes is drawn soft, or spurs would run out into the plain as thin as knives
+        size = ndimage.gaussian_filter(np.clip(np.log2(np.maximum(ROUNDED * w, .01) / 3.), 0, 3.), 9. / dx); q = [d] + [ndimage.gaussian_filter(d, r / dx) for r in (3., 6., 12., 24.)][0:4]; o = q[1] * np.clip(1 - size, 0, 1)
+        for l in (1, 2, 3): o = o + q[l + 1] * np.clip(1 - np.abs(size - l), 0, 1)
+        t = np.clip(d / 8., 0, 1); h, w = (v * (1 - t) + t * ndimage.gaussian_filter(v, 9. / dx) for v in (h, w))      # and where two of them meet the one goes over into the other
+        return h, w, np.where(far, 1e9, np.where(o > 0, np.where(e < .5, .98, 1 + o / w), np.minimum(e, .99)))
 
     def _join(s, near):
         """a side stream that comes this near to a bigger one runs into it, and not beside it"""

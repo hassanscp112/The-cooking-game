@@ -243,9 +243,10 @@ def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=
     for t in range(len(pits)):
         p = pits[t]
         if catch[p] < least: continue
-        heap = [(z[p], np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; lake = -1
+        pr, px = p // w, p % w; ew = max(np.cos(np.pi / 2 - (pr + .5) / hh * np.pi), .1) if w == 2 * hh else 1.; s1, s2, s3 = p * .7 % 6.283, p * 1.3 % 6.283, p * 2.1 % 6.283      # on a dead flat floor the lake grows round its deepest spot with a wavy shore, not row by row
+        heap = [(z[p], 0., np.int32(p))]; seen[p] = t + 1; m = 0; a = 0.; size = 0.; lev = z[p]; lake = -1
         while heap:
-            h, c = heapq.heappop(heap)
+            h, _, c = heapq.heappop(heap)
             if h < lev - .01: break                                  # over the pass
             lev = max(lev, h)
             if lake < 0 and a + loss[c] > q[p]: lake = m             # the lake of today holds the cells before this one
@@ -256,13 +257,63 @@ def closed_lakes(z, pits, q, loss, flat, hh, area, catch, least=LEAST / 2, wide=
                 rr = r + DY[k]
                 if rr < 0 or rr >= hh: continue
                 o = np.int32(rr * w + (x + DX[k]) % w)
-                if seen[o] != t + 1: seen[o] = t + 1; heapq.heappush(heap, (z[o], o))
+                if seen[o] != t + 1:
+                    seen[o] = t + 1; dy = float(rr - pr); dx = (((x + DX[k]) % w - px + w // 2) % w - w // 2) * ew; turn = np.arctan2(dy, dx)
+                    heapq.heappush(heap, (z[o], np.sqrt(dy * dy + dx * dx) * (1 + .28 * np.sin(2 * turn + s1) + .18 * np.sin(3 * turn + s2) + .1 * np.sin(5 * turn + s3)), o))
         if lake < 0: lake = m
         top = z[cells[lake - 1]] + .5 if lake > 0 else -1e9
         for i in range(m):
             c = cells[i]; pan[c] = 1
             if i < lake: stand[c] = top
     return stand, pan
+
+
+def no_plus(m, worth, switch, rounds=6):
+    """Nothing on our maps may look like a plus: wherever a cell and its four sides are on in `m` and all four corners are off, the corner with the greatest `worth` is switched on too.
+    switch(corner, middle) writes that into whatever else belongs to it. Changes m."""
+    h, w = m.shape; side = lambda a, x: np.roll(a, x, 1); n = 0
+    for _ in range(rounds):
+        p = np.zeros((h + 2, w), bool); p[1:-1] = m; on = p[1:-1] & p[:-2] & p[2:] & side(m, 1) & side(m, -1); off = ~(side(p, 1)[:-2] | side(p, -1)[:-2] | side(p, 1)[2:] | side(p, -1)[2:]); y, x = np.nonzero(on & off)
+        if not len(y): break
+        for r, c in zip(y, x):
+            if r in (0, h - 1): continue
+            k = max(((r + a, (c + b) % w) for a in (-1, 1) for b in (-1, 1)), key=lambda q: worth[q]); m[k] = True; switch(k, (r, c)); n += 1
+    return n
+
+
+@njit(cache=True, nogil=True)
+def no_crossing(down, q, h, least):
+    """Three rivers that meet in one cell, straight from three sides, and leave by the fourth, would draw a plus. The smallest of the side ones joins one cell further down instead.
+    Changes down and takes its water out of q of the cell it no longer touches. least: m3/s from which a river is drawn at all."""
+    n = len(down); w = n // h; much = np.zeros((n, 4), np.float32); who = np.full((n, 4), -1, np.int32); mended = 0
+    def side(a, b):                                                       # 0 north, 1 east, 2 south, 3 west of a lies b, -1 on a slant
+        dr = b // w - a // w; dc = (b % w - a % w + w // 2) % w - w // 2
+        if dr == 0 and abs(dc) == 1: return 1 if dc == 1 else 3
+        return (0 if dr == -1 else 2) if dc == 0 and abs(dr) == 1 else -1
+    for c in range(n):
+        if down[c] >= 0 and q[c] >= least:
+            k = side(down[c], c)
+            if k >= 0: much[down[c], k] = q[c]; who[down[c], k] = c
+    for c in range(n):
+        d = down[c]
+        if d < 0: continue
+        o = side(c, d)
+        if o < 0 or who[c, (o + 1) % 4] < 0 or who[c, (o + 2) % 4] < 0 or who[c, (o + 3) % 4] < 0: continue
+        k = (o + 1) % 4 if much[c, (o + 1) % 4] < much[c, (o + 3) % 4] else (o + 3) % 4; down[who[c, k]] = d; q[c] -= much[c, k]; mended += 1
+    return mended
+
+
+@njit(cache=True, nogil=True)
+def run_down(z, level, lake, wet, down, order):
+    """The last word about the ground: no river climbs. Where ice, mud or the edge of a lake left a bar across a river, it has cut a gorge through it. level: the water's height in lakes (lake 1 or 2).
+    order from from_ends(). Changes z, gives how many cells were lowered."""
+    n = 0
+    for i in range(len(order) - 1, -1, -1):
+        c = order[i]; d = down[c]
+        if d < 0 or wet[c] or wet[d] or lake[d] == 1 or lake[d] == 2: continue
+        top = max(z[c], level[c]) if lake[c] == 1 or lake[c] == 2 else z[c]
+        if z[d] > top: z[d] = max(top, min(z[d], .1)); n += 1
+    return n
 
 
 @njit(cache=True, nogil=True)

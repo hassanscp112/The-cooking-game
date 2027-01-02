@@ -46,8 +46,10 @@ TRAIL = dict(hours=3., steps=20, sides=12, tau_warm=12., tau_cold=40.6, dry=.80,
 
 def trails(w, damp, rise=None, k=TRAIL, cells=None):
     """damp of the land (12, 256, 512); rise: share of days on which the ground gives dust. Gives (4, 12, 256, 512): sea fog, fullness, warmth over the surface, dust"""
-    u, v = (np.ascontiguousarray(w.get('wind')[:, i], 'f4') for i in (0, 1)); sea = (to_c(w.get('land') > 0) < .5).astype('f4'); sst = w.get('sst'); ts = np.where(sea > .5, sst, w.get('air')).astype('f4')
-    ice = w.get('ice'); ts = np.where((sea > .5) & (ice > 0), ts * (1 - ice) + ice * np.minimum(w.get('air'), 0), ts).astype('f4')                                    # ice is as cold as the air, melting ice stays at 0
+    u, v = (np.ascontiguousarray(w.get('wind')[:, i], 'f4') for i in (0, 1)); sea = (to_c(w.get('land') > 0) < .5).astype('f4'); land = to_c(w.get('land') > 0) >= .5; pole = np.clip((np.abs(lats(CH)) - 62) / 10, 0, 1)[:, None]
+    def even(x): return (x * (1 - pole) + pole * np.where(land, x, smooth(np.where(land, 0, x), 500) / np.maximum(smooth(1. - land, 500), .05))).astype('f4')       # near the poles the sea is counted in long rows of cells joined together: rub their edges away
+    sst, ice = even(w.get('sst')), even(w.get('ice')); ts = np.where(sea > .5, sst, w.get('air')).astype('f4')
+    ts = np.where((sea > .5) & (ice > 0), ts * (1 - ice) + ice * np.minimum(even(w.get('air')), 0), ts).astype('f4')                                    # ice is as cold as the air, melting ice stays at 0
     e = 6.112 * np.exp(17.62 * ts / (243.12 + ts)); air = w.get('air'); over = (1 - k['near']) * smooth(air, 3000) + k['near'] * smooth(air, 1000) - sst; wet = k['sea_dry'] + (k['sea_damp'] - k['sea_dry']) / (1 + np.exp(-np.clip((over - k['lid']) / k['soft_lid'], -30, 30))); wet = np.where(ice > .5, np.maximum(wet, (k['sea_damp'] + k['sea_dry']) / 2), wet)
     eq = np.where(sea > .5, wet, damp) * e; rain = np.maximum(w.get('rain_rough') if w.has('rain_rough') else to_c(w.get('rain')), 0) / 30
     z = np.zeros_like(ts) if rise is None else np.asarray(rise, 'f4'); all_ = cells is None; cells = np.arange(CH * CW) if all_ else np.asarray(cells, 'i8')
