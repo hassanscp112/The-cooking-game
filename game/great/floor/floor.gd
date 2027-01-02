@@ -109,7 +109,7 @@ func _ready() -> void:
 	air.over(_overview, Vector3(told.x, told.z, told.wide), high, _open_at, told.get("hollows", PackedFloat32Array()))
 	var tiles_ := pile(["ground_0", "ground_1", "ground_2", "ground_3", "ground_4", "ground_5", "ground_6"])
 	_ground = {tiles = tiles_, tile_n = pile(["ground_0_n", "ground_1_n", "ground_2_n", "ground_3_n", "ground_4_n", "ground_5_n", "ground_6_n"])}
-	_paint("ground_far", _ground.merged({layers = layers_.layers, starts = GROUND}), "ground_far")
+	_paint("ground_far", _ground.merged({layers = layers_.layers, starts = GROUND - Vector2(0.6, 0.6)}), "ground_far")
 	_paint("ground_far", _ground.merged({layers = layers_.layers}), "ground_out")      # where nobody walks there is no fine floor to begin after
 	var w := _paint("water", {waves = picture("waves"), run_map = layers_.run}, "water")
 	w.render_priority = 10

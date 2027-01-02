@@ -115,8 +115,17 @@ void fragment() {
 	float torn = smoothstep(0.44, 0.60, hole.b * 0.6 + hole.g * 0.4 + (open - 0.55) * 0.55);
 	crowns *= 0.65 + 0.9 * textureLod(gaps, over * 3.1, 2.0).g;
 	// where nothing stands behind the water for a hundred metres, the sky's rim lies in it
-	vec2 over_there = normalize(-see.xz + vec2(see.z, -see.x) * tilt.x * 0.8 + 1e-4);
-	float wide = smoothstep(0.86, 0.99, min(spot_at(at.xz + over_there * min(38.0, max(235.0 - away, 0.0))).r, spot_at(at.xz + over_there * min(100.0, max(235.0 - away, 0.0))).r)) * smoothstep(0.80, 0.98, open);
+	// asked in four directions next to each other, or the last tree of the bank draws an upright edge into the water
+	vec2 along = -normalize(see.xz + vec2(1e-4));
+	vec2 aside = vec2(-along.y, along.x);
+	float turn_ = tilt.x * 0.22;
+	float ahead = max(235.0 - away, 0.0);
+	float stands = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 there = at.xz + (along + aside * (turn_ + (float(i) - 1.5) * 0.055)) * min(i == 0 || i == 3 ? 38.0 : 100.0, ahead);
+		stands += smoothstep(0.84, 0.62, spot_at(there).r);
+	}
+	float wide = smoothstep(0.75, 0.0, stands * 0.25) * smoothstep(0.70, 0.88, open);
 	vec3 sky_ = mix(sky_rim, sky_top, 1.0 - exp(-way.y * 3.6));
 	vec3 mirrored = shown(mix(mix(mix(crowns, wood_air, 0.45 * smoothstep(0.30, 0.02, way.y)), gap, torn * smoothstep(0.25, 0.8, way.y)), sky_, wide));
 	vec3 v = (VIEW_MATRIX * vec4(way, 0.0)).xyz;

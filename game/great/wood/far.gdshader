@@ -109,10 +109,12 @@ void fragment() {
 	float g = max(4.0, d * 0.005);
 	vec2 s = vec2(height_of(p + vec2(g, 0.0)) - height_of(p - vec2(g, 0.0)), height_of(p + vec2(0.0, g)) - height_of(p - vec2(0.0, g))) / (2.0 * g);
 	vec4 c = cover_of(p, max(0.0, log2(d / 900.0)));
-	float up = risen(away) * smoothstep(0.25, 0.75, c.g);
+	// what stands over the ground is a wood seen from the side, also where its square reaches out over the water or a meadow
+	float stands = risen(away) * smoothstep(2.0, 5.0 + 0.08 * wide, at.y - height_of(p));
+	float up = max(risen(away) * smoothstep(0.25, 0.75, c.g), stands);
 	float sky = 1.0 - c.g;
 	float road = smoothstep(0.08, 0.45, 0.5 - c.b) * (1.0 - up);
-	float water = smoothstep(0.66, 0.76, c.b);
+	float water = smoothstep(0.66, 0.76, c.b) * (1.0 - stands);
 	// the floor: leaves under the crowns, green in the open, the road's earth. Mean colours only, as the nearer ground from 60 m on (ground_body)
 	float tone = textureLod(gaps, p * 0.021, 2.0).g;
 	float tuft = textureLod(gaps, p * 0.11, max(log2(d * 0.03), 0.0)).g;
@@ -127,11 +129,12 @@ void fragment() {
 	lit_ = mix(1.0, 0.16, smoothstep(0.1, 0.8, c.g));
 	if (up > 0.0) {                                            // and the roof of crowns, in the same colours as the trees' pictures (tree_picture), each crown a dome of its own
 		float l = max(log2(d / 700.0), 0.0);
-		vec2 w = vec2(textureLod(gaps, p / 75.0, 2.0 + l).g - textureLod(gaps, p / 75.0 + vec2(0.05, 0.0), 2.0 + l).g, textureLod(gaps, p / 75.0, 2.0 + l).g - textureLod(gaps, p / 75.0 + vec2(0.0, 0.05), 2.0 + l).g);
-		vec3 crown = mix(vec3(0.046, 0.069, 0.0105), vec3(0.024, 0.041, 0.010), c.a) * 2.0 * (0.72 + 0.56 * textureLod(gaps, p / 210.0 + 0.3, 1.0 + l).g);
+		vec2 q = p + at.y * vec2(1.9, -1.3);                     // or a wall has nothing but upright stripes
+		vec2 w = vec2(textureLod(gaps, q / 75.0, 2.0 + l).g - textureLod(gaps, q / 75.0 + vec2(0.05, 0.0), 2.0 + l).g, textureLod(gaps, q / 75.0, 2.0 + l).g - textureLod(gaps, q / 75.0 + vec2(0.0, 0.05), 2.0 + l).g);
+		vec3 crown = mix(vec3(0.046, 0.069, 0.0105), vec3(0.024, 0.041, 0.010), c.a) * 2.0 * (0.72 + 0.56 * textureLod(gaps, q / 210.0 + 0.3, 1.0 + l).g);
 		float front = 1.0 - abs(normalize(cross(dFdx(at), dFdy(at))).y);      // the wood's edge seen from outside: trunks and shade
 		crown *= vec3(1.10, 1.0, 1.02) * mix(1.0, 0.45, smoothstep(0.15, 0.7, front));
-		float tree = fract(dot(floor(p / 9.0), vec2(0.37, 0.71)));
+		float tree = fract(dot(floor(q / 9.0), vec2(0.37, 0.71)));
 		crown = autumn(mix(vec3(dot(crown, vec3(0.3, 0.59, 0.11))), crown, 0.72), tree, 0.5);
 		col = mix(col, crown, up);
 		n = normalize(mix(n, normalize(n + vec3(w.x, 0.0, w.y) * 5.0), up));
