@@ -4,7 +4,7 @@ extends Node
 ## hour: day (a clear morning in September, 10:30), evening (17:20), dull. tree: a name of Grove.KINDS, old (today's beech of the test map), both (the old one 24 m to the east).
 ## wood MANY APART REACH [mixed] [oak] [all]: a wood round the first tree. mixed: with old, young, dead ones and saplings. oak: every third an oak. all: with bushes, stumps and fallen trunks too
 ## first NAME FREE: what stands in the middle of the next wood, and how many metres round it stay free. with NAME X Z DEGREES [HEIGHT]: one more in the next wood, at a place of its own (its neighbours keep away 2 m)
-## row APART NAMES..., steps FINE PLAIN FAR, bent 1 (the round world), bake (the far pictures), ride DX DZ SECONDS NAME [still]
+## row APART NAMES..., steps FINE PLAIN FAR, bent 1 (the round world), bake [NAMES] (the far pictures, all or only these), ride DX DZ SECONDS NAME [still]
 ## film SECONDS NAME (still camera, wind), wind STRENGTH, autumn MUCH, full MUCH, plain (big and smooth, to look for faults), cost
 const DIR := "res://assets/great/trees/"
 const HOURS := {
@@ -164,12 +164,21 @@ func _grove(list: Array, steps := []) -> void:
 
 
 ## the far pictures: PICTURED from four sides, and from 0, 25 and 50 degrees up
-func _bake() -> void:
+## only: no more than these, the others stay as they are on the sheet
+func _bake(only: PackedStringArray) -> void:
 	const DOTS := 128                                        # one is 25 cm of a grown tree; where pictures begin, a dot of the screen is 35 cm
 	var cells := Vector2i(16, 18)
 	var forms := []
 	var size := Vector2i(cells.x, cells.y) * DOTS
 	var sheets := [Image.create(size.x, size.y, false, Image.FORMAT_RGBA8), Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)]
+	if only.size():
+		forms = JSON.parse_string(FileAccess.get_file_as_string(DIR + "pictures.json"))
+		for way in 2:
+			var old := Image.load_from_file(ProjectSettings.globalize_path(DIR + ["pictures.png", "pictures_way.png"][way]))
+			old.convert(Image.FORMAT_RGBA8)
+			assert(old.get_size() == size)
+			sheets[way] = old
+	forms.resize(Grove.PICTURED.size())
 	var sv := SubViewport.new()
 	sv.size = Vector2i(DOTS, DOTS) * 2
 	sv.transparent_bg = true
@@ -181,6 +190,8 @@ func _bake() -> void:
 	eye.far = 300.0
 	sv.add_child(eye)
 	for k in Grove.PICTURED.size():
+		if only.size() and not Grove.PICTURED[k] in only:
+			continue
 		var all: Node = (load(DIR + Grove.PICTURED[k] + ".glb") as PackedScene).instantiate()
 		var n := Node3D.new()
 		sv.add_child(n)
@@ -206,7 +217,7 @@ func _bake() -> void:
 			wide = maxf(wide, maxf(maxf(absf(b.position.x), b.end.x), maxf(absf(b.position.z), b.end.z)) * 2.0)
 		all.free()
 		var form := [maxf(high * 1.03, wide * 1.15), high * 0.5]
-		forms.append(form)
+		forms[k] = form
 		eye.size = form[0]
 		for side in 4:
 			for row in 3:
@@ -310,7 +321,7 @@ func _act(w: PackedStringArray) -> void:
 		"first": first = [w[1], float(w[2])]
 		"with": extra.append([Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[4]))), Vector3(float(w[2]), float(w[5]) if w.size() > 5 else -0.03, float(w[3]))), w[1]])
 		"bent": RenderingServer.global_shader_parameter_set("world_bent", float(w[1]) * PI / 300000.0)
-		"bake": await _bake()
+		"bake": await _bake(w.slice(1))
 		"ride":                                                # ride DX DZ SECONDS NAME: the camera goes so far
 			DirAccess.make_dir_recursive_absolute(out.path_join(w[4]))
 			var from := cam.position

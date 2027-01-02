@@ -32,9 +32,13 @@ def grow(seed):
     fixed, high = len(trunk), way[:, 1]
     on = lambda y: int(np.argmin(np.abs(high - y)))
     w1, w2 = g.random(2) * 2 * np.pi
+    open_ = m_.get('open')                                     # a tree at the edge, see beech.py. Its open side is +x
 
     def rim(a, y):
         q = np.clip((y - BARE) / (TALL - BARE), 0, 1)
+        if open_:
+            t = step(-.35, .45, np.cos(a))
+            return open_[1] * np.interp(y / TALL, [0, .12, .35, .6, .85, 1], [.70, .88, 1., 1., .82, .35]) * t + WIDE * np.interp(q, [0, .15, .4, .65, .85, 1], [.55, .80, 1., .95, .70, .25]) * (1 - t)
         return WIDE * np.interp(q, [0, .15, .4, .65, .85, 1], [.55, .80, 1., .95, .70, .25]) * (1 + .18 * np.sin(a + w1) + .14 * np.sin(a * 3 + w2))
     tufts = []
 
@@ -50,6 +54,8 @@ def grow(seed):
             up = np.clip(rise + g.normal(0, .26) + .16 * (1 if len(corners) % 2 else -1) - m_['droop'] * (1 - left / long), -.35 if m_['droop'] else -.15, 1.25)
             d = unit(np.array([np.cos(b), up, np.sin(b)]))
             p = p + d * piece
+            if open_:
+                p[1] = max(p[1], m_['browse'] + .45)
             p[1] = min(p[1], TALL - .5 * kk - m_['dome'] * (TALL - BARE) * min(np.hypot(p[0], p[2]) / (1.3 * WIDE), 1.2) ** 2)      # a round top, not a table
             corners.append(p)
             side_now.append((b, turn))
@@ -74,6 +80,13 @@ def grow(seed):
         a = i * 2.39996 + g.normal(0, .35) + w1
         rise = m_['rise'][0] + m_['rise'][1] * q + g.normal(0, .08)
         limb(on(y), a, rise, rim(a, y + 2 * rise) * g.uniform(*m_['long']), 0)
+    for i in range(open_[0] if open_ else 0):                  # towards the light it kept its low limbs
+        q = (i + g.random() * .6) / open_[0]
+        y = m_['browse'] + .9 + (BARE + 1. - m_['browse'] - .9) * q ** 1.3
+        a = ((i * .618 + .2) % 1 * 2 - 1) * 1.30 + g.normal(0, .08)
+        m_['droop'] = .95 - .45 * q
+        limb(on(y), a, .30, rim(a, y) * g.uniform(1.05, 1.3), 0)
+        m_['droop'] = (A.more or {}).get('droop', 0.)
     for a in g.random() * 6 + np.array([0, 2.1, 4.3]):
         limb(fixed - 1 - int(g.integers(0, 6)), a, .7, m_['crown'] * fs, 1)
     kept = []
@@ -87,6 +100,8 @@ def grow(seed):
         d = unit(g.normal(0, 1, (m, 3))) * (g.random(m) ** .45)[:, None] * r * [1, .55, 1]
         p.append(c + d)
     p = np.vstack(p)
+    if open_:
+        p[:, 1] = np.maximum(p[:, 1], m_['browse'] + .15)
     print('limbs', n, 'tufts', len(kept), 'of', len(tufts))
     s.fill(p, gap=gap * .9, lift=.05, first=on(BARE - .3 * kk), near=.85 * gap, seed=seed, reach=2.0 * fs)
     shoots = []
@@ -170,6 +185,9 @@ AGES = dict(
                  grow=grow, place=place, round_=ROUND, grip=.9,
                  more=dict(dome=.52, wander=(.06, .55), rise=(.14, .80), long=(1.15, 1.40), droop=.34, crown=3.4, apart=.70, died=[(1.15, 4.0, .9)],
                            thick=[(-.8, 1.9), (0, 1.40), (.9, 1.12), (2., 1.), (4.5, .93), (7.5, .74), (11, .52), (15, .36), (19, .24), (23, .13), (27, .05)])),
+    # at a meadow: bare towards the wood, its open side (+x) green down to the deer's line
+    oak_edge_0=Age(317, (22.5, 23.5), (7.6, 8.2), (5.0, 5.4), .58, (9, 10), low=(1, 3), levels=((15000, .010), (1600, .036), (210, 9)), leaves=(99999, 1600, 540),
+                   more=dict(hold=.13, open=(13, 8.0), browse=1.8, trunk=2.3, dome=.42, apart=.68, wander=(.12, .50), rise=(.22, .60), died=[], lean=(.9, .2)), **TALL_ONE),
     oak_young=Age(296, (14.5, 15.5), (4.2, 4.8), (3.0, 3.3), .115, (16, 18), 1, (0, 0), .62, (.66, .90), gap=.22, grid=.018, fat=.045, low=(3, 6), levels=((4600, .006), (480, .020), (90, 9)), leaves=(99999, 400, 90),
                   grow=grow, place=place, round_=ROUND, more=dict(dome=.35, rise=(.42, .55), died=[], apart=.50)),
     oak_small=Age(308, (3.3, 3.7), (.7, .9), (.95, 1.1), .024, (13, 15), 1, (0, 0), .36, (.30, .42), True, gap=.11, grid=.007, fat=1., low=(0, 1), levels=((800, .0022), (90, .006), (24, 9)), roots=False, leaves=(99999, 90, 20),

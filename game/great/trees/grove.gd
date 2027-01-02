@@ -7,12 +7,13 @@ extends Node3D
 ##   g.paints                               all its materials: give them the hour (tests/stage.gd shows what they want)
 ## Four ways to draw a tree: fine, plain, far, and a picture that faces the eye. What throws shade is always the plain or the far shape.
 const DIR := "res://assets/great/trees/"
-const PICTURED := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide", "oak_young", "oak_dead", "alder_0", "alder_1", "alder_2"]      # the order on the sheet; smaller ones have no picture and end before
+const PICTURED := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide", "oak_young", "oak_dead", "alder_0", "alder_1", "alder_2", "hornbeam_0", "hornbeam_old", "beech_edge_0", "beech_edge_1", "oak_edge_0"]      # the order on the sheet; smaller ones have no picture and end before
 const KINDS := ["beech_0", "beech_1", "beech_2", "beech_old", "beech_young", "beech_dead", "beech_pole", "beech_sapling", "oak_0", "oak_1", "oak_2", "oak_old", "oak_wide", "oak_young", "oak_small", "oak_dead",
-	"oak_stump", "oak_stump_small", "oak_stump_old", "beech_stump_old", "beech_stump_torn", "oak_fallen", "beech_fallen", "oak_limb", "beech_bush", "hazel_0", "hazel_1", "alder_0", "alder_1", "alder_2", "alder_young"]
-const NEAR := {beech_young = 0.75, beech_dead = 0.9, beech_pole = 0.55, beech_sapling = 0.4, oak_young = 0.7, oak_small = 0.45, oak_dead = 0.9, oak_stump = 0.7, oak_stump_small = 0.4, oak_stump_old = 0.7, beech_stump_old = 0.65, beech_stump_torn = 0.8, oak_limb = 0.6, beech_bush = 0.55, hazel_0 = 0.6, hazel_1 = 0.6, alder_0 = 0.85, alder_1 = 0.85, alder_2 = 0.9, alder_young = 0.55}      # small ones are plain sooner
-const THIN := ["beech_sapling", "beech_bush", "oak_small", "hazel_0", "hazel_1", "alder_young"]      # their stems are drawn after the ink
-const SLIM := {beech_young = 0.015, oak_young = 0.015, beech_pole = 0.0, beech_sapling = 0.0, oak_small = 0.0, beech_bush = 0.0, hazel_0 = 0.0, hazel_1 = 0.0, oak_stump = 0.05, oak_stump_small = 0.02, oak_stump_old = 0.05, beech_stump_old = 0.05, beech_stump_torn = 0.05, oak_fallen = 0.05, beech_fallen = 0.05, oak_limb = 0.0, alder_0 = 0.05, alder_1 = 0.05, alder_2 = 0.08, alder_young = 0.0}
+	"oak_stump", "oak_stump_small", "oak_stump_old", "beech_stump_old", "beech_stump_torn", "oak_fallen", "beech_fallen", "oak_limb", "beech_bush", "hazel_0", "hazel_1", "alder_0", "alder_1", "alder_2", "alder_young", "hornbeam_0", "hornbeam_1", "hornbeam_old", "hornbeam_young", "beech_edge_0", "beech_edge_1", "oak_edge_0", "hawthorn_0", "hawthorn_1", "blackthorn_0", "blackthorn_1", "bramble_0", "bramble_1"]
+const NEAR := {beech_young = 0.75, beech_dead = 0.9, beech_pole = 0.55, beech_sapling = 0.4, oak_young = 0.7, oak_small = 0.45, oak_dead = 0.9, oak_stump = 0.7, oak_stump_small = 0.4, oak_stump_old = 0.7, beech_stump_old = 0.65, beech_stump_torn = 0.8, oak_limb = 0.6, beech_bush = 0.55, hazel_0 = 0.6, hazel_1 = 0.6, alder_0 = 0.85, alder_1 = 0.85, alder_2 = 0.9, alder_young = 0.55, hornbeam_0 = 0.8, hornbeam_1 = 0.75, hornbeam_old = 0.9, hornbeam_young = 0.5, beech_edge_1 = 0.9, hawthorn_0 = 0.6, hawthorn_1 = 0.5, blackthorn_0 = 0.55, blackthorn_1 = 0.45, bramble_0 = 0.5, bramble_1 = 0.4}      # small ones are plain sooner
+const THIN := ["beech_sapling", "beech_bush", "oak_small", "hazel_0", "hazel_1", "alder_young", "hornbeam_young", "hawthorn_0", "hawthorn_1", "blackthorn_0", "blackthorn_1", "bramble_0", "bramble_1"]      # their stems are drawn after the ink
+const SLIM := {beech_young = 0.015, oak_young = 0.015, beech_pole = 0.0, beech_sapling = 0.0, oak_small = 0.0, beech_bush = 0.0, hazel_0 = 0.0, hazel_1 = 0.0, oak_stump = 0.05, oak_stump_small = 0.02, oak_stump_old = 0.05, beech_stump_old = 0.05, beech_stump_torn = 0.05, oak_fallen = 0.05, beech_fallen = 0.05, oak_limb = 0.0, alder_0 = 0.05, alder_1 = 0.05, alder_2 = 0.08, alder_young = 0.0, hornbeam_0 = 0.07, hornbeam_1 = 0.06, hornbeam_old = 0.13, hornbeam_young = 0.0, beech_edge_1 = 0.12, hawthorn_0 = 0.0, hawthorn_1 = 0.0, blackthorn_0 = 0.0, blackthorn_1 = 0.0, bramble_0 = 0.0, bramble_1 = 0.0}
+const SKINS := {hazel = ["beech", Color(0.84, 0.70, 0.52)], hawthorn = ["alder", Color(1.15, 1.05, 0.95)], blackthorn = ["beech", Color(0.40, 0.35, 0.34)], bramble = ["beech", Color(0.62, 0.46, 0.36)]}      # these wear the bark of another kind, in a colour of their own
 const MOSSY := {oak_stump_old = 0.95, beech_stump_old = 0.95, beech_stump_torn = 0.35, oak_stump = 0.45, oak_fallen = 0.60, beech_fallen = 0.50, oak_limb = 0.40}
 var steps := [[12.0, 16.0], [34.0, 42.0], [105.0, 125.0]]        # metres: fine to plain, plain to far, far to picture
 var ends := 3000.0
@@ -56,16 +57,16 @@ static func bark(name := "beech_0", late := false) -> ShaderMaterial:
 	var pictures := {skin = k + "_bark", skin_way = k + "_bark_way", moss = "moss"}
 	if lies:
 		pictures.merge({under_earth = "under_earth", under_rings = "under_rings"})
-	if k == "hazel":                                            # smooth and brown, or the beech's skin in another colour
-		pictures.skin = "beech_bark"
-		pictures.skin_way = "beech_bark_way"
+	if k in SKINS:
+		pictures.skin = SKINS[k][0] + "_bark"
+		pictures.skin_way = SKINS[k][0] + "_bark_way"
 	var thin := late and name in THIN
 	var m := paint("wood_thin" if thin else "wood", pictures)
 	if thin:
 		m.render_priority = 105                                  # after the ink, before the leaves
 	m.set_shader_parameter("top_moss", MOSSY.get(name, 0.45) if lies else 0.0)
-	if k == "hazel":
-		m.set_shader_parameter("tint", Color(0.84, 0.70, 0.52))
+	if k in SKINS:
+		m.set_shader_parameter("tint", SKINS[k][1])
 	return m
 
 
