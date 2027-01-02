@@ -1635,6 +1635,8 @@ func _dip(l: Item, dt: float) -> void:
 			if d < Hollow.of(o).brim.x and p.y > o.global_position.y - 0.01 and p.y - (0.045 if _scrapes(l, o) else 0.018) < tops[o.id].high:
 				v = o
 				top = tops[o.id]
+		elif o != l and o.card.has("pool") and brews[o.id].amount() > 20.0 and (_dipped.has(l.id) or brews[l.id].amount() < 20.0 and bits.of_things(l.id).is_empty()) and Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < Hollow.of(o).brim.x - 0.02 and _scrapes(l, o):      # the sauce in a pan is drawn in another way
+			v = o
 	# it takes the soup along
 	var was: Array = _spoon.get(l.id, [p, Vector3.ZERO, null])
 	var vel := ((p - (was[0] as Vector3)) / maxf(dt, 0.001)).limit_length(3.0)
@@ -1650,10 +1652,11 @@ func _dip(l: Item, dt: float) -> void:
 			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.8) * (1.0 - stiff), clampf(0.78 + quick * 0.28, 0.75, 1.15) * float(l.card.get("deep", 1.0)))
 			sounds.keep("mush", v.id, p, clampf(quick * 0.9, 0.0, 0.7) * stiff, clampf(0.8 + quick * 0.2, 0.8, 1.1) * float(l.card.get("deep", 1.0)))
 	# under: it gives back what it had. Out again: it comes up full
-	var in_soup: bool = v != null and (p.y + 0.010 < top.high or _scrapes(l, v))
+	var in_soup: bool = v != null and (top != null and p.y + 0.010 < top.high or _scrapes(l, v))
 	if in_soup and not _dipped.has(l.id):
 		_dipped[l.id] = v.id
-		top.ring(top.spot(p), 0.08)
+		if top:
+			top.ring(top.spot(p), 0.08)
 		sounds.shot("plop", p, 0.35, 0.8)
 		var real := bits.of_things(l.id)
 		if _mine(l) and (not brews[l.id].empty() or brews[l.id].bits or real):
@@ -1678,6 +1681,30 @@ func _dip(l: Item, dt: float) -> void:
 			for id in real:
 				what[_name(id)] = 1
 			_pass(from, l.id, what, b.heat)
+			if kitchen.thing(from).card.has("pool"):
+				_up_from_pan(kitchen.thing(from), l, b.heat)
+
+
+## The small pieces that lie in the sauce where the ladle goes through come along. Whoever holds the ladle says so
+func _up_from_pan(pan: Item, l: Item, degrees: float) -> void:
+	var fry := kitchen.get_node_or_null("Frying") as Frying
+	if fry == null or not fry.pans.has(pan.id):
+		return
+	var some: Array[Item] = []
+	for b: Tumble.Bit in fry.pans[pan.id].bits:
+		var o := kitchen.thing(b.id)
+		if o is Food and o.wide() < Hollow.of(l).brim.x and Vector2(b.at.origin.x - l.global_position.x, b.at.origin.z - l.global_position.z).length() < 0.085:
+			some.append(o)
+	some.sort_custom(func(a: Item, b: Item) -> bool: return a.global_position.distance_squared_to(l.global_position) < b.global_position.distance_squared_to(l.global_position))
+	var space: float = Hollow.of(l).room * 1.3 - brews[l.id].amount()
+	for o in some.slice(0, 6):
+		var big := (o as Food).volume() * 1e6
+		if big > space:
+			continue
+		space -= big
+		fry.spoon_up(pan, o, l)
+		_go(o.id, l.id)
+		_send(HAND, l.id, {_name(o.id): 1}, degrees)
 
 
 ## a spoon that takes nothing out: what it goes through it only stirs. Everybody sees that from where it is

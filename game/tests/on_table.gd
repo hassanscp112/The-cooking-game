@@ -10,7 +10,7 @@ static func before() -> void:
 	Kitchen.TABLE = Vector2(1.72, 0.74)
 	Places.other = {tray_floor = 0.0, front = {served = 0.20, bowls = 0.50, slips = 0.725, before = 1.10, rail = -0.005},
 		pot = Vector3(0.0, -0.22, 0), pot_2 = Vector3(-0.76, -0.08, 8), board_2 = Vector3(-1.12, -0.49, 4), tray = Vector3(0.150, -0.630, 0), rest = Vector3(-0.800, -0.530, 0),
-		pan = Vector3(0.42, -0.30, 0), turner = Vector3(0.575, -0.455, 0), burgers = Vector3(1.00, -0.47, 0), irons = Vector3(1.605, -0.080, 0),
+		pan = Vector3(0.42, -0.30, 0), turner = Vector3(0.575, -0.455, 0), burgers = Vector3(1.00, -0.47, 0), mince = Vector3(1.33, -0.42, 25), irons = Vector3(1.605, -0.080, 0),
 		tea = Vector3(-1.52, 0.075, 0), coals = Vector3(-1.52, -0.29, 0), leaves = Vector3(-1.469, -0.475, 0), jar = Vector3(-0.97, 0.59, 17), slate = Vector3(-1.30, 0.42, -37.8),
 		sticks = Vector3(1.365, 0.41, 177), scallions = Vector3(1.46, -0.07, 40), noodle_bowl_1 = Vector3(1.56, 0.16, 23), noodle_bowl_2 = Vector3(1.55, 0.44, 120),
 		board = Vector3(-0.418, -0.474, 90), lid = Vector3(-0.36, 0.14, 0), jug = Vector3(0.40, 0.06, 200), jug_2 = Vector3(0.58, 0.16, 160), ladle = Vector3(0.40, -0.64, 0),

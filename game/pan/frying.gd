@@ -504,6 +504,17 @@ func _under(p: Vector3, pan: Item) -> Item:
 	return best
 
 
+## This one goes out of the pan in a ladle
+func spoon_up(pan: Item, o: Item, ladle: Item) -> void:
+	_free(pans[pan.id], o.id)
+	_told[pan.id] = false
+	o.set_boss(kitchen.me())
+	o.global_position = ladle.global_position
+	kitchen._still[o.id] = false
+	if _others():
+		_hear_out.rpc(pan.id, o.id, o.global_transform, Vector3.ZERO)
+
+
 @rpc("any_peer", "reliable", "call_remote", 6)
 func _hear_out(pan_id: int, id: int, at: Transform3D, v: Vector3) -> void:
 	var o := kitchen.thing(id)
